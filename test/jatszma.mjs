@@ -20,7 +20,7 @@ const open = async (path, viewport, phone) => {
   const page = await (await browser.newContext({ viewport, hasTouch: phone, isMobile: phone })).newPage();
   // Képernyő nélküli böngészőben nincs mit ébren tartani, ez nem a játék hibája.
   page.on('pageerror', (e) => { if (!/Wake Lock/.test(e.message)) errors.push(`${path}: ${e.message}`); });
-  page.on('console', (m) => { if (m.type() === 'error' && !/Wake Lock/.test(m.text())) errors.push(`${path}: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/Wake Lock/.test(m.text())) errors.push(`${path}: ${m.text()} ${m.location().url}`); });
   await page.goto(`http://localhost:${PORT}${path}`);
   return page;
 };
@@ -69,7 +69,7 @@ try {
     await phone.waitForSelector('#card', { state: 'visible' });
     await phone.locator('#faces button').nth(3).click();
     await phone.waitForSelector('#faces button:nth-child(4).mine');
-    await laptop.waitForTimeout(1500);
+    await laptop.waitForTimeout(1500 * slow);
     await shot(laptop, 'varo'); await shot(phone, 'tel-varo');
     await hold(phone, '#ready-big');
   } else await laptop.keyboard.press('Space');

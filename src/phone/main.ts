@@ -351,7 +351,8 @@ function showControls(controls: Controls) {
   lift();
   stick.hidden = !controls.stick;
   const box = $('buttons');
-  box.className = controls.stick ? '' : 'solo';
+  // Négy válasznál két sorban, két oszlopban állnak, mint a kijelzőn.
+  box.className = controls.stick ? '' : controls.buttons.length > 3 ? 'solo negy' : 'solo';
   box.hidden = !controls.buttons.length;
   box.textContent = '';
   pads.length = 0;

@@ -5,7 +5,7 @@ import type { WorldEvent } from '../shared/protocol.ts';
 const COUNTS: Record<string, Partial<Record<WorldEvent['type'], Stat>>> = {
   pres: { out: 'flat' }, haz: { out: 'flat' },
   kar: { safe: 'close', out: 'drops' }, lombik: { safe: 'close', boom: 'booms' }, donto: { safe: 'close' },
-  korong: { out: 'drops' }, szem: { hit: 'eyes' }, lift: { hit: 'farts', out: 'farts' },
+  korong: { out: 'drops' }, zuhanas: { out: 'drops' }, csontdaru: { boom: 'booms' }, szem: { hit: 'eyes' }, lift: { hit: 'farts', out: 'farts' },
   kabel: { fell: 'acid' }, kapszula: { hit: 'acid' }, csurig: { out: 'foam' },
 };
 /** Aki okozta: lökés a Dől a házban és az Utolsó talponban, csapda a Trutyicsíkban. */

@@ -9,7 +9,8 @@ export interface Controls { stick: boolean; buttons: { action: Action; label: st
 
 /** Kemény felső határ. Alapból legfeljebb 2 legyen: a játékos a kijelzőt nézi, nem a telefont. */
 export const MAX_MECHANICS = 3;
-export const mechanics = (c: Controls) => (c.stick ? 1 : 0) + c.buttons.length;
+/** A négy válaszgomb együtt egyetlen kérdés, ezért egynek számít. */
+export const mechanics = (c: Controls) => (c.stick ? 1 : 0) + (c.buttons.some((b) => b.action === 'v1') ? 1 : c.buttons.length);
 
 export interface ElementSpec {
   kind: ElementKind; x: number; z: number;
@@ -112,6 +113,16 @@ export const MODES: readonly Mode[] = [
   { id: 'kapszula', name: 'Instabil lombik', family: 'ugyesseg', verb: 'GYŰJTSD AZ ARANYAT!', hint: 'Gyors sorozatban többet ér az arany. A sav pontot visz el, a lila minta savat fröccsent a többiekre.',
     leiras: 'Húzd az ujjad a telefonon, és gurulj sietve az arany mintákra, mert gyors egymásutánban többet érnek. A zöld savat kerüld el, de ha te éred el elsőként a lila mintát, savat fröccsentesz a többiekre.', seconds: 45, arena: null, score: 'sajat', items: 0,
     rules: 'kapszula', controls: { stick: true, buttons: [] } },
+  { id: 'zuhanas', name: 'Zuhanórepülés', family: 'menekules', verb: 'TALÁLD EL A RÉST!', hint: 'Minden ütközés közelebb lök a darálóhoz, a harmadik kiejt. A nehezék visszahúz.',
+    leiras: 'Zuhansz, ezért húzd az ujjad a telefonon jobbra vagy balra, és kerüld ki a csöveket a réseken át. Minden ütközés följebb lök, a harmadik a darálóba visz, és az utolsó bent maradó nyer.', seconds: 130, arena: null, score: 'sajat', items: 0,
+    rules: 'zuhanas', hideClock: true, controls: { stick: true, buttons: [] } },
+  { id: 'rontgen', name: 'Röntgen', family: 'idegek', verb: 'MIT NYELT LE?', hint: 'A kép lassan kitisztul. A korai jó tipp többet ér, de csak egy tipped van.',
+    leiras: 'Nézd a szörny lassan kitisztuló röntgenképét, és nyomd meg a telefonodon annak a tárgynak a nevét, amelyet lenyelt. Minél hamarabb találod ki, annál több pontot kapsz, de körönként csak egy tipped van.', seconds: 90, arena: null, score: 'sajat', items: 0,
+    // A gombok felirata körönként más, ezt a szabályok adják.
+    rules: 'rontgen', hideClock: true, controls: { stick: false, buttons: (['v1', 'v2', 'v3', 'v4'] as const).map((action) => ({ action, label: '' })) } },
+  { id: 'csontdaru', name: 'Csontdaru', family: 'ugyesseg', verb: 'ÉPÍTS TORNYOT!', hint: 'Ejtsd középre a csontot. A pontos ejtés kiegyenesíti a tornyot, a ferde ledől.',
+    leiras: 'Nyomd meg az EJTSD! gombot, amikor a lengő csont pont a tornyod fölött van, mert ha túl ferde lesz, ledől a teteje. A legmagasabb torony nyer, és plusz pont jár annak, aki egymás után a legtöbbször ejt pontosan.', seconds: 50, arena: null, score: 'sajat', items: 0,
+    rules: 'csontdaru', hideClock: true, controls: { stick: false, buttons: [{ action: 'tap', label: 'EJTSD!' }] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */

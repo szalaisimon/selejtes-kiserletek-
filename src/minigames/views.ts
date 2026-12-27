@@ -20,9 +20,14 @@ import { loadCsempe } from './csempe/view.ts';
 import { loadLombik } from './lombik/view.ts';
 import { loadFutoszalag } from './futoszalag/view.ts';
 import { loadKiomlott } from './kiomlott/view.ts';
+// Ezek eleve prémium pályák, klasszikus változatuk nincs.
+import { loadZuhanas } from './zuhanas/view.ts';
+import { loadRontgen } from './rontgen/view.ts';
+import { loadCsontdaru } from './csontdaru/view.ts';
 import type { Load, View } from './view.ts';
 
 export const VIEWS: Record<RulesId, (load: Load) => Promise<View<any>>> = {
+  zuhanas: loadZuhanas, rontgen: loadRontgen, csontdaru: loadCsontdaru,
   szkenner: loadSzkenner,
   mutagen: loadMutagen,
   kabel: loadKabel,

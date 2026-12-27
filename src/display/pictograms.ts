@@ -45,6 +45,12 @@ const ART: Record<string, string> = {
   mutagen: fill('M48 4Q64 32 78 47A35 35 0 1 1 18 47Z M26 62Q27 81 47 83V74Q36 73 35 62Z'),
   kabel: '<path d="M7 25L25 44L7 65M93 25L75 44L93 65M25 44H75M50 46V86"/>',
   kapszula: '<g transform="rotate(39 50 50)"><rect x="28" y="6" width="44" height="88" rx="22"/><path d="M29 50H71M42 25V34"/></g>',
+  // Fejjel lefelé, széttárt karral zuhan, alatta rés a csövek között.
+  zuhanas: man([50, 50], 'M50 33 50 18', 'M50 18 38 6', 'M50 18 62 6', 'M50 34 30 40', 'M50 34 70 40') + fill('M0 78h30v14H0zM70 78h30v14H70z') + '<path stroke-width="5" d="M16 12V44M84 12V44"/>',
+  // Átvilágított has, benne egy villa.
+  rontgen: '<rect x="8" y="8" width="84" height="84" rx="12" stroke-width="8"/><path stroke-width="6" d="M50 80V46M38 22V36C38 44 42 46 50 46S62 44 62 36V22M50 22V46M22 34H28M22 50H30M22 66H28M72 34H78M70 50H78M72 66H78"/>',
+  // Horgon lógó csont a ferde torony fölött.
+  csontdaru: '<path stroke-width="6" d="M8 8H92M54 8V24"/><path stroke-width="11" d="M36 34H72M24 60H64M30 76H70M24 92H64"/>',
   kiomlott: man([72, 14], 'M67 32 61 52', 'M61 52 76 62 74 80', 'M61 52 50 66 36 66', 'M67 34 82 44 92 36', 'M66 34 52 38 48 48') + fill('M0 92V44C4 24 22 16 38 26 28 26 24 34 28 42 32 54 36 76 52 82L96 88V96H0z'),
   // Fogó csap le a szalagon jövő szendvicsre.
   futoszalag: '<path d="M50 2V14M50 14C22 14 10 30 20 52M50 14C78 14 90 30 80 52"/>' + fill('M34 56C34 40 66 40 66 56z') + '<path stroke-width="6" d="M33 65 67 65"/><path d="M8 80 92 80"/>' + fill('M12 90h12v8H12zM44 90h12v8H44zM76 90h12v8H76z'),

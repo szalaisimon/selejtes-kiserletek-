@@ -94,6 +94,8 @@ input::placeholder{color:#8d9996}
 #buttons.solo .pad:not(:only-child){font-size:14vmin;font-size:min(14.5vw,50vh)}
 #buttons.solo .pad+.pad{border-top:0;border-left:4px solid var(--c)}
 #pads .pad span{pointer-events:none}
+#buttons.negy{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;background:var(--c)}
+#buttons.negy .pad:not(:only-child){font-size:8.4vw;border:0;min-width:0}
 
 #flash{background:var(--enamel);opacity:0;pointer-events:none}
 #lost{background:var(--enamel);display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px}
@@ -129,6 +131,7 @@ input::placeholder{color:#8d9996}
   .pad{font-size:min(13vw,40vh)}
   #buttons.solo .pad{font-size:min(28vw,62vh)}
   #buttons.solo .pad:not(:only-child){font-size:min(14.5vw,50vh)}
+  #buttons.negy .pad:not(:only-child){font-size:min(7.6vw,20vh)}
   #join h1{font-size:34px;margin-bottom:6px}
   #join input,#go{padding-top:8px;padding-bottom:8px}
 }

@@ -301,7 +301,7 @@ function next() {
   send({ t: 'next' });
 }
 /** Melyik billentyű melyik játékot nyitja. A listán is ez áll. */
-const KEYS = '1234567890QWERTYUI';
+const KEYS = '1234567890QWERTYUIPAD';
 MODES.forEach((m, i) => {
   const b = document.createElement('button');
   b.innerHTML = `${pictogram(m.id)}<span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;

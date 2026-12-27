@@ -1,3 +1,9 @@
+import { Zuhanas } from './zuhanas/rules.ts';
+import type { ZuhanasState } from './zuhanas/state.ts';
+import { Rontgen } from './rontgen/rules.ts';
+import type { RontgenState } from './rontgen/state.ts';
+import { Csontdaru } from './csontdaru/rules.ts';
+import type { CsontdaruState } from './csontdaru/state.ts';
 import { Szkenner } from './szkenner/rules.ts';
 import type { SzkennerState } from './szkenner/state.ts';
 import { Mutagen } from './mutagen/rules.ts';
@@ -42,11 +48,14 @@ import type { Arena, Rules } from './rules.ts';
 import { Szallitas } from './szallitas/rules.ts';
 import type { SzallitasState } from './szallitas/state.ts';
 
-export type ExtraState = KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
+export type ExtraState = ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
   | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
 export type RulesId = ExtraState['kind'];
 
 export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
+  zuhanas: (a) => new Zuhanas(a),
+  rontgen: (a) => new Rontgen(a),
+  csontdaru: (a) => new Csontdaru(a),
   szkenner: (a) => new Szkenner(a),
   mutagen: (a) => new Mutagen(a),
   kabel: (a) => new Kabel(a),

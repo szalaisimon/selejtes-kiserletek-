@@ -12,7 +12,7 @@ export const MAX_INPUT_DELAY = 0.25;
 export const ARENA_RADIUS = 10;
 export const COLORS: readonly string[] = CHARACTERS.map((c) => c.color);
 
-export const ACTIONS = ['jump', 'dash', 'grab', 'hold', 'tap', 'left', 'right'] as const;
+export const ACTIONS = ['jump', 'dash', 'grab', 'hold', 'tap', 'left', 'right', 'v1', 'v2', 'v3', 'v4'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** Amit éppen mindenki lát. `board`: a Páciens, a közös pálya két minijáték között. A `final` a játszma végeredménye. */

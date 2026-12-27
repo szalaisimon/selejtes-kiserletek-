@@ -13,7 +13,7 @@
 
 </div>
 
-Félresikerült laborkísérletek vagytok. 18 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
+Félresikerült laborkísérletek vagytok. 21 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
 
 - **Semmit sem kell telepíteni.** A telefonra sem kell alkalmazás, elég beolvasni a QR-kódot.
 - **Internet nélkül is megy.** Letöltés után csak közös wifi kell.
@@ -78,7 +78,7 @@ npm start
 </table>
 
 <details>
-<summary><b>Mind a 18 minijáték</b></summary>
+<summary><b>Mind a 21 minijáték</b></summary>
 
 | Játék | Feladat |
 |---|---|
@@ -100,6 +100,9 @@ npm start
 | Mutagén-terítés | Fesd a saját színedre a padlót |
 | Mutáns-kötélhúzás | Húzzátok a másik csapatot a savba |
 | Instabil lombik | Gyűjts aranyat, és fröccsents savat |
+| Zuhanórepülés | Zuhanj át a réseken, mielőtt a daráló bekap |
+| Röntgen | Találd ki elsőként, mit nyelt le a szörny |
+| Csontdaru | Építsd a legmagasabb csonttornyot |
 
 </details>
 
@@ -111,7 +114,7 @@ npm start
 | <kbd>Szóköz</kbd> | Indítás, tovább |
 | <kbd>Esc</kbd> | Vissza a váróba, az aktuális játszma elvész |
 | <kbd>B</kbd> | Beállítások a váróban |
-| <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> | Egyetlen minijáték kipróbálása |
+| <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>P</kbd> <kbd>A</kbd> <kbd>D</kbd> | Egyetlen minijáték kipróbálása |
 | <kbd>Z</kbd> | Zene hangereje |
 | <kbd>M</kbd> | Némítás |
 | <kbd>F</kbd> | Képfrissítés és válaszidő |

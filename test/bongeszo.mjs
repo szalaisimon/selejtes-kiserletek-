@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { MODES } from '../src/shared/modes.ts';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = Number(process.env.PORT) || 8190, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, errors = [];
+const PORT = Number(process.env.PORT) || 8190, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, errors = [], slow = Number(process.env.LASSU) || 1; // LASSU: türelem videokártya nélküli gépen
 const server = spawn(process.execPath, [`${dist}/server.cjs`], { env: { ...process.env, PORT: String(PORT), NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => server.stdout.once('data', r));
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -67,7 +67,7 @@ try {
     if (MODES[i].id === 'rontgen') { for (const p of phones) await p.waitForFunction(() => [...document.querySelectorAll('#buttons.negy .pad')].filter((b) => b.textContent.length > 2).length === 4); await shot(laptop, 'rontgen-proba'); await shot(phones[0], 'tel-rontgen'); continue; }
     for (const p of phones) {
       await p.waitForFunction(([s, l]) => !document.getElementById('game').hidden && document.getElementById('stick').hidden === !s
-        && document.getElementById('buttons').textContent === l && !!document.getElementById('buttons').hidden === !l, [stick, label], { timeout: 3000 });
+        && document.getElementById('buttons').textContent === l && !!document.getElementById('buttons').hidden === !l, [stick, label], { timeout: 3000 * slow });
     }
     await laptop.waitForSelector('#practice', { state: 'visible' });
     assert.equal(await laptop.locator('#verb').textContent(), verb, `${i + 1}. játék táblája`);
@@ -80,8 +80,8 @@ try {
   await phones[0].waitForFunction(() => document.getElementById('strip').classList.contains('on'));
   assert.ok(await laptop.locator('#practice').isVisible(), 'amíg a másik nem kész, nem indul');
   await hold(phones[1], '#strip');
-  await laptop.waitForSelector('#count', { state: 'visible', timeout: 8000 });
-  await laptop.waitForSelector('#hud', { state: 'visible', timeout: 6000 });
+  await laptop.waitForSelector('#count', { state: 'visible', timeout: 8000 * slow });
+  await laptop.waitForSelector('#hud', { state: 'visible', timeout: 6000 * slow });
   await laptop.waitForTimeout(1500);
   assert.equal(await laptop.locator('.score:visible').count(), 4, 'két ember mellé két bot jár');
   assert.equal(await laptop.locator('#clock').isVisible(), !MODES[0].hideClock, 'óra csak ott, ahol számít');

@@ -13,7 +13,7 @@
 
 </div>
 
-Félresikerült laborkísérletek vagytok. 22 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
+Félresikerült laborkísérletek vagytok. 28 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
 
 - **Semmit sem kell telepíteni.** A telefonra sem kell alkalmazás, elég beolvasni a QR-kódot.
 - **Internet nélkül is megy.** Letöltés után csak közös wifi kell.
@@ -78,7 +78,7 @@ npm start
 </table>
 
 <details>
-<summary><b>Mind a 22 minijáték</b></summary>
+<summary><b>Mind a 28 minijáték</b></summary>
 
 | Játék | Feladat |
 |---|---|
@@ -104,6 +104,14 @@ npm start
 | Röntgen | Találd ki elsőként, mit nyelt le a szörny |
 | Gumikar | Kapd el a lényeket a közös medencében. A béka +1, a polip +3, a denevér +5, az aranybogár +9, a bomba −4 pont |
 | Csontdaru | Építsd a legmagasabb csonttornyot |
+| Hol a béka? | Kövesd a négy álarc alatt bujkáló békát |
+| Hörcsögkerék | Váltott lábbal taposs nyolcvanat, különben a kerék visz magával |
+| Kriokarate | Találd el a sáv közepét, hogy egyszerre két tömb is törjön |
+| Klóncsirke | A szélhez igazítsd az ütést, a csirke úgyis visszajön reklamálni |
+| Sugármosoda | Mosd le a világító koszt, aztán nézz fel az égre |
+| Vágd ketté! | Felezz szemre, a piócát pedig harmadold |
+
+[Az új játékok képernyői és telefonjai](docs/kepek/uj-jatekok.jpg) · [Szabályok és gyorsbillentyűk](docs/UJ-JATEKOK.md)
 
 </details>
 
@@ -125,6 +133,6 @@ npm start
 
 ## 🛠 Fejlesztőknek
 
-TypeScript, [three.js](https://threejs.org), WebSocket. A szerver dönt mindenről, a telefon csak bemenetet küld. Felépítés, tesztek és kiadás: **[docs/FEJLESZTES.md](docs/FEJLESZTES.md)**
+TypeScript, [three.js](https://threejs.org), WebSocket. A telefon méri a mozdulatokat, a szerver számolja a pontokat. Felépítés, tesztek és kiadás: **[docs/FEJLESZTES.md](docs/FEJLESZTES.md)**
 
 Hibát találtál? [Jelezd itt](https://github.com/szalaisimon/selejtes-kiserletek-/issues/new/choose).

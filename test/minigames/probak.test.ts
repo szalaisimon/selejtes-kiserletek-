@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { World } from '../../src/server/world.ts';
+import { futas } from '../../src/minigames/kerek/phone.ts';
+import { sikalas } from '../../src/minigames/mosoda/phone.ts';
+import { blocks, band, sweep } from '../../src/minigames/karate/state.ts';
+import { flight } from '../../src/minigames/csirke/rules.ts';
+import { initial } from '../../src/minigames/mosoda/state.ts';
+import { measure } from '../../src/minigames/vagas/area.ts';
+import type { Polygon } from '../../src/minigames/vagas/shape.ts';
+
+const ids = ['beka', 'kerek', 'karate', 'csirke', 'mosoda', 'vagas'];
+function game(id: string, n = 2) {
+  const w = new World(14);
+  w.seats.forEach((s, i) => {
+    s.bot = false;
+    s.out = i >= n;
+  });
+  w.setMode(id);
+  return w;
+}
+function advance(w: World, seconds: number) {
+  for (let j = 0; j < Math.round(seconds * 60); j++) w.step(1 / 60);
+}
+const turn = (w: World, i = 0) => w.rules!.phoneTurn!(i);
+const send = (w: World, i: number, v: number[], partial = false) => w.rules!.submit!(i, turn(w, i).of, v, partial);
+
+test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pillanatban is 12 pontot ér', () => {
+  const w = game('beka', 3);
+  let pos = 0,
+    jumps = 0,
+    prev = '',
+    n = 0;
+  const swaps = [0, 0, 0, 0, 0];
+  while (!w.done && n++ < 5400) {
+    const s = w.extra()!;
+    assert.ok(s.kind === 'beka');
+    if (s.phase === 'show') pos = s.frog;
+    if (s.phase === 'swap' && s.t === 0) {
+      swaps[s.round]++;
+      if (pos === s.from) pos = s.to;
+      else if (pos === s.to) pos = s.from;
+    }
+    if (s.phase === 'jump' && prev !== 'jump') {
+      assert.equal(s.from, pos);
+      pos = s.to;
+      jumps++;
+    }
+    if (s.phase === 'pick' && s.t > 4.92 && s.t < 4.96) {
+      assert.equal(s.frog, -1);
+      assert.deepEqual(s.picks, []);
+      w.press(0, (['v1', 'v2', 'v3', 'v4'] as const)[pos], n);
+    }
+    if (s.phase === 'pick' && s.t > 5.22 && s.t < 5.26) {
+      const action = (['v1', 'v2', 'v3', 'v4'] as const)[pos];
+      w.press(1, action, n, 0.3);
+      w.press(2, action, n);
+    }
+    prev = s.phase;
+    w.step(1 / 60);
+  }
+  assert.equal(jumps, 2);
+  assert.deepEqual(swaps, [4, 6, 8, 10, 12]);
+  assert.equal(w.seats[0].score, 12);
+  assert.equal(w.seats[1].score, 12);
+  assert.equal(w.seats[2].score, 0);
+});
+test('a rossz láb pontosan 600 ms, a nyolcvanadik lépés csak egyszer zár', () => {
+  const w = game('kerek');
+  let answer: number[] = [];
+  const pad = futas(turn(w), (v) => (answer = v), 'red');
+  pad.tap!('left', 150);
+  pad.tap!('left', 300);
+  pad.tap!('right', 899);
+  assert.equal(pad.sample!(899)[0], 1);
+  pad.tap!('right', 900);
+  assert.equal(pad.sample!(900)[0], 2);
+  for (let j = 2; j < 80; j++) pad.tap!(j % 2 ? 'right' : 'left', 600 + j * 160);
+  assert.deepEqual(answer, [80, 13240, 1, 900]);
+});
+test('a holtverseny nem oszt ingyen pontot, a kilépő nem ellenfél, a részeredmény nem célba érés', () => {
+  const w = game('kerek', 5);
+  advance(w, 15);
+  send(w, 0, [80, 14000, 1, 0]);
+  send(w, 1, [80, 14000, 1, 0]);
+  send(w, 2, [80, 14500, -1, 0]);
+  send(w, 3, [80, 14900, 1, 0]);
+  w.seats[3].out = true;
+  send(w, 4, [79, 12700, 1, 0], true);
+  assert.equal(turn(w, 4).saved[0], 79);
+  advance(w, 6);
+  assert.deepEqual(
+    w.seats.map((s) => s.score),
+    [2, 2, 1, 0, 0, 0]
+  );
+});
+test('jég, három rontás után kiesés, az utolsó ütés is tömbönként egy pont', () => {
+  assert.equal(blocks(0, 470), 2);
+  assert.equal(blocks(0, 620), 1);
+  assert.equal(blocks(0, 0), 0);
+  assert.ok(band(9) < band(0) && sweep(9) < sweep(0));
+  const w = game('karate');
+  for (let i = 0; i < 10; i++) {
+    advance(w, 0.6);
+    send(w, 0, [sweep(i) / 2]);
+    send(w, 1, [0]);
+    advance(w, 4.7);
+    if (i === 2) assert.equal(turn(w, 1).status, 'out');
+  }
+  assert.ok(w.done);
+  assert.equal(w.seats[0].score, 20);
+});
+test('szélcsendben 45 fok és 45 méter, hát- és ellenszélben változik az optimum', () => {
+  assert.equal(flight(45, 0).meters, 45);
+  assert.ok(flight(63, 15).meters > flight(45, 15).meters);
+  assert.ok(flight(27, -15).meters > flight(45, -15).meters);
+});
+test('a trutyihoz három külön áthúzás kell, és nyolc másodpercnél jön a galamb', () => {
+  const w = game('mosoda'),
+    pad = sikalas(turn(w), () => {}, 'red');
+  const hit = (ms: number, x = 19, y = 56) => {
+    pad.point!('down', x, y, ms);
+    pad.point!('move', x + 1, y, ms);
+    pad.point!('up', x, y, ms);
+  };
+  hit(1);
+  assert.equal(pad.sample!(1)[3], 2);
+  hit(2);
+  hit(3);
+  assert.equal(pad.sample!(3)[3], 0);
+  hit(7999, 49, 48);
+  assert.equal(pad.sample!(7999)[15], 1);
+  hit(8000, 49, 48);
+  assert.equal(pad.sample!(8000)[15], 0);
+  advance(w, 12);
+  send(w, 0, [8600, 20, 40, ...initial(0).fill(0)]);
+  send(w, 1, [9200, 20, 40, ...initial(0).fill(0)]);
+  advance(w, 0.1);
+  assert.equal(w.seats[0].score, 1);
+});
+test('a mágnes leválasztott két szára összeadódik, a harmadolás két párhuzamos vágással 13 pont', () => {
+  const magnet: Polygon = [
+    [0, 0],
+    [20, 0],
+    [20, 80],
+    [80, 80],
+    [80, 0],
+    [100, 0],
+    [100, 100],
+    [0, 100],
+  ];
+  assert.deepEqual(measure(magnet, [0, 65, 100, 65], false)?.sizes, [50, 50]);
+  const square: Polygon = [
+    [0, 0],
+    [100, 0],
+    [100, 100],
+    [0, 100],
+  ];
+  assert.equal(measure(square, [47, 0, 47, 100], false)?.points, 7);
+  assert.equal(measure(square, [49.5, 0, 49.5, 100], false)?.points, 12.5);
+  const x = 100 / 3;
+  assert.equal(measure(square, [x, 0, x, 100, 2 * x, 100, 2 * x, 0], true)?.points, 13);
+  assert.equal(measure(square, [0, 0, 100, 100, 0, 100, 100, 0], true), null);
+});
+test('csak az aktuális vágás látható, a gyengébb megy elsőnek', () => {
+  const w = game('vagas'),
+    first = [50, 0, 50, 100],
+    second = [34, 0, 34, 100];
+  send(w, 0, first, true);
+  assert.equal(turn(w).saved.length, 0);
+  send(w, 0, first);
+  assert.deepEqual(turn(w).saved, first);
+  assert.ok(!('result' in w.extra()!));
+  send(w, 1, second);
+  advance(w, 0.1);
+  const a = w.extra();
+  assert.ok(a?.kind === 'vagas' && a.result?.i === 1);
+  assert.deepEqual(a.result.v, second);
+  assert.ok(!JSON.stringify(a).includes(JSON.stringify(first)));
+  advance(w, 1.1);
+  const b = w.extra();
+  assert.ok(b?.kind === 'vagas' && b.result?.i === 0);
+});
+test('idegen, hibás, ismételt és 700 ms után beérkező üzenetet eldob', () => {
+  const w = game('csirke');
+  w.rules!.submit!(0, 'másik', [45], false);
+  for (const v of [[NaN], [Infinity], [60, 60], [9], [81], []]) send(w, 0, v);
+  assert.equal(turn(w).status, 'go');
+  send(w, 0, [32]);
+  send(w, 0, [51]);
+  assert.deepEqual(turn(w).saved, [32]);
+  advance(w, 7.8);
+  send(w, 1, [40]);
+  assert.deepEqual(turn(w, 1).saved, []);
+});
+const samples: Record<string, number[][]> = {
+  kerek: [
+    [80, 15111, 1, 0],
+    [80, 15200, 1, 0],
+  ],
+  karate: [[470], [0]],
+  csirke: [[45], [12]],
+  mosoda: [
+    [9200, 0, 0, ...initial(0).fill(0)],
+    [10900, 0, 0, ...initial(0).fill(0)],
+  ],
+  vagas: [
+    [50, 0, 50, 100],
+    [34, 0, 34, 100],
+  ],
+};
+for (const [id, vs] of Object.entries(samples))
+  test(id + ' – 300 ms késés sem cseréli meg a sorrendet', () => {
+    function play(lag: number) {
+      const w = game(id);
+      advance(w, turn(w).duration / 1000);
+      send(w, 1, vs[1]);
+      advance(w, lag);
+      send(w, 0, vs[0]);
+      assert.equal(turn(w).status, 'sent');
+      advance(w, 4);
+      return w.seats.map((s) => s.score);
+    }
+    const clean = play(0);
+    assert.ok(clean[0] > clean[1]);
+    assert.deepEqual(play(0.3), clean);
+  });
+for (const id of ids)
+  test(id + ' – 2–6 passzív játékossal is 90 mp alatt véget ér', () => {
+    for (let n = 2; n <= 6; n++) {
+      const w = game(id, n);
+      advance(w, 89);
+      assert.ok(w.done);
+      assert.ok(w.seats.every((s) => s.score === 0));
+    }
+  });

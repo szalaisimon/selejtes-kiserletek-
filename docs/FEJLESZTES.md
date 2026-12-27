@@ -42,7 +42,7 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 
 ## Szabályok, amiket tartunk
 - Egy játék legfeljebb 2 mechanikát kér a telefonon (kemény határ: 3). Teszt őrzi.
-- A szerver dönt mindenről, a telefon csak bemenetet küld, és mindig azt mutatja, amit a szerver mond.
+- A 28 játékban a szerver pontoz. Az öt gesztusos játéknál a telefon helyben méri a mozdulatokat. A közös menetkezelő a `src/minigames/menet.ts`, a telefon órája és a beküldés a `src/phone/gesture.ts` fájlban van. [Üzenetek, időzítés, tesztek](UJ-JATEKOK.md)
 - A játékosok saját színük és jelük alapján is azonosíthatók. A sorsoló színesen mutatja az esélyeseket.
 - Nincs kamerarázás, és játék közben nincs név a fejek fölött.
 
@@ -59,6 +59,8 @@ A `Windows-próba` munkafolyamat kézzel indítható. A kiadott csomagot próbá
 Kézzel így készül csomag: `./package.sh linux <mappa>` vagy `./package.sh windows <mappa>`. A mappa a [nodejs.org](https://nodejs.org) oldalról letöltött, kicsomagolt Node.js.
 
 ## Grafika
+
+Az új hat hátteret játékonként külön Blender-folyamattal lehet újrasütni a gyökérből, például `blender -b -t 6 -P art/labor/probak.py -- beka`. A többi azonosító `kerek`, `karate`, `csirke`, `mosoda` és `vagas`. A kamera párja a `src/minigames/asztal.ts` fájlban van. A háttereket a `backdrop()` tölti be. A szörnyek, a feliratok és a mozgó tárgyak a Three.js jelenet részei.
 
 A Gumikar saját tenyésztőgépe az `art/labor/gumikar.py` szkripttel készül. A Blender és a játék kamerájának azonos beállításokkal kell futnia. A képre a `src/minigames/gumikar/view.ts` illeszti rá a kijelzőket és a karokat. Az animált lényeket a `creatures.ts` testrészenként, négy közös rajzolási hívással jeleníti meg.
 

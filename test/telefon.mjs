@@ -226,6 +226,46 @@ try {
     assert.equal(match.screen, 'board');
   });
 
+  await check('a futás ellenőrzőpontját újratöltés után is megkapjuk', async () => {
+    await pick('kerek');
+    const of = current.turn.of;
+    await page.tap('[data-action="left"]');
+    await page.tap('[data-action="right"]');
+    await wait(550);
+    assert.ok(sent.some(m => m.t === 'progress' && m.of === of && m.v[0] === 2));
+    assert.equal(count('press'),0);
+    await page.reload(); await page.tap('#go');
+    await page.waitForSelector('#pads.futas #reading');
+    assert.equal(current.turn.of, of);
+    assert.equal(current.turn.saved[0],2);
+    assert.match(await page.locator('#reading').innerText(),/^2 \/ 80/);
+  });
+  await check('az ütés helyi időpont, két érintésből csak egy beküldés', async () => {
+    await pick('karate');
+    await page.tap('.pad'); await page.tap('.pad'); await wait(120);
+    const hits = sent.filter(m => m.t === 'submit');
+    assert.equal(hits.length,1); assert.ok(hits[0].v[0]>0 && hits[0].v[0]<=3000);
+  });
+  await check('a szög és a mosás követhető, a vágás titkos',async()=>{
+    for (const id of ['csirke','mosoda','vagas']) {
+      await pick(id);
+      const canvas = await page.locator('#surface').boundingBox();
+      assert.ok(canvas.width > 190 && canvas.height === canvas.width);
+      const [x,y] = await center('#surface');
+      await touch('touchStart',1,x-canvas.width*.43,y);
+      await touch('touchMove',1,x+canvas.width*.43,y);
+      await wait(360);
+      if (id==='vagas') assert.equal(count('progress'),0);
+      else assert.ok(count('progress')>0);
+      await touch('touchEnd',1);
+      await wait(130);
+      if(id==='vagas'){
+        assert.equal(count('submit'),1);
+        assert.equal(sent.find(m=>m.t==='submit').v.length,4);
+      }
+    }
+  });
+
   // Nagy telefon és fekvő elrendezés: minden gomb a képernyőn van, és eltalálható.
   await page.evaluate(() => document.exitFullscreen?.().catch(() => {}));
   for (const [name, width, height] of [['se', 320, 568], ['nagy', 430, 932], ['fekvo', 844, 390], ['se-fekvo', 568, 320]]) {

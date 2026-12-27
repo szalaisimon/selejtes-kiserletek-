@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = Number(process.env.PORT) || 8190, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, errors = [], slow = Number(process.env.LASSU) || 1; // LASSU: türelem videokártya nélküli gépen
 const server = spawn(process.execPath, [`${dist}/server.cjs`], { env: { ...process.env, PORT: String(PORT), NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise((r) => server.stdout.once('data', r));
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] } : {});
 const open = async (path, viewport, phone) => {
   const page = await (await browser.newContext({ viewport, hasTouch: phone, isMobile: phone })).newPage();
   page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
@@ -24,7 +24,8 @@ const hold = async (page, selector) => {
 };
 try {
   const fast = process.env.GYORS === '1';
-  const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width: 1366, height: 768 }, false);
+  const [width,height] = (process.env.MERET || '1366x768').split('x').map(Number);
+  const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width, height }, false);
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 60000 });
   await laptop.keyboard.press('h');
   await laptop.locator('#effects').click();
@@ -52,6 +53,15 @@ try {
     await p.waitForSelector('#card', { state: 'visible' });
     phones.push(p);
   }
+  // Az összes gyorsbillentyű különbözik, a választót nem kell görgetni.
+  assert.equal(await laptop.locator('#list button').count(), MODES.length);
+  assert.equal(new Set(await laptop.locator('#list kbd').allTextContents()).size, MODES.length);
+  await laptop.evaluate(() => { document.getElementById('games').hidden = false; });
+  assert.ok(await laptop.locator('#list button').evaluateAll(bs => bs.every(b => {
+    const r = b.getBoundingClientRect();
+    return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
+  })));
+  await laptop.keyboard.press('Escape');
   // Karakterválasztás
   await phones[0].locator('#faces button').nth(5).click();
   await phones[0].waitForSelector('#faces button:nth-child(6).mine');
@@ -73,6 +83,10 @@ try {
         throw new Error(`${i + 1}. játék (${MODES[i].id}), ${phones.indexOf(p) + 1}. telefon: ${JSON.stringify({ seen, board })}`, { cause: e });
       });
     }
+    if (MODES[i].controls.gesture) for (const p of phones) {
+      await p.waitForSelector('#pads.'+MODES[i].controls.gesture+' #reading', { state: 'visible' });
+    }
+    await laptop.waitForFunction(v => document.getElementById('verb').textContent === v, verb);
     await laptop.waitForSelector('#practice', { state: 'visible' });
     assert.equal(await laptop.locator('#verb').textContent(), verb, `${i + 1}. játék táblája`);
     await shot(laptop, `jatek-${i + 1}-proba`); await shot(phones[0], `tel-${i + 1}`);

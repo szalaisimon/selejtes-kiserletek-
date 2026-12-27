@@ -10,6 +10,6 @@ if errorlevel 1 (
   exit /b
 )
 netsh advfirewall firewall delete rule name=all dir=in program="%NODE%" >nul
-netsh advfirewall firewall add rule name="Selejtes kiserletek" dir=in action=allow program="%NODE%" protocol=TCP localport=8080-8089 remoteip=localsubnet profile=private,public
+netsh advfirewall firewall add rule name="Selejtes kiserletek" dir=in action=allow program="%NODE%" protocol=TCP localport=8080-8089,18080-18089 remoteip=localsubnet profile=private,public
 if errorlevel 1 (echo HIBA: a szabaly nem jott letre.) else (echo Kesz. Olvassatok be ujra a QR-kodot.)
 pause

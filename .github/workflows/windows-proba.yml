@@ -46,7 +46,7 @@ jobs:
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; "CHROME=$edge" >> $env:GITHUB_ENV; "Edge $((Get-Item $edge).VersionInfo.ProductVersion)"
       - name: Az ág friss buildje a kiadott csomag node.exe fájlja mellé
         if: matrix.mit == 'inditas-ag'
-        run: npm run build && Copy-Item dist\server.cjs $env:CSOMAG -Force && Copy-Item dist\public $env:CSOMAG -Recurse -Force
+        run: npm run build && Copy-Item dist\server.cjs $env:CSOMAG -Force && Copy-Item dist\public $env:CSOMAG -Recurse -Force && Copy-Item packaging\*.bat $env:CSOMAG -Force
       - if: startsWith(matrix.mit, 'inditas')
         run: test/windows/inditas.ps1
       # A teszteket a csomagban lévő node.exe futtatja, és a csomag szerverét indítja.

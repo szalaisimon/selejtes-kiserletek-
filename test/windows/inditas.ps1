@@ -43,14 +43,16 @@ Jo ((Var-Port 8080) -match 'Selejtes') 'elindul'
 Jo ([bool](Bongeszo '*kijelzo?gyors=1*')) 'a böngésző a könnyebb grafikával nyílik meg'
 Leall $gyors
 
-'A Windows által lefoglalt port (Hyper-V, WSL, Docker mellett gyakori)'
+'A Windows által lefoglalt portok (Hyper-V, WSL, Docker mellett előfordul)'
 Start-Sleep 2
-netsh int ipv4 add excludedportrange protocol=tcp startport=8080 numberofports=2 | Out-Null
-Jo ((netsh int ipv4 show excludedportrange protocol=tcp | Out-String) -match '\s8080\s+8081') 'a próba lefoglalta a 8080-as és a 8081-es portot'
+# A netsh-féle kizárás nem jó próbának: azt a portot egy program ettől még megnyithatja.
+$api = Add-Type -PassThru -Name Port -Namespace Proba -MemberDefinition '[DllImport("iphlpapi.dll")] public static extern uint CreatePersistentTcpPortReservation(ushort s, ushort n, out ulong t); [DllImport("iphlpapi.dll")] public static extern uint DeletePersistentTcpPortReservation(ushort s, ushort n);'
+$port = [BitConverter]::ToUInt16([byte[]](0x1F, 0x90), 0); $jel = [uint64]0 # 8080 hálózati bájtsorrendben
+Jo ($api::CreatePersistentTcpPortReservation($port, 10, [ref]$jel) -eq 0) 'a próba lefoglalta a 8080-8089 portokat'
 $foglalt = Start-Process "$env:CSOMAG\INDITAS.bat" -PassThru
-Jo ((Var-Port 8082 10) -match 'Selejtes') 'ilyenkor is továbblép a következő szabad portra (8082)'
+Jo ((Var-Port 18080 10) -match 'Selejtes') 'ilyenkor a tartalék porton indul (18080)'
 Leall $foglalt
-netsh int ipv4 delete excludedportrange protocol=tcp startport=8080 numberofports=2 | Out-Null
+$api::DeletePersistentTcpPortReservation($port, 10) | Out-Null
 
 'TUZFAL-ENGEDELYEZES.bat (rendszergazdaként)'
 # Ha valaki a Windows kérdésénél a Mégse gombra nyom, tiltó szabály marad, és az erősebb az engedélyezőnél.
@@ -64,7 +66,7 @@ $tilt = @(Get-NetFirewallApplicationFilter -Program "$env:CSOMAG\node\node.exe" 
 Jo ($tilt.Count -eq 0) 'a korábbi elutasításból maradt tiltást törli'
 if ($szabaly) {
   Jo (($szabaly | Get-NetFirewallApplicationFilter).Program -eq "$env:CSOMAG\node\node.exe") 'a szabály ennek a mappának a node.exe fájljára szól'
-  Jo (($szabaly | Get-NetFirewallPortFilter).LocalPort -eq '8080-8089') 'csak a játék portjait nyitja'
+  Jo ((@(($szabaly | Get-NetFirewallPortFilter).LocalPort) -join ',') -in '8080-8089', '8080-8089,18080-18089') 'csak a játék portjait nyitja'
 }
 if ($hibak) { "`n$($hibak.Count) hiba"; exit 1 }
 "`nMinden indítófájl rendben"

@@ -54,6 +54,16 @@ jobs:
             default { & $node "test/$_.mjs" }
           }
           exit $LASTEXITCODE
+      - name: A 3D-s képek tényleg kirajzolódtak
+        if: matrix.mit != 'inditas' && matrix.mit != 'telefon'
+        run: |
+          Add-Type -AssemblyName System.Drawing; $ures = 0; $kepek = @(Get-ChildItem kepek-ki -Filter *.png | Where-Object Name -notmatch 'tel-|telefon')
+          foreach ($k in $kepek) {
+            $b = New-Object Drawing.Bitmap $k.FullName; $szin = @{}
+            for ($x = 5; $x -lt $b.Width; $x += [int]($b.Width / 40)) { for ($y = 5; $y -lt $b.Height; $y += [int]($b.Height / 25)) { $szin[$b.GetPixel($x, $y).ToArgb()] = 1 } }
+            "{0,-34} {1}x{2}  {3} szín" -f $k.Name, $b.Width, $b.Height, $szin.Count; if ($szin.Count -lt 60) { $ures++ }; $b.Dispose()
+          }
+          if (-not $kepek) { throw 'nem készült kép' }; if ($ures) { throw "$ures kép üresnek látszik" }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'kepek-${{ matrix.mit }}-${{ matrix.os }}', path: kepek-ki, if-no-files-found: ignore }

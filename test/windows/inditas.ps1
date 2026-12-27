@@ -36,6 +36,8 @@ $el = $true; try { Invoke-WebRequest 'http://localhost:8080/' -TimeoutSec 2 | Ou
 Jo (-not $el) 'az ablak bezárása leállítja a szervert'
 
 'INDITAS-GYORS.bat'
+# A már futó böngésző átvenné a lapot, és nem látszana a címe: legyen tiszta lap.
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
 $gyors = Start-Process "$env:CSOMAG\INDITAS-GYORS.bat" -PassThru
 Jo ((Var-Port 8080) -match 'Selejtes') 'elindul'
 Jo ([bool](Bongeszo '*kijelzo?gyors=1*')) 'a böngésző a könnyebb grafikával nyílik meg'

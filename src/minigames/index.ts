@@ -50,11 +50,14 @@ import type { Arena, Rules } from './rules.ts';
 import { Szallitas } from './szallitas/rules.ts';
 import type { SzallitasState } from './szallitas/state.ts';
 
-export type ExtraState = GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
+import { Beka, type BekaState } from './beka/rules.ts';
+
+export type ExtraState = BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
   | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
 export type RulesId = ExtraState['kind'];
 
 export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
+  beka: (a) => new Beka(a),
   gumikar: (a) => new Gumikar(a),
   zuhanas: (a) => new Zuhanas(a),
   rontgen: (a) => new Rontgen(a),

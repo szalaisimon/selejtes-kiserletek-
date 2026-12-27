@@ -27,7 +27,10 @@ import { loadRontgen } from './rontgen/view.ts';
 import { loadCsontdaru } from './csontdaru/view.ts';
 import type { Load, View } from './view.ts';
 
+import { loadBeka } from './beka/view.ts';
+
 export const VIEWS: Record<RulesId, (load: Load) => Promise<View<any>>> = {
+  beka: loadBeka,
   gumikar: loadGumikar,
   zuhanas: loadZuhanas, rontgen: loadRontgen, csontdaru: loadCsontdaru,
   szkenner: loadSzkenner,

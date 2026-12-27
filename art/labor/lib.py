@@ -267,7 +267,11 @@ def camera(loc,target,lens,fstop=None,focus=None,shift=(0,0)):
     if fstop: c.dof.use_dof=True; c.dof.aperture_fstop=fstop; c.dof.focus_distance=focus if isinstance(focus,(int,float)) else (Vector(focus)-Vector(loc)).dot((Vector(target)-Vector(loc)).normalized())
     return o
 def render(path,w,h,spp,view='Khronos PBR Neutral',look='None',exposure=0,threads=0,limit=None,adaptive=.02):
-    S.render.engine='CYCLES'; c=S.cycles; c.samples=spp; c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'
+    S.render.engine='CYCLES'; c=S.cycles; c.samples=spp; c.use_denoising=True
+    try:
+        c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'
+    except TypeError:  # Egyes Linux-csomagokban nincs zajszűrő.
+        c.use_denoising=False; c.samples=max(spp,24)
     c.use_adaptive_sampling=True; c.adaptive_threshold=adaptive
     c.max_bounces=8; c.diffuse_bounces=3; c.glossy_bounces=5; c.transmission_bounces=4; c.transparent_max_bounces=40; c.caustics_reflective=False; c.caustics_refractive=False; c.sample_clamp_indirect=4; c.sample_clamp_direct=0; c.blur_glossy=.5
     if limit: c.time_limit=limit
@@ -384,7 +388,7 @@ def jatekba(nev,sut=(),takaro=(),kihagy=('alany','kepi'),mit=('lap','glb'),spp=1
         with open('/tmp/selejtes/labor/zar','w') as f:
             fcntl.flock(f,fcntl.LOCK_EX); t=time.time(); render(ut,szeles,int(szeles*9/16),spp,adaptive=.06); print(f'LAP {time.time()-t:.0f}s',flush=True)
         import subprocess
-        subprocess.run([shutil_which(),'-loglevel','error','-y','-i',ut,'-quality','90',ut[:-4]+'.webp'],check=True) if shutil_which() else _webp(ut)
+        subprocess.run([shutil_which(),'-loglevel','error','-y','-i',ut,*([] if S.cycles.use_denoising else ['-vf','bilateral=sigmaS=2.2:sigmaR=0.09:planes=7']),'-quality','90',ut[:-4]+'.webp'],check=True) if shutil_which() else _webp(ut)
         os.remove(ut)
         cam.angle=a0
         for o in alany|mozgok: o.hide_render=False

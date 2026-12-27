@@ -53,6 +53,7 @@ const ART: Record<string, string> = {
   beka: '<path d="M12 48Q3 10 34 15L43 25H57L66 15Q97 10 88 48C115 94 -15 94 12 48ZM32 57Q50 73 68 57M27 33v1M73 33v1"/>',
   kerek: '<circle cx="50" cy="50" r="43"/><circle cx="56" cy="31" r="6"/><path stroke-width="8" d="M25 51L42 41 61 51 74 42M48 46L38 64 23 67M38 61L59 67 62 77"/>',
   karate: '<path d="M12 42V16H88V84H12V42L50 58 88 42M50 58V82M34 16L53 29 42 39 61 51M12 25L50 40 88 25" stroke-width="8"/>',
+  csirke: '<path d="M17 51L9 29 32 41Q54 41 54 28C54 6 81 8 81 28L94 36 79 42Q79 75 54 75H35Q11 75 10 46ZM38 75V90M57 75V90M34 52L49 57M69 27v1" stroke-width="8"/>',
   gumikar: '<path d="M5 44H48L63 27M5 60H48L63 77" stroke-width="10"/><circle cx="78" cy="52" r="13"/>',
   csontdaru: '<path stroke-width="6" d="M8 8H92M54 8V24"/><path stroke-width="11" d="M36 34H72M24 60H64M30 76H70M24 92H64"/>',
   kiomlott: man([72, 14], 'M67 32 61 52', 'M61 52 76 62 74 80', 'M61 52 50 66 36 66', 'M67 34 82 44 92 36', 'M66 34 52 38 48 48') + fill('M0 92V44C4 24 22 16 38 26 28 26 24 34 28 42 32 54 36 76 52 82L96 88V96H0z'),

@@ -26,7 +26,7 @@ export interface ElementSpec {
 /** `lelokes`: a lelökő kap pontot. `tuleles`: tíz pontról indul, minden esés egy pontba kerül. `ugras`: minden átugrott kar egy pont. `sajat`: a minijáték osztja. */
 export type ScoreRule = 'lelokes' | 'tuleles' | 'ugras' | 'sajat';
 /** Hasonló élményű játékok csoportja. Egymás után sosem jön kettő ugyanabból. */
-export const FAMILIES = ['idegek', 'ugyesseg', 'menekules', 'bloff', 'lokes', 'memoria', 'ritmus'] as const;
+export const FAMILIES = ['idegek', 'ugyesseg', 'menekules', 'bloff', 'lokes', 'memoria', 'ritmus', 'szemmertek'] as const;
 export type Family = (typeof FAMILIES)[number];
 
 export interface Mode {
@@ -138,6 +138,9 @@ export const MODES: readonly Mode[] = [
   { id: 'karate', name: 'Kriokarate', family: 'idegek', verb: 'TÖRD A JEGET!', hint: 'A sáv közepén két tömb is reped. Három hiba után lefagysz.',
     leiras: 'Nyomd meg az ÜSS! gombot, amikor a jelző a zöld sávba ér. A közepén két tömböt törsz át, a szélén egyet, és a harmadik hibánál lefagy a kezed.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'karate', hideClock: true, controls: { stick: false, gesture: 'sav', buttons: [{action:'tap',label:'ÜSS!'}] } },
+  { id: 'csirke', name: 'Klóncsirke', family: 'szemmertek', verb: 'REPÍTSD EL!', hint: 'Figyeld a szalagot, a szél eltolja a csirkét!',
+    leiras: 'Húzd az ujjad a telefonon, és állítsd be az ütés szögét a szélhez. Minden rövidebb röptű csirkéért egy pontot kapsz, a harmadik ütésnél kettőt.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    rules: 'csirke', hideClock: true, controls: { stick: false, gesture: 'szog', buttons: [] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */

@@ -6,7 +6,7 @@ on:
       cimke: { description: 'Melyik kiadás (üresen a legutóbbi)', required: false }
   push:
     branches: [chore/quality-tuning]
-    paths: ['.github/workflows/windows-proba.yml', 'test/windows/**']
+    paths: ['.github/workflows/windows-proba.yml', 'test/windows/**', 'test/*.mjs']
 permissions:
   contents: read
 env:
@@ -19,8 +19,8 @@ jobs:
       matrix:
         os: [windows-latest, windows-11-arm]
         mit: [inditas, inditas-ag, bongeszo, telefon, tempo, jatszma, vegig]
-        # A Windows 11-es gépen nincs videokártya, a 3D-t emulálva rajzolja: a hosszú játszmákhoz túl lassú.
-        exclude: [{ os: windows-11-arm, mit: jatszma }, { os: windows-11-arm, mit: vegig }]
+        # A Windows 11-es gépen nincs videokártya, a 3D-t emulálva rajzolja: ott csak a könnyebb grafikás teljes játszma fut.
+        exclude: [{ os: windows-11-arm, mit: jatszma }]
     name: ${{ matrix.mit }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55

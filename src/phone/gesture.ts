@@ -1,3 +1,4 @@
+import { sikalas } from '../minigames/mosoda/phone.ts';
 import { szog } from '../minigames/csirke/phone.ts';
 import { sav } from '../minigames/karate/phone.ts';
 import { futas } from '../minigames/kerek/phone.ts';
@@ -13,7 +14,7 @@ export interface Pad {
   finish?(ms: number): void;
 }
 export type Factory = (turn: Turn, submit: (v: number[]) => void, color: string) => Pad;
-const games: Partial<Record<Gesture, Factory>> = { szog, sav, futas,};
+const games: Partial<Record<Gesture, Factory>> = { sikalas, szog, sav, futas,};
 
 /** Egyetlen helyi óra. Azonos menetben az újraküldött képernyő nem indítja újra. */
 export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: (m: PhoneMsg) => void) {

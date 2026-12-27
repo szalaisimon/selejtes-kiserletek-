@@ -141,6 +141,9 @@ export const MODES: readonly Mode[] = [
   { id: 'csirke', name: 'Klóncsirke', family: 'szemmertek', verb: 'REPÍTSD EL!', hint: 'Figyeld a szalagot, a szél eltolja a csirkét!',
     leiras: 'Húzd az ujjad a telefonon, és állítsd be az ütés szögét a szélhez. Minden rövidebb röptű csirkéért egy pontot kapsz, a harmadik ütésnél kettőt.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'csirke', hideClock: true, controls: { stick: false, gesture: 'szog', buttons: [] } },
+  { id: 'mosoda', name: 'Sugármosoda', family: 'ugyesseg', verb: 'MOSD LE!', hint: 'Ami világít, azt háromszor súrold át! Vigyázz a galambbal!',
+    leiras: 'Húzd az ujjad a telefonon, a sarat egyszer, a világító foltot háromszor mosd át. Minden koszosabb autóért pontot kapsz, egálnál az idő dönt, a főorvos kocsija dupláz.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    rules: 'mosoda', hideClock: true, controls: { stick: false, gesture: 'sikalas', buttons: [] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */

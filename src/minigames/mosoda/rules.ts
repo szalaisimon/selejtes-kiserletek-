@@ -1,0 +1,81 @@
+import { beaten, szint } from '../kozos.ts';
+import { Rounds, type Clock } from '../menet.ts';
+import type { Arena } from '../rules.ts';
+import { initial, sum } from './state.ts';
+export interface MosodaState extends Clock {
+  kind: 'mosoda';
+  wash: number[][];
+}
+export class Mosoda extends Rounds<MosodaState> {
+  protected seconds = 12;
+  protected rounds = 3;
+  protected showFor = 2.7;
+  protected live = true;
+  private next: number[] = [];
+  private plan: number[][] = [];
+  private dirt: number[] = [];
+  constructor(arena: Arena) {
+    super(arena);
+    this.prepare();
+  }
+  protected prepare() {
+    this.dirt = initial(this.round);
+    this.next = this.arena.actors.map(() => 0);
+    this.plan = this.next.map(() => [0, 50, 80, ...this.dirt]);
+  }
+  spawn(i: number) {
+    const slots = this.arena.actors.map((_, j) => j).filter(this.arena.playing),
+      idx = slots.indexOf(i);
+    const cols = Math.ceil(slots.length / (slots.length > 3 ? 2 : 1));
+    const row = idx >= cols,
+      width = row ? slots.length - cols : cols;
+    return { x: ((idx % cols) - (width - 1) / 2) * 6.45, z: (slots.length <= 3 ? 0 : row ? 3.5 : -3.5) - 2.15, angle: 0 };
+  }
+  protected valid(v: number[], i: number, partial: boolean) {
+    const [ms, x, y, ...dirt] = v;
+    return (
+      v.length === 16 &&
+      v.every(Number.isInteger) &&
+      x >= 0 &&
+      x <= 100 &&
+      y >= 0 &&
+      y <= 100 &&
+      ms >= 0 &&
+      ms <= Math.min(12000, this.t * 1000 + 120) &&
+      dirt.every((q, j) => q >= 0 && q <= this.dirt[j]) &&
+      (dirt[12] === 1 || ms >= 8000) &&
+      (partial || this.t >= 11.87)
+    );
+  }
+  protected think(i: number) {
+    if (this.t < this.next[i] && this.t < 11.98) return;
+    const a = this.plan[i],
+      rng = this.arena.rng;
+    const left = a.flatMap((n, j) => (j >= 3 && n > 0 && (j !== 15 || this.t >= 8) ? [j] : []));
+    if (left.length) {
+      const j = rng.pick(left);
+      a[j]--;
+      a[0] = Math.round(this.t * 1000);
+      a[1] = rng.int(16, 85);
+      a[2] = rng.int(33, 68);
+    }
+    this.next[i] = this.t + rng.range(0.55, 1.45) * szint(this.arena, i, 0.61, 0.52, 0.48);
+    this.submit(i, this.of, a, this.t < 11.98);
+  }
+  protected settle() {
+    this.cue('loccs');
+    this.pay(beaten(this.answers.map((v, i) => (!this.active(i) ? null : !v ? -1 : 21 - sum(v.slice(3)) - v[0] / 13000))));
+  }
+  step(dt: number) {
+    const before = this.t;
+    super.step(dt);
+    if (this.phase === 'active' && before < 8 && this.t >= 8) this.cue('puki');
+  }
+  state(): MosodaState {
+    return {
+      ...this.clock(),
+      kind: 'mosoda',
+      wash: this.answers.map((v, i) => v ?? (this.phase === 'active' ? this.preview[i] : null) ?? [0, 50, 80, ...this.dirt]),
+    };
+  }
+}

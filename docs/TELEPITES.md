@@ -67,7 +67,7 @@ A `localhost` cím csak a laptopon működik, a telefonon nem.
 | Jelenség | Megoldás |
 |---|---|
 | Akadozik a kép | Windowson az `INDITAS-GYORS.bat`, Linuxon az `./inditas.sh --gyors` kisebb terheléssel indít. A váróban a GRAFIKA legyen KLASSZIKUS. |
-| Nincs hang | Kattints egyszer a játékba, mert a böngésző csak ezután engedi a hangot. Az <kbd>M</kbd> némít, a <kbd>Z</kbd> a zenét halkítja. |
+| Nincs hang | Kattints egyszer a játékba, mert a böngésző csak ezután engedi a hangot. Az <kbd>M</kbd> némít, a <kbd>Z</kbd> a zenét, a <kbd>H</kbd> a játékhangokat szabályozza. |
 | „A böngésző nem tud 3D-t megjeleníteni” | Kapcsold be a böngészőben a hardveres gyorsítást, vagy próbáld Chrome-ban. |
 | Nem nyílik meg a böngésző | Másold be a terminálban vagy a fekete ablakban a `Laptop:` mellett látható címet. |
 | Megszakadt egy telefon | Nyisd meg újra ugyanazt az oldalt. A helyed egy percig foglalt marad, addig gép játszik helyetted. |

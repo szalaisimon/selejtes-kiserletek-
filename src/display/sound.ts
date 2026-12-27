@@ -3,6 +3,7 @@ import { Rng } from '../game/rng.ts';
 import { EFFECTS, type Effect, type MatchInfo, type WorldEvent } from '../shared/protocol.ts';
 import type { BoardState } from '../shared/palya.ts';
 import { breath, bump, clip, close, loudness, marimba, midi, modes, RATE, squeeze, tone, type Clip } from './synth.ts';
+import { LOOT } from '../minigames/gumikar/state.ts';
 import { Zene } from './zene.ts';
 
 const TAU = Math.PI * 2, C3 = 130.81, C4 = 2 * C3, C5 = 4 * C3;
@@ -18,26 +19,24 @@ interface Recipe {
   level: number;
   /** Ennyi mp-en belül nem szólal meg újra. */
   gap: number;
-  /** A rövid jelzés kezdőhangja egy hármashangzaton belül. */
-  chord?: number;
   make: (rng: Rng) => Clip;
 }
-/** A közös játékjelzések. */
+/** A közös játékjelzések keverési szintje, szünete és helyi tartalékhangja. */
 export const SOUNDS: Record<Effect, Recipe> = {
   // Halkabb magas hang a gyakori pontszerzéshez.
-  pont: { level: -25, gap: 0.30, chord: 0, make: (rng) => { const d = marimba(midi('C5'), rng, 0.6), high = marimba(midi('C6'), rng, 0.6); return d.map((x, i) => x + 0.32 * high[i]) as Clip; } },
-  pukk: { level: -23, gap: 0.3, chord: 1, make: (rng) => breath(modes(tone(clip(0.3), 0.25, (t) => C5 * (1 - 0.55 * Math.exp(-t / 0.014)), bump(0.004, 0.035), 0.7), [[C4, 0.5, 0.04]], 0.004), rng, 0.05, () => 480, 0.9, (t) => 0.3 * bump(0.003, 0.008)(t)) },
-  puff: { level: -24, gap: 0.35, make: (rng) => thud(clip(0.3), rng, 0, 1) },
-  suhan: { level: -29, gap: 0.4, make: (rng) => breath(clip(0.32), rng, 0.3, (t) => 260 + 380 * Math.sin(Math.PI * Math.min(1, t / 0.3)), 1.7, swell(0.3)) },
+  pont: { level: -27, gap: 0.74, make: (rng) => { const d = marimba(midi('C5'), rng, 0.6), high = marimba(midi('C6'), rng, 0.6); return d.map((x, i) => x + 0.32 * high[i]) as Clip; } },
+  pukk: { level: -26, gap: 0.65, make: (rng) => breath(modes(tone(clip(0.3), 0.25, (t) => C5 * (1 - 0.55 * Math.exp(-t / 0.014)), bump(0.004, 0.035), 0.7), [[C4, 0.5, 0.04]], 0.004), rng, 0.05, () => 480, 0.9, (t) => 0.3 * bump(0.003, 0.008)(t)) },
+  puff: { level: -27, gap: 0.48, make: (rng) => thud(clip(0.3), rng, 0, 1) },
+  suhan: { level: -30, gap: 0.8, make: (rng) => breath(clip(0.32), rng, 0.3, (t) => 260 + 380 * Math.sin(Math.PI * Math.min(1, t / 0.3)), 1.7, swell(0.3)) },
   // Lecsúszik, és tompán megérkezik.
-  ki: { level: -22.5, gap: 0.5, chord: 0, make: (rng) => {
+  ki: { level: -25, gap: 0.66, make: (rng) => {
     const d = tone(clip(0.85), 0.46, (t) => glide(C5 * 1.5, C4, 0.44)(t) * (1 + 0.05 * (t / 0.44) * Math.sin(TAU * 8 * t)), (t) => Math.min(1, t / 0.03) * Math.min(1, Math.max(0, 0.46 - t) / 0.06) * 0.42, 0.5);
     return modes(thud(d, rng, 0.52, 0.8), [[C4, 0.5, 0.07], [C3, 0.5, 0.08]], 0.005, 0.52);
   } },
-  tikk: { level: -23.5, gap: 0.2, chord: 1, make: () => modes(clip(0.16), [[C5, 1, 0.022], [C4, 0.5, 0.025], [C5 * 2.76, 0.16, 0.008]], 0.003) },
-  ding: { level: -22, gap: 0.6, chord: 0, make: () => modes(clip(2), [[C5, 0.8, 0.42], [C5 * 1.0025, 0.35, 0.5], [C4, 0.45, 0.35], [C5 * 4, 0.1, 0.16]], 0.007) },
+  tikk: { level: -27, gap: 0.24, make: () => modes(clip(0.16), [[C5, 1, 0.022], [C4, 0.5, 0.025], [C5 * 2.76, 0.16, 0.008]], 0.003) },
+  ding: { level: -25, gap: 0.82, make: () => modes(clip(2), [[C5, 0.8, 0.42], [C5 * 1.0025, 0.35, 0.5], [C4, 0.45, 0.35], [C5 * 4, 0.1, 0.16]], 0.007) },
   // Pfrrt, egy párna mögül.
-  puki: { level: -24, gap: 0.8, chord: 0, make: (rng) => {
+  puki: { level: -27, gap: 1.1, make: (rng) => {
     const d = clip(0.55), f = (t: number) => C3 * (1.3 + 0.35 * Math.sin(Math.PI * Math.min(1, t / 0.4)) ** 2 - 0.25 * (t / 0.46));
     const env = (t: number) => Math.min(1, t / 0.02) * Math.min(1, Math.max(0, 0.46 - t) / 0.12) * (0.6 + 0.4 * Math.sin(TAU * (31 - 24 * t) * t));
     tone(d, 0.46, f, env, 3); tone(d, 0.46, (t) => 2 * f(t), (t) => 0.5 * env(t), 1);
@@ -45,16 +44,16 @@ export const SOUNDS: Record<Effect, Recipe> = {
     for (let i = 0, a = 0, b = 0; i < d.length; i++) { a += (d[i] - a) * 0.24; d[i] = b += (a - b) * 0.24; }
     return d;
   } },
-  ajto: { level: -26, gap: 0.8, make: (rng) => {
+  ajto: { level: -28, gap: 1.1, make: (rng) => {
     const d = breath(clip(1.05), rng, 0.72, glide(210, 330, 0.7), 1.3, (t) => 0.5 * swell(0.72)(t));
     tone(d, 0.72, glide(92, 110, 0.7), (t) => 0.35 * swell(0.72)(t) * (0.75 + 0.25 * Math.sin(TAU * 11 * t)), 2.2);
     return thud(d, rng, 0.68, 0.8);
   } },
-  hopp: { level: -27, gap: 0.25, chord: 0, make: () => tone(clip(0.2), 0.18, glide(C4 * 0.6, C4, 0.08), bump(0.012, 0.04), 0.8) },
+  hopp: { level: -29, gap: 0.63, make: () => tone(clip(0.2), 0.18, glide(C4 * 0.6, C4, 0.08), bump(0.012, 0.04), 0.8) },
   // Lüp-düp. Az első ütés eleje a pontos ütem, ezért nem dallamos és nem vár a zenére.
   dobb: { level: -24, gap: 0.12, make: (rng) => thud(thud(clip(0.5), rng, 0, 1), rng, 0.17, 0.6) },
-  csipp: { level: -26, gap: 0.05, make: () => modes(clip(0.14), [[C5 * 1.5, 0.8, 0.03], [C5 * 3, 0.12, 0.012]], 0.003) },
-  loccs: { level: -23, gap: 0.6, make: (rng) => breath(breath(clip(0.9), rng, 0.8, (t) => 300 + 500 * Math.exp(-t / 0.18), 0.8, (t) => Math.min(1, t / 0.04) * Math.exp(-t / 0.22)), rng, 0.8, (t) => 700 + 160 * Math.sin(TAU * 7 * t), 3, (t) => 0.35 * Math.min(1, t / 0.12) * Math.exp(-t / 0.25)) },
+  csipp: { level: -28, gap: 0.32, make: () => modes(clip(0.14), [[C5 * 1.5, 0.8, 0.03], [C5 * 3, 0.12, 0.012]], 0.003) },
+  loccs: { level: -27, gap: 0.86, make: (rng) => breath(breath(clip(0.9), rng, 0.8, (t) => 300 + 500 * Math.exp(-t / 0.18), 0.8, (t) => Math.min(1, t / 0.04) * Math.exp(-t / 0.22)), rng, 0.8, (t) => 700 + 160 * Math.sin(TAU * 7 * t), 3, (t) => 0.35 * Math.min(1, t / 0.12) * Math.exp(-t / 0.25)) },
 };
 /** Ugyanaz a mag mindig ugyanazt adja, így amit lemértünk, az szól a gépen is. */
 export function sample(effect: Effect): Clip {
@@ -68,17 +67,37 @@ export const FX_SOUNDS: { [K in `${ElementKind}-${ElementEvent['type']}`]?: Effe
   'bumper-hit': 'pukk', 'rugo-launch': 'hopp', 'hordo-boom': 'pukk', 'akna-boom': 'pukk', 'fureszlap-hit': 'puff', 'gozfuvoka-launch': 'suhan',
 };
 
-/** Ritkítás: ugyanaz a hang nem szól sűrűn, és negyed mp alatt legfeljebb három különböző fér el. */
+const PRIORITY: readonly Effect[] = ['dobb', 'ki', 'ding', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
+/** Két egyforma hosszúságú felvétel fájlonként. Lásd art/hang.py. */
+export const PAIRS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'ajto', 'hopp', 'csipp'] as const;
+type Take = { buffer: AudioBuffer; offset: number; duration: number; gain: number };
+
+/** A két felvétel hangereje külön igazodik a rövid jelekhez. */
+export function pair(effect: Effect, buffer: AudioBuffer): Take[] {
+  const size = Math.floor(buffer.length / 2), samples = buffer.getChannelData(0);
+  const duration = size / buffer.sampleRate;
+  return [0, 1].map((i) => {
+    const data = samples.subarray(i * size, (i + 1) * size);
+    let peak = 0;
+    for (const x of data) peak = Math.max(peak, Math.abs(x));
+    const gain = Math.min(.38 / Math.max(peak, .001), 10 ** ((SOUNDS[effect].level - loudness(data, buffer.sampleRate)) / 20));
+    return { buffer, duration, offset: i * duration, gain };
+  });
+}
+
+/** A közös ritmus- és veszélyjelzést nem nyomhatja el egy játékos mozdulata. */
 export class Voices {
   private last = new Map<Effect, number>();
-  private recent = [-9, -9, -9];
-  /** Mennyire hangosan szólhat: 0, ha most nem. A gyorsan ismétlődő hang halkabb. */
-  allow(effect: Effect, now: number): number {
-    const since = now - (this.last.get(effect) ?? -9), { gap } = SOUNDS[effect];
-    if (since < gap || now - this.recent[0] < 0.25) return 0;
-    this.recent.shift(); this.recent.push(now);
-    this.last.set(effect, now);
-    return since < gap * 3 ? 0.7 : 1;
+  private lastSignal = new Map<Effect, number>();
+  private recent = -9;
+
+  allow(effect: Effect, now: number, signal = false): number {
+    const last = signal ? this.lastSignal : this.last;
+    const since = now - (last.get(effect) ?? -9), { gap } = SOUNDS[effect];
+    if (signal ? since < .10 : since < gap || now - this.recent < .32) return 0;
+    this.recent = now;
+    last.set(effect, now);
+    return signal || since >= gap * 3 ? 1 : .68;
   }
 }
 
@@ -89,46 +108,69 @@ export class Sound {
   onchange: () => void = () => {};
   private ctx: AudioContext | null = null;
   private zene: Zene | null = null;
-  private out: AudioNode | null = null;
-  private clips = new Map<Effect, AudioBuffer>();
+  private clips = new Map<Effect, Take[]>();
+  private next = new Map<Effect, number>();
+  private mode = '';
+  private lastBomb = -9;
+  private practicing = false;
+  private effects: GainNode | null = null;
+  private fxLevel = 50;
   private voices = new Voices();
   private asked = false;
   /** Hány mp óta nem jött állapot. Számoljuk és nem órát nézünk, mert ha csak a kép akadt meg, attól még szóljon. */
   private idle = 0;
 
-  /** Betöltéskor, darabonként számolja ki a hangokat, hogy közben a kép se akadjon meg. */
+  /** A zene és az effektek külön csatornán jutnak a közös kimenetre. */
   async load(): Promise<void> {
     try { this.muted = localStorage.getItem('nema') === '1'; } catch { /* nem baj */ }
     try {
       const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.zene = new Zene(ctx, this.out = master(ctx));
+      const out = master(ctx);
+      this.zene = new Zene(ctx, out);
+      this.effects = ctx.createGain();
+      this.effects.connect(out);
       ctx.onstatechange = () => this.onchange();
       if (this.muted) void ctx.suspend();
     } catch { this.zene = null; return; } // Hangkártya nélkül is játszható.
     this.onchange();
     try {
+      const fx = localStorage.getItem('effektek');
+      if (fx && ['0', '25', '50', '75', '100'].includes(fx)) this.fxLevel = Number(fx);
       const saved = localStorage.getItem('zene');
       if (saved && ['0', '25', '50', '75', '100'].includes(saved)) this.zene.setVolume(Number(saved));
     } catch { /* privát ablak */ }
+    this.effects.gain.value = this.fxLevel / 100;
     this.onchange();
-    const music = this.zene.load(), work = this.build(this.ctx);
-    for (let from = performance.now(); !work.next().done;) {
-      if (performance.now() - from < (globalThis.document?.hidden ? 100 : 6)) continue;
-      await new Promise((r) => setTimeout(r));
-      from = performance.now();
-    }
-    await music;
+    await Promise.all([this.zene.load(), this.loadPairs(this.ctx)]);
     // Ha a szerver leállt, vagy másik lapra váltottak, a zene se szóljon a semminek.
     const watch = setInterval(() => { if (++this.idle > 2) this.zene?.tension(null); }, 1000);
     (watch as { unref?: () => void }).unref?.();
   }
-  private *build(ctx: AudioContext): Generator<void> {
-    for (const e of EFFECTS) {
+  /** Hibás vagy hiányzó WAV esetén csak az érintett jelzéshez kell tartalék. */
+  private async loadPairs(ctx: AudioContext): Promise<void> {
+    await Promise.all(EFFECTS.map(async (e) => {
+      if (PAIRS.some(id => id === e)) {
+        try {
+          const res = await fetch('/hang/' + e + '.wav');
+          if (res.ok) {
+            const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+            this.clips.set(e, pair(e, buffer));
+            return;
+          }
+        } catch { /* a szintetizált változat helyben is elkészül */ }
+      }
       const d = sample(e), buffer = ctx.createBuffer(1, d.length, RATE);
       buffer.getChannelData(0).set(d);
-      this.clips.set(e, buffer);
-      yield;
-    }
+      this.clips.set(e, [{ buffer, offset: 0, duration: buffer.duration, gain: 1 }]);
+    }));
+  }
+
+  get effectVolume(): number { return this.fxLevel; }
+  cycleEffects(): void {
+    this.fxLevel = (this.fxLevel + 100) % 125;
+    if (this.ctx) this.effects?.gain.setTargetAtTime(this.fxLevel / 100, this.ctx.currentTime, .02);
+    try { localStorage.setItem('effektek', String(this.fxLevel)); } catch { /* privát ablak */ }
+    this.onchange();
   }
 
   get volume(): number { return this.zene?.volume ?? 0; }
@@ -159,61 +201,77 @@ export class Sound {
     this.onchange();
   }
 
-  /** A rövid játékjelzések közvetlenül az eseményt követik. */
-  private play(effect: Effect, { delay = 0, step = 0, notes = 1, every = 0.085 } = {}): void {
-    const { ctx, zene } = this, buffer = this.clips.get(effect);
-    if (!ctx || !zene || !buffer || ctx.state !== 'running') return;
-    const loud = this.voices.allow(effect, ctx.currentTime);
+  /** Egy eseményhez egy hang. A két változat felváltva szól, a tempójel mindig pontos. */
+  private play(effect: Effect, delay = 0, signal = false): void {
+    const { ctx, effects } = this, takes = this.clips.get(effect);
+    if (!ctx || !effects || this.muted || !this.fxLevel || !takes || ctx.state !== 'running') return;
+    const loud = this.voices.allow(effect, ctx.currentTime, signal);
     if (!loud) return;
-    // A zenével együtt erősödik, de kevésbé: csendben sem ugrik ki, a csúcson is hallatszik.
-    const volume = loud * 10 ** ((8 * zene.level - 6) / 20);
-    const at = ctx.currentTime + delay, { chord } = SOUNDS[effect];
-    for (let i = 0; i < notes; i++) {
-      const source = ctx.createBufferSource(), gain = ctx.createGain();
-      source.buffer = buffer;
-      source.playbackRate.value = chord === undefined ? 1 + (Math.random() - 0.5) * 0.08 : 2 ** ([0, 3, 7][(chord + step + i) % 3] / 12);
-      gain.gain.value = volume * (1 - 0.15 * Math.random());
-      source.connect(gain).connect(this.out!);
-      source.start(at + i * every);
-    }
+    const index = this.next.get(effect) ?? 0, take = takes[index];
+    this.next.set(effect, (index + 1) % takes.length);
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = take.buffer;
+    source.playbackRate.value = signal ? 1 : .98 + .04 * Math.random();
+    gain.gain.value = take.gain * loud * (this.practicing && !signal ? .6 : 1);
+    source.connect(gain).connect(effects);
+    source.start(ctx.currentTime + delay, take.offset, take.duration);
   }
 
   /** Új képernyő vagy új kör. */
   screen(match: MatchInfo): void {
+    this.mode = match.mode;
+    this.lastBomb = -9;
+    this.practicing = match.screen === 'practice';
+    this.voices = new Voices();
     this.zene?.screen(match);
-    if (match.screen === 'final' || match.screen === 'results') this.play('puff', { delay: 0.47 });
+    if (match.screen === 'final' || match.screen === 'results') this.play('puff', .47);
   }
   /** Új alany pottyan a polcra. A `delay` az esés ideje. */
-  join(slot: number, delay: number): void { this.play('pukk', { delay, step: slot }); }
+  join(_slot: number, delay: number): void { this.play('puff', delay); }
   /** A pálya változásai. Ami már az első képen így volt, az néma. */
   board(before: BoardState | null, b: BoardState): void {
     if (!before) return;
     const fresh = b.phase !== before.phase;
-    if (b.gains.length && JSON.stringify(b.gains) !== JSON.stringify(before.gains)) this.play(b.gains.some((g) => g.from !== null) ? 'ki' : 'pont', { delay: 0.7, notes: 2 });
-    if (fresh && b.phase === 'agy') { this.play('ajto'); this.play('ding', { notes: 4, every: 0.55, delay: 0.5 }); }
+    if (b.gains.length && JSON.stringify(b.gains) !== JSON.stringify(before.gains)) this.play(b.gains.some((g) => g.from !== null) ? 'ki' : 'pont', .7);
+    if (fresh && b.phase === 'agy') this.play('ajto');
     if (fresh && b.phase === 'lepes') this.play('suhan');
   }
   /** Koppan a kocka a tálcán. */
-  knock(force: number): void { if (force > 0.25) this.play('tikk'); }
+  knock(force: number): void { if (force > 0.42) this.play('tikk'); }
   /** Visszaszámlálás: '3', '2', '1', 'RAJT!'. A látható számmal egyszerre szól. */
-  count(shown: string): void { if (shown) this.play(shown === 'RAJT!' ? 'ding' : 'tikk'); }
+  count(shown: string): void { if (shown) this.play(shown === 'RAJT!' ? 'ding' : 'tikk', 0, true); }
   /** Az utolsó öt másodperc: a hajrát a zene adja. */
   lastSeconds(_left: number): void {}
   /** Jégtáblák állapota előtte és utána: folyton repednek, ezért némák. */
   ice(_before: string, _now: string): void {}
   world(events: readonly WorldEvent[], fx: readonly ElementEvent[]): void {
-    const wanted = new Set<Effect>();
-    let points = 1, hit = false;
-    for (const e of fx) { const s = FX_SOUNDS[`${e.kind}-${e.type}`]; if (s) wanted.add(s); }
-    for (const e of events) {
-      // A sima ütés csak akkor szól, ha nem lett nagyobb következménye.
-      if (e.type === 'hit' && !e.cue) { hit = true; continue; }
-      const s = e.cue ?? EVENT_SOUNDS[e.type];
-      if (s) wanted.add(s);
-      if (s === 'pont') points = Math.max(points, e.points ?? 1);
+    if (this.mode === 'gumikar') {
+      // A kar, a találat és a hétköznapi fogás vizuális jelzés. Csak a két kivétel hallatszik.
+      if (this.practicing) return;
+      if (events.some(e => e.type === 'score' && e.points === LOOT.gold.points)) this.play('ding', 0, true);
+      else if (this.ctx && this.ctx.currentTime - this.lastBomb >= 2 &&
+          events.some(e => e.type === 'score' && e.points === LOOT.bomb.points)) {
+        this.lastBomb = this.ctx.currentTime;
+        this.play('pukk');
+      }
+      return;
     }
-    if (hit && !wanted.size) wanted.add('puff');
-    for (const s of wanted) this.play(s, s === 'pont' ? { notes: points > 2 ? 2 : 1 } : undefined);
+    const wanted = new Set<Effect>();
+    for (const e of events) {
+      if (e.slot < 0 && e.type === 'cue' && e.cue) {
+        this.play(e.cue, 0, true);
+        return;
+      }
+      const sound = e.cue ?? EVENT_SOUNDS[e.type] ?? (e.type === 'hit' ? 'puff' : undefined);
+      if (sound) wanted.add(sound);
+    }
+    for (const e of fx) {
+      const sound = FX_SOUNDS[`${e.kind}-${e.type}`];
+      if (sound) wanted.add(sound);
+    }
+    // Kiesés, pont vagy ütközés fontosabb a vele egy időben indított ugrásnál.
+    const best = PRIORITY.find(e => wanted.has(e));
+    if (best) this.play(best);
   }
 }
 

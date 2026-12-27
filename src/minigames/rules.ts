@@ -30,8 +30,6 @@ export interface Arena {
   score: (slot: number, points: number) => void;
   /** Ennyi élettel indul a döntőben: a táblán gyűjtött testrészeiből jön ki, legalább 1. */
   lives: (slot: number) => number;
-  /** A közös döntő eredeti résztvevői, akiket a hálózati szakadás idején bot helyettesíthet. */
-  readonly finalists?: readonly number[] | null;
   /** Esemény a kijelzőnek (hang, effekt) és a telefonnak (rezgés: `hit`, `fell`). */
   emit: (event: WorldEvent) => void;
 }

@@ -46,7 +46,7 @@ export interface DontoState {
   phase: 'be' | 'megy' | 'vege'; t: number;
   /** Helyenként az életek: 0 kiesett, -1 üres hely. */
   lives: number[];
-  /** A győztesek helyei. A még talpon álló bot nem feltétlenül győztes. */
+  /** Az utolsó túlélő helye, játék közben üres. */
   win: number[];
   /** Még ennyi mp-ig védett. */
   ved: number[];
@@ -61,5 +61,5 @@ export interface DontoState {
   /** A szalagon heverő és a még repülő darabok. */
   darabok: Darab[];
   /** Miből választanak a kiesettek, és ki mire szavazott (0, 1, -1: még semmire). */
-  lap: [Gep, Gep]; szavazat: number[];
+  lap: [Gep, Gep]; szavazat: number[]; voting: boolean; rush: boolean;
 }

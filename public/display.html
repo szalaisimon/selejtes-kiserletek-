@@ -221,7 +221,7 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #graphics[aria-pressed=true]{background:var(--ink);color:#ffdc76}
 #settings small{width:100%;font:700 1.95vh Szoveg,sans-serif}
 #qr{width:min(49vh,30vw)!important;height:min(49vh,30vw)!important}
-#music{font-size:3.1vh;padding:.65vh 1.4vh}
+#settings #music,#settings #effects{font-variant-numeric:tabular-nums}
 #volume{position:fixed;right:3vh;bottom:3vh;padding:1vh 2vh;background:var(--ink);color:var(--enamel);font-size:4vh;pointer-events:none}
 #perf{position:fixed;left:0;bottom:0;padding:4px 10px;font-size:15px;background:var(--ink);color:var(--enamel)}
 #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#a9d6ef;font:900 8vh/1.1 Tabla,sans-serif;text-align:center;padding:8vh}
@@ -262,7 +262,7 @@ body[data-phase="countdown"] #count::before{content:"ÉLES KÖR INDUL";font-size
 .sorsolo article{border-radius:1.3vh;overflow:hidden;background:var(--enamel);color:var(--ink);box-shadow:0 .7vh 1vh #0004}
 .sorsolo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 .sorsolo b{display:block;text-align:center;padding:.7vh .3vh;white-space:nowrap;font-size:min(3.2vh,2vw)}
-.sorsolo .kinalat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1vh;width:min(74vw,134vh)}
+.sorsolo .kinalat{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1vh;width:min(84vw,151vh)}
 .kinalat .kimarad{filter:grayscale(1);opacity:.44}
 .kinalat .eszelyes{outline:.36vh solid #8cebc7}
 .kinalat b{font-size:min(2.14vh,1.18vw);padding:.5vh 0}
@@ -281,6 +281,9 @@ body[data-phase="countdown"] #count::before{content:"ÉLES KÖR INDUL";font-size
 .sorsolo.megvan .szalag .nyertes{opacity:1;outline:.7vh solid #ffdb66;background:#ffdb66}
 .sorsolo.megvan h2{color:#ffdb66}
 #tabla[data-phase="sorsolas"]:not([hidden])~#hang,#tabla[data-phase="valasztas"]:not([hidden])~#hang{top:1.5vh;bottom:auto;right:1.5vh;font-size:2.2vh}
+body[data-mode="gumikar"] #tags{display:none}
+body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
+#hud.rush::before{content:"HAJRÁ · NINCS GYÓGYULÁS";background:#922735;font-size:3.6vh}
 </style>
 </head>
 <body>
@@ -292,7 +295,8 @@ body[data-phase="countdown"] #count::before{content:"ÉLES KÖR INDUL";font-size
     <div id="url" class="big"></div>
     <div id="tip"></div>
     <button id="other" hidden></button><div id="settings"><button id="settings-open" class="side">BEÁLLÍTÁSOK (B)</button><button class="side" id="graphics" aria-label="Prémium grafika">GRAFIKA · PRÉMIUM</button>
-    <button id="music" class="side" title="Csak a zene hangereje">ZENE 50% (Z)</button><small>A klasszikus 4 laborpróbánál könnyebb a gépnek</small></div>
+    <button id="music" class="side" title="Csak a zene hangereje">ZENE 50% (Z)</button>
+    <button id="effects" class="side" title="Csak a játék hangjelzései">EFFEKTEK 50% (H)</button><small>A klasszikus 4 laborpróbánál könnyebb a gépnek</small></div>
   </div></div>
   <h1>SELEJTES KÍSÉRLETEK</h1>
   <div><div id="line"></div><button id="pick" class="side">JÁTÉKOK</button><button id="start" class="main">INDÍTÁS<kbd>SZÓKÖZ</kbd></button></div>

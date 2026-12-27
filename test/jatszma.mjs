@@ -138,7 +138,7 @@ try {
     const last = await until('final', 160000);
     await laptop.waitForTimeout(1200);
     await shot(laptop, 'veg'); if (phone) await shot(phone, 'tel-veg');
-    if (phone) assert.deepEqual(last.result.winners, [3], 'egyetlen ember mellett bot nem nyerhet');
+    assert.deepEqual(last.result.winners, [last.result.place.indexOf(1)], 'az utolsó túlélő nyer');
     note(`győztes ${JSON.stringify(last.result.winners)}`);
     if (phone) await hold(phone, '#ready-big'); else { await laptop.waitForTimeout(1500); await laptop.keyboard.press('Space'); }
     m = await until(phone ? 'practice' : 'board', 15000); assert.ok(m.round <= 1);

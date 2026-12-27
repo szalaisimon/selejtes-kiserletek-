@@ -1,6 +1,6 @@
 import { RoundFlow } from '../game/phases.ts';
 import { Rng } from '../game/rng.ts';
-import { placePoints, placings, winners } from '../game/scoring.ts';
+import { placePoints, placings } from '../game/scoring.ts';
 import { Board, MAX_ROUNDS, SHORT_ROUNDS } from '../game/palya.ts';
 import { SHORT_START } from '../shared/palya.ts';
 import { CHARACTERS } from '../shared/characters.ts';
@@ -129,7 +129,8 @@ export class Match {
     this.lobbyReady.delete(slot);
     this.taught.delete(slot);
     this.flow.setReady(slot, false);
-    this.world.resetSlot(slot);
+    // A döntőben egy gép átvétele nem törölheti a már elért helyezést.
+    if (!this.finale || this.world.seats[slot].out) this.world.resetSlot(slot);
     this.owners = [...new Set([...this.owners, slot])];
   }
 
@@ -206,7 +207,6 @@ export class Match {
     this.lobbyReady.clear();
     this.board = null;
     this.waiting = null;
-    this.world.finalists = null;
     this.result = null;
   }
 
@@ -220,10 +220,10 @@ export class Match {
     this.result = null;
     this.lobbyReady.clear();
     this.seatFigures();
-    this.world.finalists = this.board && finale ? [...this.owners] : null;
     if (this.board && finale) this.world.lives = this.world.seats.map((_, i) => this.board!.lives(i));
     this.world.setMode(id, true);
-    this.flow = new RoundFlow(mode.seconds);
+    // A döntőben kizárólag az utolsó túlélő állítja meg a játékot.
+    this.flow = new RoundFlow(finale ? null : mode.seconds);
     this.go(this.flow.phase);
     this.age = 0;
   }
@@ -251,14 +251,9 @@ export class Match {
     const rank = who.map((i) => seats[i].score - seats[i].falls / 1000), places = placings(rank), points = placePoints(rank);
     const at = <T>(list: T[], none: T) => seats.map((_, i) => (playing[i] ? list[who.indexOf(i)] : none));
     const place = at<number | null>(places, null), over = !!this.board && this.finale;
-    // A rajtnál már ott lévő emberek indulnak a győzelemért. Egy újonnan belépő ne nyerjen egy bot pontjaival.
-    const owned = seats.map((_, i) => playing[i] && this.owners.includes(i));
-    const starters = owned.map((p, i) => p && !!this.world.finalists?.includes(i));
-    const eligible = starters.some(Boolean) ? starters : owned.some(Boolean) ? owned : playing;
     this.result = {
       place, gained: at(points, 0), score: seats.map((s) => s.score), totals: this.board ? this.board.parts.map((p) => p.length) : seats.map((s) => s.score),
-      // Csupa bot is végigjátszhatja (bemutató), de a döntőt ember mellett bot nem nyerheti meg.
-      winners: over ? winners(seats.map((s) => s.score - s.falls / 1000), eligible) : place.flatMap((p, i) => (p === 1 ? [i] : [])),
+      winners: place.flatMap((p, i) => (p === 1 ? [i] : [])),
     };
     if (over) this.go('final');
     else {

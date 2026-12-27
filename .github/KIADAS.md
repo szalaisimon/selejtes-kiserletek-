@@ -1,11 +1,10 @@
-## Újdonságok az 1.2.0-ban
+## Újdonságok az 1.3.0-ban
 
-- **Teljesen új tábla:** éjféli műtő bordó ággyal, viharos ablakkal, Tesla-tornyokkal és bugyogó zöld lével. A szörny színes foltokból van összevarrva, lüktetnek az erei, összerezzen a lépésektől, és a végén a láncait rángatva ébred.
-- **Lift:** érthetőbb elkapás, új animációval.
-- **Csontdaru:** a gombnyomkodást bünteti a játék, a pontosság számít.
-- **Zuhanórepülés:** többé nem lehet két játékos közé szorulni.
-- **Sorsoló:** mindenhol a prémium képek látszanak.
-- Kiegyensúlyozottabb játékok és sok apró javítás.
+- **Gumikar** – 2–6 játékos vadászhat a közös medencében. Kapd el a békákat, polipokat és denevéreket! A repülő aranybogár 9 pontot ér, a bomba 4-et levon. A zsákmány azé, aki először eltalálja. A váróban a **G** billentyűvel rögtön kipróbálhatod.
+- **Zuhanórepülés** – A telefonon a **BAL** és **JOBB** gombbal irányíthatod a figurádat. A mozgás és az irányváltás finomabb lett.
+- **Döntő** – Az utolsó túlélő nyer, akár bot is lehet. A kiesők az első három veszély után szavazhatnak a következő gépre. A 80. másodperctől megszűnik a gyógyulás.
+- **Tábla** – A kamera közelről követi a lépéseket, útválasztáskor pedig megmutatja a teljes térképet.
+- **Hangok** – A játék ritkábban ad hangjelzést, a zene lágyabban vált. A **H** az effektek, a **Z** a zene hangerejét állítja, az **M** mindent némít.
 
 ## Melyiket töltsd le?
 
@@ -16,4 +15,4 @@
 
 Mást nem kell telepíteni. A telefonok a képernyőn látható QR-kóddal csatlakoznak, ugyanazon a wifin.
 
-Részletes útmutató: [telepítés és hibaelhárítás](https://github.com/szalaisimon/selejtes-kiserletek-/blob/main/docs/TELEPITES.md). A `SHA256SUMS.txt` a letöltött fájlok ellenőrzésére való.
+A [telepítési útmutatóban](https://github.com/szalaisimon/selejtes-kiserletek-/blob/main/docs/TELEPITES.md) a hibaelhárításhoz is találsz segítséget. A `SHA256SUMS.txt` a letöltött fájlok ellenőrzésére való.

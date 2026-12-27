@@ -117,5 +117,5 @@ describe('pontozás', () => {
     assert.deepEqual(adjustments([30, 21, 15], 2), [null, null, 'help']);
     assert.deepEqual(adjustments([30, 30, 0], 3), [null, null, 'help']);
   });
-  test('bot nem nyerhet, holtverseny lehetséges', () => { assert.deepEqual(winners([50, 20, 20], [false, true, true]), [1, 2]); assert.deepEqual(winners([5], [false]), []); });
+  test('csak a kijelölt helyek között rangsorol, holtverseny lehetséges', () => { assert.deepEqual(winners([50, 20, 20], [false, true, true]), [1, 2]); assert.deepEqual(winners([5], [false]), []); });
 });

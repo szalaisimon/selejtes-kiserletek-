@@ -1,0 +1,18 @@
+A játékeffektekhez felhasznált hangminták
+
+Kenney • Impact Sounds 1.0
+https://kenney.nl/assets/impact-sounds
+
+Kenney • Interface Sounds 1.0
+https://kenney.nl/assets/interface-sounds
+
+Kenney • RPG Audio
+https://kenney.nl/assets/rpg-audio
+
+Mindhárom csomag licence Creative Commons Zero (CC0 1.0).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+A nyers mintákból vágással, szűréssel, sebességváltoztatással és
+rétegezéssel készült a játék tíz effektpárja. A pontos fájllista és
+a feldolgozás a forráscsomag art/hang.py fájljában van.
+A licenc ezekre a hangmintákra vonatkozik. A játék zenéje külön anyag.

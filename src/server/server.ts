@@ -15,7 +15,7 @@ import { Match } from './match.ts';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg',
+  '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
 };
 
 /** Ennél frissebb képernyőt a házigazda sem ugrik át, így a dupla Szóköz nem nyel el egy eredményt vagy próbát. */
@@ -143,6 +143,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
 
   const letGo = (slot: number) => {
     world.setMove(slot, 0, 0);
+    if (world.controls(slot).arrows) { world.release(slot, 'left'); world.release(slot, 'right'); }
     if (world.seats[slot].held) world.release(slot, 'hold');
   };
   /** Egy hibás minijáték se állítsa le az estét: naplózzuk (egyformát csak egyszer), és megy tovább. */

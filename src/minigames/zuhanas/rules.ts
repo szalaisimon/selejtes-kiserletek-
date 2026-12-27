@@ -1,4 +1,4 @@
-import type { Controls } from '../../shared/modes.ts';
+import { SIDES, type Controls } from '../../shared/modes.ts';
 import type { Action } from '../../shared/protocol.ts';
 import { award, beaten, clamp01, hiba, lineup, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
@@ -22,7 +22,7 @@ export const KOCCAN = 0.55, ATBUJ = 0.8;
 /** Két egymás utáni rés közt legfeljebb ennyit kell oldalra menni. */
 export const ELERHETO = 6.2;
 const KIESETT = 3, SULYT = 0.95;
-const DOBD: Controls = { stick: true, buttons: [{ action: 'tap', label: 'DOBD!' }] };
+const DOBD: Controls = { stick: false, arrows: true, buttons: [SIDES.buttons[0], { action: 'tap', label: 'DOBD!' }, SIDES.buttons[1]] };
 const r = (n: number) => Math.round(n * 100) / 100;
 
 /** Mindenki zuhan, és csak jobbra-balra mozoghat. Az ütközés egy szinttel a daráló felé lök, a harmadik kiejt. */
@@ -41,6 +41,8 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private id = 0;
   /** Az előző sor réseinek közepe: a következő innen elérhető távolságban nyílik. */
   private resek: number[] = [0];
+  private readonly arrows: number[];
+  private readonly tap: number[];
   private readonly szint: number[];
   private readonly ved: number[];
   private readonly tiszta: number[];
@@ -54,6 +56,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
 
   constructor(private readonly arena: Arena) {
     const none = () => arena.actors.map(() => 0);
+    this.arrows = none(); this.tap = none();
     this.szint = none(); this.ved = none(); this.tiszta = none(); this.toltes = none(); this.atbuj = arena.actors.map(none);
     this.ki = arena.actors.map(() => Infinity);
     this.alap = lineup(arena, 2.6);
@@ -82,13 +85,28 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private el(slot: number): boolean { return this.arena.playing(slot) && this.szint[slot] < KIESETT; }
 
   press(slot: number, action: Action): void {
+    // Két hüvelykujjnál a legutóbb lenyomott irány nyer.
+    if (action === 'left' || action === 'right') {
+      this.arrows[slot] |= action === 'left' ? 1 : 2;
+      const dir = action === 'left' ? -1 : 1;
+      this.arena.steer(slot, dir, 0);
+      if (this.phase === 'megy') this.tap[slot] = dir;
+      return;
+    }
     if (action !== 'tap' || this.phase !== 'megy' || this.szint[slot] !== KIESETT || this.toltes[slot] > 0) return;
     this.toltes[slot] = IDO.csavar;
     this.csavarok.push({ id: ++this.id, x: this.arena.actors[slot].x, y: this.daralo - 1.2 });
     this.arena.emit({ type: 'throw', slot, cue: 'suhan' });
   }
 
+  release(slot: number, action: Action): void {
+    if (action !== 'left' && action !== 'right') return;
+    this.arrows[slot] &= action === 'left' ? 2 : 1;
+    this.arena.steer(slot, this.arrows[slot] === 1 ? -1 : this.arrows[slot] === 2 ? 1 : 0, 0);
+  }
+
   bot(slot: number, dt: number): void {
+    this.arrows[slot] = this.tap[slot] = 0;
     const { arena } = this, { rng } = arena, a = arena.actors[slot];
     if (this.phase !== 'megy') { arena.steer(slot, 0, 0); return; }
     if (this.szint[slot] === KIESETT) {
@@ -162,7 +180,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     this.alap = lineup(this.arena, 2.6);
     this.phase = 'indul'; this.t = 0; this.fizetve = false; this.kovSor = 1.1; this.hanyadik = 0; this.resek = [0];
     this.sorok = []; this.szelek = []; this.sulyok = []; this.csavarok = [];
-    this.szint.fill(0); this.ved.fill(0); this.tiszta.fill(0); this.toltes.fill(0); this.ki.fill(Infinity); for (const sor of this.atbuj) sor.fill(0);
+    this.tap.fill(0); this.szint.fill(0); this.ved.fill(0); this.tiszta.fill(0); this.toltes.fill(0); this.ki.fill(Infinity); for (const sor of this.atbuj) sor.fill(0);
     this.arena.actors.forEach((a, i) => { a.x = this.alap[i]; a.z = a.vx = a.vz = a.vy = 0; a.y = SZINTEK[0] - 0.9; a.angle = 0; a.stun = 0; a.grounded = false; });
   }
   private gorget(dt: number): void {
@@ -208,15 +226,18 @@ export class Zuhanas implements Rules<ZuhanasState> {
     const { arena } = this;
     arena.actors.forEach((a, i) => {
       if (!arena.playing(i)) return;
-      const kiesett = this.szint[i] === KIESETT, x = Math.max(-1, Math.min(1, arena.stick(i).x * 1.35)); // A ferdén húzott ujj is teljes lendület.
+      // Ha a nyomás és az elengedés együtt érkezett, egy lépés akkor is jár.
+      const kiesett = this.szint[i] === KIESETT, x = arena.stick(i).x || this.tap[i];
+      this.tap[i] = 0;
       this.toltes[i] = Math.max(0, this.toltes[i] - dt);
       this.ved[i] = Math.max(0, this.ved[i] - dt);
       a.stun = Math.max(0, a.stun - dt);
       const want = a.stun > 0 ? 0 : x * FUT * (kiesett ? 0.8 : 1);
-      a.vx += (want - a.vx) * (1 - Math.exp(-(a.stun > 0 ? 2.5 : 11) * dt));
+      const response = a.stun > 0 ? 2.5 : x === 0 ? 42 : 27;
+      a.vx += (want - a.vx) * (1 - Math.exp(-response * dt));
       if (!kiesett) {
         const y = SZINTEK[this.szint[i]];
-        for (const s of this.szelek) if (Math.abs(s.y - y) < 2.1) a.vx += s.dir * FUJ * dt * 2.2;
+        for (const s of this.szelek) if (Math.abs(s.y - y) < 2.1) a.vx += s.dir * FUJ * dt * response / 5;
         this.tiszta[i] += dt;
         if (this.szint[i] > 0 && this.tiszta[i] >= IDO.gyogyul) this.lejjebb(i);
         // Aki túl sokáig ugyanott van, azt utoléri a leereszkedő daráló.

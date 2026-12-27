@@ -213,8 +213,8 @@ export function squeeze(x: number): number {
 }
 
 /** A leghangosabb tizedmásodperc ereje dB-ben, 150 Hz alatt levágva, mert azt a laptop hangszórója nem adja vissza. */
-export function loudness(d: Float32Array): number {
-  const step = Math.round(0.02 * RATE), c = Math.exp((-TAU * 150) / RATE), sums = new Float64Array(Math.ceil(d.length / step) + 4);
+export function loudness(d: Float32Array, rate = RATE): number {
+  const step = Math.round(0.02 * rate), c = Math.exp((-TAU * 150) / rate), sums = new Float64Array(Math.ceil(d.length / step) + 4);
   for (let i = 0, x1 = 0, y1 = 0, y2 = 0; i < d.length; i++) {
     const before = y1;
     y1 = d[i] - x1 + c * y1; x1 = d[i]; y2 = y1 - before + c * y2;

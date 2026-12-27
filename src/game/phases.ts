@@ -9,7 +9,7 @@ export class RoundFlow {
   private ready = new Set<number>();
   private skipped = false;
 
-  constructor(private readonly playSeconds: number) {}
+  constructor(private readonly playSeconds: number | null) {}
 
   isReady(slot: number): boolean { return this.ready.has(slot); }
   setReady(slot: number, value = true): void {
@@ -24,6 +24,7 @@ export class RoundFlow {
       this.left = demo ? (this.left ?? PHASE.demo) - dt : null;
       return this.left !== null && this.left <= 0 ? this.enter('countdown', PHASE.countdown) : null;
     }
+    if (this.phase === 'play' && this.left === null) return null;
     this.left = Math.max(0, (this.left ?? 0) - dt);
     if (this.left > 0) return null;
     if (this.phase === 'countdown') return this.enter('play', this.playSeconds);
@@ -37,7 +38,7 @@ export class RoundFlow {
   /** A minijáték előbb is véget érhet, például ha valaki összegyűjtött mindent. */
   finish(): void { if (this.phase === 'play') this.enter('results', PHASE.results); }
 
-  private enter(phase: Phase, seconds: number): Phase {
+  private enter(phase: Phase, seconds: number | null): Phase {
     this.phase = phase;
     this.left = seconds;
     return phase;

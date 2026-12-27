@@ -58,7 +58,7 @@ describe('játszma', () => {
       board(m, who); const now = m.info(); if (!m.finale) assert.ok(offer.includes(now.mode) || now.board?.chooser !== null);
     }
     const { lives, wakers } = m.info().board!; assert.ok(wakers.length || round === 13); assert.equal(m.screen, 'practice'); m.next(); assert.equal(m.info().mode, FINALE.id); assert.deepEqual(m.world.lives, lives);
-    until(m, 'final', who, 200); const res = m.info().result!; assert.ok(res.winners.every((w) => w < 2)); assert.deepEqual(res.totals, m.info().board!.parts.map((x) => x.length));
+    until(m, 'final', who, 200); const res = m.info().result!; assert.deepEqual(res.winners, [res.place.indexOf(1)]); assert.deepEqual(res.totals, m.info().board!.parts.map((x) => x.length));
     m.next(); m.next(); assert.equal(m.info().round <= 1, true); assert.ok(m.info().board!.parts.every((x) => !x.length) && m.info().board!.at.every((x) => x === 0), 'az új játszma a lábujjnál indul');
   });
   test('egy este alatt minden játék sorra kerül, és sosem jön egymás után két hasonló', () => {
@@ -72,7 +72,7 @@ describe('játszma', () => {
   });
   test('ismétléskor is mindenki készen áll a rajt előtt', () => {
     const { m, who } = joined(2); begin(m, who); const { mode } = m.info(); run(m, 20, who); assert.equal(m.screen, 'practice', 'az elsőre várunk');
-    finish(m); (m.board as unknown as { offer: string[] }).offer = [mode, mode, mode]; board(m, who); assert.equal(m.info().mode, mode); run(m, 90, who); assert.equal(m.screen,'practice'); m.setReady(0,true); m.setReady(1,true); m.step(DT,who); assert.equal(m.screen, 'countdown');
+    finish(m); Object.assign(m.board!, { offer: [mode], eligible: [mode] }); board(m, who); assert.equal(m.info().mode, mode); run(m, 90, who); assert.equal(m.screen,'practice'); m.setReady(0,true); m.setReady(1,true); m.step(DT,who); assert.equal(m.screen, 'countdown');
   });
   test('ember nélkül is végigmegy: csupa bot, a próbák maguktól lezárulnak, van győztes', () => {
     const m = new Match(3); m.next(); assert.equal(playing(m).length, MIN_FIGURES); until(m, 'final', [], 2400);
@@ -114,29 +114,18 @@ describe('játszma', () => {
     const lives=[...m.world.lives]; m.next(); until(m,'play',who);
     assert.deepEqual((m.world.rules as unknown as {lives:number[]}).lives,lives);
   });
-  test('a döntőt bot nem nyerheti meg', () => {
-    const { m, who } = joined(1); begin(m, who); m.board!.at[1] = GOAL-1; finish(m); board(m, who); assert.equal(m.finale, true); m.next(); until(m, 'play', who); m.world.seats.forEach((s, i) => { s.score = i === 1 ? 500 : 0; });
-    finish(m); assert.equal(m.screen, 'final'); assert.deepEqual(m.info().result!.winners, [0]); assert.equal(m.phone(0).place, 1);
-  });
-  test('két embernél a döntő a túlélő ember győzelmével zárul akkor is, ha a többi bot még talpon áll', () => {
+  test('az utolsó ember mellett a gépek is versenyben maradnak, az utolsó túlélő nyer', () => {
     const { m, who } = joined(2); begin(m, who); m.board!.at[1] = GOAL-1; finish(m); board(m, who);
-    assert.deepEqual(m.world.finalists, who); m.next(); until(m, 'play', who);
-    const rule = m.world.rules as unknown as { lives: number[] };
-    run(m, 2.65, who); rule.lives[0] = 1; m.world.actors[0].x = -8;
+    m.next(); until(m, 'play', who);
+    const rule = m.world.rules as unknown as { lives: number[]; pres: unknown; win: number[] };
+    run(m, 2.65, who); rule.pres = null;
+    rule.lives[0] = 1; m.world.actors[0].x = -8;
+    run(m, 0.1, who); assert.equal(m.screen, 'play'); assert.equal(m.left, null);
+    assert.deepEqual(rule.win, []); assert.equal(rule.lives.filter(n => n > 0).length, 3);
+    for (const i of [1, 2]) { rule.lives[i] = 1; m.world.actors[i].x = -8; }
     until(m, 'final', who, 6);
-    assert.ok(rule.lives[2] > 0 && rule.lives[3] > 0);
-    assert.deepEqual(m.info().result!.winners, [1]); assert.equal(m.info().result!.place[1], 1); assert.equal(m.phone(1).place, 1);
-    m.pick('donto'); assert.equal(m.world.finalists, null, 'önálló játékban nincs előre kijelölt döntős');
-  });
-  test('döntőben a rövid szakadás nem zárja ki az indulót, az új belépő nem nyerhet a helyette játszó bot pontjaival', () => {
-    const { m, who } = joined(2); begin(m, who); m.board!.at[1] = GOAL-1; finish(m);
-    for (let i = 0; i < 60 * 110 && !m.finale; i++) {
-      for (const slot of who) { const ask = m.board!.asked(slot); if (ask) m.decide(slot,ask,0); }
-      m.step(DT, [0], who);
-    }
-    assert.deepEqual(m.world.finalists, who); m.join(2); m.next(); until(m, 'play', [0, 1, 2]);
-    m.world.seats[0].score = 1; m.world.seats[1].score = 2; m.world.seats[2].score = 3;
-    finish(m); assert.deepEqual(m.info().result!.winners, [1]);
+    assert.deepEqual(rule.win, [3]); assert.deepEqual(m.info().result!.winners, [3]);
+    assert.equal(m.info().result!.place[3], 1); assert.notEqual(m.phone(1).place, 1);
   });
   test('a próba pontjai nem számítanak, a játék tiszta lappal indul', () => {
     const { m, who } = joined(2); m.pick('korong'); run(m, 20, who); assert.ok(m.world.seats.some((s) => s.falls > 0));

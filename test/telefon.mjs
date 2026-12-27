@@ -100,6 +100,19 @@ try {
     await wait(400); await page.locator('#kerdes button').nth(1).tap(); await wait(50); assert.equal(count('decide'), 1); assert.equal(sent.at(-1).n, 1);
   });
 
+  await check('zuhanáskor két ujj két irányt kezel, mindkettőt el lehet engedni', async () => {
+    await pick('zuhanas');
+    assert.equal(await page.locator('#stick').isVisible(), false);
+    await touch('touchStart', 1, ...await center('[data-action="left"]'));
+    await touch('touchStart', 2, ...await center('[data-action="right"]'));
+    await wait(60);
+    assert.equal(await page.locator('.pad.down').count(), 2);
+    await touch('touchEnd', 2); await touch('touchEnd', 1); await wait(100);
+    assert.deepEqual(sent.filter(m => m.t === 'press').map(m => m.action), ['left', 'right']);
+    assert.deepEqual(sent.filter(m => m.t === 'release').map(m => m.action).sort(), ['left', 'right']);
+    assert.equal(await page.locator('.pad.down').count(), 0);
+  });
+
   await pick('lift');
   const pad = await center('.pad');
   await shot('se-hold');

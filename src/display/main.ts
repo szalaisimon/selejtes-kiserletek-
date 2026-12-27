@@ -39,18 +39,20 @@ let stage: Stage;
 const sound = new Sound();
 sound.onchange = () => {
   text($('music'), 'ZENE ' + sound.volume + '% (Z)');
+  text($('effects'), 'EFFEKTEK ' + sound.effectVolume + '% (H)');
   hide($('hang'), !sound.muted && !sound.locked);
   $('hang').lastElementChild!.innerHTML = sound.muted ? 'NÉMÍTVA<kbd>M</kbd>' : 'KATTINTS, HOGY SZÓLJON!';
 };
-let fadeMusic = 0;
-function cycleMusic() {
-  sound.cycleMusic();
-  text($('volume'), 'ZENE ' + sound.volume + '%');
+let fadeVolume = 0;
+function cycleVolume(track: 'music' | 'effects') {
+  if (track === 'music') sound.cycleMusic();
+  else sound.cycleEffects();
+  text($('volume'), (track === 'music' ? 'ZENE ' + sound.volume : 'EFFEKTEK ' + sound.effectVolume) + '%');
   hide($('volume'), false);
-  clearTimeout(fadeMusic);
-  fadeMusic = window.setTimeout(() => hide($('volume'), true), 1200);
+  clearTimeout(fadeVolume);
+  fadeVolume = window.setTimeout(() => hide($('volume'), true), 1200);
 }
-$('music').onclick = () => { $('music').blur(); cycleMusic(); };
+for (const track of ['music', 'effects'] as const) $(track).onclick = () => { $(track).blur(); cycleVolume(track); };
 void sound.load();
 let frameState: Frame = { figures: [], items: [], sweeper: null, elements: [], ice: '', extra: null };
 let stateAt = 0, fresh = false, left: number | null = null;
@@ -80,7 +82,7 @@ function connect() {
         sound.world(msg.events, msg.fx);
         for (const ev of msg.events) {
           if (match?.screen !== 'play') continue;
-          if (ev.type === 'score' && match.mode !== 'mutagen') plus(ev.slot, `+${ev.points ?? 1}`);
+          if (ev.type === 'score' && match.mode !== 'mutagen' && match.mode !== 'gumikar') plus(ev.slot, (ev.points ?? 1) < 0 ? String(ev.points) : `+${ev.points ?? 1}`);
           else if (ev.type === 'fell' && modeOf(match.mode).score === 'tuleles') plus(ev.slot, '-1');
         }
       }
@@ -108,6 +110,7 @@ function showMatch(next: MatchInfo) {
   const before = match, mode = modeOf(next.mode);
   match = next;
   document.body.dataset.phase = next.screen;
+  document.body.dataset.mode = next.mode;
   const s = next.screen, fresh = s === 'countdown' && before?.screen !== s;
   if (before?.mode !== next.mode || fresh) stage.setMode(mode);
   const results = s === 'results' || s === 'final';
@@ -176,9 +179,12 @@ function tick() {
     if (left !== null) text(wait, `INDUL: ${seconds}`);
     count('');
   } else if (s === 'countdown' || s === 'play') {
-    const go = s === 'play', show = go ? (left! > mode.seconds - 0.6 || between === 0 ? 'RAJT!' : between === 4 ? 'DUPLA!' : between ? String(between) : '') : String(Math.max(1, seconds));
+    const go = s === 'play', show = go ? ((left !== null && left > mode.seconds - 0.6) || between === 0 ? 'RAJT!' : between === 4 ? 'DUPLA!' : between ? String(between) : '') : String(Math.max(1, seconds));
     count(show);
-    const clock = $('clock'), shown = go ? seconds : mode.seconds;
+    const extra = frameState.extra;
+    cls(screens.hud, 'rush', go && extra?.kind === 'donto' && extra.rush && extra.phase === 'megy');
+    const remaining = extra?.kind === 'gumikar' ? extra.remaining : seconds;
+    const clock = $('clock'), shown = extra?.kind === 'gumikar' ? remaining : go ? seconds : mode.seconds;
     hide(clock, !!mode.hideClock);
     if (go && shown <= 5 && !mode.hideClock && clock.textContent !== String(shown)) sound.lastSeconds(shown);
     text(clock, String(shown));
@@ -268,11 +274,10 @@ function drawResults(m: MatchInfo) {
   text(name, tie ? 'HOLTVERSENY' : upper(nameOf(first)));
   name.style.fontSize = '';
   if (name.scrollWidth > name.clientWidth) name.style.fontSize = `calc(min(23vh,13vw)*${(name.clientWidth / name.scrollWidth).toFixed(3)})`;
-  // Ember mellett gép nem nyerhet, de a tábla nem hazudik arról, hányadik lett.
   text($('stamp'), tie ? 'EGYFORMA SELEJT' : final ? `${['I', 'II', 'III', 'IV', 'V', 'VI'][place - 1]}. OSZTÁLYÚ` : human ? 'MEGFELELT' : 'CSAK EGY GÉP');
   text($('won-line'), tie ? r.winners.map(nameOf).join(', ')
     : !final ? ''
-      : !anyHuman ? 'Emberre már szükség sincs.' : place > 1 ? 'A gépek versenyen kívül indultak.' : 'Mindenki más mehet vissza a gyártósorra.');
+      : !anyHuman ? 'Emberre már szükség sincs.' : !human ? 'Egy gép maradt talpon. A labor büszke rá.' : 'Mindenki más mehet vissza a gyártósorra.');
   const order = SLOTS.filter((i) => r.place[i] !== null).sort((a, b) => r.place[a]! - r.place[b]!);
   $('rows').replaceChildren(...order.map((i) => {
     const parts = final && m.board ? `<div class="reszek">${PARTS.map((p) => `<span${m.board!.parts[i].includes(p) ? ' class="van"' : ''}>${cargoSvg(p)}</span>`).join('')}</div>` : `<i>${r.place[i]}. hely</i>`;
@@ -301,7 +306,7 @@ function next() {
   send({ t: 'next' });
 }
 /** Melyik billentyű melyik játékot nyitja. A listán is ez áll. */
-const KEYS = '1234567890QWERTYUIPAD';
+const KEYS = '1234567890QWERTYUIPADG';
 MODES.forEach((m, i) => {
   const b = document.createElement('button');
   b.innerHTML = `${pictogram(m.id)}<span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;
@@ -360,7 +365,8 @@ addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { hide($('games'), true); hide($('options'), !$('options').hidden); }
   else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) hide($('games'), true); else send({ t: 'lobby' }); }
   else if (e.key.toLowerCase() === 'm') sound.toggle();
-  else if (e.key.toLowerCase() === 'z') cycleMusic();
+  else if (e.key.toLowerCase() === 'z') cycleVolume('music');
+  else if (e.key.toLowerCase() === 'h') cycleVolume('effects');
   else if (e.key.toLowerCase() === 'f') hide($('perf'), !$('perf').hidden);
   else if (e.key.length === 1) { const m = MODES[KEYS.indexOf(e.key.toUpperCase())]; if (m) send({ t: 'pick', id: m.id }); }
 });

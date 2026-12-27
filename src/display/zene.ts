@@ -5,7 +5,8 @@ type Track = (typeof TRACKS)[number];
 
 /** Két helyi felvétel. Egyik sem kezdődik elölről minden rajtnál. */
 export class Zene {
-  level = 0;
+  private level = 0;
+  private calm = false;
   volume = 50;
   private active: Track | null = 'labor';
   private quiet = true;
@@ -24,7 +25,12 @@ export class Zene {
         const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
         gain.gain.value = 0;
         source.buffer = buffer; source.loop = true;
-        source.connect(gain).connect(this.out);
+        // A zene magasait finoman visszavesszük, így a játékjeleknek marad hely.
+        const shelf = this.ctx.createBiquadFilter();
+        shelf.type = 'highshelf';
+        shelf.frequency.value = 3400;
+        shelf.gain.value = id === 'akcio' ? -3 : -2;
+        source.connect(shelf).connect(gain).connect(this.out);
         source.start(this.ctx.currentTime);
         this.tracks.set(id, { gain, target: 0 });
         this.mix();
@@ -35,7 +41,8 @@ export class Zene {
   screen({ screen, mode }: MatchInfo): void {
     const game = screen === 'practice' || screen === 'countdown' || screen === 'play';
     this.lift = game && mode === 'lift';
-    this.active = !game ? 'labor' : mode === 'defib' ? null : 'akcio';
+    this.calm = screen === 'practice' || (game && mode === 'gumikar');
+    this.active = game && mode === 'defib' ? null : !game || this.calm ? 'labor' : 'akcio';
     this.mix();
   }
 
@@ -52,10 +59,12 @@ export class Zene {
   private mix(): void {
     const level = Math.round(this.level * 10) / 10;
     for (const [id, track] of this.tracks) {
-      const target = this.quiet || id !== this.active ? 0 : this.volume / 100 * (id === 'labor' ? 0.44 : 0.48 + 0.14 * level);
+      const bed = this.calm ? .29 : id === 'labor' ? .34 : .35 + .045 * level;
+      const target = this.quiet || id !== this.active ? 0 : this.volume / 100 * bed;
       if (target === track.target) continue;
       track.target = target;
-      track.gain.gain.setTargetAtTime(target, this.ctx.currentTime, this.lift ? 0.012 : !this.active || this.quiet ? 0.035 : 0.34);
+      const fade = !this.volume || !this.active || this.quiet ? (this.lift ? .012 : .035) : target === 0 ? .25 : .52;
+      track.gain.gain.setTargetAtTime(target, this.ctx.currentTime, fade);
     }
   }
 }

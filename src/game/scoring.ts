@@ -21,8 +21,8 @@ export function adjustments(totals: readonly number[], played: number): Adjustme
   return totals.map((t) => (t === first && first - second >= LEAD_GAP ? 'handicap' : first - t >= HELP_GAP ? 'help' : null));
 }
 
-/** A játszma győztese(i). A botok nem nyerhetnek. */
-export function winners(totals: readonly number[], human: readonly boolean[]): number[] {
-  const best = Math.max(...totals.filter((_, i) => human[i]));
-  return totals.flatMap((t, i) => (human[i] && t === best ? [i] : []));
+/** A megadott mezőny legjobb pontszámú játékosai. */
+export function winners(totals: readonly number[], eligible: readonly boolean[]): number[] {
+  const best = Math.max(...totals.filter((_, i) => eligible[i]));
+  return totals.flatMap((t, i) => (eligible[i] && t === best ? [i] : []));
 }

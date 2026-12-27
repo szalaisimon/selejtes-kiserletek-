@@ -180,6 +180,7 @@ export async function loadDonto(load: Load): Promise<View<DontoState>> {
     },
     update(s: DontoState, { poses, figures, time, dt, particles }: ViewContext) {
       utolso = s; loccs.update(dt);
+      szalag.material.color.set(s.rush ? '#ff673b' : '#ffffff');
       varrat.offset.x = (varrat.offset.x + s.szalag * dt / MEZO) % 1;
       dob1.rotation.z -= dt * (2 + s.szalag); dob2.rotation.z += dt * (2 + s.szalag);
 
@@ -312,7 +313,7 @@ export async function loadDonto(load: Load): Promise<View<DontoState>> {
       }
 
       // Pult.
-      const ki = false, megy = [!!pres, jel || !!s.kar.v, !!goo];
+      const ki = s.voting && s.lives.includes(0), megy = [!!pres, jel || !!s.kar.v, !!goo];
       megyM.forEach((m, n) => { m.opacity += ((megy[n] ? 0.42 : 0) - m.opacity) * Math.min(1, dt * 12); });
       lapM.opacity = ki ? 0.65 + 0.35 * Math.sin(time * 5) : 0;
       kepek.forEach((o, n) => { o.visible = ki && s.lap.includes(GEPEK[n]); });

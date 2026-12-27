@@ -66,7 +66,7 @@ function chaos(seed: number) {
       if (m.screen === 'final') {
         const { winners } = result!;
         assert.ok(winners.length >= 1, where());
-        if (owners.length) assert.ok(winners.every((w) => owners.includes(w)), `ember mellett ember nyer: ${where()}`);
+        assert.deepEqual(winners, [result!.place.indexOf(1)], where());
       }
       screen = m.screen; round = m.info().round; phase = part(board); since = 0;
     }

@@ -27,16 +27,19 @@ minijátékot, különben a gép sorsol a ritkábban játszottak közül.
 Ha valaki eléri az agyat, mindenki befejezi a kört, és jön a döntő, amely
 legkésőbb a 13. (rövid játszmában a 6.) kör után akkor is elindul, ha senki sem ért célba.
 Mindenki egy élettel indul, és minden testrészért meg a célba érésért még
-egyet kap, az pedig megnyeri az egész játékot, aki utoljára marad talpon.
+egyet kap. Az utolsó túlélő nyer, akár gép is lehet. Ha kiestél, az első
+három veszély után a telefonon szavazhatsz, melyik gép induljon el.
+A 80. másodperctől már nem lehet gyógyulni.
 
 Ha megszakad a telefon kapcsolata, egy percig megmarad a helyed.
 
 BILLENTYŰK A LAPTOPON
 Szóköz: indítás, tovább
 Esc:    vissza a váróba
-1-9, 0, Q, W, E, R, T, Y, U, I:  egy játék kipróbálása
+1-9, 0, Q, W, E, R, T, Y, U, I, P, A, D, G:  egy játék kipróbálása
 M:      némítás
 Z:      csak a zene hangereje, kikapcsolható a játékjelzések megtartásával
+H:      az effektek hangereje, a zenétől függetlenül
 F:      FPS és válaszidő
 
 HA A TELEFONON NEM NYÍLIK MEG
@@ -58,6 +61,12 @@ U   Mutáns-kötélhúzás. Nyomkodd gyorsan a HÚZD! gombot, mert a csapat átl
     számít, a győzelem két pontot ér, a döntetlen pedig egyet.
 I   Instabil lombik. Gurulj gyors egymásutánban az arany mintákra, és kerüld
     a savat. Aki a lilát elsőként éri el, savat fröccsent a többiekre.
+P   Zuhanórepülés. Tartsd nyomva a BAL vagy a JOBB gombot.
+A   Röntgen. Találd ki, mit nyelt le a szörny.
+D   Csontdaru. Építsd meg a legmagasabb tornyot.
+G   Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
+    5, a mozgó arany 9 pont. A bomba 4 pontot levon. Az első találat után
+    más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
 
 BEÁLLÍTÁSOK
 A váróban a BEÁLLÍTÁSOK gombbal vagy a B billentyűvel választhatsz rövid

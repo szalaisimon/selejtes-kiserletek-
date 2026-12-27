@@ -22,10 +22,6 @@ const WHOLE: Shot = { x: -2, y: 5, z: 0, width: 98, height: 67, pitch: 74, fov: 
 const TURN_PITCH = 60;
 /** A testrészek színe a pályán, hogy messziről is felismerhetők legyenek: a húsuk és rajta a varrás, folt. */
 const PART_COLORS: Record<Part, readonly [string, string]> = { agy: ['#ff9fb8', '#d63f70'], sziv: ['#ff2f48', '#8c1029'], szem: ['#fff4d8', '#ff9a1e'], ful: ['#f6b48c', '#b9583f'], kar: ['#8fd45c', '#5a2f86'], lab: ['#58ccb4', '#8a4a24'] };
-/** Ekkora dobásig látszik előre az út, amíg valaki soron van. */
-const AHEAD = 7;
-/** Lépés közben ennyi mező látszik a cél után: a kamera a bábuval tart, és az érkezésre közelít. */
-const BEYOND = 2;
 /** Ennél nagyobb eltérésnél (mp) a kép rögtön a szerver órájához ugrik, alatta észrevétlenül igazodik. */
 const DRIFT = 0.4;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t, clamp01 = (x: number) => Math.max(0, Math.min(1, x)), smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
@@ -243,7 +239,7 @@ export class BoardScene {
       ids.forEach((id, n) => mesh.setColorAt(n, shade.setScalar(path.length > 1 && !path.includes(id) ? 0.38 : 1)));
       mesh.instanceColor!.needsUpdate = true;
     }
-    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : b.turn === null ? { x: 0.55, y: 0.46 } : { x: 0.54, y: 0.52 };
+    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : b.phase === 'lepes' ? { x: 0.52, y: 0.51 } : { x: 0.55, y: 0.46 };
     if (this.fresh) { Object.assign(this.shot, { yaw: 0 }, this.want); Object.assign(this.center, this.wantCenter); this.fresh = false; }
   }
   /** A szerver órája szerint: aki lépés közben nyitja meg vagy frissíti a kijelzőt, az is ott látja a bábut, ahol tart. */
@@ -268,24 +264,14 @@ export class BoardScene {
   private frame(b: BoardState): Shot {
     if (b.phase === 'szabaly') return b.page === 0 ? { x: 14, y: 4, z: -4, width: 62, height: 42, pitch: 44, fov: 26, yaw: -12 } : b.page === 1 ? { x: -9, y: 4, z: 2, width: 62, height: 40, pitch: 52, fov: 26 } : b.page === 2 ? { x: -28, y: 3, z: 4, width: 50, height: 32, pitch: 46, fov: 26, yaw: 8 } : { x: 8, y: 3, z: 2, width: 50, height: 32, pitch: 50, fov: 26 };
     if (b.phase === 'agy') return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
-    if (b.turn === null) return WHOLE;
-    // Ugyanabból a szögből nézünk végig az egész úton, a dobás alatt is.
-    if (b.phase === 'szedes' && !this.fresh) return this.want;
-    // Lépés közben a hátralévő út látszik. Már dobás előtt látszik, meddig juthat el egy nagy dobással, és hol van a következő kapu.
-    const path = b.paths[b.turn], walks = path.length > 1, ids = walks ? path.slice(Math.min(this.hops[b.turn], path.length - 2)) : [b.at[b.turn]];
-    for (let id = ids[ids.length - 1], n = 0; n < (walks ? BEYOND : AHEAD) && id < GOAL; n++) { id = after(id, [b.route[b.turn][0] ?? false, b.route[b.turn][1] ?? false])!; ids.push(id); }
-    if (b.phase === 'ut') {
-      const fork = FORKS[b.fork[b.turn]!];
-      ids.push(fork.from, fork.short, fork.arm);
-    }
-    const points = ids.map(id => this.spot(id));
-    const bounds = (key: 'x' | 'y' | 'z') => {
-      const coords = points.map(p => p[key]), min = Math.min(...coords), max = Math.max(...coords);
-      return { mid: (min + max)/2, range: max-min };
-    };
-    const x = bounds('x'), y = bounds('y'), z = bounds('z');
-    const height = Math.max(23, (z.range + 9 + y.range * 0.45) * 1.65);
-    return { x: x.mid, y: y.mid + 1.4, z: z.mid, width: Math.max(34, x.range + 14), height, pitch: TURN_PITCH, fov: 25 };
+    if (b.turn === null || b.phase !== 'lepes') return WHOLE;
+    // A bábu vízszintes útját követjük, az ugrás ívétől nem bólogat a kamera.
+    const path = b.paths[b.turn], last = path.length - 1;
+    if (last < 1) return WHOLE;
+    const at = walkAt(this.t, last), i = Math.floor(at), f = at - i;
+    const a = this.spot(path[i]), c = this.spot(path[Math.min(i + 1, last)]);
+    return { x: lerp(a.x, c.x, f), y: lerp(a.y, c.y, f) + 1.65, z: lerp(a.z, c.z, f),
+      width: 21, height: 14.5, pitch: TURN_PITCH, fov: 25 };
   }
   spot(id: number): Vector3 { return id >= GOAL ? this.brain.pos : this.pins[id].pos; }
   /** Hol áll most a bábu: a feliratokhoz. */
@@ -318,9 +304,11 @@ export class BoardScene {
     this.kapuk.update(b, (id) => this.spot(id), this.brain.pos, time, elapsed, Math.max(0.8, Math.min(1.25, this.shot.height / 42)), b.turn === null ? null : this.seats[b.turn], this.diszlet.villamok);
     this.diszlet.villamok.kesz(); this.parazs.kesz();
     this.dice.update(elapsed);
-    // Amikor senki sincs soron, a kamera lassan körbeúszik; lépés közben mozdulatlan marad.
+    // A rövid indulási szünet alatt közelítünk, döntéskor mindkét út látszik.
+    const walking = b.phase === 'lepes';
+    if (walking) this.want = this.frame(b);
     const uszas = b.turn !== null ? 0 : (b.phase === 'agy' ? 7 : 4) * Math.sin(time * 0.32);
-    const k = 1 - Math.exp(-3.8 * elapsed), s = this.shot, w = this.want;
+    const k = 1 - Math.exp(-(walking ? 10 : 6) * elapsed), s = this.shot, w = this.want;
     s.x = lerp(s.x, w.x, k); s.y = lerp(s.y, w.y, k); s.z = lerp(s.z, w.z, k); s.width = lerp(s.width, w.width, k); s.height = lerp(s.height, w.height, k); s.pitch = lerp(s.pitch, w.pitch, k); s.fov = lerp(s.fov, w.fov, k); s.yaw = lerp(s.yaw ?? 0, (w.yaw ?? 0) + uszas, k);
     this.center.x = lerp(this.center.x, this.wantCenter.x, k); this.center.y = lerp(this.center.y, this.wantCenter.y, k);
   }
@@ -556,7 +544,6 @@ export class BoardScene {
     if (k > this.hops[i]) {
       while (this.hops[i] < k) { const id = path[++this.hops[i]], p = this.spot(id); if (id < FIELD_COUNT) this.pushes[id] = 26; this.ijed = Math.min(1, this.ijed + 0.55); this.hangulat.lepes(p); this.nyom.p.copy(p).y += 1; this.nyom.slot = i; this.nyom.t = 0; this.onstep(p, i, this.hops[i] === path.length - 1); }
       s.bump = 0.22;
-      this.want = this.frame(b);
     }
     const ease = seen ? 1 - Math.exp(-10 * dt) : 1, aside = this.aside[i], lag = this.lag[i];
     if (there) { aside.x += (side * 1.05 - aside.x) * ease; aside.y += ((side ? 0.3 : 0) - aside.y) * ease; }

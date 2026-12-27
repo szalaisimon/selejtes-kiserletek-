@@ -58,6 +58,8 @@ Kézzel így készül csomag: `./package.sh linux <mappa>` vagy `./package.sh wi
 
 ## Grafika
 
+A Gumikar saját tenyésztőgépe az `art/labor/gumikar.py` szkripttel készül. A Blender és a játék kamerájának azonos beállításokkal kell futnia. A képre a `src/minigames/gumikar/view.ts` illeszti rá a kijelzőket és a karokat. Az animált lényeket a `creatures.ts` testrészenként, négy közös rajzolási hívással jeleníti meg.
+
 A Zuhanórepülés, a Röntgen és a Csontdaru csak prémium változatban készült, a képeik forrása az `art/labor/ujak.py`. A modelleket és a háttereket az `art/` mappa Python-szkriptjei készítik Blenderrel (`bpy`). A kimenet a `public/models/` és a `public/premium/` mappába kerül. A játék futtatásához ezek nem kellenek. Új prémium pályához a `src/display/graphics.ts` listájába kell egy sor.
 
 ### A tábla (Páciens)
@@ -83,3 +85,10 @@ Gyenge gépen a `BoardScene.reszletes(false)` kikapcsolja a csillanást, a köd�
 6. `python art/labor/paciens_osszerak.py`: a `public/models/labor/` kész fájljai. A fényerő és a színerő az elején álló `KIDOLGOZ` táblában állítható, ahhoz nem kell újra sütni.
 
 Gyors ellenőrző kép sütés nélkül: `python art/labor/paciens_palya.py kep egesz` (vagy `fej`, `agy`, `has`, `lab`, `kar`), a kimenet az `art/labor/ki/paciens/kepek/` mappába kerül.
+
+
+## Hangkeverés
+
+A kijelző a `public/hang` mappából tölti be az effektpárokat. Minden WAV két azonos hosszúságú változatot tartalmaz. Újragyártásukhoz a `FORRAS.txt` szerinti három Kenney-csomagot külön mappákba kell kicsomagolni, majd a közös szülőmappával futtatni a `python3 art/hang.py <mappa>` parancsot. A játék futtatásához és fordításához elegendőek a mellékelt WAV-fájlok.
+
+A `src/display/sound.ts` lejátszás előtt külön illeszti a két változat hangerejét. A `Voices` ritkítja a közös hangokat, az ütem és a veszélyjelzés elsőbbséget kap. Gumikarban a próba effektek nélkül megy. Élesben két bombahang között legalább két másodperc telik el, az aranybogár külön jelzést kap. A `src/display/zene.ts` a két eredeti felvétel közötti átmenetet és a hangszínt kezeli. A böngésző megjegyzi mindkét csatorna hangerejét.

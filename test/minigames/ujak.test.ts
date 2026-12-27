@@ -24,7 +24,16 @@ describe('zuhanórepülés', () => {
   const start = (n: number) => { const g = game<ZuhanasState>('zuhanas', n); g.until(() => g.s().phase === 'megy'); const r = g.w.rules as unknown as Inner; r.kovSor = 1e9; r.sorok = []; return { ...g, r }; };
   const fal = (r: Inner, slot: number, x = 0) => r.sorok.push({ id: 900 + r.sorok.length, y: SZINTEK[Math.min(2, r.szint[slot])] - 1.3, fajta: 'cso', tomb: [[x, 1.2]] });
   test('csak vízszintesen mozog, és nem mehet ki az aknából', () => {
-    const { w, run } = start(2); w.actors[1].x = -8; run(0.5); const y = w.actors[0].y; w.setMove(0, 1, 1); run(3); assert.ok(Math.abs(w.actors[0].x - SZEL) < 0.01); assert.ok(Math.abs(w.actors[0].y - y) < 0.05); assert.equal(w.actors[0].z, 0);
+    const { w, run } = start(2); w.actors[1].x = -8; run(0.5); const y = w.actors[0].y; assert.equal(w.controls(0).stick, false); w.press(0, 'right', 1); run(3); assert.ok(Math.abs(w.actors[0].x - SZEL) < 0.01); assert.ok(Math.abs(w.actors[0].y - y) < 0.05); assert.equal(w.actors[0].z, 0);
+  });
+  test('irányváltás két ujjal, felengedéskor gyors fékezés', () => {
+    const { w, run } = start(2), a = w.actors[0];
+    a.x = 0; w.actors[1].x = -8;
+    w.press(0, 'right', 0); w.release(0, 'right'); run(0.08); assert.ok(a.x > 0);
+    w.press(0, 'right', 1); run(0.12); assert.ok(a.vx > 9);
+    w.press(0, 'left', 2); run(0.1); assert.ok(a.vx < -8);
+    w.release(0, 'left'); run(0.1); assert.ok(a.vx > 8);
+    w.release(0, 'right'); run(0.1); assert.ok(Math.abs(a.vx) < 0.2);
   });
   test('az ütközés egy szinttel feljebb visz és rövid védelmet ad, a harmadik kiejt, és a másik nyeri a menetet', () => {
     const { w, r, s, run, until } = start(3); w.actors.forEach((a, i) => { a.x = i * 5 - 5; }); w.actors[0].x = 0; w.actors[1].x = 8; w.actors[2].x = -8;
@@ -32,7 +41,7 @@ describe('zuhanórepülés', () => {
     r.sorok = []; fal(r, 0); run(0.3); assert.equal(s().szint[0], 1, 'védett'); r.sorok = []; run(IDO.ved);
     fal(r, 0); run(0.4); assert.equal(s().szint[0], 2); r.sorok = []; run(IDO.ved); fal(r, 0); e = run(0.4);
     assert.equal(s().szint[0], 3); assert.ok(e.some((x) => x.type === 'out' && x.slot === 0)); r.sorok = [];
-    assert.deepEqual(w.controls(0).buttons.map((b) => b.label), ['DOBD!']); assert.deepEqual(w.controls(1).buttons, []);
+    assert.deepEqual(w.controls(0).buttons.map((b) => b.label), ['BAL', 'DOBD!', 'JOBB']); assert.deepEqual(w.controls(1).buttons.map(b => b.label), ['BAL', 'JOBB']);
     r.szint[1] = 3; until(() => s().phase === 'vege'); run(1); assert.ok(w.seats[2].score > w.seats[0].score);
   });
   test('hibátlan idő és a nehezék is lejjebb visz egy szinttel', () => {
@@ -72,11 +81,11 @@ describe('zuhanórepülés', () => {
   test('két játékos közé és a falhoz szorulva is ki lehet jutni, de a koccanás a másikat is meglöki', () => {
     // Középen egy ember, két oldalról teljes erővel ránehezedik a másik kettő.
     for (const ki of [1, -1]) {
-      const { w, run } = start(3); w.actors.forEach((a, i) => { a.x = [0, -0.9, 0.9][i]; a.vx = 0; }); w.setMove(1, 1, 0); w.setMove(2, -1, 0); run(0.3);
-      const innen = w.actors[0].x; w.setMove(0, ki, 0); run(0.75); assert.ok((w.actors[0].x - innen) * ki > 0.6 * FUT * 0.75, `beragadt: ${innen} -> ${w.actors[0].x}`);
+      const { w, run } = start(3); w.actors.forEach((a, i) => { a.x = [0, -0.9, 0.9][i]; a.vx = 0; }); w.press(1, 'right', 1); w.press(2, 'left', 1); run(0.3);
+      const innen = w.actors[0].x; w.press(0, ki > 0 ? 'right' : 'left', 1); run(0.75); assert.ok((w.actors[0].x - innen) * ki > 0.6 * FUT * 0.75, `beragadt: ${innen} -> ${w.actors[0].x}`);
     }
-    const f = start(2); f.w.actors[0].x = SZEL; f.w.actors[1].x = SZEL - 0.9; f.w.setMove(1, 1, 0); f.run(0.3); f.w.setMove(0, -1, 0); f.run(0.75); assert.ok(f.w.actors[0].x < SZEL - 4, `a falnál ragadt: ${f.w.actors[0].x}`);
-    const l = start(2); l.w.actors[0].x = -2; l.w.actors[1].x = 2; l.w.setMove(0, 1, 0); let lokes = 0; l.run(0.8, () => { lokes = Math.max(lokes, l.w.actors[1].vx); }); assert.ok(lokes > 3, `nem érződik a koccanás: ${lokes}`);
+    const f = start(2); f.w.actors[0].x = SZEL; f.w.actors[1].x = SZEL - 0.9; f.w.press(1, 'right', 1); f.run(0.3); f.w.press(0, 'left', 1); f.run(0.75); assert.ok(f.w.actors[0].x < SZEL - 4, `a falnál ragadt: ${f.w.actors[0].x}`);
+    const l = start(2); l.w.actors[0].x = -2; l.w.actors[1].x = 2; l.w.press(0, 'right', 1); let lokes = 0; l.run(0.8, () => { lokes = Math.max(lokes, l.w.actors[1].vx); }); assert.ok(lokes > 3, `nem érződik a koccanás: ${lokes}`);
   });
 });
 

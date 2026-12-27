@@ -13,7 +13,7 @@
 
 </div>
 
-Félresikerült laborkísérletek vagytok. 21 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
+Félresikerült laborkísérletek vagytok. 22 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
 
 - **Semmit sem kell telepíteni.** A telefonra sem kell alkalmazás, elég beolvasni a QR-kódot.
 - **Internet nélkül is megy.** Letöltés után csak közös wifi kell.
@@ -64,7 +64,7 @@ npm start
 
 1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
 2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, testrészeket gyűjtötök, és versenyeztek a kapukért: aki egy kapuhoz elsőként ér, egy plusz életet kap.
-3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer.
+3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer, akár gép is lehet. Az első három gép bemutatkozása után a kiesők szavaznak a következő veszélyről. A 80. másodperctől nincs több gyógyulás.
 
 <table>
 <tr>
@@ -78,7 +78,7 @@ npm start
 </table>
 
 <details>
-<summary><b>Mind a 21 minijáték</b></summary>
+<summary><b>Mind a 22 minijáték</b></summary>
 
 | Játék | Feladat |
 |---|---|
@@ -102,6 +102,7 @@ npm start
 | Instabil lombik | Gyűjts aranyat, és fröccsents savat |
 | Zuhanórepülés | Zuhanj át a réseken, mielőtt a daráló bekap |
 | Röntgen | Találd ki elsőként, mit nyelt le a szörny |
+| Gumikar | Kapd el a lényeket a közös medencében. A béka +1, a polip +3, a denevér +5, az aranybogár +9, a bomba −4 pont |
 | Csontdaru | Építsd a legmagasabb csonttornyot |
 
 </details>
@@ -116,6 +117,7 @@ npm start
 | <kbd>B</kbd> | Beállítások a váróban |
 | <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>P</kbd> <kbd>A</kbd> <kbd>D</kbd> | Egyetlen minijáték kipróbálása |
 | <kbd>Z</kbd> | Zene hangereje |
+| <kbd>H</kbd> | Effektek hangereje |
 | <kbd>M</kbd> | Némítás |
 | <kbd>F</kbd> | Képfrissítés és válaszidő |
 

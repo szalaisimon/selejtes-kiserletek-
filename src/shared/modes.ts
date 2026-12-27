@@ -1,3 +1,4 @@
+import { ROUND } from '../minigames/gumikar/state.ts';
 import type { Modifiers } from '../game/actor.ts';
 import type { ArenaId } from '../game/arenas.ts';
 import type { ElementKind } from '../game/elements.ts';
@@ -5,7 +6,7 @@ import type { RulesId } from '../minigames/index.ts';
 import type { Action } from './protocol.ts';
 
 /** Amit egy játék a telefontól kér. Csak ez jelenik meg rajta. */
-export interface Controls { stick: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean }[] }
+export interface Controls { stick: boolean; arrows?: boolean; vote?: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean }[] }
 
 /** Kemény felső határ. Alapból legfeljebb 2 legyen: a játékos a kijelzőt nézi, nem a telefont. */
 export const MAX_MECHANICS = 3;
@@ -61,6 +62,7 @@ const GRAB = { action: 'grab', label: 'DOBÁS' } as const;
 const JUMP = { action: 'jump', label: 'UGRÁS' } as const;
 const HOLD = { action: 'hold', label: 'TARTSD!' } as const;
 
+export const SIDES: Controls = { stick: false, arrows: true, buttons: [{ action: 'left', label: 'BAL' }, { action: 'right', label: 'JOBB' }] };
 export const MODES: readonly Mode[] = [
   { id: 'pres', name: 'Prés', family: 'idegek', verb: 'KI AZ UTOLSÓ?', hint: 'Ugorj ki a prés alól. Minél később, annál több pont.',
     leiras: 'Ugorj ki a KI! gombbal az ereszkedő prés alól, mert bármikor lecsaphat, és aki alatta marad, nem kap pontot. Minél később ugrasz ki, annál több pontot kapsz.', seconds: 60, arena: null, score: 'sajat', items: 0,
@@ -114,8 +116,8 @@ export const MODES: readonly Mode[] = [
     leiras: 'Húzd az ujjad a telefonon, és gurulj sietve az arany mintákra, mert gyors egymásutánban többet érnek. A zöld savat kerüld el, de ha te éred el elsőként a lila mintát, savat fröccsentesz a többiekre.', seconds: 45, arena: null, score: 'sajat', items: 0,
     rules: 'kapszula', controls: { stick: true, buttons: [] } },
   { id: 'zuhanas', name: 'Zuhanórepülés', family: 'menekules', verb: 'TALÁLD EL A RÉST!', hint: 'Minden ütközés közelebb lök a darálóhoz, a harmadik kiejt. A nehezék visszahúz.',
-    leiras: 'Zuhansz, ezért húzd az ujjad a telefonon jobbra vagy balra, és kerüld ki a csöveket a réseken át. Minden ütközés följebb lök, a harmadik a darálóba visz, és az utolsó bent maradó nyer.', seconds: 130, arena: null, score: 'sajat', items: 0,
-    rules: 'zuhanas', hideClock: true, controls: { stick: true, buttons: [] } },
+    leiras: 'Tartsd nyomva a BAL vagy a JOBB gombot, hogy átférj a réseken. A harmadik ütközésnél kiesel, de még dobhatsz csavart a többiekre.', seconds: 130, arena: null, score: 'sajat', items: 0,
+    rules: 'zuhanas', hideClock: true, controls: SIDES },
   { id: 'rontgen', name: 'Röntgen', family: 'idegek', verb: 'MIT NYELT LE?', hint: 'A kép lassan kitisztul. A korai jó tipp többet ér, de csak egy tipped van.',
     leiras: 'Nézd a szörny lassan kitisztuló röntgenképét, és nyomd meg a telefonodon annak a tárgynak a nevét, amelyet lenyelt. Minél hamarabb találod ki, annál több pontot kapsz, de körönként csak egy tipped van.', seconds: 90, arena: null, score: 'sajat', items: 0,
     // A gombok felirata körönként más, ezt a szabályok adják.
@@ -123,11 +125,14 @@ export const MODES: readonly Mode[] = [
   { id: 'csontdaru', name: 'Csontdaru', family: 'ugyesseg', verb: 'ÉPÍTS TORNYOT!', hint: 'Ejtsd középre a csontot. Ha többször egymás után mellé ejted, az egész torony összedől!',
     leiras: 'Nyomd meg az EJTSD! gombot, amikor a lengő csont pont a tornyod fölött van, mert három mellé ejtett csonttól az egész torony összedől. A legmagasabb torony nyer, és plusz pont jár a leghosszabb pontos sorozatért.', seconds: 50, arena: null, score: 'sajat', items: 0,
     rules: 'csontdaru', hideClock: true, controls: { stick: false, buttons: [{ action: 'tap', label: 'EJTSD!' }] } },
+  { id: 'gumikar', name: 'Gumikar', family: 'ugyesseg', verb: 'KAPD EL!', hint: 'Kapd el a koronás bogarat, kerüld a bombákat!',
+    leiras: 'Nyomd meg a KAPD EL! gombot, amikor a nyíl a kiszemelt lényre mutat. A kisebbeket gyorsabban behúzod, a repülő aranybogár 9 pontot ér, a bomba 4-et levon.', seconds: ROUND + 4, arena: null, score: 'sajat', items: 0,
+    rules: 'gumikar', controls: { stick: false, buttons: [{ action: 'tap', label: 'KAPD EL!' }] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */
 export const FINALE: Mode = { id: 'donto', name: 'Selejtező', verb: 'MARADJ EGYBEN!', hint: 'Fuss ki a prés alól, ugord át a kart és a trutyit!',
-    leiras: 'Húzd az ujjad a telefonon, hogy elfuss a prés és a daráló elől, és az UGRÁS gombbal ugord át a rudat meg a trutyit. Minden találat egy életedbe kerül, a leeső testrész egyet ad, és az utolsó talpon maradó nyer.', seconds: 150, arena: null, score: 'sajat', items: 0,
+    leiras: 'Húzd az ujjad a telefonon, fuss ki a prés alól, és az UGRÁS gombbal ugord át a rudat és a trutyit. A lehulló testrész egy életet ad, kiesés után szavazhatsz a gépekre, és az utolsó túlélő nyer.', seconds: 150, arena: null, score: 'sajat', items: 0,
   rules: 'donto', hideClock: true, controls: { stick: true, buttons: [JUMP] } };
 
 /** A felhasználói próba után kivett játékok. Nem választhatók, a kijelző sem tölti be őket; a közös mechanikák tesztjei futnak rajtuk. */

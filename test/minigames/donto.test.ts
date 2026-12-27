@@ -37,6 +37,8 @@ describe('donto: Selejtező', () => {
     for (let seed = 1; seed <= 100; seed++) {
       const lives = [[9, 5, 4, 3, 3, 2], [9, 4, 3, 2], [9, 7, 5, 4, 2], [9, 1], [1, 1, 1], [9, 9, 9, 9, 9, 9]][seed % 6];
       const g = game(seed, lives), { t } = play(g);
+      assert.equal(g.state().win.length, 1);
+      assert.deepEqual(g.state().win, g.state().lives.flatMap((n, i) => n > 0 ? [i] : []));
       for (const a of g.w.actors) assert.ok(Number.isFinite(a.x + a.y + a.z + a.vx + a.vz + a.angle));
       if (seed % 6 < 3) times.push(t);
     }
@@ -143,46 +145,31 @@ describe('donto: Selejtező', () => {
     step(1);
     assert.deepEqual(g.state().lives.slice(0, 2), [2, 3]);
   });
-  test('az utolsó ember azonnal győz az élő botok előtt, egyedüli gyakorlóval viszont folytatódik', () => {
-    for (const finalists of [[0, 1], [1], null]) {
-      const g = game(3, [1, 2, 9, 9], 2);
-      g.w.finalists = finalists;
-      g.w.setMode('donto');
-      while (g.state().phase === 'be') g.w.step(DT);
-      g.w.actors[0].place(0, 0, -1.7);
-      g.w.actors[1].place(6, 0, 1.7);
-      // A helyettesítő bot sem törli a döntős eredeti jogosultságát.
-      g.w.setBot(1, true);
-      (g.w.rules as Donto).pres = { m: 1 << 2, k: DT / 2, warn: 1 };
-      g.w.step(DT);
-      assert.equal(g.state().lives[0], 0);
-      if (finalists?.length !== 2) { assert.equal(g.state().phase, 'megy'); continue; }
-      assert.equal(g.state().phase, 'vege');
-      assert.deepEqual(g.state().win, [1]);
-      const { scores, t } = play(g);
-      assert.ok(t < 3.1); assert.equal(scores[1], 3);
-    }
-  });
-  test('együtt kieső két döntős élő botok mellett is folytatja', () => {
+  test('egyszerre kieshet mindkét ember, ha maradtak gépek', () => {
     const g = game(3, [1, 1, 9, 9], 2);
-    g.w.finalists = [0, 1];
-    g.w.setMode('donto');
     while (g.state().phase === 'be') g.w.step(DT);
     g.w.actors[0].place(-1, 0, -1.7); g.w.actors[1].place(1, 0, -1.7);
     (g.w.rules as Donto).pres = { m: 1 << 2, k: DT / 2, warn: 1 };
-    const e = g.w.step(DT);
-    assert.equal(e.filter((o) => o.type === 'hit' && o.slot < 2).length, 2);
-    assert.deepEqual(g.state().lives.slice(0, 2), [1, 1]);
-    assert.equal(g.state().phase, 'megy');
-  });
-  test('a kiesett nem tudja megszavazni a következő gépet', () => {
-    const g = game(5, [1, 9, 9], 3), r = g.w.rules as Donto;
-    while (g.state().phase === 'be') g.w.step(DT);
-    g.w.actors[0].place(0, 0, -1.7);
-    r.pres = { m: 1 << 2, k: DT / 2, warn: 1 };
     g.w.step(DT);
-    g.w.press(0, 'right', 1);
-    assert.deepEqual(g.w.controls(0).buttons, []); assert.equal(g.state().szavazat[0], -1);
+    assert.deepEqual(g.state().lives.slice(0, 2), [0, 0]);
+    assert.equal(g.state().phase, 'megy'); play(g);
+    assert.equal(g.state().lives.filter(n => n > 0).length, 1);
+    assert.ok(g.state().win[0] >= 2);
+  });
+  test('a kiesett válthat szavazatot, a kiválasztott gép indul és a szavazás újra nyílik', () => {
+    const {g, uss, r} = csendes([1, 9, 9], [[0, -1.7], [5, 1.7], [-5, 1.7]]);
+    uss(0);
+    const rules = g.w.rules as Donto;
+    Object.assign(r, { pres: null, hanyadik: 3, kovetkezo: 0 });
+    g.w.press(0, 'left', 1); g.w.press(0, 'right', 2); g.w.press(1, 'left', 1);
+    assert.equal(g.w.controls(0).buttons[1].on, true);
+    assert.deepEqual(g.state().szavazat.slice(0, 2), [1, -1]);
+    g.w.step(DT); assert.ok(rules.kar.k !== null); assert.equal(g.state().szavazat[0], -1);
+  });
+  test('a régi időhatáron túl sincs győztes, amíg ketten élnek', () => {
+    const {g, r, step} = csendes([1, 1], [[0, -1.7], [5, 1.7]]);
+    Object.assign(r, { t: 151 }); step(1);
+    assert.equal(g.state().phase, 'megy'); assert.deepEqual(g.state().win, []);
   });
   test('a letépett darabot el lehet kapni: +1 élet annak, aki odaér, de a felső határ fölé senki sem megy', () => {
     for (const elet of [2, MAXELET]) {

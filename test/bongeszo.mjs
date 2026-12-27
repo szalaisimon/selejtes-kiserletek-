@@ -26,6 +26,12 @@ try {
   const fast = process.env.GYORS === '1';
   const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width: 1366, height: 768 }, false);
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 60000 });
+  await laptop.keyboard.press('h');
+  await laptop.locator('#effects').click();
+  assert.equal(await laptop.evaluate(() => localStorage.getItem('effektek')), '0');
+  assert.match(await laptop.locator('#music').innerText(), /50%/);
+  for (let i = 0; i < 3; i++) await laptop.keyboard.press('h');
+  assert.equal(await laptop.evaluate(() => localStorage.getItem('effektek')), '50');
   const graphics = laptop.locator('#graphics');
   // A prémium az alap, gyors indításnál a klasszikus, és akkor a képei le sem töltődnek.
   if (!fast) { await laptop.waitForSelector('#graphics[aria-pressed=true]'); await graphics.click(); }
@@ -56,7 +62,7 @@ try {
   // Minden játéknál a megfelelő gombok jelennek meg, mindkét telefonon.
   const expected = MODES.map((m) => [m.controls.stick, m.controls.buttons.map((b) => b.label).join(''), m.verb]);
   for (const [i, [stick, label, verb]] of expected.entries()) {
-    await laptop.keyboard.press('1234567890QWERTYUIPAD'[i]);
+    await laptop.keyboard.press('1234567890QWERTYUIPADG'[i]);
     // A Röntgen gombjainak felirata körönként más.
     if (MODES[i].id === 'rontgen') { for (const p of phones) await p.waitForFunction(() => [...document.querySelectorAll('#buttons.negy .pad')].filter((b) => b.textContent.length > 2).length === 4); await shot(laptop, 'rontgen-proba'); await shot(phones[0], 'tel-rontgen'); continue; }
     for (const p of phones) {

@@ -4,13 +4,13 @@ import type { Action, Effect } from '../../shared/protocol.ts';
 import { award, beaten, clamp01, hiba, lassu, smooth } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { ATLAG, Fej, type Palya, type Ugyesseg } from './bot.ts';
-import { alatta, CSAP, DARAB_Y, DARABFAJTA, ERKELY, GEPEK, HALF_X, HALF_Z, KAR_ALL, MAXELET, OSZLOP, RES, SOR, type Csik, type Darab, type DontoState, type Gep } from './state.ts';
+import { alatta, CSAP, DARAB_Y, DARABFAJTA, ERKELY, FELIRAT, GEPEK, HALF_X, HALF_Z, KAR_ALL, MAXELET, OSZLOP, RES, SOR, type Csik, type Darab, type DontoState, type Gep } from './state.ts';
 
 export const TIMING = { be: 2.5, vege: 3, csend: 0.7, vedett: 1.5, repul: 0.9 };
 /** A legrövidebb figyelmeztetés bármelyik veszély előtt. */
 export const JELZES = 0.95;
-/** Innen kezdve a holtverseny is vége, hogy az időkorlátba sose ütközzön. */
-const LEGVEG = 140;
+/** A hajrában nincs több gyógyulás. */
+export const HAJRA = 80;
 /** Ennél balra kapja el a daráló. */
 const DARALO = -7.5;
 /** A kar és a trutyi fölött ilyen magasan kell lenni, és a kar ilyen közelről üt. */
@@ -47,14 +47,15 @@ export class Donto implements Rules<DontoState>, Palya {
   private lap: [Gep, Gep] = ['pres', 'kar'];
   private paid = false;
   private win: number[] = [];
-  private readonly dontosok: readonly number[] | null;
+  private readonly votes: number[];
+  private restart = 0;
+  private get voting(): boolean { return this.phase === 'megy' && this.hanyadik >= GEPEK.length; }
   darabok: (Darab & { vx: number; vy: number; vz: number; t: number })[] = [];
   private darabId = 0;
 
   constructor(private readonly arena: Arena, ugyes: Ugyesseg = ATLAG) {
     const { actors, playing, rng } = arena, order = rng.shuffle(actors.map((_, i) => i).filter(playing));
-    const emberek = arena.finalists?.filter(playing);
-    this.dontosok = emberek && emberek.length > 1 ? emberek : null;
+    this.votes = actors.map(() => -1);
     this.lives = actors.map((_, i) => (playing(i) ? Math.max(1, Math.min(MAXELET, Math.round(arena.lives(i)) || 1)) : -1));
     this.ved = actors.map(() => 0);
     this.ki = actors.map((_, i) => (playing(i) ? Infinity : null));
@@ -67,6 +68,7 @@ export class Donto implements Rules<DontoState>, Palya {
 
   get done(): boolean { return this.phase === 'vege' && this.t - this.vegeAt >= TIMING.vege; }
   private vegeAt = 0;
+  get count(): number | null { return this.t < 0.6 ? 0 : null; }
   get tension(): number | null {
     if (this.phase === 'vege') return this.t - this.vegeAt < TIMING.csend ? null : 0.1;
     return this.phase === 'be' ? 0.3 : Math.min(1, 0.4 + 0.45 * this.tempo + (this.bent.length === 2 ? 0.15 : 0));
@@ -74,7 +76,7 @@ export class Donto implements Rules<DontoState>, Palya {
   /** 0 az elején, 1 az utolsó harmadban. */
   get tempo(): number { return clamp01((this.t - 16) / 45); }
   /** Lassan gyorsul, egy perc után egyre jobban, végül senki sem fut el előle. */
-  get szalag(): number { return this.t < 0.4 ? 0 : this.fek * (1.1 + 1.5 * clamp01(this.t / 60) + (Math.max(0, this.t - 60) / 21) ** 2); }
+  get szalag(): number { return this.t < 0.4 ? 0 : this.fek * (1.1 + 1.5 * clamp01(this.t / 60) + (Math.max(0, this.t - this.restart - 60) / 21) ** 2); }
   /** Ha megvan a győztes, a szalag leáll. */
   private get fek(): number { return this.phase === 'vege' ? 1 - smooth((this.t - this.vegeAt) / 0.6) : 1; }
   private get bent(): number[] { return this.lives.flatMap((n, i) => (n > 0 ? [i] : [])); }
@@ -83,10 +85,17 @@ export class Donto implements Rules<DontoState>, Palya {
   spawn(slot: number): { x: number; z: number; angle: number } { if (this.phase === 'megy') this.ved[slot] = TIMING.vedett; return this.rajt[slot]; }
   parked(slot: number): boolean { return this.lives[slot] === 0; }
   controls(slot: number): Controls | null {
-    return this.parked(slot) ? { stick: false, buttons: [] } : null;
+    if (!this.parked(slot)) return null;
+    return { stick: false, vote: this.voting, buttons: this.voting ? this.lap.map((g, i) => ({
+      action: i === 0 ? 'left' : 'right', label: FELIRAT[g], on: this.votes[slot] === i,
+    })) : [] };
   }
 
   press(slot: number, action: Action): void {
+    if (this.parked(slot) && this.voting && (action === 'left' || action === 'right')) {
+      this.votes[slot] = action === 'left' ? 0 : 1;
+      return;
+    }
     if (action !== 'jump' || this.lives[slot] < 1) return;
     this.pressed[slot] = 0;
     this.arena.actors[slot].jump();
@@ -115,7 +124,10 @@ export class Donto implements Rules<DontoState>, Palya {
     const talalt = new Set<number>();
     this.mozog(dt, talalt);
     if (this.phase === 'be' && this.t >= TIMING.be) this.phase = 'megy';
-    if (this.phase === 'megy') this.utemez(dt);
+    if (this.phase === 'megy') {
+      if (this.t >= HAJRA && this.t - dt < HAJRA) { this.darabok.length = 0; this.szol('ding'); }
+      this.utemez(dt);
+    }
     this.gepek(dt, talalt);
     this.elkap(dt);
     if (this.phase === 'megy') this.levon(talalt);
@@ -130,7 +142,7 @@ export class Donto implements Rules<DontoState>, Palya {
       kar: { x: r(kar.x), v: r(kar.v), ir: kar.ir, k: kar.k === null ? null : r(kar.k) },
       trutyi: trutyi && { k: r(trutyi.k), v: r(trutyi.v), csik: trutyi.csik.map((c) => ({ x: r(c.x), w: r(c.w), res: r(c.res) })) },
       darabok: this.darabok.map((d) => ({ id: d.id, slot: d.slot, mi: d.mi, x: r(d.x), y: r(d.y), z: r(d.z) })),
-      lap: this.lap, szavazat: this.lives.map(() => -1),
+      lap: this.lap, szavazat: [...this.votes], voting: this.voting, rush: this.t >= HAJRA,
     };
   }
 
@@ -185,7 +197,9 @@ export class Donto implements Rules<DontoState>, Palya {
     if (this.kovetkezo > 0 || megy.length > (elso ? 0 : 1) || (!elso && this.lap.some((g) => megy.includes(g)))) return;
     let gep: Gep = GEPEK[this.hanyadik];
     if (this.hanyadik >= GEPEK.length) {
-      gep = this.arena.rng.pick(this.lap);
+      const balance = this.votes.reduce((sum, v, i) => sum + (this.parked(i) && v >= 0 ? (v ? 1 : -1) : 0), 0);
+      gep = balance === 0 ? this.arena.rng.pick(this.lap) : this.lap[balance > 0 ? 1 : 0];
+      this.votes.fill(-1);
     }
     this.indit(gep);
     this.hanyadik++;
@@ -304,7 +318,7 @@ export class Donto implements Rules<DontoState>, Palya {
     this.darabok = this.darabok.filter((d) => d.t >= 0 && d.x > -HALF_X - 0.3);
   }
   private letep(slot: number): void {
-    if (this.darabok.length >= DARAB.max) return;
+    if (this.t >= HAJRA || this.darabok.length >= DARAB.max) return;
     const { rng, actors } = this.arena, a = actors[slot], y = a.y + 1.4, vy = 12, ido = (vy + Math.sqrt(vy * vy + 68 * (y - DARAB_Y))) / 34;
     const x = Math.max(-6.4 - 0.8 * this.tempo, a.x - rng.range(4, 8) - 2 * this.tempo), z = Math.max(-HALF_Z + 0.6, Math.min(HALF_Z - 0.6, -Math.sign(a.z || 1) * rng.range(0.2, 2.6)));
     this.darabok.push({ id: this.darabId++, slot, mi: this.lives[slot] % DARABFAJTA, x: a.x, y, z: a.z, vx: (x - a.x) / ido, vy, vz: (z - a.z) / ido, t: 0 });
@@ -319,21 +333,30 @@ export class Donto implements Rules<DontoState>, Palya {
       if (this.t >= 45) { this.phase = 'vege'; this.vegeAt = this.t; }
       return;
     }
-    // Két vagy több emberrel a botok nem hosszabbíthatják meg a már eldőlt döntőt.
-    // Az egyszerre kieső utolsó emberek akkor is visszakapnak egy életet, ha még van talpon bot.
-    const verseny = this.dontosok ?? this.lives.flatMap((n, i) => n >= 0 ? [i] : []);
-    const ujra = this.t < LEGVEG && !verseny.some((i) => this.lives[i] > 0);
-    for (const i of talalt) {
-      if (ujra && verseny.includes(i)) this.lives[i] = 1;
-      else this.letep(i);
+    // Egyidejű utolsó találatnál minden érintett kap még egy esélyt.
+    // Ha a szalag már legyőzhetetlen, újra nekifuthatnak az utolsó életükkel.
+    if (talalt.size && !this.bent.length) {
+      for (const i of talalt) this.lives[i] = 1;
+      if (this.t >= HAJRA) {
+        this.restart = this.t - 60;
+        for (const i of talalt) {
+          const a = this.arena.actors[i];
+          a.place(this.rajt[i].x, 0, this.rajt[i].z);
+          a.vx = -this.elozo;
+        }
+      }
+      return;
     }
-    for (const i of talalt) if (!this.lives[i]) { this.ki[i] = this.t; this.leul(i); this.arena.emit({ type: 'out', slot: i, cue: 'ki' }); }
-    const maradt = verseny.filter((i) => this.lives[i] > 0);
-    if (maradt.length <= 1 || this.t >= LEGVEG) {
-      // Az időkorlátnál a megmaradt életek döntenek. A talpon maradt ember mindig megelőzi a botot.
-      for (const i of this.bent) this.ki[i] = (verseny.includes(i) ? 2000 : 1000) + this.lives[i];
-      const eredmeny = (i: number) => this.ki[i] ?? -1, legjobb = Math.max(...verseny.map(eredmeny));
-      this.win = verseny.filter((i) => eredmeny(i) === legjobb && (!this.arena.finalists?.length || this.arena.finalists.includes(i)));
+    for (const i of talalt) {
+      this.letep(i);
+      if (this.lives[i] > 0) continue;
+      this.ki[i] = this.t;
+      this.leul(i);
+      this.arena.emit({ type: 'out', slot: i, cue: 'ki' });
+    }
+    const survivors = this.bent;
+    if (survivors.length === 1) {
+      this.win = survivors;
       // A még csak jelzett veszélyek ne csapjanak le az ünneplés közben.
       if (this.pres && this.pres.k > 0) this.pres = null;
       this.kar.k = null;

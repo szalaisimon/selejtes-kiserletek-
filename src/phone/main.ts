@@ -109,7 +109,7 @@ function receive(msg: ToPhone) {
       ping();
       // Csak az új kiosztásban is megmaradt irányt és tartást állítjuk vissza.
       if (finger !== null) sendMove(true);
-      for (const p of pads) if (p.action === 'hold' && p.fingers.size) send({ t: 'press', action: 'hold', seq: ++seq, phase: msg.phase });
+      for (const p of pads) if ((p.action === 'hold' || isArrow(p.action, msg.controls)) && p.fingers.size) send({ t: 'press', action: 'hold', seq: ++seq, phase: msg.phase });
     }
   } else if (msg.t === 'full') {
     stopped = true;
@@ -128,6 +128,8 @@ function receive(msg: ToPhone) {
 }
 const ping = () => send({ t: 'ping', c: performance.now(), rev });
 
+const isArrow = (a: Action, c: Controls | null) => (a === 'left' || a === 'right') && !!c?.arrows;
+
 // --- Képernyők ---
 function show(next: PhoneScreen) {
   const before = screen;
@@ -141,11 +143,15 @@ function show(next: PhoneScreen) {
   $('tabla').hidden = !board;
   if (controls) {
     showControls(controls);
+    if (before?.screen === 'countdown' && next.screen === 'play') {
+      for (const p of pads) if (isArrow(p.action, controls) && p.fingers.size) send({ t: 'press', action: p.action, seq: ++seq, phase: next.phase });
+    }
     const practice = next.screen === 'practice';
     strip.classList.toggle('hold', practice);
     strip.classList.toggle('on', practice && ready);
     if (practice) label(strip, ready ? 'PRÓBA · KÉSZ VAGY. MÉGSEM?' : 'PRÓBA · KÉSZ? TARTSD NYOMVA!');
     else if (next.screen === 'countdown') label(strip, 'ÉLES KÖR INDUL!');
+    else if (controls.vote) label(strip, 'MELYIK GÉP JÖJJÖN?');
     else strip.lastElementChild!.innerHTML = symbolSvg(slot) + ' ÉLES JÁTÉK';
     $('spectator').hidden = controls.stick || !!controls.buttons.length;
     return;
@@ -359,6 +365,8 @@ function showControls(controls: Controls) {
   const box = $('buttons');
   // Négy válasznál két sorban, két oszlopban állnak, mint a kijelzőn.
   box.className = controls.stick ? '' : controls.buttons.length > 3 ? 'solo negy' : 'solo';
+  box.classList.toggle('trio', !!controls.arrows && controls.buttons.length === 3);
+  box.classList.toggle('vote', !!controls.vote);
   box.hidden = !controls.buttons.length;
   box.textContent = '';
   pads.length = 0;

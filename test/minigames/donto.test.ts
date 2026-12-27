@@ -50,8 +50,8 @@ describe('donto: Selejtező', () => {
     assert.ok(last > 0, 'a leghátsónak is van esélye');
   });
   test('kilenc élet marad kilenc, a rossz szám is érvényes lesz, és a nehéz csak kicsit lassabb', () => {
-    assert.deepEqual(game(1, [9, 12, 0, NaN, 1, -3]).state().lives, [9, MAXELET, 1, 1, 1, 1]);
-    assert.equal(MAXELET, 9);
+    assert.deepEqual(game(1, [12, 15, 0, NaN, 1, -3]).state().lives, [12, MAXELET, 1, 1, 1, 1]);
+    assert.equal(MAXELET, 12);
     assert.equal(furge(4), 1);
     for (let n = 1; n < 9; n++) assert.ok(furge(n) > furge(n + 1));
     assert.ok(furge(9) > 0.88 && furge(1) < 1.2);
@@ -184,8 +184,8 @@ describe('donto: Selejtező', () => {
     g.w.press(0, 'right', 1);
     assert.deepEqual(g.w.controls(0).buttons, []); assert.equal(g.state().szavazat[0], -1);
   });
-  test('a letépett darabot el lehet kapni: +1 élet annak, aki odaér, de kilenc fölé senki sem megy', () => {
-    for (const elet of [2, 9]) {
+  test('a letépett darabot el lehet kapni: +1 élet annak, aki odaér, de a felső határ fölé senki sem megy', () => {
+    for (const elet of [2, MAXELET]) {
       const { g, r, step, uss, hol } = csendes([5, elet, 5], [[0, 1.7], [-3.4, -1.7], [6, -1.7]]);
       uss(0);
       assert.deepEqual(g.state().lives.slice(0, 3), [4, elet, 5]);
@@ -194,7 +194,7 @@ describe('donto: Selejtező', () => {
       const plusz: WorldEvent[] = [];
       // A második mindig a darab alatt áll.
       for (let i = 0; i < 90 && r.darabok.length; i++) { const d = r.darabok[0]; hol[1] = [Math.max(-7, d.x), d.z]; if (d.t < DARAB.eres - DT) assert.equal(plusz.length, 0); step(1, (e) => plusz.push(...e.filter((o) => o.type === 'score'))); }
-      assert.deepEqual(plusz.map((e) => [e.slot, e.points]), elet < 9 ? [[1, 1]] : []);
+      assert.deepEqual(plusz.map((e) => [e.slot, e.points]), elet < MAXELET ? [[1, 1]] : []);
       assert.equal(g.state().lives[1], Math.min(MAXELET, elet + 1));
     }
   });

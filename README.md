@@ -63,8 +63,8 @@ npm start
 ## 🎮 Így megy a játék
 
 1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
-2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, és testrészeket gyűjtötök.
-3. **Döntő.** Ha valaki eléri az agyat, mindenki annyi plusz élettel indul, ahány testrészt gyűjtött. Az utolsó talpon maradó nyer.
+2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, testrészeket gyűjtötök, és versenyeztek a kapukért: aki egy kapuhoz elsőként ér, egy plusz életet kap.
+3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer.
 
 <table>
 <tr>

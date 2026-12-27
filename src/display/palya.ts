@@ -6,14 +6,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { parts as named } from '../minigames/diszlet.ts';
 import type { Clip, Shot } from '../minigames/view.ts';
-import { TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, HOP, PARTS, SECTIONS, FIRST, togo, type BoardState, type Part } from '../shared/palya.ts';
+import { after, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, HOP, PARTS, SECTIONS, FIRST, togo, type BoardState, type Part } from '../shared/palya.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { Dice } from './kockak.ts';
+import { Kapuk } from './kapu.ts';
 import { BRAIN, MODEL, REF, SPOTS } from './palyaadat.ts';
 
 const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
 /** Az egész test. Fent a felirat, lent a kártyák takarnak, ezért bővebb a kivágás. */
-const WHOLE: Shot = { x: -2.5, y: 0, z: -2, width: 96, height: 71, pitch: 60, fov: 24 };
+const WHOLE: Shot = { x: -2, y: 5, z: 0, width: 98, height: 67, pitch: 74, fov: 24 };
+/** Ekkora dobásig látszik előre az út, amíg valaki soron van. */
+const AHEAD = 7;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t, clamp01 = (x: number) => Math.max(0, Math.min(1, x)), smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 
 /** Egy figura helye a pályán, ezt rajzolja ki a színpad. */
@@ -88,6 +91,7 @@ export class BoardScene {
   private wake = 0; private gaze = new Vector3();
   private fresh = true;
   readonly dice = new Dice();
+  private kapuk = new Kapuk();
   private trail = new InstancedMesh(new RingGeometry(0.82, 1, 36).rotateX(-Math.PI/2), new MeshBasicMaterial({ toneMapped: false }), 16);
   /** Koppant a kocka, 0-1 erővel. */
   set onknock(f: (force: number) => void) { this.dice.onknock = f; }
@@ -184,7 +188,7 @@ export class BoardScene {
     this.spark = new InstancedMesh(new CylinderGeometry(0.1, 0.1, 1, 5), new MeshBasicMaterial({ color: '#c9f3ff', toneMapped: false }), 10);
     this.spark.frustumCulled = false;
     this.trail.frustumCulled = false;
-    this.root.add(this.thread, this.spark, this.dice.root, this.trail);
+    this.root.add(this.thread, this.spark, this.dice.root, this.trail, this.kapuk.root);
     this.follow();
   }
 
@@ -216,7 +220,7 @@ export class BoardScene {
       ids.forEach((id, n) => mesh.setColorAt(n, shade.setScalar(path.length > 1 && !path.includes(id) ? 0.38 : 1)));
       mesh.instanceColor!.needsUpdate = true;
     }
-    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : { x: 0.5, y: b.turn === null ? 0.465 : 0.50 };
+    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : b.turn === null ? { x: 0.55, y: 0.46 } : { x: 0.54, y: 0.52 };
     if (this.fresh) { Object.assign(this.shot, { yaw: 0 }, this.want); Object.assign(this.center, this.wantCenter); this.fresh = false; }
   }
   private animate(name: string): void {
@@ -229,11 +233,14 @@ export class BoardScene {
 
   /** Mit mutasson a kamera: közeli kép csak ott, ahol épp történik valami. */
   private frame(b: BoardState): Shot {
-    if (b.phase === 'szabaly') return b.page === 0 ? { x: 14, y: 4, z: -4, width: 62, height: 42, pitch: 44, fov: 26, yaw: -12 } : b.page === 1 ? { x: -28, y: 3, z: 4, width: 50, height: 32, pitch: 46, fov: 26, yaw: 8 } : { x: 8, y: 3, z: 2, width: 50, height: 32, pitch: 50, fov: 26 };
+    if (b.phase === 'szabaly') return b.page === 0 ? { x: 14, y: 4, z: -4, width: 62, height: 42, pitch: 44, fov: 26, yaw: -12 } : b.page === 1 ? { x: -9, y: 4, z: 2, width: 62, height: 40, pitch: 52, fov: 26 } : b.page === 2 ? { x: -28, y: 3, z: 4, width: 50, height: 32, pitch: 46, fov: 26, yaw: 8 } : { x: 8, y: 3, z: 2, width: 50, height: 32, pitch: 50, fov: 26 };
     if (b.phase === 'agy') return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
     if (b.turn === null) return WHOLE;
     // Ugyanabból a szögből nézünk végig az egész úton, a dobás alatt is.
+    if (b.phase === 'szedes') return this.want;
     const path = b.paths[b.turn], ids = path.length ? [...path] : [b.at[b.turn]];
+    // Már dobás előtt látszik, meddig juthat el egy nagy dobással, és hol van a következő kapu.
+    for (let id = ids[0], n = 0; n < AHEAD && id < GOAL; n++) { id = after(id, [b.route[b.turn][0] ?? false, b.route[b.turn][1] ?? false])!; ids.push(id); }
     if (b.phase === 'ut') {
       const fork = FORKS[b.fork[b.turn]!];
       ids.push(fork.from, fork.short, fork.arm);
@@ -245,7 +252,7 @@ export class BoardScene {
     };
     const x = bounds('x'), y = bounds('y'), z = bounds('z');
     const height = Math.max(23, (z.range + 9 + y.range * 0.45) * 1.65);
-    return { x: x.mid, y: y.mid + 1.4, z: z.mid, width: Math.max(34, x.range + 14), height, pitch: 65, fov: 23 };
+    return { x: x.mid, y: y.mid + 1.4, z: z.mid, width: Math.max(34, x.range + 14), height, pitch: 70, fov: 23 };
   }
   spot(id: number): Vector3 { return id >= GOAL ? this.brain.pos : this.pins[id].pos; }
   /** Hol áll most a bábu: a feliratokhoz. */
@@ -270,6 +277,7 @@ export class BoardScene {
     this.dress(b, dt, time);
     for (const i of SLOTS) this.seat(b, i, dt);
     this.markPath(b);
+    this.kapuk.update(b, (id) => this.spot(id), this.brain.pos, time, elapsed, Math.max(0.8, Math.min(1.25, this.shot.height / 42)));
     this.lightning(time);
     this.dice.update(elapsed);
     const k = 1 - Math.exp(-3.8 * elapsed), s = this.shot, w = this.want;

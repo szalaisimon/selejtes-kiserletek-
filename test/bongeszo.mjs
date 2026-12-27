@@ -27,8 +27,10 @@ try {
   const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width: 1366, height: 768 }, false);
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 60000 });
   const graphics = laptop.locator('#graphics');
-  assert.equal(await graphics.getAttribute('aria-pressed'), 'false');
-  assert.equal(await laptop.evaluate(() => performance.getEntriesByName(location.origin + '/premium/szkenner.png').length), 0);
+  // A prémium az alap, gyors indításnál a klasszikus, és akkor a képei le sem töltődnek.
+  if (!fast) { await laptop.waitForSelector('#graphics[aria-pressed=true]'); await graphics.click(); }
+  await laptop.waitForSelector('#graphics[aria-pressed=false]');
+  if (fast) assert.equal(await laptop.evaluate(() => performance.getEntriesByName(location.origin + '/premium/szkenner.png').length), 0);
   await graphics.click();
   await laptop.waitForSelector('#graphics[aria-pressed=true]');
   assert.equal(await laptop.evaluate(() => localStorage.getItem('selejtes.graphics')), 'premium');

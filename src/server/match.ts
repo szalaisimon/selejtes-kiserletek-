@@ -2,6 +2,7 @@ import { RoundFlow } from '../game/phases.ts';
 import { Rng } from '../game/rng.ts';
 import { placePoints, placings, winners } from '../game/scoring.ts';
 import { Board, MAX_ROUNDS, SHORT_ROUNDS } from '../game/palya.ts';
+import { SHORT_START } from '../shared/palya.ts';
 import { CHARACTERS } from '../shared/characters.ts';
 import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
 import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
@@ -157,7 +158,7 @@ export class Match {
 
   start(): void {
     this.waiting = null;
-    this.board = new Board(this.rng, this.options.short ? SHORT_ROUNDS : MAX_ROUNDS);
+    this.board = new Board(this.rng, ...(this.options.short ? [SHORT_ROUNDS, SHORT_START] as const : [MAX_ROUNDS] as const));
     this.round = 0;
     this.result = null;
     this.lobbyReady.clear();

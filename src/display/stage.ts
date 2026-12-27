@@ -20,6 +20,7 @@ import { Blasts, flat, IceView, Particles, shield, vignette } from './effects.ts
 import { Props, USED_KINDS } from './props.ts';
 import { BOARD_SKY, BoardScene } from './palya.ts';
 import { Elet, perem } from './elet.ts';
+import { Fogas } from './fogas.ts';
 
 const CLIPS: Clip[] = ['Idle', 'Run', 'Dash', 'Hit', 'Fall', 'Win', 'Jump', 'Carry', 'Fear', 'Sad', 'Laugh', 'Wave', 'Dizzy', 'Bored'];
 const ONE_SHOT: Clip[] = ['Dash', 'Hit', 'Jump', 'Wave', 'Bored'];
@@ -47,6 +48,7 @@ interface Actor {
   /** Az előző képkockában a levegőben volt-e; mikor jöhet a következő porpamacs, illetve unaloműzés. */
   air: boolean; dust: number; fun: number;
   life: Elet;
+  grip: Fogas;
 }
 interface ArenaView {
   root: Object3D; background: string;
@@ -65,6 +67,8 @@ const LEVELS = [
   { shadows: true, rich: true, scale: 1 }, { shadows: false, rich: true, scale: 1 }, { shadows: false, rich: false, scale: 1 },
   { shadows: false, rich: false, scale: 0.85 }, { shadows: false, rich: false, scale: 0.7 }, { shadows: false, rich: false, scale: 0.55 },
 ];
+/** A prémium pályák külön egyszerűsödnek, mert a fényük mindig teljes. */
+const PREMIUM_LEVELS = [LEVELS[0], LEVELS[1], { ...LEVELS[1], scale: 0.8 }, { ...LEVELS[1], scale: 0.6 }];
 /** Ennél több képpontot sosem számolunk: egy 4K-s tévén is elég a 2560x1440. */
 const MAX_PIXELS = 2560 * 1440;
 /** Próba közben a képernyő felső ekkora része marad a saját színpadnak, alatta a tábla van. */
@@ -155,7 +159,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = !fast;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene.background = new Color(WALL);
-    const poses: Pose[] = Array.from({ length: MAX_PLAYERS }, () => ({ x: 0, y: 0, z: 0, angle: 0, shown: false, node: new Object3D(), clip: null, ring: true, floor: 0 }));
+    const poses: Pose[] = Array.from({ length: MAX_PLAYERS }, () => ({ x: 0, y: 0, z: 0, angle: 0, shown: false, node: new Object3D(), clip: null, ring: true, floor: 0, hold: null }));
     this.ctx = { nameOf, poses, figures: [], time: 0, dt: 0, particles: this.particles, blasts: this.blasts };
 
     if (!fast) this.reflections();
@@ -265,7 +269,7 @@ export class Stage {
       const blob = flat(new CircleGeometry(0.9, 24), '#000000', 0.38, 0.045);
       const bubble = shield();
       this.scene.add(root, ring, blob, bubble);
-      return { root, ring, blob, shield: bubble, mixer, actions, current: 'Idle' as Clip, busyUntil: 0, squash: 0, ox: 0, oz: 0, lastX: 0, lastZ: 0, lastVx: 0, lastVz: 0, drop: 9, air: false, dust: 0, fun: 6 + i * 3, life: new Elet(root, gltf.scene) };
+      return { root, ring, blob, shield: bubble, mixer, actions, current: 'Idle' as Clip, busyUntil: 0, squash: 0, ox: 0, oz: 0, lastX: 0, lastZ: 0, lastVx: 0, lastVz: 0, drop: 9, air: false, dust: 0, fun: 6 + i * 3, life: new Elet(root, gltf.scene), grip: new Fogas(root, gltf.scene) };
     });
     this.actors.forEach((a, i) => { this.ctx.poses[i].node = a.root; });
     const pairs = new Map<MeshStandardMaterial, Stage['lit'][number]>();
@@ -318,12 +322,13 @@ export class Stage {
   }
 
   /** A prémium kör saját minősége nem állítja át a többi játék automatikus szintjét. */
+  private fine = 0;
   private get premium(): boolean {
     return this.view.kind === 'game' && !!this.own?.premium;
   }
-  private get quality() { return LEVELS[this.premium ? 0 : this.level]; }
+  private get quality() { return this.premium ? PREMIUM_LEVELS[this.fine] : LEVELS[this.level]; }
 
-  get lowest(): boolean { return this.level >= LEVELS.length - 1; }
+  get lowest(): boolean { return this.premium ? this.fine >= PREMIUM_LEVELS.length - 1 : this.level >= LEVELS.length - 1; }
   get description(): string { const l = this.quality; return `${this.pace.fps} FPS | ${Math.round(l.scale * 100)}%${l.shadows ? ' + árnyék' : l.rich ? '' : ' (gyors)'}`; }
 
   setLevel(level: number): void {
@@ -338,7 +343,7 @@ export class Stage {
   /** Minden kép után hívandó: ha tartósan lassú, egyszerűsít. Igaz, ha letelt egy másodperc, és friss a `description`. */
   keepUp(now: number): boolean {
     const slow = this.pace.frame(now);
-    if (slow) this.pace.settle(!this.premium && this.lighten());
+    if (slow) this.pace.settle(this.lighten());
     return slow !== null;
   }
   /** Annyit egyszerűsít, amennyi kell. Hamis, ha nem a rajzoláson múlik, ekkor nem nyúl semmihez. */
@@ -347,7 +352,8 @@ export class Stage {
     let ms = this.cost();
     if (ms < this.pace.limit) return false;
     do {
-      this.setLevel(this.level + (ms > 30 ? 2 : 1));
+      const step = ms > 30 ? 2 : 1;
+      if (this.premium) { this.fine = Math.min(this.fine + step, PREMIUM_LEVELS.length - 1); this.show(this.view); } else this.setLevel(this.level + step);
       if (this.lowest) break;
       ms = this.cost();
     } while (ms > 14);
@@ -692,13 +698,14 @@ export class Stage {
     if (extra && extra.kind === this.mode.rules) {
       for (let i = 0; i < this.actors.length; i++) {
         const a = this.actors[i], p = this.ctx.poses[i];
-        p.x = a.lastX; p.y = a.root.position.y; p.z = a.lastZ; p.angle = a.root.rotation.y; p.shown = a.root.visible;
+        p.x = a.lastX; p.y = a.root.position.y; p.z = a.lastZ; p.angle = a.root.rotation.y; p.shown = a.root.visible; p.hold = null;
       }
       this.ctx.figures = figures; this.ctx.time = this.time; this.ctx.dt = dt;
       const g = this.games[extra.kind];
       if (!g) return;
       g.update(extra, this.ctx);
       if (size !== 1) for (const a of this.actors) a.root.scale.multiplyScalar(size);
+      this.ctx.poses.forEach((p, i) => { if (p.hold && p.node.visible) this.actors[i]?.grip.hold(p.hold.points, p.hold.lean, p.hold.away); });
       if (g.shot && this.view.kind === 'game') this.frameShot(g.shot, this.view.sign);
     }
   }
@@ -714,6 +721,7 @@ export class Stage {
   private pose(a: Actor, dt: number): void {
     a.squash = a.life.spring(a.squash, dt);
     a.root.scale.set(1 + a.squash * 0.45, 1 - a.squash * 0.7, 1 + a.squash * 0.45);
+    a.grip.before();
     a.life.before();
     a.mixer.update(dt);
     a.life.after(dt);

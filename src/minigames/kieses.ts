@@ -16,6 +16,8 @@ export interface Stands {
   spots: readonly Spot[];
   /** Ilyen mélyre merül, mielőtt feljön. Asztalnál 0: puffan és kész. */
   dive: number;
+  /** Milyen mélyen van a korong teteje alatt, ahol a kiesettek állnak. Alapból `FLOOR`. */
+  floor?: number;
 }
 interface Parked { from: Spot & { y: number; vx: number; vy: number; vz: number }; to: Spot; t: number; /** Ennyi idő alatt ér le, illetve ér oda. */ down: number; over: number; landed: boolean }
 
@@ -36,7 +38,10 @@ export class Kieses {
   private readonly aims: (Spot | null)[];
   private paid = false;
 
+  private readonly floor: number;
+
   constructor(private readonly arena: Arena, private readonly stands: Stands, private readonly onstart: () => void, readonly full = FULL) {
+    this.floor = stands.floor ?? FLOOR;
     this.radius = full;
     this.out = arena.actors.map(() => Infinity);
     this.seats = arena.actors.map(() => null);
@@ -64,7 +69,7 @@ export class Kieses {
   /** Kiesett: ívben egy szabad helyre repül a korong mellett. */
   launch(slot: number, dirX: number, dirZ: number, lift: number): void {
     const a = this.arena.actors[slot], to = this.free({ x: a.x + dirX * 4, z: a.z + dirZ * 4 });
-    const air = lift / 34 + Math.sqrt(2 * (a.y + lift * lift / 68 - FLOOR) / GRAVITY), reach = (1 - Math.exp(-1.2 * air)) / 1.2;
+    const air = lift / 34 + Math.sqrt(2 * (a.y + lift * lift / 68 - this.floor) / GRAVITY), reach = (1 - Math.exp(-1.2 * air)) / 1.2;
     this.aims[slot] = to;
     this.lose(slot);
     a.vx = a.vz = 0;
@@ -73,7 +78,7 @@ export class Kieses {
 
   fell(slot: number): void {
     const a = this.arena.actors[slot], to = this.aims[slot] ?? this.free({ x: a.x + a.vx * 0.15, z: a.z + a.vz * 0.15 });
-    const deep = Math.max(0, a.y - (FLOOR - this.stands.dive)), vy = Math.min(0, a.vy), down = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * deep)) / GRAVITY;
+    const deep = Math.max(0, a.y - (this.floor - this.stands.dive)), vy = Math.min(0, a.vy), down = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * deep)) / GRAVITY;
     this.seats[slot] = { from: { x: a.x, y: a.y, z: a.z, vx: a.vx, vy, vz: a.vz }, to, t: 0, down, over: Math.max(down, Math.hypot(to.x - a.x, to.z - a.z) / 9), landed: false };
     a.stun = 0;
     this.lose(slot);
@@ -112,7 +117,7 @@ export class Kieses {
     const k = clamp01(p.t / over), s = smooth(k), swing = k * (1 - k) * (1 - k) * over;
     a.x = from.x + (to.x - from.x) * s + from.vx * swing;
     a.z = from.z + (to.z - from.z) * s + from.vz * swing;
-    a.y = p.t < down ? from.y + from.vy * p.t - GRAVITY * p.t * p.t / 2 : FLOOR - dive * (1 - smooth((p.t - down) / 0.6));
+    a.y = p.t < down ? from.y + from.vy * p.t - GRAVITY * p.t * p.t / 2 : this.floor - dive * (1 - smooth((p.t - down) / 0.6));
     a.vx = a.vy = a.vz = 0;
     a.angle = Math.atan2(-to.x, 9 - to.z); // Félig a pálya, félig a kamera felé néz.
     if (!p.landed && p.t >= down) { p.landed = true; a.grounded = true; this.arena.emit({ type: 'land', slot, cue: 'puff' }); }

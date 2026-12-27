@@ -25,6 +25,7 @@ export class Kabel implements Rules<KabelState> {
     this.next = [...this.taps];
   }
 
+  /** Mindenki a kábel mögött áll, félig a kamera felé fordulva, hogy lássák az arcát és a kezét. */
   spawn(i: number) {
     // Menet közben csatlakozó a kisebb csapat végére kerül.
     if (!this.side[i] && this.arena.playing(i)) {
@@ -33,7 +34,7 @@ export class Kabel implements Rules<KabelState> {
     const team = this.side[i];
     let row = 0;
     for (let j = 0; j < i; j++) if (this.side[j] === team) row++;
-    return { x: team * (4 + 2.65 * row), z: row % 2 ? -0.75 : 0.75, angle: -team * Math.PI / 2 };
+    return { x: team * (4 + 2.65 * row), z: -0.78, angle: -team * 0.75 };
   }
 
   bot(i: number, dt: number) {

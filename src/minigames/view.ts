@@ -1,4 +1,4 @@
-import type { Object3D } from 'three';
+import type { Object3D, Vector3 } from 'three';
 import type { Blasts, Particles } from '../display/effects.ts';
 import type { FigureState, WorldEvent } from '../shared/protocol.ts';
 
@@ -16,6 +16,8 @@ export interface Pose {
   ring: boolean;
   /** Milyen magasan van alatta a talaj, ahová az árnyéka esik. `null`: nincs árnyék. */
   floor: number | null;
+  /** Amit a két kezével fog: a bal és a jobb kéz helye, és hogy mennyire (radián) és merre (x előjele) dől hátra. Képkockánként újra meg kell adni. */
+  hold: { points: [Vector3, Vector3]; lean: number; away: number } | null;
 }
 export type Clip = 'Idle' | 'Run' | 'Dash' | 'Hit' | 'Fall' | 'Win' | 'Jump' | 'Carry'
   /** Összehúzza magát és reszket | lógó fejjel szipog | mutogat és nevet | egyszer integet | dülöngél | egyszeri unaloműző, mindenkinek saját. */

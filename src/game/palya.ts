@@ -1,5 +1,5 @@
 import {
-  after, DRAW_TIME, FIELDS, FORKS, GOAL, noStats, PAGES, PALMS, PARTS, togo, walkTime,
+  after, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, togo, walkTime,
   type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Route,
 } from '../shared/palya.ts';
 import { phoneText } from '../shared/palyaszoveg.ts';
@@ -10,7 +10,6 @@ import type { Rng } from './rng.ts';
 export const BOARD = { szabaly: 16, helyezes: 5.2, rolled: 2.8, szedes: 3, agy: 7, lock: 0.5 };
 /** Ráadás lépés a 2. és a 3. helyért. Az első testrészt kap. */
 export const PLACE_STEPS = [0, 2, 1];
-export const RULE = { wakerLives: 1 };
 /** Ennyi kör után a Páciens magától felébred, hogy az este akkor is véget érjen, ha mindenki balszerencsés. */
 export const MAX_ROUNDS = 13;
 /** Ennyi a rövid játszmában. */
@@ -43,6 +42,8 @@ export class Board {
   private paths: number[][] = each(() => []);
   private gains: Gain[] = [];
   private palmed: number[] = [];
+  private gates: (number | null)[];
+  private opened: number[] = [];
   private order: number[] = [];
   private turn: number | null = null;
   private chooser: number | null = null;
@@ -51,7 +52,11 @@ export class Board {
   private serial = 0;
   private delay = 0;
 
-  constructor(private readonly rng: Rng, private readonly rounds = MAX_ROUNDS) {}
+  /** `start`: innen indul mindenki. Ami kapu mögötte van, az már senkié. */
+  constructor(private readonly rng: Rng, private readonly rounds = MAX_ROUNDS, start = 0) {
+    this.at.fill(start);
+    this.gates = GATES.map((id) => (id < start ? -1 : null));
+  }
 
   /** A meccs eleje: képes szabálymagyarázat, amíg mindenki el nem olvasta. */
   explain(playing: readonly boolean[]): void {
@@ -93,7 +98,7 @@ export class Board {
     this.done = false;
     this.place = [...place]; this.playing = [...playing]; this.offer = [...offer];
     this.eligible = [...eligible];
-    this.chosen = null; this.turn = null; this.palmed = [];
+    this.chosen = null; this.turn = null; this.palmed = []; this.opened = [];
     this.order = this.rng.shuffle(this.slots()).sort((a, b) => (place[a] ?? 99) - (place[b] ?? 99));
     this.dice = each(() => null); this.fork = each(() => null); this.paths = each(() => []);
     this.bonus = each((i) => (playing[i] && place[i] ? PLACE_STEPS[place[i]! - 1] ?? 0 : 0));
@@ -178,21 +183,24 @@ export class Board {
     this.parts[slot] = this.rng.shuffle([...PARTS]).slice(0, want);
     this.paths[slot] = [];
     this.stats[slot] = noStats();
+    this.gates = this.gates.map((g) => (g === slot ? -1 : g));
     if (this.phase === 'szabaly') this.playing[slot] = true;
   }
-  /** Ennyi élettel indul a döntőben: egy alapból, egy minden testrészért, és még egy annak, aki felébresztette a Pácienst. */
-  lives(slot: number): number { return 1 + this.parts[slot].length + (this.wakers.includes(slot) ? RULE.wakerLives : 0); }
+  /** Ennyi élettel indul a döntőben: egy alapból, egy minden testrészért és minden elsőként elért kapuért, és még kettő annak, aki elsőként ért az agyhoz (egy, aki utána). */
+  lives(slot: number): number { const woke = this.wakers.indexOf(slot);
+    return 1 + this.parts[slot].length + GATE_LIVES * this.gates.filter((g) => g === slot).length + (woke < 0 ? 0 : BRAIN_LIVES[woke ? 1 : 0]);
+  }
 
   state(): BoardState {
     return {
       phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
-      dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed,
+      dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed, gates: this.gates, opened: this.opened,
       chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
     };
   }
   phone(slot: number, name: (slot: number) => string): PhoneBoard {
     const id = this.asked(slot), { title, text, buttons, fast } = phoneText(this.state(), slot, id !== null, name);
-    return { parts: this.parts[slot], left: togo[this.at[slot]], title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
+    return { parts: this.parts[slot], left: togo[this.at[slot]], lives: this.lives(slot), title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
   }
   /** Mennyire feszült a helyzet, 0-1. Az agyhoz közeledve egyre jobban. */
   get tension(): number {
@@ -215,7 +223,7 @@ export class Board {
   private advance(human: (slot: number) => boolean): void {
     const next = this.turn === null ? 0 : this.order.indexOf(this.turn) + 1;
     this.turn = this.order[next] ?? null;
-    this.palmed = []; this.fork.fill(null);
+    this.palmed = []; this.opened = []; this.fork.fill(null);
     if (this.turn !== null) this.enter('dobas', 0);
     else if (this.lastRoll) {
       this.chooser = null; this.over = true; this.enter('agy', BOARD.agy);
@@ -263,13 +271,15 @@ export class Board {
     this.enter('lepes', walkTime([path]));
     this.paths[i] = path; this.at[i] = end;
     if (path.slice(1).some(id => PALMS.includes(id))) this.palmed = [i];
+    this.opened = GATES.flatMap((id, g) => (this.gates[g] === null && path.indexOf(id) > 0 ? [g] : []));
     if (end === GOAL) this.wakers = [...this.wakers, i];
   }
 
   /** A kék mezőre érkezés és a tenyér érintése automatikus jutalom. */
   private land(i: number, human: (slot: number) => boolean): void {
     const field = FIELDS[this.at[i]], palm = this.palmed.includes(i);
-    if (this.at[i] !== GOAL && (!(palm || field?.part) || this.parts[i].length === PARTS.length)) {
+    this.gates = this.gates.map((g, n) => (this.opened.includes(n) ? i : g));
+    if (this.at[i] !== GOAL && !this.opened.length && (!(palm || field?.part) || this.parts[i].length === PARTS.length)) {
       this.advance(human);
       return;
     }

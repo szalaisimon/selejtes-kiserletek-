@@ -33,7 +33,7 @@ export const RES = 1.75;
 export const ERKELY = { y: 1.5, z: -5.9, x: [-5.2, -2.6, 0, 2.6, 5.2] };
 
 /** Ennyi élettel lehet legfeljebb indulni: egy alap, hat testrész, és kettő annak, aki felébresztette a Pácienst. */
-export const MAXELET = 9;
+export const MAXELET = 12;
 /** A letépett darab: hatféle van, a szalagon ilyen magasan fekszik a közepe. */
 export const DARABFAJTA = 6, DARAB_Y = 0.42;
 

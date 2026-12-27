@@ -75,7 +75,7 @@ function chaos(seed: number) {
     assert.ok(m.left === null || (m.left >= 0 && Number.isFinite(m.left)), where());
     if (step % 10 === 0) {
       for (const f of world.snapshot()) for (const v of [f.x, f.y, f.z, f.vx, f.vy, f.vz, f.angle, f.score]) assert.ok(Number.isFinite(v), where());
-      if (board) for (let i = 0; i < MAX_PLAYERS; i++) { assert.equal(new Set(board.parts[i]).size, board.parts[i].length, where()); assert.ok(board.at[i] >= 0 && board.at[i] <= 100 && board.lives[i] >= 1 && board.lives[i] <= 8, where()); assert.doesNotMatch(JSON.stringify(m.phone(i)), /undefined|NaN/, where()); }
+      if (board) for (let i = 0; i < MAX_PLAYERS; i++) { assert.equal(new Set(board.parts[i]).size, board.parts[i].length, where()); assert.ok(board.at[i] >= 0 && board.at[i] <= 100 && board.lives[i] >= 1 && board.lives[i] <= 12, where()); assert.doesNotMatch(JSON.stringify(m.phone(i)), /undefined|NaN/, where()); }
       for (const it of world.itemSnapshot()) if (it) assert.ok(Number.isFinite(it.x + it.y + it.z + it.vx + it.vz) && it.holder < MAX_PLAYERS, where());
       assert.doesNotMatch(JSON.stringify([world.elementSnapshot(), world.extra()]), /null,"s"|NaN/);
     }

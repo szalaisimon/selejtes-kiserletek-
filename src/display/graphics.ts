@@ -36,7 +36,9 @@ export function graphics(stage: Stage, button: HTMLButtonElement) {
     }
   }
   button.onclick = () => { button.blur(); void select(!active); };
-  let saved = false;
-  try { saved = localStorage.getItem(key) === 'premium'; } catch { /* klasszikus */ }
+  // Gyenge gépen, a gyors indításnál a klasszikus az alap.
+  const easy = new URLSearchParams(location.search).get('gyors') === '1';
+  let saved = !easy;
+  try { saved = (localStorage.getItem(key) ?? (easy ? 'classic' : 'premium')) === 'premium'; } catch { /* marad a prémium */ }
   void select(saved);
 }

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { Board, BOARD, MAX_ROUNDS, RULE } from '../../src/game/palya.ts';
+import { Board, BOARD, MAX_ROUNDS, SHORT_ROUNDS } from '../../src/game/palya.ts';
 import { Rng } from '../../src/game/rng.ts';
 import {
-  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GOAL, HOP, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, 
+  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, 
   type Part, type Route,
 } from '../../src/shared/palya.ts';
 import { awards, phoneText, RULES, screenText, szor } from '../../src/shared/palyaszoveg.ts';
@@ -13,11 +13,12 @@ import { BRAIN, SPOTS as ANCHORS } from '../../src/display/palyaadat.ts';
 const SPOTS = TRACK.map(id => ANCHORS[id]);
 const DT = 1 / 60, ALL = () => true, NONE = () => false, GAMES = ['pres', 'szem', 'csik'];
 /** Ami kívülről nem látszik, de a tesztnek be kell állítania. */
-interface Inner { dice: (number[] | null)[]; bonus: number[]; chooser: number | null }
+interface Inner { dice: (number[] | null)[]; bonus: number[]; chooser: number | null; gates: (number | null)[] }
 const inner = (b: Board) => b as unknown as Inner;
 /** Kör a dobásnál: `at` a kezdőhelyek, a helyezésért járó jutalom nélkül. */
-function table(at: number[], { seed = 1, parts = [] as Part[][], human = ALL as (i: number) => boolean } = {}) {
+function table(at: number[], { seed = 1, parts = [] as Part[][], human = ALL as (i: number) => boolean, /** Szabadok-e a kapuk. */ gates = false } = {}) {
   const b = new Board(new Rng(seed)), playing = Array.from({ length: 6 }, (_, i) => i < at.length);
+  if (!gates) inner(b).gates.fill(-1);
   at.forEach((x, i) => { b.at[i] = x; b.parts[i] = [...(parts[i] ?? [])]; b.route[i] = [false, false]; });
   b.open(at.map((_, i) => i + 1), playing, human, GAMES);
   b.parts = b.parts.map((_, i) => [...(parts[i] ?? [])]); inner(b).bonus.fill(0); inner(b).chooser = null;
@@ -28,7 +29,7 @@ function table(at: number[], { seed = 1, parts = [] as Part[][], human = ALL as 
 }
 describe('a pálya', () => {
   test('ritkább, egyértelmű út a testen', () => {
-    assert.equal(FIELD_COUNT, 49); assert.equal(FIELDS.length, FIELD_COUNT); assert.equal(new Set(TRACK).size, FIELD_COUNT); assert.equal(BRAIN.length, 6);
+    assert.equal(FIELD_COUNT, 55); assert.equal(FIELDS.length, FIELD_COUNT); assert.equal(new Set(TRACK).size, FIELD_COUNT); assert.equal(BRAIN.length, 6);
     for (const s of SPOTS) { assert.equal(s.length, 6); assert.ok(Math.abs(Math.hypot(s[3], s[4], s[5]) - 1) < 0.01); assert.ok(s[4] > 0.3, 'felfelé néz'); }
     assert.deepEqual(new Set(FIELDS.flatMap((f) => f.part ?? [])), new Set(PARTS));
     for (const f of FIELDS) assert.ok(Number(!!f.part) + Number(!!f.palm) <= 1);
@@ -44,15 +45,15 @@ describe('a pálya', () => {
       for (let i = path.length - 2; i > 0; i--) assert.equal(before(path[i], route), path[i - 1], `${route} ${path[i]}`);
       assert.equal(route[0] && route[1] ? path.length : 0, route[0] && route[1] ? GOAL + 1 - SECTIONS.rovid1 - SECTIONS.rovid2 : 0);
     }
-    assert.equal(before(0, [null, null]), 0); assert.equal(after(FORKS[0].from, [null, null]), null); assert.equal(togo[GOAL], 0); assert.equal(togo[0], 28);
+    assert.equal(before(0, [null, null]), 0); assert.equal(after(FORKS[0].from, [null, null]), null); assert.equal(togo[GOAL], 0); assert.equal(togo[0], 34); assert.equal(togo[SHORT_START], 28);
   });
 });
 
 describe('egy kör', () => {
-  test('a szabály három oldal, és akkor lapoz, ha mindenki elolvasta; magától is továbbmegy', () => {
+  test('a szabály négy oldal, és akkor lapoz, ha mindenki elolvasta; magától is továbbmegy', () => {
     const b = new Board(new Rng(1)); b.explain([true, true]); assert.equal(b.phase, 'szabaly'); const step = (s: number) => { for (let i = 0; i < s * 60; i++) b.step(DT, ALL); };
     assert.equal(b.decide(0, b.asked(0)!, 0), true); assert.equal(b.asked(0), null); step(1); assert.equal(b.state().page, 0); b.decide(1, b.asked(1)!, 0); step(0.6); assert.equal(b.state().page, 1);
-    step(BOARD.szabaly + 0.1); assert.equal(b.state().page, 2); assert.equal(PAGES, RULES.length); assert.equal(b.done, false); b.hurry(); b.step(DT, ALL); assert.equal(b.done, true);
+    step(BOARD.szabaly + 0.1); assert.equal(b.state().page, 2); step(BOARD.szabaly + 0.1); assert.equal(b.state().page, 3); assert.equal(PAGES, RULES.length); assert.equal(b.done, false); b.hurry(); b.step(DT, ALL); assert.equal(b.done, true);
   });
   test('az első helyezett testrészt kap, a második két, a harmadik egy lépést', () => {
     const b = new Board(new Rng(4)); b.open([3, 1, 2, 4, null, null], [true, true, true, true, false, false], ALL, GAMES); const s = b.state();
@@ -141,7 +142,22 @@ describe('egy kör', () => {
   });
   test('aki eléri az agyat, felébreszti a Pácienst: plusz élet, és jön a döntő', () => {
     const { b, throws, until } = table([GOAL - 3, 0], { parts: [['agy'], ['kar', 'szem']] }); throws([6, 6], [1, 1]); until(() => b.phase === 'agy');
-    assert.deepEqual(b.wakers, [0]); assert.equal(b.over, true); assert.equal(b.lives(0), 1 + 1 + RULE.wakerLives); assert.equal(b.lives(1), 4, 'az utána kékre lépő is kap életet'); assert.equal(b.tension, 1); until(() => b.done);
+    assert.deepEqual(b.wakers, [0]); assert.equal(b.over, true); assert.equal(b.lives(0), 1 + 1 + 2); assert.equal(b.lives(1), 4, 'az utána kékre lépő is kap életet'); assert.equal(b.tension, 1); until(() => b.done);
+  });
+  test('a kaput csak az első viszi el, az áthaladás is elég; az agynál az első kettő, a többi egy életet kap', () => {
+    const g = GATES[0], { b, throws, until } = table([g - 1, g - 2, GOAL - 1, GOAL - 1], { gates: true }), lives = () => [0, 1, 2, 3].map((i) => b.lives(i) - b.parts[i].length);
+    throws([3], [2], [1], [1]);
+    until(() => b.phase === 'szedes'); assert.deepEqual(b.state().opened, [0]); assert.match(screenText(b.state(), name).title, /KAPU/); assert.deepEqual(lives(), [2, 1, 1, 1]);
+    until(() => b.phase === 'agy'); assert.deepEqual(b.state().gates, [0, null, null]); assert.deepEqual(b.wakers, [2, 3]); assert.deepEqual(lives(), [2, 1, 3, 2]);
+  });
+  test('egy dobás több kaput is elvihet; aki elmegy, annak a kapuját az utódja nem örökli', () => {
+    const { b, throws, until } = table([GATES[0] - 1, 0], { gates: true }); throws([6, 6], [1]); until(() => b.phase === 'szedes');
+    assert.deepEqual(b.state().gates, [0, 0, null]); until(() => b.phase === 'valasztas'); b.decide(1, b.asked(1)!, 0); b.step(9, ALL); b.seat(0, [1]); assert.deepEqual(b.state().gates, [-1, -1, null]);
+  });
+  test('a kapuk minden úton útba esnek; a rövid játszma a has szélétől indul, az első kapu mögül', () => {
+    for (const route of [[false, false], [true, true]] as Route[]) { const seen: number[] = []; for (let at = 0; at !== GOAL; at = after(at, route)!) seen.push(at); for (const g of GATES) assert.ok(seen.includes(g)); }
+    for (const g of GATES) assert.ok(!FIELDS[g].part && !FIELDS[g].palm && !FORKS.some((f) => f.from === g));
+    const s = new Board(new Rng(1), SHORT_ROUNDS, SHORT_START).state(); assert.ok(s.at.every((a) => a === SHORT_START)); assert.deepEqual(s.gates, [-1, null, null]);
   });
   test('a kör végéig mindenki sorra kerül, több ébresztő is lehet', () => {
     const {b,throws,until} = table([GOAL-1,0,GOAL-2]);
@@ -154,7 +170,7 @@ describe('egy kör', () => {
     const { b, until, throws } = table([0, 0]); b.round = MAX_ROUNDS; throws([1],[1]); until(() => b.phase === 'agy'); assert.deepEqual(b.wakers, []); assert.equal(b.over, true); assert.equal(b.lives(0), 1 + b.parts[0].length);
   });
   test('későn csatlakozó nem szakítja meg a sorrendet, a leghátul állótól indul', () => {
-    const {b} = table([30,12,48],{parts:[['agy','kar'],['agy','kar','szem'],['agy','kar','szem']]});
+    const {b} = table([36,12,54],{parts:[['agy','kar'],['agy','kar','szem'],['agy','kar','szem']]});
     b.seat(4,[0,1,2]); assert.equal(b.at[4],12); assert.equal(b.parts[4].length,2);
     assert.equal(b.asked(4),null); assert.equal(b.state().playing[4],false);
   });
@@ -181,12 +197,12 @@ describe('szimuláció: teljes meccsek csupa géppel', () => {
   test('120 meccs: mindig véget ér, 4-13 kör, és egy kör a pályán átlag egy percnél rövidebb', () => {
     let rounds = 0, time = 0;
     for (let seed = 1; seed <= 120; seed++) { const m = match(seed, 2 + seed % 5); assert.ok(m.b.round >= 4 && m.b.round <= MAX_ROUNDS, `${seed}: ${m.b.round} kör`); rounds += m.b.round; time += m.time; }
-    assert.ok(rounds / 120 > 5 && rounds / 120 < 9.5, `${rounds / 120} kör`); assert.ok(time / rounds < 60, `${(time / rounds).toFixed(1)} mp körönként`);
+    assert.ok(rounds / 120 > 5 && rounds / 120 < 10.5, `${rounds / 120} kör`); assert.ok(time / rounds < 60, `${(time / rounds).toFixed(1)} mp körönként`);
   });
   test('végig ép az állás: nincs két egyforma testrész, mindenki létező mezőn áll, és az út folytonos', () => {
     for (let seed = 1; seed <= 25; seed++) match(seed, 2 + seed % 5, (b) => {
       const s = b.state(); assert.ok(b.left >= 0 && Number.isFinite(b.left)); assert.ok(b.tension >= 0 && b.tension <= 1);
-      for (let i = 0; i < 6; i++) { assert.equal(new Set(s.parts[i]).size, s.parts[i].length); assert.ok(s.at[i] >= 0 && s.at[i] <= GOAL); if (s.paths[i].length) assert.equal(s.paths[i][s.paths[i].length - 1], s.at[i]); assert.ok(s.lives[i] >= 1 && s.lives[i] <= 8); }
+      for (let i = 0; i < 6; i++) { assert.equal(new Set(s.parts[i]).size, s.parts[i].length); assert.ok(s.at[i] >= 0 && s.at[i] <= GOAL); if (s.paths[i].length) assert.equal(s.paths[i][s.paths[i].length - 1], s.at[i]); assert.ok(s.lives[i] >= 1 && s.lives[i] <= 12); }
     });
   });
   test('a szerencse nem egy helynek kedvez: mind a négy hely hasonló eséllyel ébreszti fel', () => {

@@ -7,7 +7,7 @@ const TURN = Math.PI * 2;
  * A legnagyobb ugrás kb. 0,56 mp-ig van a kar fölött (`HEIGHT`). Ebbe bele kell férnie annak, amíg a kar elhalad a figura alatt,
  * és maradnia kell legalább 0,3 mp-nek az időzítésre. Ebből jön ki a legkisebb tempó, amivel valaki alatt átmehet (`SLOW`).
  */
-export const RING = 4.6, HEIGHT = 0.75;
+export const RING = 6.1, HEIGHT = 0.75;
 /** A kar és a láb félszélessége együtt: ekkora szögben éri el azt, aki a `RING` körön áll. */
 export const TOUCH = 0.6 / RING;
 export const SLOW = 1.2;

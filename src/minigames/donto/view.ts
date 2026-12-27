@@ -8,7 +8,7 @@ import { clamp01, smooth } from '../kozos.ts';
 import { Kedv, Rugo, Zapor, zsele } from '../formak.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { okol } from './okol.ts';
-import { alatta, CSAP, DARAB_Y, ERKELY, GEPEK, HALF_X, HALF_Z, KAR_ALL, MEZO, mezoX, mezoZ, OSZLOP, RES, SOR, type Csik, type DontoState } from './state.ts';
+import { alatta, CSAP, DARAB_Y, ERKELY, GEPEK, HALF_X, HALF_Z, KAR_ALL, MAXELET, MEZO, mezoX, mezoZ, OSZLOP, RES, SOR, type Csik, type DontoState } from './state.ts';
 
 const TRUTYI = '#8fdc2a', FENY = '#1f8fe0';
 /** A présfejek innen, a kép fölül jönnek. */
@@ -50,12 +50,12 @@ function minta(): CanvasTexture {
 async function szamok(): Promise<{ map: CanvasTexture; geo: PlaneGeometry[] }> {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, font = '900 120px Tabla';
   await document.fonts.load(font, '0123456789');
-  c.width = 1280; c.height = 128;
+  c.width = 128 * (MAXELET + 1); c.height = 128;
   g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
-  const geo = Array.from({ length: 10 }, (_, n) => {
-    g.fillText(String(n), n * 128 + 64, 70);
+  const geo = Array.from({ length: MAXELET + 1 }, (_, n) => {
+    g.fillText(String(n), n * 128 + 64, 70, 104);
     const p = new PlaneGeometry(1.24, 1.24), uv = p.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setX(i, (n + uv.getX(i)) / 10);
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (n + uv.getX(i)) / (MAXELET + 1));
     return p;
   });
   const map = new CanvasTexture(c);
@@ -250,7 +250,7 @@ export async function loadDonto(load: Load): Promise<View<DontoState>> {
         bubbles[i].position.set(p.x, p.y + 0.95, p.z);
         const t = tabla[i];
         // Változáskor megugrik, az utolsó életnél lüktet.
-        if (t.volt !== n) { if (n > 0) t.jegy.geometry = szamG[Math.min(9, n)]; if (t.volt > 0) t.ugrik = 1; t.volt = n; }
+        if (t.volt !== n) { if (n > 0) t.jegy.geometry = szamG[Math.min(MAXELET, n)]; if (t.volt > 0) t.ugrik = 1; t.volt = n; }
         t.ugrik = Math.max(0, t.ugrik - dt * 2.2);
         t.node.visible = bent;
         t.node.scale.setScalar(1 + 0.75 * t.ugrik * t.ugrik + (n === 1 && s.phase === 'megy' ? 0.16 * Math.max(0, Math.sin(time * 9)) : 0));

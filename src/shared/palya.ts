@@ -9,7 +9,7 @@ export interface Field { part?: Part; palm?: true }
 
 /** A gombok helye a modell eredeti rögzítési pontjain. A ritkább út a két kart is bejárja. */
 const anchors = {
-  has: [0,2,4,6,8,10,11,13,15,17,31,33,35,37,39,40],
+  has: [0,2,4,6,8,10,11,13,15,17,19,21,23,25,27,29,31,33,35,37,39,40],
   rovid1: [42,43], kar1: [44,46,48,50,52,54,56,58,60,62],
   mell: [64,66,68,69], rovid2: [70], kar2: [71,73,75,77,79,80,82,84,86,88,90],
   fej: [91,93,95,97,99],
@@ -27,11 +27,17 @@ export const sectionOf = (id: number): Section | 'agy' => (Object.keys(SECTIONS)
 
 const at = (s: Section, i: number) => FIRST[s] + i;
 const PART_FIELDS: [Section, number, Part][] = [
-  ['has', 2, 'lab'], ['has', 6, 'szem'], ['has', 10, 'ful'], ['has', 13, 'agy'],
+  ['has', 2, 'lab'], ['has', 8, 'szem'], ['has', 13, 'ful'], ['has', 18, 'agy'],
   ['kar1', 2, 'kar'], ['kar1', 8, 'sziv'], ['kar2', 2, 'lab'], ['kar2', 8, 'kar'],
-  ['mell', 1, 'sziv'], ['fej', 2, 'szem'],
+  ['mell', 2, 'sziv'], ['fej', 2, 'szem'],
 ];
 export const PALMS: readonly number[] = [at('kar1', 5), at('kar2', 5)];
+/** A három kapu: mindhárom közös útszakaszon áll, ezért senki sem kerülheti ki. Aki elsőként ér oda vagy halad át rajta, plusz életet kap. */
+export const GATES: readonly number[] = [at('has', 5), at('has', 16), at('mell', 1)];
+/** Ennyi plusz élet jár egy kapuért, az agyért elsőként, és az agyért később. */
+export const GATE_LIVES = 1, BRAIN_LIVES = [2, 1] as const;
+/** A rövid játszma innen, a has szélétől indul. */
+export const SHORT_START = at('has', 6);
 export const FIELDS: readonly Field[] = (() => {
   const f: Field[] = Array.from({ length: FIELD_COUNT }, () => ({}));
   for (const [s, i, part] of PART_FIELDS) f[at(s, i)] = { part };
@@ -68,7 +74,7 @@ export const walkTime = (paths: readonly (readonly number[])[]) => { const n = M
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
 export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'agy';
-export const PAGES = 3;
+export const PAGES = 4;
 /** Szerver és kijelző ugyanazt az idővonalat használja. */
 export const DRAW = { preview: 1.8, spin: 4.2, result: 2.5 };
 export const DRAW_TIME = DRAW.preview + DRAW.spin + DRAW.result;
@@ -98,6 +104,8 @@ export interface BoardState {
   /** Kik kaptak vagy vesztettek testrészt a mostani szakaszban. */
   gains: Gain[];
   palmed: number[];
+  /** Ki ért oda elsőként az egyes kapukhoz. `null`: még szabad, -1: már senkié. `opened`: amelyiket épp most vitték el. */
+  gates: (number | null)[]; opened: number[];
   /** Aki a következő játékot választja, a kínálat, és a döntése. */
   chooser: number | null; offer: string[]; chosen: string | null;
   /** Akik felébresztették a Pácienst; üres, ha magától ébredt. `lives`: ennyi élettel indulnak a döntőben. */
@@ -118,6 +126,8 @@ export interface PhoneBoard {
   parts: Part[];
   /** Ennyi mező van még az agyig. */
   left: number;
+  /** Ennyi élettel indulna most a döntőben. */
+  lives: number;
   title: string; text: string;
   /** Amit most eldönthet. `id`: erre a kérdésre válaszol, így egy elkésett koppintás nem szól bele a következőbe. */
   ask: { id: string; buttons: PhoneButton[]; /** Azonnal, minden érintésre küld: reflexhez, nyomkodáshoz. */ fast: boolean } | null;

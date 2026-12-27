@@ -76,7 +76,7 @@ try {
   });
 
   /** A pálya egy kérdése, ahogy a szerver küldené. */
-  const board = (buttons, fast = false, title = 'KIVEL CSERÉLSZ HELYET?', text = 'Oda ugrasz, ahol most áll, ő pedig a te helyedre.') => push({ t: 'screen', rev, screen: 'board', slot: 4, taken: [], controls: null, ready: false, place: null, gained: 0, board: { parts: ['agy', 'kar'], left: 41, dizzy: true, title, text, ask: { id: `${Math.random()}`, buttons, fast } } });
+  const board = (buttons, fast = false, title = 'KIVEL CSERÉLSZ HELYET?', text = 'Oda ugrasz, ahol most áll, ő pedig a te helyedre.') => push({ t: 'screen', rev, screen: 'board', slot: 4, taken: [], controls: null, ready: false, place: null, gained: 0, board: { parts: ['agy', 'kar'], left: 41, lives: 2, dizzy: true, title, text, ask: { id: `${Math.random()}`, buttons, fast } } });
   const BOARDS = {
     dobas: [[{ label: 'DOBJ!' }], false, 'TE JÖSSZ!', 'A helyezésedért még két lépést kapsz hozzá.'],
     gyors: [[{ label: 'LE VELE!' }], true, 'NE ENGEDD KI!', 'Nyomkodd gyorsan, hogy Wolfeschlegel bent maradjon!'],

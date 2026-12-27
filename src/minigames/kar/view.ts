@@ -1,11 +1,10 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type Color, type MeshStandardMaterial } from 'three';
 import { backdrop, parts } from '../diszlet.ts';
 import { Kedv, Rugo } from '../formak.ts';
-import { FLOOR, FULL } from '../kieses.ts';
 import { roundCatcher } from '../korong/view.ts';
 import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
-import { TOP, type KarState } from './state.ts';
+import { RADIUS, SCALE, TABLE_Y, TOP, type KarState } from './state.ts';
 
 /** Ennyi radián hosszú csíkot húz maga után. */
 const TAIL = 1.9;
@@ -31,13 +30,16 @@ function tail(): Mesh<BufferGeometry, MeshBasicMaterial> {
 }
 
 export async function loadKar(load: Load): Promise<View<KarState>> {
-  const shot: Shot = { x: 0, y: 0.75, z: 0, width: 2 * FULL + 7, height: 1.5 * FULL + 3.4, pitch: 30, yaw: -32, fov: 24, tavol: 1.15 };
+  const shot: Shot = { x: 0, y: 0.75 * SCALE, z: 0, width: 19.4 * SCALE, height: 12.7 * SCALE, pitch: 30, yaw: -32, fov: 24, tavol: 1.15 };
   const root = new Group(), [back, model] = await Promise.all([backdrop('kar', shot), load('labor/kar')]);
   const { kar, lampa, iranytu, szint, cel, 'gomb-fordulat': gomb } = parts(model, 'kar', 'lampa', 'iranytu', 'szint', 'cel', 'gomb-fordulat');
+  // A gép és a kar nagyobb, de a kar vastagsága és magassága marad, különben nem lehetne átugrani.
+  model.scale.setScalar(SCALE);
+  kar.scale.y = 1 / SCALE;
   const streak = tail();
   kar.add(streak);
   // A tányéron és a gép két oldalán az asztalon.
-  root.add(back, model, roundCatcher(FULL, 0, 0), ...[-1, 1].flatMap((s) => [-3.4, -0.4, 2.6].map((z) => roundCatcher(1.7, s * 8.1, z, FLOOR))));
+  root.add(back, model, roundCatcher(RADIUS, 0, 0), ...[-1, 1].flatMap((s) => [-3.4, -0.4, 2.6].map((z) => roundCatcher(1.7 * SCALE, s * 8.1 * SCALE, z * SCALE, TABLE_Y))));
   let lamp: Mesh | null = null;
   lampa.traverse((o) => { if (o instanceof Mesh) lamp = o; });
   const calm = ((lamp as Mesh | null)!.material as MeshStandardMaterial).color.clone();
@@ -55,7 +57,7 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
       // Hajszál: a talpa alatt húzott el a kar.
       if (e.type === 'safe' && p) particles.burst(p.x, 0.75, p.z, 9, '#ffffff', 6);
       if (e.type === 'hit') { billen.lok(0.9); lent.forEach((l, i) => { if (i !== e.slot && l > 3 && l < 90) nevet[i] = 1.6; }); }
-      if (e.type === 'land' && p && p.y < -1) particles.burst(p.x, FLOOR + 0.1, p.z, 7, '#ffffff', 4);
+      if (e.type === 'land' && p && p.y < -1) particles.burst(p.x, TABLE_Y + 0.1, p.z, 7, '#ffffff', 4);
     },
     update({ phase, angle, speed, want, rush, votes }: KarState, { poses, figures, dt, time, particles }: ViewContext) {
       // Két állapot között is simán forog. A menet elején a helyére fordul.
@@ -88,7 +90,7 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
       streak.material.opacity = phase !== 'megy' ? 0 : Math.max(Math.min(0.9, pace * 0.3), want ? 0.25 * flash : 0);
       // Aki kérte a fordulást, az asztalon ugrálva bíztatja a többieket.
       poses.forEach((p, i) => {
-        const parked = p.y <= FLOOR + 0.1, f = figures[i];
+        const parked = p.y <= TABLE_Y + 0.1, f = figures[i];
         lent[i] = parked ? (lent[i] > 90 ? 0 : lent[i] + dt) : 99; nevet[i] -= dt;
         p.ring = p.y > -0.3;
         const all = !f.air && !f.stunned && Math.hypot(f.vx, f.vz) < 0.8;

@@ -1,14 +1,14 @@
 import type { Controls } from '../../shared/modes.ts';
 import type { Action } from '../../shared/protocol.ts';
-import { FULL, Kieses, PACE, type Stands } from '../kieses.ts';
+import { Kieses, PACE, type Stands } from '../kieses.ts';
 import { onRing } from '../korong/rules.ts';
 import { hiba } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { Arm, HEIGHT, RING, TOUCH, wrap } from './arm.ts';
-import { TOP, type KarState } from './state.ts';
+import { RADIUS, SCALE, TABLE_Y, TOP, type KarState } from './state.ts';
 
 /** Az asztalon, a gép két oldalán. Elöl kilógnának a képből, hátul a kezelőpult van. */
-const TABLE: Stands = { dive: 0, spots: [-3.4, -0.4, 2.6].flatMap((z) => [{ x: 7.8, z }, { x: -7.8, z }]) };
+const TABLE: Stands = { dive: 0, floor: TABLE_Y, spots: [-3.4, -0.4, 2.6].flatMap((z) => [{ x: 7.8 * SCALE, z: z * SCALE }, { x: -7.8 * SCALE, z: z * SCALE }]) };
 /** Ennyivel az érkezés előtt ideális ugrani: a kar akkor ér alá, amikor a legmagasabban van. */
 const LEAD = 0.35;
 /** Ennyivel a kar fölött elhúzó láb: hajszálon múlt. */
@@ -26,7 +26,7 @@ export class Kar implements Rules<KarState> {
   constructor(private readonly arena: Arena) {
     this.arm = new Arm(arena.rng, () => arena.actors.flatMap((a, i) => (arena.playing(i) && this.game.up(i) ? [Math.atan2(a.x, a.z)] : [])));
     this.jumpAt = arena.actors.map(() => LEAD);
-    this.game = new Kieses(arena, TABLE, () => this.restart());
+    this.game = new Kieses(arena, TABLE, () => this.restart(), RADIUS);
     this.slip = arena.actors.map(() => arena.rng.next());
     this.pressed = arena.actors.map(() => 9);
     this.restart();

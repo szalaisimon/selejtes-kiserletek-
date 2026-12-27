@@ -1,4 +1,4 @@
-import { BufferAttribute, CanvasTexture, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry } from 'three';
+import { BufferAttribute, CanvasTexture, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { glow, lcd, lit, occluder } from '../premium.ts';
@@ -9,11 +9,11 @@ const BLUE = '#55dcff', PINK = '#ff86bd', ACID = '#c9ff4f', TOP = 0.2, SURFACE =
 
 /** Fortyogó sav: lassan kavargó világos erek és fény. */
 const acid = () => new ShaderMaterial({
-  uniforms: { time: { value: 0 }, heat: { value: 0 } },
+  uniforms: { time: { value: 0 } },
   vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `uniform float time, heat; varying vec2 p;
+  fragmentShader: `uniform float time; varying vec2 p;
     void main() {
-      vec2 q = p * 1.5; float t = time * (.7 + heat);
+      vec2 q = p * 1.5; float t = time;
       for (int i = 0; i < 3; i++) { q += .55 * vec2(sin(q.y * 1.3 + t), cos(q.x * 1.5 - t * .8)); }
       float vein = pow(.5 + .5 * sin(q.x * 1.4 + q.y * 1.1), 5.);
       vec2 rim = smoothstep(vec2(0.), vec2(.35), vec2(1.86, 5.02) - abs(p));
@@ -42,14 +42,20 @@ function rope() {
   mesh.frustumCulled = false;
   return {
     mesh,
-    bend(time: number, tension: number) {
+    /** `phase`: a rezgés eltelt útja. Nem idő szorozva sebességgel, mert az minden tempóváltásnál ugrana. */
+    bend(phase: number, tension: number) {
       const a = at.array as Float32Array, high = 0.03 + 0.1 * tension;
       for (let i = 0; i < a.length; i += 3) {
-        const x = rest[i], fade = 1 - (2 * x / LONG) ** 2, w = x * 1.7 + time * (3 + 16 * tension);
+        const x = rest[i], fade = 1 - (2 * x / LONG) ** 2, w = x * 1.7 + phase;
         a[i + 1] = rest[i + 1] + fade * (high * Math.sin(w) - 0.16 * (1 - tension));
         a[i + 2] = rest[i + 2] + fade * high * Math.cos(w);
       }
       at.needsUpdate = true;
+    },
+    /** Hol van a kábel közepe ezen a helyen, a háló saját rendszerében. */
+    at(out: Vector3, x: number, phase: number, tension: number): Vector3 {
+      const high = 0.03 + 0.1 * tension, fade = 1 - (2 * x / LONG) ** 2, w = x * 1.7 + phase;
+      return out.set(x, fade * (high * Math.sin(w) - 0.16 * (1 - tension)), fade * high * Math.cos(w));
     },
   };
 }
@@ -74,7 +80,10 @@ export async function loadPremium(): Promise<View<KabelState>> {
   mark.add(bulb);
   const splash = COLORS.map(() => { const m = new Mesh(new TorusGeometry(0.7, 0.09, 8, 32), new MeshBasicMaterial({ color: '#f0ffb0', transparent: true, depthWrite: false })); m.rotation.x = Math.PI / 2; m.visible = false; root.add(m); return { m, since: 9 }; });
   root.add(bubbles, cable.mesh, mark);
-  let sparks = 0, offset = 0;
+  const hands = COLORS.map((): [Vector3, Vector3] => [new Vector3(), new Vector3()]);
+  /** A tenyér elölről és felülről fekszik rá a kábelre. */
+  const palm = new Vector3(0, 0.27, 0.22);
+  let sparks = 0, offset = 0, flow = 0, shake = 0, pull = 0;
   return {
     root, shot, premium: true, shadows: true, background: '#b4e0d2',
     reset() { sparks = offset = 0; for (const s of splash) s.since = 9; },
@@ -96,8 +105,10 @@ export async function loadPremium(): Promise<View<KabelState>> {
         }
         c.globalAlpha = 1;
       });
-      pool.material.uniforms.time.value = time;
-      pool.material.uniforms.heat.value = s.tension;
+      // A húzás ereje simán követi a szervert, a sav és a kábel pedig a saját tempójában halad: egyik sem ugrik.
+      pull += (s.tension - pull) * (1 - Math.exp(-5 * dt));
+      flow += dt * (0.45 + 0.35 * pull); shake += dt * (3 + 12 * pull);
+      pool.material.uniforms.time.value = flow;
       for (let j = 0; j < BUBBLES; j++) {
         const life = (time * (0.45 + 0.06 * (j % 5)) + j * 0.37) % 1, turn = Math.floor(time * (0.45 + 0.06 * (j % 5)) + j * 0.37), size = life < 0.9 ? 0.05 + 0.2 * life * (0.6 + 0.4 * (j % 3)) : 0;
         matrix.makeScale(size, size * 0.8, size).setPosition(Math.sin(37 * j + turn * 2.3) * 1.5, SURFACE, Math.sin(11 * j + turn * 5.1) * 4.4);
@@ -105,12 +116,12 @@ export async function loadPremium(): Promise<View<KabelState>> {
       }
       bubbles.instanceMatrix.needsUpdate = true;
       cable.mesh.visible = mark.visible = win === null;
-      cable.mesh.position.set(1.9 * offset, 1.05, 0);
-      cable.mesh.material.emissiveIntensity = 0.12 + 0.9 * s.tension;
-      cable.bend(time, s.tension);
-      mark.position.set(2.45 * offset, 1.05 - 0.16 * (1 - s.tension), 0);
-      light.material.opacity = 0.55 + 0.4 * s.tension;
-      light.scale.setScalar(3.4 + 1.6 * s.tension + 0.2 * Math.sin(time * 22));
+      cable.mesh.position.set(1.9 * offset, 0.92, 0);
+      cable.mesh.material.emissiveIntensity = 0.12 + 0.5 * pull;
+      cable.bend(shake, pull);
+      mark.position.set(2.45 * offset, 0.92 - 0.16 * (1 - pull), 0);
+      light.material.opacity = 0.5 + 0.3 * pull;
+      light.scale.setScalar(3.4 + 1.2 * pull + 0.1 * Math.sin(time * 6));
       sparks -= dt;
       if (sparks <= 0 && s.tension > 0.38 && win === null) {
         particles.burst(mark.position.x, 1.5, 0, 3, '#ffe479', 3);
@@ -124,13 +135,19 @@ export async function loadPremium(): Promise<View<KabelState>> {
         ring.m.material.opacity = Math.max(0, 1 - ring.since / 0.6);
         p.ring = !lost;
         p.floor = lost ? null : TOP;
-        p.clip = lost ? 'Fall' : win ? 'Win' : 'Carry';
+        p.clip = lost ? 'Fall' : win !== null ? 'Win' : 'Idle';
         if (!lost) p.node.position.y += TOP;
         else if (p.y < SURFACE - 0.4) {
           if (p.shown && ring.since > 5) { ring.since = 0; ring.m.position.set(Math.max(-1.3, Math.min(1.3, p.x)), SURFACE + 0.05, p.z); particles.burst(ring.m.position.x, SURFACE + 0.2, p.z, 16, ACID, 7); }
           if (p.y < SURFACE - 1.6) p.node.visible = false;
         }
-        if (!win) p.node.position.x += s.side[i] * Math.sin(time * 17) * 0.09 * s.tension;
+        if (win === null && s.side[i]) {
+          const side = s.side[i], tug = Math.sin(time * 11 + i) * pull;
+          p.node.position.x += side * tug * 0.07;
+          // A bal és a jobb keze a képen a másik oldalon van, mert felénk fordul.
+          hands[i].forEach((h, n) => cable.at(h, p.x - side * 0.4 + (n ? -0.36 : 0.36) - cable.mesh.position.x, shake, pull).add(cable.mesh.position).add(palm));
+          p.hold = { points: hands[i], lean: 0.1 + 0.2 * pull + 0.05 * tug, away: side };
+        }
       });
     },
   };

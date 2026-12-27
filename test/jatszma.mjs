@@ -95,7 +95,7 @@ try {
   const parts = (m) => m.board.parts.slice(0, 6).map((p) => p.length);
   let m, before = '';
   m = await until('board', 8000);
-  for (let page = 0; page < 3 && m.screen === 'board' && m.board.phase === 'szabaly'; page = m.board.page) {
+  for (let page = 0; page < 4 && m.screen === 'board' && m.board.phase === 'szabaly'; page = m.board.page) {
     assert.equal(m.board.phase, 'szabaly'); await laptop.waitForTimeout(1500); await shot(laptop, `szabaly-${page}`); if (phone) { await shot(phone, `tel-szabaly-${page}`); await answer(phone, 0); }
     await watcher.waitForFunction((p) => window.info.screen !== 'board' || window.info.board.phase !== 'szabaly' || window.info.board.page > p, page, { timeout: 20000 }); m = await info();
   }

@@ -23,7 +23,7 @@ export class BoardLabels {
   private flying = make('repul');
   private marker = make('jelolo');
   private cards = SLOTS.map(i => {
-    const card = make('jatekos', `<b class="lepes"></b><header>${symbolSvg(i)}<span></span><small></small></header><div class="reszek">${PARTS.map(p => `<i>${cargoSvg(p)}</i>`).join('')}</div><footer></footer>`);
+    const card = make('jatekos', `<b class="lepes"></b><header>${symbolSvg(i)}<span></span><small><b></b><svg viewBox="0 0 24 22"><path d="M12 21C-4 10 2 0 8 1c2 0 4 2 4 4 0-2 2-4 4-4 6-1 12 9-4 20z"/></svg></small></header><div class="reszek">${PARTS.map(p => `<i>${cargoSvg(p)}</i>`).join('')}</div><footer></footer>`);
     card.style.setProperty('--c', COLORS[i]);
     return card;
   });
@@ -68,7 +68,7 @@ export class BoardLabels {
       const index = b.order.indexOf(i);
       card.style.order = String(index);
       top.children[1].textContent = upper(name(i));
-      top.lastElementChild!.textContent = `${b.parts[i].length}/6`;
+      top.lastElementChild!.firstElementChild!.textContent = String(b.lives[i]);
       const left = togo[b.at[i]];
       footer.textContent = (left ? `${left} mező az agyig` : 'Célba ért!');
       PARTS.forEach((part, n) => {

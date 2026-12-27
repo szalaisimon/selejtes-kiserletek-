@@ -176,7 +176,7 @@ function show(next: PhoneScreen) {
 let asked = '', askedAt = 0;
 function showBoard(board: PhoneBoard | null, me: number) {
   if (!board) { asked = ''; return; }
-  const { title, text, ask, parts, left } = board, box = $('kerdes');
+  const { title, text, ask, parts, left, lives } = board, box = $('kerdes');
   if ($('cim').textContent !== title) $('cim').textContent = title;
   if ($('mondat').textContent !== text) $('mondat').textContent = text;
   // A gombok csak új kérdésnél épülnek újra, különben az ujj alól tűnnének el.
@@ -211,7 +211,7 @@ function showBoard(board: PhoneBoard | null, me: number) {
     bag.innerHTML = PARTS.map((p) => `<i class="${parts.includes(p) ? 'on' : ''}">${cargoSvg(p)}</i>`).join('');
     bag.dataset.van = content;
   }
-  $('tavolsag').textContent = `${left ? `Még ${left} mező az agyig` : 'Elérted az agyat'}.`;
+  $('tavolsag').textContent = `${left ? `Még ${left} mező az agyig` : 'Elérted az agyat'}, és ${lives} élettel indulnál a döntőben.`;
 }
 /** Karakterválasztó: a foglalt alany nem választható. */
 const faces = CHARACTERS.map((c, i) => {

@@ -43,6 +43,15 @@ Jo ((Var-Port 8080) -match 'Selejtes') 'elindul'
 Jo ([bool](Bongeszo '*kijelzo?gyors=1*')) 'a böngésző a könnyebb grafikával nyílik meg'
 Leall $gyors
 
+'A Windows által lefoglalt port (Hyper-V, WSL, Docker mellett gyakori)'
+Start-Sleep 2
+netsh int ipv4 add excludedportrange protocol=tcp startport=8080 numberofports=2 | Out-Null
+Jo ((netsh int ipv4 show excludedportrange protocol=tcp | Out-String) -match '\s8080\s+8081') 'a próba lefoglalta a 8080-as és a 8081-es portot'
+$foglalt = Start-Process "$env:CSOMAG\INDITAS.bat" -PassThru
+Jo ((Var-Port 8082 10) -match 'Selejtes') 'ilyenkor is továbblép a következő szabad portra (8082)'
+Leall $foglalt
+netsh int ipv4 delete excludedportrange protocol=tcp startport=8080 numberofports=2 | Out-Null
+
 'TUZFAL-ENGEDELYEZES.bat (rendszergazdaként)'
 # Ha valaki a Windows kérdésénél a Mégse gombra nyom, tiltó szabály marad, és az erősebb az engedélyezőnél.
 New-NetFirewallRule -DisplayName 'node.exe' -Direction Inbound -Action Block -Program "$env:CSOMAG\node\node.exe" -Protocol TCP | Out-Null

@@ -144,6 +144,9 @@ export const MODES: readonly Mode[] = [
   { id: 'mosoda', name: 'Sugármosoda', family: 'ugyesseg', verb: 'MOSD LE!', hint: 'Ami világít, azt háromszor súrold át! Vigyázz a galambbal!',
     leiras: 'Húzd az ujjad a telefonon, a sarat egyszer, a világító foltot háromszor mosd át. Minden koszosabb autóért pontot kapsz, egálnál az idő dönt, a főorvos kocsija dupláz.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'mosoda', hideClock: true, controls: { stick: false, gesture: 'sikalas', buttons: [] } },
+  { id: 'vagas', name: 'Vágd ketté!', family: 'szemmertek', verb: 'FELEZZ!', hint: 'A piócát két vonallal harmadold, a vágások ne keresztezzék egymást!',
+    leiras: 'Húzz egy vonalat a telefonon, hogy két egyenlő részt kapj. Minél pontosabb vagy, annál több pont jár, a piócát pedig dupla pontért két vágással harmadold.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    rules: 'vagas', hideClock: true, controls: { stick: false, gesture: 'vagas', buttons: [] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */

@@ -55,6 +55,7 @@ const ART: Record<string, string> = {
   karate: '<path d="M12 42V16H88V84H12V42L50 58 88 42M50 58V82M34 16L53 29 42 39 61 51M12 25L50 40 88 25" stroke-width="8"/>',
   csirke: '<path d="M17 51L9 29 32 41Q54 41 54 28C54 6 81 8 81 28L94 36 79 42Q79 75 54 75H35Q11 75 10 46ZM38 75V90M57 75V90M34 52L49 57M69 27v1" stroke-width="8"/>',
   mosoda: '<path d="M12 72V53L25 29H75L88 53V72ZM12 51H88M26 61h5M69 61h5M22 75V84M78 75V84M50 4V14M20 6L27 15M80 6L73 15" stroke-width="8"/>',
+  vagas: '<path d="M37 15Q3 25 9 67L24 85ZM62 85Q98 75 91 33L76 15ZM43 90L59 10" stroke-width="8"/>',
   gumikar: '<path d="M5 44H48L63 27M5 60H48L63 77" stroke-width="10"/><circle cx="78" cy="52" r="13"/>',
   csontdaru: '<path stroke-width="6" d="M8 8H92M54 8V24"/><path stroke-width="11" d="M36 34H72M24 60H64M30 76H70M24 92H64"/>',
   kiomlott: man([72, 14], 'M67 32 61 52', 'M61 52 76 62 74 80', 'M61 52 50 66 36 66', 'M67 34 82 44 92 36', 'M66 34 52 38 48 48') + fill('M0 92V44C4 24 22 16 38 26 28 26 24 34 28 42 32 54 36 76 52 82L96 88V96H0z'),

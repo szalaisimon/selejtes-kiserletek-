@@ -64,7 +64,7 @@ describe('játszma', () => {
   test('egy este alatt minden játék sorra kerül, és sosem jön egymás után két hasonló', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const { m, who } = joined(3, seed), seen: string[] = []; begin(m, who);
-      while (seen.length < 24) { seen.push(m.info().mode); finish(m); board(m, who); if (m.finale) { finish(m); assert.equal(m.screen, 'final'); begin(m, who); } }
+      while (seen.length < MODES.length + 2) { seen.push(m.info().mode); finish(m); board(m, who); if (m.finale) { finish(m); assert.equal(m.screen, 'final'); begin(m, who); } }
       assert.equal(new Set(seen.slice(0, 7)).size, 7, `${seed}: egy meccsen belül ismétlődött`);
       assert.equal(new Set(seen).size, MODES.length, `${seed}`);
       seen.forEach((id, i) => { if (i) assert.notEqual(family(id), family(seen[i - 1]), `${seed}: ${seen[i - 1]} után ${id}`); });

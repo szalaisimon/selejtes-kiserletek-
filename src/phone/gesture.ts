@@ -1,3 +1,4 @@
+import { vagas } from '../minigames/vagas/phone.ts';
 import { sikalas } from '../minigames/mosoda/phone.ts';
 import { szog } from '../minigames/csirke/phone.ts';
 import { sav } from '../minigames/karate/phone.ts';
@@ -14,12 +15,13 @@ export interface Pad {
   finish?(ms: number): void;
 }
 export type Factory = (turn: Turn, submit: (v: number[]) => void, color: string) => Pad;
-const games: Partial<Record<Gesture, Factory>> = { sikalas, szog, sav, futas,};
+const games: Partial<Record<Gesture, Factory>> = { vagas, sikalas, szog, sav, futas };
 
 /** Egyetlen helyi óra. Azonos menetben az újraküldött képernyő nem indítja újra. */
 export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: (m: PhoneMsg) => void) {
   const c = canvas.getContext('2d')!;
   canvas.width = canvas.height = 720;
+  let current: Gesture | undefined;
   let pad: Pad | undefined,
     turn: Turn | undefined,
     start = 0,
@@ -35,7 +37,7 @@ export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: 
   }
   function draw() {
     if (!pad || !turn) return;
-    const ms = Math.min(turn.duration, time());
+    const ms = current === 'sav' && pending ? pending[0] : Math.min(turn.duration, time());
     if (pad.paint) {
       c.setTransform(7.2, 0, 0, 7.2, 0, 0);
       c.clearRect(0, 0, 100, 100);
@@ -43,7 +45,7 @@ export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: 
       pad.paint(c, ms);
       c.restore();
     }
-    const value = pad.read(ms);
+    const value = pending ? 'MEGVAN!' : pad.read(ms);
     if (label.textContent !== value) label.textContent = value;
     if (pending) return;
     if (ms === turn.duration) {
@@ -66,11 +68,12 @@ export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: 
   window.addEventListener('resize', resize);
   return {
     show(gesture: Gesture | undefined, next: Turn | undefined, color: string) {
-      if (next && next.of === turn?.of && next.status === turn.status) {
+      if (current === gesture && next && next.of === turn?.of && next.status === turn.status) {
         if (pending && next.status === 'go') send({ t: 'submit', of: next.of, v: pending });
         return;
       }
       cancelAnimationFrame(frame);
+      current = gesture;
       turn = next;
       by = undefined;
       pending = undefined;
@@ -79,6 +82,15 @@ export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: 
       c.clearRect(0, 0, 100, 100);
       if (!gesture) return;
       label.textContent = next?.status === 'out' ? 'LEFAGYTÁL!' : next?.status === 'sent' ? 'MEGVAN!' : 'FIGYELJ!';
+      // A megállított jelző az ütés pontos pillanatát mutatja a leleplezésig.
+      if (next?.status === 'sent' && gesture === 'sav') {
+        canvas.hidden = false;
+        pending = next.saved;
+        pad = sav(next, submit, color);
+        draw();
+        resize();
+        return;
+      }
       canvas.hidden = next?.status !== 'go';
       if (next?.status !== 'go') return;
       start = performance.now() - next.elapsed;

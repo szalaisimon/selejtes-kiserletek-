@@ -23,7 +23,7 @@ const open = async (path, viewport, phone) => {
   return page;
 };
 let n = 0;
-const shot = (page, name) => (dir ? page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${name}.png` }) : null);
+const shot = (page, name) => (dir ? page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${name}.png`, timeout: 30000 * slow }) : null);
 const hold = async (page, selector, ms = 750) => {
   const r = await page.locator(selector).boundingBox();
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
@@ -141,7 +141,9 @@ try {
     if (m.finale) break;
   }
   if (full) {
-    assert.ok(m.finale, 'eljut a döntőig'); await laptop.keyboard.press('Space'); await until('play', 10000); note(`döntő, életek ${JSON.stringify(m.board.lives)}`);
+    assert.ok(m.finale, 'eljut a döntőig');
+    await laptop.waitForTimeout(1500); // Képernyőváltás után 0,7 mp-ig a szerver szándékosan nem lép tovább.
+    await laptop.keyboard.press('Space'); await until('play', 10000); note(`döntő, életek ${JSON.stringify(m.board.lives)}`);
     for (let i = 0; i < 4; i++) { await laptop.waitForTimeout(6000); await shot(laptop, `donto-${i}`); }
     const last = await until('final', 160000);
     await laptop.waitForTimeout(1200);

@@ -54,13 +54,16 @@ import { Beka, type BekaState } from './beka/rules.ts';
 
 import { Kerek, type KerekState } from './kerek/rules.ts';
 
-export type ExtraState = KerekState | BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
+import { Karate, type KarateState } from './karate/rules.ts';
+
+export type ExtraState = KarateState | KerekState | BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
   | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
 export type RulesId = ExtraState['kind'];
 
 export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
   beka: (a) => new Beka(a),
   kerek: (a) => new Kerek(a),
+  karate: (a) => new Karate(a),
   gumikar: (a) => new Gumikar(a),
   zuhanas: (a) => new Zuhanas(a),
   rontgen: (a) => new Rontgen(a),

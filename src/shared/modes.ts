@@ -135,6 +135,9 @@ export const MODES: readonly Mode[] = [
   { id: 'kerek', name: 'Hörcsögkerék', family: 'ritmus', verb: 'TAPOSS!', hint: 'Váltogasd a két lábad, különben átfordulsz!',
     leiras: 'Nyomd felváltva a BAL és JOBB gombot, mert ha kétszer ugyanazt nyomod, megpördülsz. Nyolcvan lépés a cél, és minden megelőzött társadért pontot kapsz, az utolsó futamban kettőt.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'kerek', hideClock: true, controls: { stick: false, gesture: 'futas', buttons: [{action:'left',label:'BAL'},{action:'right',label:'JOBB'}] } },
+  { id: 'karate', name: 'Kriokarate', family: 'idegek', verb: 'TÖRD A JEGET!', hint: 'A sáv közepén két tömb is reped. Három hiba után lefagysz.',
+    leiras: 'Nyomd meg az ÜSS! gombot, amikor a jelző a zöld sávba ér. A közepén két tömböt törsz át, a szélén egyet, és a harmadik hibánál lefagy a kezed.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    rules: 'karate', hideClock: true, controls: { stick: false, gesture: 'sav', buttons: [{action:'tap',label:'ÜSS!'}] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */

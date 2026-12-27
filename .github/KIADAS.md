@@ -1,3 +1,7 @@
+## Javítás az 1.3.1-ben
+
+- **Indítás Windowson** - A játék akkor is elindul, ha a Windows lefoglalta a szokásos portját. Ez Hyper-V, WSL, Docker vagy IIS mellett fordulhatott elő. Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
+
 ## Újdonságok az 1.3.0-ban
 
 - **Gumikar** – 2–6 játékos vadászhat a közös medencében. Kapd el a békákat, polipokat és denevéreket! A repülő aranybogár 9 pontot ér, a bomba 4-et levon. A zsákmány azé, aki először eltalálja. A váróban a **G** billentyűvel rögtön kipróbálhatod.

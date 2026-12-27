@@ -1,13 +1,9 @@
 import { spawn } from 'node:child_process';
-import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { onFreePort } from './port.ts';
 import { startServer } from './server.ts';
 
 async function main() {
-  // Windowson a böngésző rajzoló folyamata nagyobb elsőbbséggel fut. Gyenge gépen kiszorította a szervert: a játék lelassult,
-  // a telefonok kapcsolata megszakadt. A szerver alig terheli a gépet, ezért kérhet ugyanannyit. Rendszergazdai jog nem kell hozzá.
-  if (process.platform === 'win32') try { setPriority(constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* enélkül is megy */ }
   const server = await onFreePort(Number(process.env.PORT) || 8080, (port) => startServer({ port, publicDir: join(__dirname, 'public') }));
   // Ha már fut a játék, egy váratlan hiba miatt ne álljon le.
   process.on('uncaughtException', (e) => console.error('  Varatlan hiba, a jatek megy tovabb:', e));

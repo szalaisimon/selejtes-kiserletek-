@@ -54,6 +54,8 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 
 A `Kiadás` munkafolyamat észreveszi, hogy ehhez a verzióhoz még nincs kiadás. Lefuttatja a teszteket, összerakja a windowsos és a linuxos csomagot, mindkettőt elindítva kipróbálja, majd közzéteszi őket.
 
+A `Windows-próba` munkafolyamat kézzel indítható. A kiadott csomagot próbálja ki valódi Windowson: indítófájlok, tűzfal, telefonok, teljes játszma. Videokártya nélküli gépen fut, ezért a hosszú játszmák ott a lassúság miatt is megállhatnak.
+
 Kézzel így készül csomag: `./package.sh linux <mappa>` vagy `./package.sh windows <mappa>`. A mappa a [nodejs.org](https://nodejs.org) oldalról letöltött, kicsomagolt Node.js.
 
 ## Grafika

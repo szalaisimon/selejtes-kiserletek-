@@ -25,8 +25,6 @@ $nev = Bongeszo '*localhost:8080/kijelzo*'
 Jo ([bool]$nev) "magától megnyílik a böngésző ($nev)"
 $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127|169\.254)\.' } | Select-Object -First 1).IPAddress
 Jo ((Invoke-WebRequest "http://${ip}:8080/").Content -match 'JELENTKEZEM') "a helyi hálózati címen is elérhető ($ip)"
-$szerver = Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*server.cjs*' } | Select-Object -First 1
-"  A szerver elsőbbsége: $((Get-Process -Id $szerver.ProcessId).PriorityClass)"
 Start-Sleep 12; Kep 'asztal'
 
 'Még egyszer elindítva, foglalt porttal'

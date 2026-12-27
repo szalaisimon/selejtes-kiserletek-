@@ -246,6 +246,9 @@ export class Stage {
     this.board = board;
     board.root.traverse(bright);
     board.onknock = (force) => this.onknock(force);
+    // Minden lépésnél fröccsen egy kis zöld trutyi, az utolsónál a játékos színe is.
+    board.onstep = (p, slot, last) => { this.particles.burst(p.x, p.y + 0.4, p.z, last ? 14 : 6, '#a8ff4a', last ? 6.5 : 4); if (last) this.particles.burst(p.x, p.y + 0.6, p.z, 12, COLORS[slot], 8); };
+    board.onsneeze = (p, dir) => { for (let i = 0; i < 5; i++) this.particles.burst(p.x + dir.x * i * 1.6, p.y + dir.y * i * 1.2, p.z + dir.z * i * 1.6, 7, i % 2 ? '#c8ff6a' : '#8fe03a', 5); };
     this.scene.add(board.root);
     own.forEach((id, i) => { this.games[id] = views[i]; this.scene.add(views[i].root); });
 
@@ -338,6 +341,7 @@ export class Stage {
   }
   private wear(level: number): void {
     for (const l of this.lit) for (const m of l.meshes) m.material = LEVELS[level].rich ? l.rich : l.fast;
+    this.board?.reszletes(LEVELS[level].rich);
   }
 
   /** Minden kép után hívandó: ha tartósan lassú, egyszerűsít. Igaz, ha letelt egy másodperc, és friss a `description`. */
@@ -418,7 +422,9 @@ export class Stage {
     this.sun.shadow.intensity = this.renderer.shadowMap.autoUpdate ? 1 : 0; // Különben az utolsó árnyékok odaégnének.
     // A közös pályákon a reaktorlé zöldje világít vissza, saját színpadon semleges a fény.
     this.sky.groundColor.set(table || (game && this.own) ? '#b9aea0' : '#5cff6a');
-    this.back.color.set(table || (game && this.own) ? '#ffffff' : '#7dff5a');
+    // A táblán a vihar kékje világít hátulról: a bábuk körvonala elválik a testtől.
+    this.back.color.set(table ? '#8fc4ff' : game && this.own ? '#ffffff' : '#7dff5a');
+    this.back.intensity = table ? 2.6 : 1.6;
     (this.scene.background as Color).set(game ? this.own?.background ?? (this.mode.arena && this.arenas[this.mode.arena]?.background) ?? WALL : view.kind === 'winner' ? COLORS[view.slots[0]] : view.kind === 'board' ? BOARD_SKY : WALL);
     this.resize();
   }

@@ -1,3 +1,12 @@
+## Újdonságok az 1.2.0-ban
+
+- **Teljesen új tábla:** éjféli műtő bordó ággyal, viharos ablakkal, Tesla-tornyokkal és bugyogó zöld lével. A szörny színes foltokból van összevarrva, lüktetnek az erei, összerezzen a lépésektől, és a végén a láncait rángatva ébred.
+- **Lift:** érthetőbb elkapás, új animációval.
+- **Csontdaru:** a gombnyomkodást bünteti a játék, a pontosság számít.
+- **Zuhanórepülés:** többé nem lehet két játékos közé szorulni.
+- **Sorsoló:** mindenhol a prémium képek látszanak.
+- Kiegyensúlyozottabb játékok és sok apró javítás.
+
 ## Melyiket töltsd le?
 
 | Rendszer | Fájl | Indítás |

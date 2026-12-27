@@ -18,7 +18,7 @@ def ujobj(nev,Vv,Ff,szin=None,E=None,Mt=None,tartomany='POINT'):
     me=bpy.data.meshes.new(nev); me.from_pydata([tuple(map(float,v)) for v in Vv],[],[tuple(map(int,f)) for f in Ff]); me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); o=bpy.data.objects.new(nev,me); bpy.context.scene.collection.objects.link(o)
     if szin is not None:
         n=len(me.vertices) if tartomany=='POINT' else len(me.loops)
-        for a,v in (('szin',szin),('orm',np.stack([np.ones(n),np.broadcast_to(E,n),np.broadcast_to(Mt or 0,n)],1))): t=me.color_attributes.new(a,'FLOAT_COLOR',tartomany); t.data.foreach_set('color',np.c_[np.broadcast_to(v,(n,3)),np.ones(n)].astype(np.float32).ravel())
+        for a,v in (('szin',szin),('orm',np.stack([np.ones(n),np.broadcast_to(E,n),np.broadcast_to(0 if Mt is None else Mt,n)],1))): t=me.color_attributes.new(a,'FLOAT_COLOR',tartomany); t.data.foreach_set('color',np.c_[np.broadcast_to(v,(n,3)),np.ones(n)].astype(np.float32).ravel())
     return o
 # ---------------------------------------------------------------- 1. nagy és kis felbontású háló
 def quadri(o,db,v):
@@ -38,7 +38,7 @@ def legnagyobb(V,F):
 def halo(csak=''):
     bpy.ops.wm.read_factory_settings(use_empty=True); D=fr.epit(FINOM); D2=fr.epit(.2); t=time.time()
     reszek=[('test','W','F',6500,1),('nadrag','W_nadrag','F_nadrag',5200,0),('melleny','W_melleny','F_melleny',3000,0),('kotes','W_kotes','F_kotes',2200,0),('szij','W_szij','F_szij',2000,0),('bak','W_bak','F_bak',1900,0),('talp','W_talp','F_talp',1100,0),('sziv','W_sziv','F_sziv',900,0),('agy','W_agy','F_agy',2600,0)]
-    FEST=dict(nadrag=('#333d4a',.88),melleny=('#4f4150',.9),kotes=('#ddd2ba',.92),szij=('#5a3c2a',.55),bak=('#3f2f2c',.42),talp=('#1b1c21',.75),sziv=('#c4202f',.2),agy=('#d99a96',.3))
+    FEST=dict(nadrag=('#3b5f94',.85),melleny=('#53307a',.88),kotes=('#e6dcc4',.92),szij=('#7d4524',.42),bak=('#5a3524',.34),talp=('#1b1c21',.7),sziv=('#d8142c',.16),agy=('#ec9aa6',.22))
     for nev,w,f,db,osz in reszek:
         if csak and nev not in csak.split(','): continue
         Vn,Fn,jo=legnagyobb(D[w],D[f]); 
@@ -47,7 +47,7 @@ def halo(csak=''):
             c,e=FEST[nev]; z=fr.zaj(Vn,.45,3,3); z2=fr.zaj(Vn,2.2,4,2); C=A(hc(c))*(1+.35*z+.18*z2)[:,None]; E=np.clip(e+.08*z2,.12,.98)
             if nev=='agy': C=C*(1-.5*D['A_agy'][jo])[:,None]+A(hc('#8c3a44'))*(.5*D['A_agy'][jo])[:,None]
             if nev=='kotes': k=fr.ss(.25,.8,fr.zaj(Vn,.6,9,2))[:,None]; C=C*(1-k)+A(hc('#9b4a3c'))*k
-        na=ujobj('n_'+nev,Vn,Fn,np.clip(C,0,1),E)
+        na=ujobj('n_'+nev,Vn,Fn,np.clip(C,0,1),E,D['ER'][jo] if nev=='test' else None)   # a bőrnek nincs fémes része: a harmadik csatorna az ereké, a játékban ez lüktet
         Vk,Fk,_=legnagyobb(D2[w],D2[f]); 
         for proba in range(6): # ha a négyszögesítés nyitott élt hagyna, kicsit más sűrűséggel újra
             k=ujobj('k_'+nev,Vk,Fk); quadri(k,db+proba*137,.28 if nev=='test' else .17 if nev in('agy','sziv','bak','talp') else .2)
@@ -149,7 +149,7 @@ def reszletek():
     for szin,pts in (('#3a5488',[(-.6,1.2,.2),(-.7,3,.9),(-1.6,4.8,-.4)]),('#a5303a',[(.7,1.2,.2),(.8,3.1,1.0),(1.4,4.9,-.4)]),('#a5303a',[(1.5,.4,.2),(2.5,.1,.5),(3.0,-1.1,-1.0)])): R_.cso([tuple(so+sM@Vector(p)) for p in pts],[.55,.5,.46],szin,.25,k=12,csont='sziv',sima=2)
     # --- szemek: a lapok gyűrűi pontosan az írisz és a pupilla szélén futnak
     def szem(x,nyit,nez,r=1.95):
-        c=H(x,.15,5.35); g=(RM@Vector((nez[0],nez[1],1))).normalized(); M=tengely(g,ey); csont='szem_'+('j' if x>0 else 'b'); fok=[176,160,140,120,100,82,66,52,40,31,28.5,22,15,11,6,1.5]; szn=['#e4d9a0']*9+['#2a1408','#d2701c','#e08a2c','#c25a14','#090607','#090607']
+        c=H(x,.15,5.35); g=(RM@Vector((nez[0],nez[1],1))).normalized(); M=tengely(g,ey); csont='szem_'+('j' if x>0 else 'b'); fok=[176,160,140,120,100,82,66,52,40,31,28.5,22,15,11,6,1.5]; szn=['#efe3a6']*9+['#2a1408','#e87a12','#ffb52a','#e0620e','#090607','#090607']
         R_.forgas(c,M,[(r*math.sin(math.radians(a)),r*math.cos(math.radians(a))) for a in fok],'#e4d9a0',.1,k=32,csont=csont,lapszin=szn)
         for k in range(8):
             a=rnd.uniform(0,6.28); q=[]
@@ -237,7 +237,8 @@ def uv():
     egyedul(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.unwrap(method='ANGLE_BASED',margin=.002); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     u=np.empty(len(me.loops)*2); me.uv_layers.active.data.foreach_get('uv',u); u=u.reshape(-1,2)
     for i,p in enumerate(me.polygons): # az arc sűrűbb textúrát kap, mert azt látjuk legközelebbről
-        if l[i]==2: u[list(p.loop_indices)]*=1.7
+        if l[i]==2: u[list(p.loop_indices)]*=1.45
+        elif l[i]<20 and l[i]%2: u[list(p.loop_indices)]*=.26   # a hát sosem látszik: a helye a látható oldalé
     me.uv_layers.active.data.foreach_set('uv',u.ravel())
     def pakol(o_,mar):
         egyedul(o_); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True,scale=True,margin_method='FRACTION',margin=mar,shape_method='CONCAVE' if o_.name!='Reszlet' else 'AABB'); bpy.ops.object.mode_set(mode='OBJECT')
@@ -355,7 +356,7 @@ def pbranyag(nev,tex=None,mappa=KI):
         f=os.path.join(mappa,f'paciens_{nev.lower()}_{mi}.png'); im=bpy.data.images.load(f); im.name=f'paciens_{nev.lower()}_{mi}'; im.colorspace_settings.name='sRGB' if szines else 'Non-Color'
         if tex and im.size[0]>tex: im.scale(tex,tex); im.pack()
         n=nt.nodes.new('ShaderNodeTexImage'); n.image=im; return n
-    c=kep('szin',True); L.new(c.outputs[0],b.inputs['Base Color']); o=kep('orm',False); sp=nt.nodes.new('ShaderNodeSeparateColor'); L.new(o.outputs[0],sp.inputs[0]); L.new(sp.outputs[1],b.inputs['Roughness']); L.new(sp.outputs[2],b.inputs['Metallic'])
+    c=kep('szin',True); L.new(c.outputs[0],b.inputs['Base Color']); o=kep('orm',False); sp=nt.nodes.new('ShaderNodeSeparateColor'); L.new(o.outputs[0],sp.inputs[0]); L.new(sp.outputs[1],b.inputs['Roughness']); L.new(sp.outputs[2],b.inputs['Metallic']) if nev!='Bor' else None
     n=kep('normal',False); nm=nt.nodes.new('ShaderNodeNormalMap'); L.new(n.outputs[0],nm.inputs['Color']); L.new(nm.outputs[0],b.inputs['Normal'])
     g=bpy.data.node_groups.get('glTF Material Output') or bpy.data.node_groups.new('glTF Material Output','ShaderNodeTree')
     if not g.interface.items_tree: g.interface.new_socket('Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')

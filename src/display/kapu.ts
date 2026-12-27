@@ -1,8 +1,11 @@
-import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { CanvasTexture, Color, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector2, Vector3 } from 'three';
 import { BRAIN_LIVES, GATE_LIVES, GATES, type BoardState } from '../shared/palya.ts';
 import { COLORS } from '../shared/protocol.ts';
+import type { Villamok } from './villamok.ts';
 
 const FREE = '#ffd21f', INK = '#1d161a', RADIUS = 2, dir = new Vector3();
+/** Legfeljebb ennyire fordul el a kapu a nézőtől. */
+const FERDE = 0.75;
 /** Ilyen közelről takarná el a tábla a bábut. */
 const COVERS = 3.4;
 
@@ -35,16 +38,21 @@ function sign(): { sprite: Sprite; draw: (lives: number, color: string) => void 
   };
 }
 
-/** A pálya kapui és az agy fölötti tábla. Az elvitt kapu a gazdája színét kapja, és a táblája eltűnik. */
+/** Az oszlop alakja: talp, nyak, három szigetelőgyűrű. */
+const OSZLOP = new LatheGeometry([[0.62, -0.55], [0.62, -0.2], [0.42, -0.05], [0.24, 0.1], [0.24, 0.3], [0.46, 0.42], [0.24, 0.54], [0.24, 0.72], [0.42, 0.84], [0.22, 0.96], [0.22, 1.12], [0.36, 1.24], [0.16, 1.36], [0, 1.38]].map(([x, y]) => new Vector2(x, y)), 18), GOMB = new SphereGeometry(0.34, 18, 12);
+const bal = new Vector3(), jobb = new Vector3(), szin = new Color();
+
+/** A pálya kapui és az agy fölötti tábla: két réz oszlop, köztük sistergő ív. Az elvitt kapu a gazdája színét kapja, és a táblája eltűnik. */
 export class Kapuk {
   readonly root = new Group();
   private readonly gates = GATES.map(() => {
-    const node = new Group(), steel = new MeshStandardMaterial({ color: '#e3ebee', roughness: 0.35, metalness: 0.4 }), light = new MeshBasicMaterial({ color: FREE, toneMapped: false }), label = sign();
-    const arch = new Mesh(new TorusGeometry(RADIUS, 0.2, 10, 36, Math.PI), light);
-    node.add(arch);
-    for (const k of [-1, 1]) { const foot = new Mesh(new CylinderGeometry(0.34, 0.46, 0.9, 18), steel); foot.position.set(k * RADIUS, -0.1, 0); node.add(foot); }
+    const node = new Group(), steel = new MeshStandardMaterial({ name: 'kapuoszlop', color: '#d9904c', roughness: 0.3, metalness: 0.55 }), light = new MeshBasicMaterial({ color: FREE, toneMapped: false }), label = sign();
+    // A vékony, izzó ív akkor is megmarad, ha a szikrák épp máshol járnak: így a kapu minden képkockán látszik.
+    const arch = new Mesh(new TorusGeometry(RADIUS, 0.09, 8, 36, Math.PI), light);
+    arch.position.y = 0.95; node.add(arch);
+    for (const k of [-1, 1]) { const post = new Mesh(OSZLOP, steel), ball = new Mesh(GOMB, light); post.position.x = ball.position.x = k * RADIUS; ball.position.y = 1.2; node.add(post, ball); }
     this.root.add(node, label.sprite);
-    return { node, light, label, open: 0, dim: 0 };
+    return { node, arch, light, label, open: 0, dim: 0, turn: NaN };
   });
   private readonly brain = sign();
   private brainDim = 0;
@@ -52,19 +60,29 @@ export class Kapuk {
   constructor() { this.root.add(this.brain.sprite); }
 
   /** `spot`: egy mező mostani helye. `mover`: a soron lévő bábu; előtte a tábla elhalványul, hogy látni lehessen. */
-  update(b: BoardState, spot: (id: number) => Vector3, brain: Vector3, time: number, dt: number, near: number, mover: { x: number; z: number } | null): void {
+  update(b: BoardState, spot: (id: number) => Vector3, brain: Vector3, time: number, dt: number, near: number, mover: { x: number; z: number } | null, villamok: Villamok): void {
     const ease = 1 - Math.exp(-7 * dt), covers = (p: Vector3) => (mover && Math.hypot(mover.x - p.x, mover.z - p.z) < COVERS ? 1 : 0);
     this.gates.forEach((g, n) => {
       const id = GATES[n], p = spot(id), owner = b.gates[n], fresh = b.opened.includes(n) && b.phase === 'szedes';
-      dir.copy(spot(id + 1)).sub(spot(id - 1));
       g.node.position.copy(p);
-      g.node.rotation.y = Math.atan2(dir.x, dir.z);
+      if (Number.isNaN(g.turn)) {
+        // Az útra merőlegesen áll, de élével sosem fordul a kamera felé: úgy csak egy vonalnak látszana. Egyszer dől el, hogy a légzéstől ne billegjen.
+        dir.copy(spot(id + 1)).sub(spot(id - 1)); if (dir.z < 0) dir.negate();
+        g.turn = Math.max(-FERDE, Math.min(FERDE, Math.atan2(dir.x, dir.z)));
+      }
+      g.node.rotation.y = g.turn;
       g.open += ((owner === null ? 0 : 1) - g.open) * ease;
       g.dim += (covers(p) - g.dim) * ease;
       g.light.color.set(owner === null ? FREE : owner < 0 ? '#7f8d92' : COLORS[owner]);
       g.node.scale.setScalar(fresh ? 1 + 0.12 * Math.sin(time * 14) : 1);
+      const nx = Math.cos(g.node.rotation.y), nz = -Math.sin(g.node.rotation.y), taken = owner !== null;
+      bal.set(p.x - nx * RADIUS, p.y + 1.15, p.z - nz * RADIUS); jobb.set(p.x + nx * RADIUS, p.y + 1.15, p.z + nz * RADIUS);
+      szin.copy(g.light.color);
+      for (let i = 0; i < (fresh ? 3 : taken ? 1 : 2); i++) villamok.gorbe((t, out) => { const a = Math.PI * t; out.lerpVectors(bal, jobb, 0.5 - 0.5 * Math.cos(a)); out.y += RADIUS * Math.sin(a); }, time, 20 + n * 5 + i, szin, { darab: 9, vastag: fresh ? 1.3 : 0.75, ingas: fresh ? 0.7 : 0.34, ero: (taken && !fresh ? 0.45 : 1) * (1 - 0.85 * g.dim) });
+      // Aki épp a kapuban áll, azt nem takarhatja az ív.
+      g.arch.visible = g.dim < 0.5;
       g.label.sprite.visible = g.open < 0.97;
-      g.label.sprite.position.set(p.x, p.y + RADIUS + 1.1 + 0.12 * Math.sin(time * 2 + n) + 2.5 * g.open, p.z);
+      g.label.sprite.position.set(p.x, p.y + RADIUS + 2.0 + 0.12 * Math.sin(time * 2 + n) + 2.5 * g.open, p.z);
       g.label.sprite.material.opacity = (1 - g.open) * (1 - 0.85 * g.dim);
       g.label.sprite.scale.set(3.2 * near, 1.8 * near, 1);
       g.label.draw(GATE_LIVES, FREE);

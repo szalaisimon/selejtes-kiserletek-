@@ -116,7 +116,7 @@ def halo(g,d=None):
 def mezo(g,P): return map_coordinates(g.d,((P-g.lo)/g.h).T,order=1,mode='nearest')
 def menten(P,a,b): d=b-a; L=np.linalg.norm(d); return (P-a)@d/L,L
 def hc(h): c=A_([int(h[i:i+2],16) for i in (1,3,5)])/255; return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
-SZIN=dict(torzs='#7f8a72',fej='#76846a',folt='#8f828f',kar_k='#a3937f',kar_t='#7c7d8a',lab='#6c7c78',has='#98997f')
+SZIN=dict(torzs='#73a04c',fej='#69a052',folt='#8a5fa6',kar_k='#c58a68',kar_t='#5680b4',lab='#3c9a8c',has='#93b05a')   # összevarrt test: minden darab más színű, így a pálya szakaszai is elválnak
 def terulet(P):
     """bőrfolt sorszáma minden ponthoz"""
     x,y,z=P.T; r=np.zeros(len(P),int); Lh=(P-FK)@R
@@ -136,13 +136,25 @@ def epit(h=.2,ujra=False):
     ERD=np.clip(.56+.10*z2-.06*z1,.35,.8)   # az árnyékot NEM festjük a színbe (de-lit): az AO külön térkép
     for s in (-1,1): # karikás szem
         d=np.linalg.norm((Lh-V(s*3.2,.1,6))/V(1.25,1,1.6),axis=1); m=(ss(3.2,1.6,d)*.5)[:,None]; C=C*(1-m)+hc('#5c4358')*m
-    hus=np.linalg.norm((W-V(6.3,.2,7.6))/V(4.95,4.85,4.3),axis=1)<1.0; C[hus]=hc('#7a2d38')*(1+.3*z2[hus])[:,None]
+    # --- élet a bőrön: véraláfutás a varratoknál, erek a szívtől kifelé (külön maszk, a játékban ez lüktet), szemölcsök
+    from scipy.spatial import cKDTree
+    hat=np.full(len(W),9.)
+    for r in np.unique(ter):
+        m_=ter==r; hat[m_]=cKDTree(W[~m_][::2]).query(W[m_],distance_upper_bound=4)[0]
+    hat=np.minimum(hat,9.); se=(ss(2.6,.1,hat)*(.55+.35*z1))[:,None]; C=C*(1-.55*se)+hc('#7a2f4a')*.55*se
+    fol=(ss(.25,.75,zaj(W,.22,21,2))*.45)[:,None]; C=C*(1-fol)+C[:,[1,2,0]]*fol*.35+C*fol*.65
+    q=W+np.stack([zaj(W,.35,31,2),zaj(W,.35,32,2),zaj(W,.35,33,2)],1)*1.3; e1=1-np.abs(zaj(q,.13,41,1))*9; e2=1-np.abs(zaj(q,.27,42,1))*11
+    ER=np.maximum(np.clip(e1,0,1),.72*np.clip(e2,0,1)); ER=ss(.25,.95,ER)*(N[:,2]>-.35)*ss(.0,1.2,hat); C=C*(1-.42*ER[:,None])+hc('#1f6b52')*.42*ER[:,None]
+    W2=W2+N*(ER*.10)[:,None]
+    vel=np.random.default_rng(7); jo=np.nonzero((N[:,2]>.25)&(hat>1.2))[0]; SZEM=[]
+    for i in vel.choice(jo,46,False): r_=vel.uniform(.28,.62); d=np.linalg.norm(W-W[i],axis=1); du=np.exp(-(d/r_)**2); W2=W2+N*(du*r_*.55)[:,None]; g_=np.clip(du*1.2,0,1)[:,None]; C=C*(1-.6*g_)+hc('#c9736a')*.6*g_; g_=np.clip((du-.72)*4,0,1)[:,None]; C=C*(1-g_)+hc('#f1e3a0')*g_
+    hus=np.linalg.norm((W-V(6.3,.2,7.6))/V(4.95,4.85,4.3),axis=1)<1.0; C[hus]=hc('#8f1f30')*(1+.4*z2[hus])[:,None]
     ag=(Lh[:,1]>7.0)&(np.abs(Lh[:,0])<6.4)&(Lh[:,2]<5.6)&(Lh[:,2]>-5)&(W[:,0]>14)&(W[:,1]>4); C[ag]=hc('#6b2b36')
     szaj=np.zeros(len(W),bool)
     for a,b_ in ((-4.4,-4.6),(-2.4,-5.4),(0,-5.5),(2.4,-5.),(4.3,-3.9),(-3.4,-5),(-1.2,-5.45),(1.2,-5.25),(3.4,-4.45)): szaj|=np.linalg.norm((Lh-V(a,b_,6.6))/V(1.25,1,1.7),axis=1)<.9
     C[szaj]=hc('#3a1420')
-    nedves=hus|ag|szaj; ERD[nedves]=.24
-    ki=dict(W=W2,F=F,N=N,C=np.clip(C,0,1),E=ERD,T=ter); 
+    nedves=hus|ag|szaj; ERD[nedves]=.2; ER[nedves]=0
+    ki=dict(W=W2,F=F,N=N,C=np.clip(C,0,1),E=ERD,T=ter,ER=ER); 
     # --- ruha: a testnél kicsit kövérebb héj, rongyos széllel
     ro=lambda P,f=.55,a=1.5,s=5: zaj(P,f,s,2)*a
     def hej(vastag,ter_f,nev,lo,hi):

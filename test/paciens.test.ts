@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, ShaderMaterial, Vector3, type InstancedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BoardScene } from '../src/display/palya.ts';
-import { MODEL } from '../src/display/palyaadat.ts';
+import { CSOVEK, LANCOK, LANGOK, MODEL } from '../src/display/palyaadat.ts';
 import { Board } from '../src/game/palya.ts';
 import { Rng } from '../src/game/rng.ts';
-import { HOP, WALK_DELAY, walkTime, type BoardState } from '../src/shared/palya.ts';
+import { FIRST, HOP, LEG, WALK_DELAY, walkTime, type BoardState } from '../src/shared/palya.ts';
 
 /** A szállított modell és a valódi animációk, csak a böngészős textúrák nélkül. */
 async function patient(): Promise<BoardScene> {
@@ -86,4 +86,79 @@ test('lépés közben megnyitott kijelző rögtön ott mutatja a bábut, ahol a 
     assert.ok(Math.hypot(s.x - from.x, s.z - from.z) < 0.5 * from.distanceTo(to), 'a harmadik mező közelében van');
   });
   assert.ok(checked, 'volt elég hosszú lépés');
+});
+
+interface Belso { playing: string; bones: Record<string, unknown>; bilincs: { pos: Vector3 }[]; csoveg: { pos: Vector3 }[]; diszlet: { csovek: { veg: Vector3 }[]; lancok: InstancedMesh; szemek: { n: number }[] } }
+const belso = (scene: BoardScene) => scene as unknown as Belso;
+
+test('a Páciens csak olyankor rúg vagy tüsszent, amikor senki sem áll azon a testrészén', async () => {
+  const latott = new Set<string>();
+  let elozo = 'alvas';
+  await follow(20, 9, (scene, b) => {
+    const { playing } = belso(scene);
+    if (playing !== elozo && playing !== 'alvas' && playing !== 'ebredes') {
+      latott.add(playing);
+      assert.equal(b.phase, 'helyezes', 'csak az áttekintő képen mozdul nagyot');
+      const zavar = b.at.filter((id, i) => b.playing[i] && (playing === 'terdreflex' ? id < LEG : id >= FIRST.fej));
+      assert.deepEqual(zavar, [], `${playing} közben áll rajta valaki`);
+    }
+    elozo = playing;
+  });
+  assert.ok(latott.size, 'kilenc kör alatt legalább egyszer mozdul egy nagyot');
+});
+
+test('a csövek és a láncok ébredés közben is a testhez érnek', async () => {
+  const scene = await patient(), board = new Board(new Rng(8));
+  board.explain(Array(6).fill(true)); scene.open();
+  const b = { ...structuredClone(board.state()), phase: 'agy' as const, turn: 0 };
+  scene.set(b);
+  let mozdult = 0;
+  const eleje = belso(scene).bilincs.map((p) => p.pos.clone());
+  for (let f = 0; f < 200; f++) {
+    scene.update(1 / 30, f / 30);
+    const { diszlet, bilincs, csoveg } = belso(scene);
+    (['kar', 'nyak'] as const).forEach((k, i) => { const veg = CSOVEK[k][CSOVEK[k].length - 1]; assert.ok(new Vector3(veg[0], veg[1], veg[2]).add(diszlet.csovek[i].veg).distanceTo(csoveg[i].pos) < 1e-3, `a ${k} cső elvált a testtől`); });
+    let n = 0;
+    const m = diszlet.lancok.matrixWorld.clone(), hely = new Vector3();
+    diszlet.szemek.forEach((l, i) => {
+      diszlet.lancok.getMatrixAt(n, m); hely.setFromMatrixPosition(m); n += l.n;
+      assert.ok(hely.distanceTo(bilincs[i].pos) < 2, `a(z) ${i}. lánc elvált a bilincstől`);
+      mozdult = Math.max(mozdult, bilincs[i].pos.distanceTo(eleje[i]));
+    });
+    assert.ok([...diszlet.lancok.instanceMatrix.array].every(Number.isFinite), 'minden láncszemnek van helye');
+  }
+  assert.equal(LANCOK.length, belso(scene).diszlet.szemek.length);
+  assert.ok(mozdult > 0.3, 'ébredéskor tényleg rángatja a láncait');
+});
+
+test('a tábla minden élő díszlete a helyén van, és a gyenge gép csak a drága részleteket veszti el', async () => {
+  const scene = await patient(), anyag = new Set<string>(), sutott: MeshBasicMaterial[] = [];
+  scene.root.traverse((o) => { if (!(o instanceof Mesh)) return; for (const m of [o.material].flat()) { if (m instanceof ShaderMaterial) anyag.add(m.name); if (m instanceof MeshBasicMaterial && m.defines?.FENYEK) sutott.push(m); } });
+  // A modellből jövő darabok (tartály, kád, ablak) nevét a sütőszkript adja: ha átnevezi, itt derül ki.
+  for (const name of ['le', 'kad', 'vihar', 'cso', 'lang', 'kod', 'jelgyuru', 'arnyek', 'parazs']) assert.ok(anyag.has(name), `hiányzik: ${name}`);
+  assert.ok(LANGOK.length >= 4);
+  assert.ok(sutott.length >= 3, 'a test, a ruha és a részletek élő fényt kapnak');
+  const elo = () => sutott.filter((m) => m.defines!.RESZLETES).length, kod = () => { let n = 0; scene.root.traverse((o) => { if (o instanceof Mesh && (o.material as ShaderMaterial).name === 'kod' && o.visible) n++; }); return n; };
+  assert.equal(elo(), sutott.length); assert.ok(kod() > 0);
+  scene.reszletes(false); assert.equal(elo(), 0); assert.equal(kod(), 0);
+  scene.reszletes(true); assert.equal(elo(), sutott.length); assert.ok(kod() > 0);
+});
+
+test('a villámlás és a lámpa sosem villog olyan sűrűn, hogy fényérzékenyeknek veszélyes legyen', async () => {
+  const scene = await patient(), board = new Board(new Rng(8));
+  board.explain(Array(6).fill(true)); scene.open();
+  const nyugalom = structuredClone(board.state());
+  for (const b of [nyugalom, { ...nyugalom, phase: 'agy' as const, turn: 0 }]) {
+    scene.open(); scene.set(b);
+    // Villanás: a teljes kép fénye legalább a tartománya tizedével nő, majd ugyanennyivel csökken.
+    const csucsok: number[] = [];
+    let lo = Infinity, hi = -Infinity, no = false;
+    for (let f = 0; f < 60 * 40; f++) {
+      scene.update(1 / 60, f / 60);
+      const { lampa, villam } = scene.hangulat, x = lampa.value + villam.value;
+      if (no) { hi = Math.max(hi, x); if (x < hi - 0.1) { no = false; lo = x; } } else { lo = Math.min(lo, x); if (x > lo + 0.1) { no = true; hi = x; csucsok.push(f / 60); } }
+    }
+    assert.ok(csucsok.length, 'villámlik');
+    for (const t of csucsok) assert.ok(csucsok.filter((u) => u >= t && u < t + 1).length <= 3, `${b.phase}: ${t.toFixed(1)} mp-nél háromnál többször villan egy másodperc alatt`);
+  }
 });

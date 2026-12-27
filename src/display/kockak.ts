@@ -39,11 +39,11 @@ export class Dice {
   private on = false; private slide = 0; private round = -1; private slot = -1;
 
   constructor() {
-    const steel = new MeshStandardMaterial({ name: 'talca', color: '#a7bcc6', roughness: 0.3, metalness: 0.35 }), edge = new MeshStandardMaterial({ name: 'talcaperem', color: '#d3dfe4', roughness: 0.25, metalness: 0.35 });
+    const steel = new MeshStandardMaterial({ name: 'talca', color: '#8c1c30', roughness: 0.55 }), edge = new MeshStandardMaterial({ name: 'talcaperem', color: '#c2ced6', roughness: 0.22, metalness: 0.5 }), brass = new MeshStandardMaterial({ name: 'talcarez', color: '#e0a050', roughness: 0.25, metalness: 0.55 }); // Bordó bőrrel bélelt acéltálca, mint az ágy.
     const box = (w: number, h: number, d: number, x: number, y: number, z: number, of = steel) => { const b = new Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.45), of); b.position.set(x, y, z); this.root.add(b); };
     const w = TRAY.hw + 0.5, d = TRAY.hd + 0.5;
     box(w * 2 + 1, 0.8, d * 2 + 1, 0, -0.42, 0);
-    for (const s of [-1, 1]) { box(1, 2, d * 2 + 1.4, s * w, 0.2, 0, edge); box(w * 2 + 1.4, 2, 1, 0, 0.2, s * d, edge); }
+    for (const s of [-1, 1]) { box(1, 2, d * 2 + 1.4, s * w, 0.2, 0, edge); box(w * 2 + 1.4, 2, 1, 0, 0.2, s * d, edge); for (const t of [-1, 1]) box(1.5, 2.4, 1.5, s * w, 0.2, t * d, brass); }
     for (let i = 0; i < MAX_PLAYERS * 2; i++) { this.mesh.setColorAt(i, new Color(COLORS[i >> 1])); this.mesh.setMatrixAt(i, none); this.shade.setMatrixAt(i, none); }
     this.mesh.frustumCulled = this.shade.frustumCulled = false;
     this.root.add(this.shade, this.mesh);

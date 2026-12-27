@@ -1,5 +1,5 @@
-"""A játék két modellje: public/models/labor/paciens.glb (test csontvázzal, mozgásokkal) és paciens-asztal.glb (műtőasztal és kellékek).
-A paciens_palya.py sütött képeit teszi a modellekre: a fény a képben van, ezért a játékban világítás nélkül rajzolódik, gyenge gépen is gyorsan.
+"""A tábla fájljai: public/models/labor/paciens.glb (test csontvázzal, mozgásokkal), paciens-asztal.glb (a terem és a kellékek) és paciens-bor.webp (a bőr domborzata és erei).
+A paciens_palya.py sütött fényét teszi a modellekre: a fény a képben van, ezért gyenge gépen is gyors. Az élő fényeket a src/display/elobor.ts adja hozzá.
 Futtatás: .venv-blender/bin/python art/labor/paciens_osszerak.py"""
 import json,struct,io,os
 import numpy as np
@@ -8,6 +8,13 @@ ITT=os.path.dirname(os.path.abspath(__file__)); KI=os.path.join(ITT,'ki','pacien
 def olvas(ut):
     b=open(ut,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; return json.loads(b[20:20+n]),b[20+n+8:]
 def webp(kep,q=84): f=io.BytesIO(); kep.convert('RGB').save(f,'WEBP',quality=q,method=6); return f.getvalue()
+#          fényerő, színerő
+KIDOLGOZ=dict(bor=(1.45,1.16),ruha=(1.6,1.15),reszlet=(1.35,1.1),agy=(1.5,1.12),terem=(1.55,1.1),kellek=(1.45,1.12))
+def kidolgoz(nev):
+    """a nyers sütött fényből (ki/paciens/jatek_*.npy) kép: fényerő, színerő, és a legfényesebb részek lágyan telnek be, nem égnek ki"""
+    v=np.load(os.path.join(KI,'jatek_'+nev+'.npy')).astype(np.float32); f,s=KIDOLGOZ[nev]; v=v*f; l=(v@np.float32([.2126,.7152,.0722]))[...,None]; v=np.clip(l+(v-l)*s,0,None)
+    k=.76; c=v.max(2,keepdims=True); u=np.where(c>k,1-(1-k)**2/np.maximum(c-k+1-k,1e-6),c); v=v*(u/np.maximum(c,1e-6)); g=np.clip((c-1)*.18,0,.5); v=np.clip(v*(1-g)+u*g,0,1)
+    return Image.fromarray((np.where(v<=.0031308,v*12.92,1.055*np.maximum(v,1e-9)**(1/2.4)-.055)*255+.5).astype(np.uint8))
 def szemek(j,adat,anyag,kep):
     """a szemgolyó sütéskor a szemhéj alatt volt, ezért fekete lett. Ahol a szemcsontokhoz tartozik a felület, oda az eredeti festés kerül."""
     def szam(i):
@@ -40,7 +47,7 @@ def ir(be,ki,kepek):
     for m in j['materials']:
         k=next((k for k in kepek if m['name'].lower().removeprefix('paciens_').startswith(k)),None)
         if k is None: continue
-        j['images'].append({'bufferView':tesz(webp(szemek(eredeti,adat,m['name'],Image.open(os.path.join(KI,kepek[k]))) if 'skins' in j else Image.open(os.path.join(KI,kepek[k])))),'mimeType':'image/webp','name':k}); j['textures'].append({'sampler':0,'extensions':{'EXT_texture_webp':{'source':len(j['images'])-1}}})
+        j['images'].append({'bufferView':tesz(webp(szemek(eredeti,adat,m['name'],kidolgoz(kepek[k])) if 'skins' in j else kidolgoz(kepek[k]))),'mimeType':'image/webp','name':k}); j['textures'].append({'sampler':0,'extensions':{'EXT_texture_webp':{'source':len(j['images'])-1}}})
         for x in list(m): 
             if x not in('name','doubleSided'): del m[x]
         m['doubleSided']=False; m['pbrMetallicRoughness']={'baseColorTexture':{'index':len(j['textures'])-1},'metallicFactor':0}; m['extensions']={'KHR_materials_unlit':{}}
@@ -50,8 +57,11 @@ def ir(be,ki,kepek):
     j['buffers']=[{'byteLength':len(uj)}]; t=json.dumps(j,separators=(',',':')).encode(); t+=b' '*(-len(t)%4)
     with open(ki,'wb') as f: f.write(struct.pack('<4sII',b'glTF',2,12+8+len(t)+8+len(uj))+struct.pack('<I4s',len(t),b'JSON')+t+struct.pack('<I4s',len(uj),b'BIN\0')+uj)
     print(ki,os.path.getsize(ki)//1024,'kB',[m['name'] for m in j['materials']])
-ir(os.path.join(KI,'paciens_lod1.glb'),os.path.join(HOVA,'paciens.glb'),{'bor':'jatek_bor.png','ruha':'jatek_ruha.png','reszlet':'jatek_reszlet.png'})
-ir(os.path.join(KI,'jatek_asztal.glb'),os.path.join(HOVA,'paciens-asztal.glb'),{'nagy':'jatek_nagy.png','kellek':'jatek_kellek.png'})
+ir(os.path.join(KI,'paciens_lod1.glb'),os.path.join(HOVA,'paciens.glb'),{'bor':'bor','ruha':'ruha','reszlet':'reszlet'})
+ir(os.path.join(KI,'jatek_asztal.glb'),os.path.join(HOVA,'paciens-asztal.glb'),{'agy':'agy','terem':'terem','kellek':'kellek'})
+# a bőr élő csillanásához: piros-zöld a domborzat, kék az erek helye
+n_=Image.open(os.path.join(KI,'paciens_bor_normal.png')).convert('RGB').split(); e_=Image.open(os.path.join(KI,'paciens_bor_orm.png')).convert('RGB').split()[2].resize(n_[0].size,Image.LANCZOS); b_=os.path.join(HOVA,'paciens-bor.webp')
+Image.merge('RGB',(n_[0],n_[1],e_)).resize((2048,2048),Image.LANCZOS).save(b_,'WEBP',quality=80,method=6); print(b_,os.path.getsize(b_)//1024,'kB')
 def reszek(be,ki,nevek):
     """csak a megadott csomópontok maradnak; a forrás a tabla.py glb kimenete"""
     j,adat=olvas(be); N=j['nodes']; kell=[]
@@ -80,4 +90,5 @@ def reszek(be,ki,nevek):
     j['buffers'][0]['byteLength']=len(uj); [m.pop('extensions',None) for m in j['materials']]; t=json.dumps(j,separators=(',',':')).encode(); t+=b' '*(-len(t)%4)
     with open(ki,'wb') as f: f.write(struct.pack('<4sII',b'glTF',2,12+8+len(t)+8+len(uj))+struct.pack('<I4s',len(t),b'JSON')+t+struct.pack('<I4s',len(uj),b'BIN\0')+uj)
     print(ki,os.path.getsize(ki)//1024,'kB')
-reszek(os.path.join(ITT,'ki','testresz_forras.glb'),os.path.join(HOVA,'testresz.glb'),['agy','sziv','szem','ful','kar','lab'])
+# a testrészek forrása a tabla.py kimenete: ha az most nem készült el, a meglévő testresz.glb marad
+if os.path.exists(os.path.join(ITT,'ki','testresz_forras.glb')): reszek(os.path.join(ITT,'ki','testresz_forras.glb'),os.path.join(HOVA,'testresz.glb'),['agy','sziv','szem','ful','kar','lab'])

@@ -48,8 +48,9 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 
 ## Kiadás
 
-1. Írd át a verziót a `package.json` és a `package-lock.json` fájlban (`npm version 1.1.0 --no-git-tag-version`).
-2. Told fel a `main` ágra.
+1. Írd át a verziót a `package.json` és a `package-lock.json` fájlban (`npm version 1.2.0 --no-git-tag-version`).
+2. Frissítsd az újdonságokat a `.github/KIADAS.md` elején: ez lesz a kiadás leírása.
+3. Told fel a `main` ágra.
 
 A `Kiadás` munkafolyamat észreveszi, hogy ehhez a verzióhoz még nincs kiadás. Lefuttatja a teszteket, összerakja a windowsos és a linuxos csomagot, mindkettőt elindítva kipróbálja, majd közzéteszi őket.
 
@@ -58,3 +59,27 @@ Kézzel így készül csomag: `./package.sh linux <mappa>` vagy `./package.sh wi
 ## Grafika
 
 A Zuhanórepülés, a Röntgen és a Csontdaru csak prémium változatban készült, a képeik forrása az `art/labor/ujak.py`. A modelleket és a háttereket az `art/` mappa Python-szkriptjei készítik Blenderrel (`bpy`). A kimenet a `public/models/` és a `public/premium/` mappába kerül. A játék futtatásához ezek nem kellenek. Új prémium pályához a `src/display/graphics.ts` listájába kell egy sor.
+
+### A tábla (Páciens)
+
+A tábla fénye a textúrákba van sütve, ezért gyenge gépen is gyors. Erre élő fények kerülnek a böngészőben:
+
+| Fájl | Mit csinál |
+| --- | --- |
+| `src/display/elobor.ts` | A sütött anyagok élő fényei: nedves csillanás, lüktető erek, műtőlámpa, villám, lépéshullám. |
+| `src/display/palyadiszlet.ts` | A mozgó díszlet: lángok, csövek, láncok, vihar az ablakban, padlóköd, pók. |
+| `src/display/villamok.ts`, `src/display/parazs.ts` | Elektromos ívek és izzó pontok, fajtánként egyetlen rajzolásból. |
+| `src/display/palyaadat.ts` | A mezők és az élő díszlet helye. Kézzel ne írd, a `terkep` lépés készíti. |
+
+Gyenge gépen a `BoardScene.reszletes(false)` kikapcsolja a csillanást, a ködöt és a port. A játékhoz kellő jelek mind maradnak.
+
+Újrasütés csak akkor kell, ha a szörny vagy a terem változik. Python 3 és ezek a csomagok kellenek hozzá egy `.venv-blender` környezetben: `bpy` (5.1.2 verzióval készült), `numpy`, `scipy`, `scikit-image`, `pillow`. A lépések a projekt gyökeréből:
+
+1. `npx tsx art/labor/paciens_mezok.ts`: a mezők listája a szkripteknek.
+2. `python art/labor/paciens_modell.py <lépés>`, sorban: `halo`, `reszletek`, `uv`, `csont`, majd `sut Bor 3072`, `sut Ruha 3072`, `sut Reszlet 1536`, végül `exportj 1024`. Csak a szörny változásakor kell. Utána töröld az `art/labor/ki/paciens/_kesz.blend` fájlt, hogy az új test kerüljön a díszletbe.
+3. `python art/labor/paciens_palya.py terkep`: a `palyaadat.ts`.
+4. `python art/labor/paciens_palya.py test 2048 20`: a testre sütött fény.
+5. `python art/labor/paciens_palya.py asztal 2048 16`: a terem. Darabonként is megy, a végére írt `agy`, `terem`, `kellek`, majd `ossze` szóval.
+6. `python art/labor/paciens_osszerak.py`: a `public/models/labor/` kész fájljai. A fényerő és a színerő az elején álló `KIDOLGOZ` táblában állítható, ahhoz nem kell újra sütni.
+
+Gyors ellenőrző kép sütés nélkül: `python art/labor/paciens_palya.py kep egesz` (vagy `fej`, `agy`, `has`, `lab`, `kar`), a kimenet az `art/labor/ki/paciens/kepek/` mappába kerül.

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Selejtes kísérletek</title>
+<link rel="stylesheet" href="/ui.css">
+<script>
+window.onerror=function(m){var l=document.getElementById('lost');if(l){l.hidden=false;l.firstElementChild.textContent='Elromlott valami. Frissítsd az oldalt! ('+m+')'}};
+</script>
+<style>
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none;background:var(--ink)}
+body>*{position:fixed;top:0;left:0;right:0;bottom:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+#join{background:var(--enamel);display:flex;flex-direction:column;justify-content:center;align-items:center}
+#join>*{width:calc(100% - 48px);max-width:420px}
+#join h1{font-size:44px;margin-bottom:12px}
+input{-webkit-user-select:text;user-select:text;padding:14px 16px;font:900 34px/1.1 Tabla,"Arial Narrow",sans-serif;border:4px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);outline:0;-webkit-appearance:none;appearance:none}
+input::placeholder{color:#8d9996}
+#go{margin-top:12px;padding:18px;font-size:34px;background:var(--ink);color:var(--enamel)}
+#go:active{background:var(--enamel);color:var(--ink);box-shadow:inset 0 0 0 4px var(--ink)}
+
+/* Várakozó képernyő: a játékos színe és jele tölti ki. */
+#card{background:var(--c);display:flex;flex-direction:column}
+#card.done{background:var(--ink);color:var(--c)}
+#who{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:16px;text-align:center}
+#face{display:block;width:34vh;height:34vh;max-width:66vw;max-height:66vw;pointer-events:none}
+#faces{display:flex;gap:6px;margin:0 16px 14px}
+#faces button{flex:1;min-width:0;height:62px;padding:3px;border:4px solid var(--ink)}
+#faces img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#faces .mine{border-color:var(--enamel);background:var(--enamel)!important}
+#faces :disabled{background:var(--ink)!important}
+#faces :disabled img{opacity:.3;filter:grayscale(1)}
+#name-big{font-size:10vh;font-size:min(64px,15vw,10vh);max-width:100%;word-break:break-word;overflow-wrap:anywhere}
+#line{max-width:330px;font-size:20px}
+#place{font-size:40vh;font-size:min(60vw,40vh);line-height:.95}
+#vib{position:absolute;right:env(safe-area-inset-right);top:env(safe-area-inset-top);padding:16px;background:none;font:700 16px Szoveg,sans-serif;text-decoration:underline;text-underline-offset:4px}
+
+/* A Páciens: fent a kérdés, középen nagy gombok, alul amid van. */
+#tabla{background:var(--c);display:flex;flex-direction:column}
+#cim{padding:18px 16px 0;font-size:30px;font-size:min(44px,11vw);text-align:center}
+#mondat{padding:8px 22px 0;font-size:19px;line-height:1.3;text-align:center}
+#kerdes{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px 16px;justify-content:center}
+#kerdes img{align-self:center;max-width:80%;max-height:100%;max-height:min(100%,320px);object-fit:contain}
+#kerdes b{display:block;font:900 28px/1 Tabla,"Arial Narrow",sans-serif;font-size:min(38px,9.6vw);max-width:100%;overflow-wrap:anywhere}
+#kerdes small{display:block;font:700 16px/1.25 Szoveg,sans-serif}
+#kerdes button{position:relative;flex:1;min-height:0;min-width:0;width:100%;max-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px 14px;background:none;box-shadow:inset 0 0 0 4px var(--ink);touch-action:manipulation}
+#kerdes button:active{background:var(--ink)!important;color:var(--c)}
+#kerdes button:disabled{opacity:.15}
+#kerdes button.alany{display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:center;align-content:center}
+#kerdes .alany .sym{font-size:18px;font-size:min(24px,5vh)}
+#kerdes .alany b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
+#kerdes .alany small{grid-column:1/-1}
+#kerdes.egy button{max-height:none;background:var(--ink);color:var(--c);touch-action:none}
+#kerdes.egy button:active{background:var(--enamel)!important;color:var(--ink)}
+#kerdes.egy b{font-size:20vw;font-size:min(27vw,20vh)}
+#kerdes.racs{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
+#kerdes.racs button{height:100%;max-height:none;padding:4px 8px;gap:3px}
+#kerdes.racs b{font-size:22px;font-size:min(32px,7.6vw,5.4vh)}
+#kerdes.racs small{font-size:14px;font-size:min(15px,2.5vh)}
+#alul{background:var(--ink);color:var(--c);padding:12px 16px 14px}
+#keszlet{display:flex;gap:6px}
+#keszlet i{flex:1;opacity:.28}
+#keszlet i.on{opacity:1}
+#keszlet svg{display:block;width:100%;height:7vh;height:min(13vw,7vh)}
+#tavolsag{margin-top:9px;font-size:17px;text-align:center}
+
+/* Tartsd nyomva: a sáv megtelik, addig nem számít. */
+.hold{position:relative;touch-action:none;background:var(--ink);color:var(--c);display:flex;align-items:center;justify-content:center;font-size:34px;overflow:hidden}
+.hold .fill{position:absolute;top:0;left:0;bottom:0;width:100%;background:var(--c);transform:scaleX(0);transform-origin:0 0}
+.hold.down .fill{transform:scaleX(1);transition:transform .6s linear}
+.hold span{position:relative;pointer-events:none}
+.hold.down span{color:var(--enamel);mix-blend-mode:difference}
+#ready-big{font-size:26px;font-size:min(30px,8.4vw);margin:0 16px 20px;height:92px}
+#card.done #ready-big{background:none;box-shadow:inset 0 0 0 4px var(--c)}
+
+/* Irányítás: nagy felületek, nem gombok, hogy oda se kelljen nézni. */
+#game{display:flex;flex-direction:column;background:var(--ink);touch-action:none}
+#strip{height:64px;flex:none;background:var(--ink);color:var(--c);display:flex;align-items:center;justify-content:center;gap:12px;font-size:30px;border-bottom:4px solid var(--c)}
+#strip.hold.on{background:var(--c);color:var(--ink)}
+#pads{flex:1;display:flex;min-height:0}
+#stick{flex:1;position:relative;background:var(--c);touch-action:none}
+#base,#knob{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+#base{width:148px;height:148px;border:4px solid var(--ink)}
+#knob{width:70px;height:70px;background:var(--ink)}
+#buttons{flex:1;min-width:0;display:flex;flex-direction:column}
+.pad{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--c);background:var(--ink);touch-action:none;font-size:14vmin;font-size:min(16vw,30vh)}
+.pad+.pad{border-top:4px solid var(--c)}
+.pad.down{background:var(--enamel);color:var(--ink)}
+.pad.on{background:var(--c);color:var(--ink)}
+#buttons.solo{flex-direction:row}
+#buttons.solo .pad{font-size:26vmin;font-size:min(30vw,56vh)}
+#buttons.solo .pad:not(:only-child){font-size:14vmin;font-size:min(14.5vw,50vh)}
+#buttons.solo .pad+.pad{border-top:0;border-left:4px solid var(--c)}
+#pads .pad span{pointer-events:none}
+
+#flash{background:var(--enamel);opacity:0;pointer-events:none}
+#lost{background:var(--enamel);display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px}
+#lost p{max-width:340px;margin:24px}
+@media (orientation:portrait) and (max-height:640px){
+  #cim{padding-top:10px;font-size:9vw}
+  #mondat{font-size:17px}
+  #kerdes{padding:10px 12px;gap:8px}
+  #kerdes.par b{font-size:26px}
+  #kerdes.par small{font-size:14px;line-height:1.15}
+  #alul{padding:8px 12px}
+}
+@media (orientation:landscape){
+  #who{flex-direction:row;gap:5vw}
+  #face{width:40vh;height:40vh}
+  #faces button{height:48px}
+  #place{font-size:56vh}
+  #text{max-width:46vw;text-align:left}
+  #ready-big{height:64px;margin-bottom:12px}
+  #kerdes:not(.racs){flex-direction:row}
+  #kerdes button{height:100%;max-height:none}
+  #kerdes.racs{grid-template-columns:repeat(3,1fr)}
+  #kerdes b{font-size:min(34px,4.6vw)}
+  #kerdes.racs b{font-size:min(30px,4.6vw,9vh)}
+  #kerdes.racs small{font-size:min(15px,4.4vh)}
+  #kerdes.egy b{font-size:30vh}
+  #cim{padding-top:8px;font-size:30px}
+  #mondat{padding-top:3px;font-size:16px}
+  #alul{display:flex;gap:20px;align-items:center;padding:8px 16px}
+  #keszlet{flex:1}
+  #tavolsag{margin:0}
+  #strip{height:48px;font-size:26px}
+  .pad{font-size:min(13vw,40vh)}
+  #buttons.solo .pad{font-size:min(28vw,62vh)}
+  #buttons.solo .pad:not(:only-child){font-size:min(14.5vw,50vh)}
+  #join h1{font-size:34px;margin-bottom:6px}
+  #join input,#go{padding-top:8px;padding-bottom:8px}
+}
+#strip.hold{font-size:min(7.5vw,28px);background:var(--enamel);color:var(--ink);border-color:var(--ink)}
+#strip span{display:flex;align-items:center;gap:10px}
+#spectator{margin:auto;font-size:10vw;color:var(--ink)}
+#kerdes.palyak{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:7px}
+#kerdes.palyak button{height:100%;padding:5px;gap:3px;overflow:hidden}
+#kerdes.palyak b{font-size:min(6.6vw,4.2vh);white-space:nowrap}
+#kerdes.palyak button img{width:100%;max-width:100%;min-height:0;object-fit:cover;flex:1}
+@media (orientation:landscape){#kerdes.palyak{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr}}
+</style>
+</head>
+<body>
+<form id="join">
+  <h1>HOGY HÍVNAK?</h1>
+  <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" aria-label="Neved">
+  <button id="go">JELENTKEZEM</button>
+</form>
+<div id="card" hidden>
+  <div id="who">
+    <div id="badge"><img id="face" alt=""></div>
+    <div id="place" class="big" hidden></div>
+    <div id="text"><div id="name-big" class="big"></div><div id="line"></div></div>
+  </div>
+  <div id="faces"></div>
+  <button id="vib" type="button" hidden>Rezgésteszt</button>
+  <div id="ready-big" class="hold big"><div class="fill"></div><span></span></div>
+</div>
+<div id="tabla" hidden>
+  <div id="cim" class="big"></div>
+  <div id="mondat"></div>
+  <div id="kerdes"></div>
+  <div id="alul"><div id="keszlet"></div><div id="tavolsag"></div></div>
+</div>
+<div id="game" hidden>
+  <div id="strip" class="big"><div class="fill"></div><span></span></div>
+  <div id="pads">
+    <div class="big" id="spectator" hidden>NÉZD A KIJELZŐT!</div>
+    <div id="stick"><div id="base"></div><div id="knob"></div></div>
+    <div id="buttons"></div>
+  </div>
+</div>
+<div id="flash"></div>
+<div id="lost" hidden><p></p></div>
+<script src="/phone.js"></script>
+</body>
+</html>

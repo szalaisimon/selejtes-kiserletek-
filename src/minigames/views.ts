@@ -1,0 +1,32 @@
+import type { RulesId } from './index.ts';
+import { loadSzkenner } from './szkenner/view.ts';
+import { loadMutagen } from './mutagen/view.ts';
+import { loadKabel } from './kabel/view.ts';
+import { loadKapszula } from './kapszula/view.ts';
+import { loadDonto } from './donto/view.ts';
+import { loadLift } from './lift/view.ts';
+import { loadHaz } from './haz/view.ts';
+import { loadSzem } from './szem/view.ts';
+import { loadCsik } from './csik/view.ts';
+import { loadKosar } from './kosar/view.ts';
+import { loadKar } from './kar/view.ts';
+import { loadKorong } from './korong/view.ts';
+import { loadPres } from './pres/view.ts';
+import { loadReaktor } from './reaktor/view.ts';
+import { loadSzallitas } from './szallitas/view.ts';
+import { loadDefib } from './defib/view.ts';
+import { loadCsurig } from './csurig/view.ts';
+import { loadCsempe } from './csempe/view.ts';
+import { loadLombik } from './lombik/view.ts';
+import { loadFutoszalag } from './futoszalag/view.ts';
+import { loadKiomlott } from './kiomlott/view.ts';
+import type { Load, View } from './view.ts';
+
+export const VIEWS: Record<RulesId, (load: Load) => Promise<View<any>>> = {
+  szkenner: loadSzkenner,
+  mutagen: loadMutagen,
+  kabel: loadKabel,
+  kapszula: loadKapszula,
+  defib: loadDefib, csurig: loadCsurig, csempe: loadCsempe, lombik: loadLombik, futoszalag: loadFutoszalag, kiomlott: loadKiomlott,
+  donto: loadDonto, lift: loadLift, haz: loadHaz, szem: loadSzem, csik: loadCsik, kosar: loadKosar, kar: loadKar, korong: loadKorong, pres: loadPres, reaktor: loadReaktor, szallitas: loadSzallitas,
+};

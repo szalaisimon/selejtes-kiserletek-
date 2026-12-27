@@ -1,0 +1,125 @@
+<div align="center">
+
+# 🧪 Selejtes kísérletek
+
+**Bulijáték 2-6 embernek. A laptop a közös képernyő, a telefonod az irányító.**
+
+[![Teszt](https://github.com/szalaisimon/selejtes-kiserletek-/actions/workflows/teszt.yml/badge.svg)](https://github.com/szalaisimon/selejtes-kiserletek-/actions/workflows/teszt.yml)
+[![Legfrissebb kiadás](https://img.shields.io/github/v/release/szalaisimon/selejtes-kiserletek-?label=kiad%C3%A1s)](https://github.com/szalaisimon/selejtes-kiserletek-/releases/latest)
+
+### [⬇ Letöltés Windowsra](https://github.com/szalaisimon/selejtes-kiserletek-/releases/latest/download/Selejtes-Windows.zip) · [⬇ Letöltés Linuxra](https://github.com/szalaisimon/selejtes-kiserletek-/releases/latest/download/Selejtes-Linux.tar.gz)
+
+<img src="docs/kepek/fejlec.jpg" alt="Négy kép a játékból: a váró, a közös tábla, a Mutagén-terítés és a Mutáns-kötélhúzás" width="900">
+
+</div>
+
+Félresikerült laborkísérletek vagytok. 18 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
+
+- **Semmit sem kell telepíteni.** A telefonra sem kell alkalmazás, elég beolvasni a QR-kódot.
+- **Internet nélkül is megy.** Letöltés után csak közös wifi kell.
+- **Egyedül is kipróbálható.** A hiányzó játékosokat állítható ügyességű gépek pótolják.
+
+## 🚀 Gyors indítás
+
+Válaszd ki, melyik illik hozzád:
+
+| Én... | Ezt csináld |
+|---|---|
+| **windowsos vagyok, és csak játszani szeretnék** | [Töltsd le](https://github.com/szalaisimon/selejtes-kiserletek-/releases/latest/download/Selejtes-Windows.zip), csomagold ki, majd kattints duplán az **`INDITAS.bat`** fájlra. |
+| **linuxos vagyok, és csak játszani szeretnék** | Másold be a terminálba a [lenti parancsot](#linux-egyetlen-paranccsal). |
+| **macOS-t használok, vagy van Node.js-em** | [Indítsd forrásból](#forrásból-windows-linux-macos). |
+| **elakadtam** | [Telepítés és hibaelhárítás lépésről lépésre](docs/TELEPITES.md) |
+
+### Linux, egyetlen paranccsal
+
+```sh
+curl -L https://github.com/szalaisimon/selejtes-kiserletek-/releases/latest/download/Selejtes-Linux.tar.gz | tar xz && ./selejtes-kiserletek/inditas.sh
+```
+
+Legközelebb elég ennyi: `./selejtes-kiserletek/inditas.sh`
+
+### Forrásból (Windows, Linux, macOS)
+
+[Node.js 22](https://nodejs.org) vagy újabb és Git kell hozzá.
+
+```sh
+git clone https://github.com/szalaisimon/selejtes-kiserletek-.git
+cd selejtes-kiserletek-
+npm ci
+npm run build
+npm start
+```
+
+### Ha elindult
+
+1. A játék megnyílik a laptop böngészőjében.
+2. Mindenki beolvassa a telefonjával a **QR-kódot**. A telefonok és a laptop **ugyanazon a wifin** legyenek.
+3. Válasszatok figurát, majd tartsátok nyomva a **KÉSZ** gombot.
+
+> **Nem nyílik meg a telefonon?** Windowson futtasd a mappában lévő `TUZFAL-ENGEDELYEZES.bat` fájlt, Linuxon ezt: `sudo ufw allow 8080:8089/tcp`. [További megoldások](docs/TELEPITES.md#a-telefon-nem-csatlakozik)
+
+> **Akadozik?** Windowson az `INDITAS-GYORS.bat`, Linuxon az `./inditas.sh --gyors` indítja a könnyebb grafikát.
+
+## 🎮 Így megy a játék
+
+1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
+2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, és testrészeket gyűjtötök.
+3. **Döntő.** Ha valaki eléri az agyat, mindenki annyi plusz élettel indul, ahány testrészt gyűjtött. Az utolsó talpon maradó nyer.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/kepek/lombik.jpg" alt="Instabil lombik"><br><b>Instabil lombik</b><br>Szedd sorozatban az aranyat, kerüld a savat, és fröccsents a többiekre.</td>
+<td width="50%"><img src="docs/kepek/proba.jpg" alt="Dől a ház, a próbakör képernyője"><br><b>Próbakör</b><br>Minden játékot két mondat magyaráz el, és ki is próbálhatjátok.</td>
+</tr>
+<tr>
+<td><img src="docs/kepek/gyoztes.jpg" alt="A győztes képernyője"><br><b>Győztes pillanat</b><br>Minden minijáték után, a végén pedig mindenkinek jut egy díj.</td>
+<td><img src="docs/kepek/beallitasok.jpg" alt="A beállítások"><br><b>Beállítások</b><br>Rövid vagy teljes játszma, 0-5 gépi játékos, három nehézség.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Mind a 18 minijáték</b></summary>
+
+| Játék | Feladat |
+|---|---|
+| Prés | Ugorj ki alóla minél később, de még időben |
+| Zörög a lift | Csak zajban eresztheted le a hasad |
+| Dől a ház | Foglalj ablakot, és lökd ki onnan a többieket |
+| Szemdekázás | Fejeld tovább a szemgolyót |
+| Trutyicsík | Hízlald a csíkod, és csald bele a többieket |
+| Két kosár | Válassz titokban: a nehezebb kosár leszakad |
+| Söprögető | Ugord át az egyre gyorsabb rudat |
+| Utolsó talpon | Lökj le mindenkit az olvadó tablettáról |
+| Defibrillátor | Tartsd a ritmust, amikor elhallgat a szív |
+| Csurig | Tölts minél többet, de ne te futtasd ki |
+| Csempejárat | Jegyezd meg az utat, a többi beszakad |
+| Forró lombik | Add tovább, mielőtt nálad robban |
+| Futószalag | Csak azt kapd el, ami a receptedhez kell |
+| Kiömlött! | Ugorj, csússz, menekülj a hullám elől |
+| Szkenner-teszt | Zöldnél fuss, pirosnál meg se moccanj |
+| Mutagén-terítés | Fesd a saját színedre a padlót |
+| Mutáns-kötélhúzás | Húzzátok a másik csapatot a savba |
+| Instabil lombik | Gyűjts aranyat, és fröccsents savat |
+
+</details>
+
+<details>
+<summary><b>Billentyűk a laptopon</b></summary>
+
+| Billentyű | Mit csinál |
+|---|---|
+| <kbd>Szóköz</kbd> | Indítás, tovább |
+| <kbd>Esc</kbd> | Vissza a váróba, az aktuális játszma elvész |
+| <kbd>B</kbd> | Beállítások a váróban |
+| <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> | Egyetlen minijáték kipróbálása |
+| <kbd>Z</kbd> | Zene hangereje |
+| <kbd>M</kbd> | Némítás |
+| <kbd>F</kbd> | Képfrissítés és válaszidő |
+
+</details>
+
+## 🛠 Fejlesztőknek
+
+TypeScript, [three.js](https://threejs.org), WebSocket. A szerver dönt mindenről, a telefon csak bemenetet küld. Felépítés, tesztek és kiadás: **[docs/FEJLESZTES.md](docs/FEJLESZTES.md)**
+
+Hibát találtál? [Jelezd itt](https://github.com/szalaisimon/selejtes-kiserletek-/issues/new/choose).

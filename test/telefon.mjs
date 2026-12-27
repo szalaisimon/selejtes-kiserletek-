@@ -1,0 +1,253 @@
+// A telefon oldala igazi böngészőben, valódi érintésekkel: beragadó gombok, szakadás, képernyőváltás nyomás közben.
+// Futtatás: node test/telefon.mjs (előtte npm run build). Playwright kell hozzá. Képernyőképek: KEPEK=<mappa>
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { WebSocket } from 'ws';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const PORT = Number(process.env.PORT) || 8192, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, errors = [];
+let server;
+const launch = () => {
+  server = spawn(process.execPath, [`${dist}/server.cjs`], { env: { ...process.env, PORT: String(PORT), NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  return new Promise((r) => server.stdout.once('data', r));
+};
+await launch();
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const page = await (await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })).newPage();
+page.setDefaultTimeout(5000);
+page.on('pageerror', (e) => errors.push(e.message));
+/** Amit a telefon elküldött, a pingek nélkül. `cut` elvágja a kapcsolatot. */
+let sent = [], cut = () => {}, push = () => {}, rev = 0, current;
+await page.routeWebSocket(/telefon/, (ws) => {
+  const up = ws.connectToServer();
+  ws.onMessage((m) => { const v = JSON.parse(m); if (v.t !== 'ping') sent.push(v); up.send(m); });
+  up.onMessage((m) => { const v = JSON.parse(m); if (v.t === 'screen') { rev = v.rev; current = v; } ws.send(m); });
+  push = (m) => ws.send(JSON.stringify(m));
+  cut = () => { up.close(); ws.close(); };
+});
+let laptop, match = null, figures = [];
+const watch = () => {
+  laptop = new WebSocket(`ws://localhost:${PORT}/kijelzo`);
+  laptop.on('message', (raw) => { const m = JSON.parse(raw); if (m.t === 'match') match = m; if (m.t === 'state') figures = m.figures; });
+  return new Promise((r) => laptop.once('open', r));
+};
+await watch();
+const host = (m) => laptop.send(JSON.stringify(m));
+
+const cdp = await page.context().newCDPSession(page);
+const touches = new Map();
+const touch = async (type, id, x, y) => {
+  if (type === 'touchEnd') touches.delete(id); else touches.set(id, { id, x, y });
+  await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchCancel' ? [] : [...touches.values()] });
+  if (type === 'touchCancel') touches.clear();
+};
+const wait = (ms) => page.waitForTimeout(ms);
+const center = async (selector) => { const r = await page.locator(selector).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+const count = (t) => sent.filter((m) => m.t === t).length;
+const down = () => page.locator('.pad').evaluate((e) => e.classList.contains('down'));
+const shot = (name) => (dir ? page.screenshot({ path: `${dir}/${name}.png` }) : null);
+const pick = async (id) => { host({ t: 'pick', id }); await page.waitForSelector('#game', { state: 'visible' }); await wait(200); sent = []; };
+const failed = [];
+const check = async (name, run) => {
+  try { await run(); console.log(`ok  ${name}`); } catch (e) { failed.push(name); console.log(`HIBA ${name}: ${e.message.replace(/\s+/g, ' ').slice(0, 160)}`); }
+  if (touches.size) await touch('touchCancel');
+  await wait(700); sent = [];
+};
+
+try {
+  await page.goto(`http://localhost:${PORT}/`);
+  await shot('se-belepes');
+  await page.fill('#name', 'Őrsi');
+  await page.tap('#go');
+  await page.waitForSelector('#card', { state: 'visible' });
+  await wait(300);
+  await shot('se-varo');
+
+  await check('a váróban elkezdett KÉSZ nem viszi el a szabályt, ha közben a laptop indít', async () => {
+    await touch('touchStart', 1, ...await center('#ready-big'));
+    await wait(200);
+    host({ t: 'next' });
+    await wait(900);
+    assert.equal(match.screen, 'board'); assert.equal(match.board.page, 0);
+    assert.equal(count('ready') + count('decide'), 0);
+    await touch('touchCancel'); await page.tap('#kerdes button'); await wait(700);
+    assert.equal(count('decide'), 1); assert.equal(match.board.page, 1, 'a telefon lapoz');
+  });
+
+  /** A pálya egy kérdése, ahogy a szerver küldené. */
+  const board = (buttons, fast = false, title = 'KIVEL CSERÉLSZ HELYET?', text = 'Oda ugrasz, ahol most áll, ő pedig a te helyedre.') => push({ t: 'screen', rev, screen: 'board', slot: 4, taken: [], controls: null, ready: false, place: null, gained: 0, board: { parts: ['agy', 'kar'], left: 41, dizzy: true, title, text, ask: { id: `${Math.random()}`, buttons, fast } } });
+  const BOARDS = {
+    dobas: [[{ label: 'DOBJ!' }], false, 'TE JÖSSZ!', 'A helyezésedért még két lépést kapsz hozzá.'],
+    gyors: [[{ label: 'LE VELE!' }], true, 'NE ENGEDD KI!', 'Nyomkodd gyorsan, hogy Wolfeschlegel bent maradjon!'],
+    ut: [[{ label: 'A KARRA', sub: 'Négy testrész van rajta, de 17 mezővel hosszabb.' }, { label: 'RÖVID ÚT', sub: 'Hamarabb érsz az agyhoz, de alig van rajta valami.' }], false, 'MERRE MENSZ?', 'Az egyik út gazdagabb, a másik gyorsabb.'],
+    jatek: [[
+      { label: 'UTOLSÓ TALPON', sub: 'Aki leesik, a vízből buborékkal lőhet vissza. Vigyázz, a közép is kilőhet!' },
+      { label: 'KIÖMLÖTT!', sub: 'Az alacsonyat ugord át, a magas alatt csússz át. Három hiba, és elnyel.' },
+      { label: 'CSEMPEJÁRAT', sub: 'Csak a felvillanó csempék tartanak meg, a repedt pedig leszakad, ha megállsz rajta.' },
+    ], false, 'MI LEGYEN A KÖVETKEZŐ?', 'Most te végeztél leghátul, ezért te választasz játékot.'],
+    egyetlen: [[{ label: 'WWWWWWWWWWWW', slot: 1, sub: 'Tizenhat mezővel előtted áll.' }]],
+    kit: [[0, 1, 2, 3, 5].map((slot) => ({ label: ['ANNA', 'WWWWWWWWWWWW', 'ÖDÖN', 'BÉLA', '', 'ZOÉ'][slot], slot, sub: 'Tizenhat mezővel előtted áll.' }))],
+    fogak: [['1', '', '3', '4', '5', 'ELÉG!'].map((label) => ({ label })), false, 'HÚZOL MÉG?', 'Kaptál egy testrészt. Újabb fog, újabb testrész, de a rossz még bent van.'],
+  };
+  await check('pálya: a gyors gomb minden érintésre azonnal küld, a nyomás idejével', async () => {
+    board(...BOARDS.gyors); await wait(100); const at = await center('#kerdes button');
+    for (let i = 0; i < 6; i++) { await touch('touchStart', 1, ...at); await wait(40); if (!i) assert.equal(count('decide'), 1, 'már a leérintéskor'); await touch('touchEnd', 1); await wait(30); }
+    assert.equal(count('decide'), 6); assert.ok(sent.every((m) => m.t !== 'decide' || Number.isFinite(m.at)));
+  });
+  await check('pálya: ami az új kérdés megjelenésekor már úton volt, nem választ helyetted', async () => {
+    board(...BOARDS.ut); await wait(100); await page.locator('#kerdes button').first().tap(); await wait(50); assert.equal(count('decide'), 0);
+    await wait(400); await page.locator('#kerdes button').nth(1).tap(); await wait(50); assert.equal(count('decide'), 1); assert.equal(sent.at(-1).n, 1);
+  });
+
+  await pick('lift');
+  const pad = await center('.pad');
+  await shot('se-hold');
+  await check('tartás: lecsúszó ujj nem engedi el, a felengedés igen', async () => {
+    await touch('touchStart', 1, ...pad); await wait(700);
+    await touch('touchMove', 1, 5, 5); await wait(100);
+    assert.equal(count('release'), 0); assert.equal(await down(), true);
+    await touch('touchEnd', 1); await wait(100);
+    assert.equal(count('press'), 1); assert.equal(count('release'), 1); assert.equal(await down(), false);
+  });
+  await check('tartás két ujjal: csak az utolsó felengedése számít', async () => {
+    await touch('touchStart', 1, ...pad); await touch('touchStart', 2, pad[0], pad[1] + 80); await wait(100);
+    await touch('touchEnd', 1); await wait(100);
+    assert.equal(count('press'), 1); assert.equal(count('release'), 0); assert.equal(await down(), true);
+    await touch('touchEnd', 2); await wait(100);
+    assert.equal(count('release'), 1);
+  });
+  await check('tartás közben megszakadt az érintés vagy elvesztettük az ablakot: elengedi', async () => {
+    await touch('touchStart', 1, ...pad); await wait(50); await touch('touchCancel'); await wait(100);
+    assert.equal(count('release'), 1);
+    await touch('touchStart', 1, ...pad); await wait(50); await page.evaluate(() => dispatchEvent(new Event('blur'))); await wait(100);
+    assert.equal(count('release'), 2); assert.equal(await down(), false);
+  });
+  await check('elforgatáskor az elveszett felengedés sem hagyja lenyomva a gombot', async () => {
+    await touch('touchStart', 1, ...pad);
+    await page.evaluate(() => dispatchEvent(new Event('orientationchange')));
+    await wait(100);
+    assert.equal(count('release'), 1); assert.equal(await down(), false);
+    await touch('touchEnd', 1);
+  });
+  await check('háttérben futó időzítő mellett is átveszi a bot, visszatéréskor átadja', async () => {
+    const hide = (hidden) => page.evaluate((on) => {
+      if (on) Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    const slot = current.slot;
+    await hide(true);
+    try { await wait(3500); assert.equal(figures[slot].bot, true); } finally { await hide(false); }
+    await wait(700);
+    assert.equal(figures[slot].bot, false);
+  });
+  await check('szakadás tartás közben: a gomb az ujj alatt marad, és az új kapcsolat is tud róla', async () => {
+    await touch('touchStart', 1, ...pad); await wait(100);
+    cut(); await wait(1000);
+    assert.equal(await down(), true); assert.equal(count('press'), 2);
+    await touch('touchEnd', 1); await wait(100);
+    assert.equal(count('release'), 1); assert.equal(await down(), false);
+  });
+  await check('tartás közben másik játék jön: elengedi, és az új gomb működik', async () => {
+    await touch('touchStart', 1, ...pad); await wait(100);
+    host({ t: 'pick', id: 'kar' }); await wait(300);
+    assert.deepEqual(sent.filter((m) => m.t === 'release'), [{ t: 'release', action: 'hold' }]);
+    await touch('touchEnd', 1);
+    await touch('touchStart', 1, ...pad); await wait(50); await touch('touchEnd', 1); await wait(50);
+    assert.deepEqual(sent.filter((m) => m.t === 'release').at(-1), { t: 'release', action: 'jump' });
+  });
+
+  // A Korongban kieséskor eltűnik a kar. Itt állandó kar kell a szakadás tesztjéhez.
+  await pick('kapszula');
+  await shot('se-kar');
+  const stick = await center('#stick');
+  await check('a mozdulatlanul tartott kar nem felejtődik el, se próbakezdéskor, se szakadáskor', async () => {
+    await touch('touchStart', 1, ...stick); await touch('touchMove', 1, stick[0] + 40, stick[1]); await wait(100);
+    sent = []; await wait(700);
+    assert.ok(sent.some((m) => m.t === 'move' && m.x > 0.5), 'újra elmondja');
+    cut(); await wait(1500);
+    assert.ok(sent.filter((m) => m.t === 'move').at(-1)?.x > 0.5);
+    await touch('touchEnd', 1); await wait(100);
+    assert.equal(sent.filter((m) => m.t === 'move').at(-1).x, 0);
+  });
+  await check('ha egy felengedés elveszett, a kar a következő érintésre él', async () => {
+    await page.locator('#stick').dispatchEvent('pointerdown', { pointerId: 77, clientX: 50, clientY: 300 });
+    await touch('touchStart', 1, ...stick); await touch('touchMove', 1, stick[0], stick[1] - 50); await wait(100);
+    assert.ok(sent.some((m) => m.t === 'move' && m.y < -0.5));
+  });
+
+  await check('oldalfrissítés játék közben: belépés után ugyanaz az alany, ugyanaz a játék', async () => {
+    const color = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--c')), before = await color();
+    await page.reload(); await page.tap('#go'); await page.waitForSelector('#stick', { state: 'visible', timeout: 3000 });
+    assert.equal(await color(), before);
+  });
+  await check('második lap: az első félreáll, és nem veszi vissza', async () => {
+    const twin = await page.context().newPage();
+    await twin.goto(`http://localhost:${PORT}/`); await twin.tap('#go'); await twin.waitForSelector('#stick', { state: 'visible', timeout: 3000 });
+    await wait(1500);
+    assert.match(await page.locator('#lost').textContent(), /másik lapon/); assert.equal(await twin.locator('#lost').isVisible(), false);
+    await twin.close(); await page.reload(); await page.tap('#go'); await page.waitForSelector('#stick', { state: 'visible', timeout: 3000 });
+  });
+  await check('újraindított szerver: a telefon magától visszatalál', async () => {
+    server.kill(); await page.waitForSelector('#lost', { state: 'visible', timeout: 4000 });
+    await launch(); await watch();
+    await page.waitForSelector('#lost', { state: 'hidden', timeout: 4000 }); await page.waitForSelector('#card', { state: 'visible', timeout: 1000 });
+    await pick('korong'); assert.equal(await page.locator('#stick').isVisible(), true);
+  });
+  await check('a foglalt alanyok frissítése nem szakítja félbe a KÉSZ nyomását', async () => {
+    host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' });
+    await touch('touchStart', 1, ...await center('#ready-big'));
+    await wait(100); push({ ...current, taken: [2] });
+    await wait(700); await touch('touchEnd', 1);
+    assert.equal(count('ready'), 1);
+    assert.equal(match.screen, 'board');
+  });
+
+  // Nagy telefon és fekvő elrendezés: minden gomb a képernyőn van, és eltalálható.
+  await page.evaluate(() => document.exitFullscreen?.().catch(() => {}));
+  for (const [name, width, height] of [['se', 320, 568], ['nagy', 430, 932], ['fekvo', 844, 390], ['se-fekvo', 568, 320]]) {
+    await page.setViewportSize({ width, height });
+    const fits = async (selector) => {
+      for (const r of await page.locator(selector).evaluateAll((list) => list.filter((e) => e.offsetParent).map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, getComputedStyle(e).textOverflow === 'ellipsis' ? 0 : e.scrollWidth - e.clientWidth]; }))) {
+        assert.ok(r[0] >= 0 && r[1] >= 0 && r[2] <= width + 0.5 && r[3] <= height + 0.5 && r[3] - r[1] > 14 && r[4] <= 1, `${selector} kilóg: ${r}`);
+      }
+    };
+    await check(`elfér: ${name}`, async () => {
+      await pick('lift');
+      host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' }); await wait(200);
+      await shot(`${name}-varo`); for (const s of ['#faces button', '#ready-big', '#name-big', '#line']) await fits(s);
+      for (const id of ['lift', 'korong', 'csik', 'kiomlott', 'szkenner', 'kabel', 'kapszula', 'mutagen']) { await pick(id); await shot(`${name}-${id}`); await fits('.pad'); await fits('.pad span'); await fits('#strip'); }
+      host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' }); await wait(200);
+      for (const [id, ask] of Object.entries(BOARDS)) {
+        board(...ask); await wait(120); await shot(`${name}-palya-${id}`);
+        for (const s of ['#kerdes button', '#kerdes button:enabled b', '#kerdes small', '#cim', '#keszlet i']) await fits(s);
+        const readable = await page.locator('#kerdes button:enabled').evaluateAll((list) => list.every((el) => {
+          const button = el.getBoundingClientRect(), symbol = el.querySelector('.sym')?.getBoundingClientRect();
+          const title = el.querySelector('b').getBoundingClientRect(), bottom = el.lastElementChild.getBoundingClientRect().bottom;
+          return (!symbol || symbol.right <= title.left) && title.top >= button.top && bottom <= button.bottom;
+        }));
+        assert.ok(readable, `${id}: a jel vagy a keret ráér a szövegre`);
+      }
+      await pick('lift');
+    });
+  }
+  await check('régi mobilböngésző: érintés PointerEvent és replaceChildren nélkül', async () => {
+    await page.addInitScript(() => { delete window.PointerEvent; delete Element.prototype.replaceChildren; });
+    await page.reload(); await page.tap('#go');
+    await pick('lift');
+    const p = await center('.pad');
+    await touch('touchStart', 1, ...p); await touch('touchEnd', 1); await wait(100);
+    assert.equal(count('press'), 1); assert.equal(count('release'), 1);
+    board(...BOARDS.gyors); await wait(150);
+    await touch('touchStart', 1, ...await center('#kerdes button')); await touch('touchEnd', 1); await wait(100);
+    assert.equal(count('decide'), 1);
+  });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(failed, []);
+  console.log('OK: a telefon gombjai nem ragadnak be');
+} finally {
+  await browser.close();
+  laptop?.terminate();
+  server.kill();
+}

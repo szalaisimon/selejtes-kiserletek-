@@ -1,0 +1,96 @@
+name: Kiadás
+# Ha a package.json verziójához még nincs kiadás, elkészíti és közzéteszi.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: kiadas
+env:
+  GH_TOKEN: ${{ github.token }}
+  NODE_FUTTATO: v24
+jobs:
+  verzio:
+    runs-on: ubuntu-latest
+    outputs:
+      cimke: ${{ steps.v.outputs.cimke }}
+      kell: ${{ steps.v.outputs.kell }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          CIMKE="v$(node -p "require('./package.json').version")"
+          echo "cimke=$CIMKE" >> "$GITHUB_OUTPUT"
+          if gh release view "$CIMKE" >/dev/null 2>&1; then echo "kell=nem"; else echo "kell=igen"; fi >> "$GITHUB_OUTPUT"
+
+  csomag:
+    needs: verzio
+    if: needs.verzio.outputs.kell == 'igen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - name: Node.js futtatók letöltése és ellenőrzése
+        run: |
+          mkdir futtato && cd futtato
+          BASE="https://nodejs.org/dist/latest-$NODE_FUTTATO.x"
+          curl -fsSLO "$BASE/SHASUMS256.txt"
+          for MINTA in 'linux-x64.tar.xz' 'win-x64.zip'; do
+            FAJL=$(grep -oE "node-v[0-9.]+-$MINTA" SHASUMS256.txt | head -1)
+            curl -fsSLO "$BASE/$FAJL"
+            grep " $FAJL\$" SHASUMS256.txt | sha256sum -c -
+          done
+          tar xf node-*-linux-x64.tar.xz
+          unzip -q node-*-win-x64.zip
+      - run: ./package.sh linux futtato/node-*-linux-x64
+      - run: ./package.sh windows futtato/node-*-win-x64
+      - run: cd release && sha256sum Selejtes-*.* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: csomagok
+          path: |
+            release/Selejtes-Linux.tar.gz
+            release/Selejtes-Windows.zip
+            release/SHA256SUMS.txt
+
+  proba:
+    needs: csomag
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: csomagok }
+      - name: A kész csomag tényleg elindul
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command "Expand-Archive Selejtes-Windows.zip -DestinationPath ."
+            cd selejtes-kiserletek; test -f INDITAS.bat; NO_OPEN=1 ./node/node.exe server.cjs &
+          else
+            tar xzf Selejtes-Linux.tar.gz
+            NO_OPEN=1 ./selejtes-kiserletek/inditas.sh &
+          fi
+          for i in $(seq 1 30); do curl -fs http://localhost:8080/kijelzo >/dev/null && break; sleep 1; done
+          curl -fsS http://localhost:8080/kijelzo | grep -c 'Selejtes'
+          curl -fsS http://localhost:8080/ | grep -c 'JELENTKEZEM'
+
+  kozzetetel:
+    needs: [verzio, proba]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: csomagok, path: csomagok }
+      - run: gh release create "${{ needs.verzio.outputs.cimke }}" csomagok/* --target "$GITHUB_SHA" --title "Selejtes kísérletek ${{ needs.verzio.outputs.cimke }}" --notes-file .github/KIADAS.md

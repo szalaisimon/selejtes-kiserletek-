@@ -1,0 +1,86 @@
+// Végigjátszás valódi böngészőben: laptop + telefonok. Futtatás: npm run test:ui (előtte npm run build).
+// Playwright kell hozzá. Képernyőképek: KEPEK=<mappa> npm run test:ui
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { MODES } from '../src/shared/modes.ts';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const PORT = Number(process.env.PORT) || 8190, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, errors = [];
+const server = spawn(process.execPath, [`${dist}/server.cjs`], { env: { ...process.env, PORT: String(PORT), NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+await new Promise((r) => server.stdout.once('data', r));
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const open = async (path, viewport, phone) => {
+  const page = await (await browser.newContext({ viewport, hasTouch: phone, isMobile: phone })).newPage();
+  page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
+  await page.goto(`http://localhost:${PORT}${path}`);
+  return page;
+};
+const shot = (page, name) => (dir ? page.screenshot({ path: `${dir}/${name}.png` }) : null);
+const hold = async (page, selector) => {
+  const r = await page.locator(selector).boundingBox();
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(750); await page.mouse.up();
+};
+try {
+  const fast = process.env.GYORS === '1';
+  const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width: 1366, height: 768 }, false);
+  await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 60000 });
+  const graphics = laptop.locator('#graphics');
+  assert.equal(await graphics.getAttribute('aria-pressed'), 'false');
+  assert.equal(await laptop.evaluate(() => performance.getEntriesByName(location.origin + '/premium/szkenner.png').length), 0);
+  await graphics.click();
+  await laptop.waitForSelector('#graphics[aria-pressed=true]');
+  assert.equal(await laptop.evaluate(() => localStorage.getItem('selejtes.graphics')), 'premium');
+  await graphics.click();
+  await laptop.waitForSelector('#graphics[aria-pressed=false]');
+  await graphics.click();
+  await laptop.waitForSelector('#graphics[aria-pressed=true]');
+  const phones = [];
+  for (const [name, w, h] of [['Őrsi', 390, 760], ['', 760, 360]]) {
+    const p = await open('/', { width: w, height: h }, true);
+    await p.fill('#name', name);
+    await p.click('#go');
+    await p.waitForSelector('#card', { state: 'visible' });
+    phones.push(p);
+  }
+  // Karakterválasztás
+  await phones[0].locator('#faces button').nth(5).click();
+  await phones[0].waitForSelector('#faces button:nth-child(6).mine');
+  assert.equal(await phones[1].locator('#faces button').nth(5).isDisabled(), true, 'a választott alany a másiknak foglalt');
+  await laptop.waitForTimeout(1200);
+  await shot(laptop, 'varo'); await shot(phones[0], 'tel-varo');
+
+  // Minden játéknál a megfelelő gombok jelennek meg, mindkét telefonon.
+  const expected = MODES.map((m) => [m.controls.stick, m.controls.buttons.map((b) => b.label).join(''), m.verb]);
+  for (const [i, [stick, label, verb]] of expected.entries()) {
+    await laptop.keyboard.press('1234567890QWERTYUI'[i]);
+    for (const p of phones) {
+      await p.waitForFunction(([s, l]) => !document.getElementById('game').hidden && document.getElementById('stick').hidden === !s
+        && document.getElementById('buttons').textContent === l && !!document.getElementById('buttons').hidden === !l, [stick, label], { timeout: 3000 });
+    }
+    await laptop.waitForSelector('#practice', { state: 'visible' });
+    assert.equal(await laptop.locator('#verb').textContent(), verb, `${i + 1}. játék táblája`);
+    await shot(laptop, `jatek-${i + 1}-proba`); await shot(phones[0], `tel-${i + 1}`);
+  }
+  // KÉSZ mindkét telefonon -> 3-2-1 -> játék, óra és cédulák.
+  await laptop.keyboard.press('1');
+  await laptop.waitForTimeout(300);
+  await hold(phones[0], '#strip');
+  await phones[0].waitForFunction(() => document.getElementById('strip').classList.contains('on'));
+  assert.ok(await laptop.locator('#practice').isVisible(), 'amíg a másik nem kész, nem indul');
+  await hold(phones[1], '#strip');
+  await laptop.waitForSelector('#count', { state: 'visible', timeout: 8000 });
+  await laptop.waitForSelector('#hud', { state: 'visible', timeout: 6000 });
+  await laptop.waitForTimeout(1500);
+  assert.equal(await laptop.locator('.score:visible').count(), 4, 'két ember mellé két bot jár');
+  assert.equal(await laptop.locator('#clock').isVisible(), !MODES[0].hideClock, 'óra csak ott, ahol számít');
+  await shot(laptop, 'jatek');
+  await laptop.keyboard.press('Escape');
+  await phones[0].waitForSelector('#card', { state: 'visible' });
+  assert.deepEqual(errors, []);
+  console.log('OK: karakterválasztás, minden játék kiosztása, KÉSZ, visszaszámlálás, óra, pontok');
+} finally {
+  await browser.close();
+  server.kill();
+}

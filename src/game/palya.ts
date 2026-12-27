@@ -1,0 +1,289 @@
+import {
+  after, DRAW_TIME, FIELDS, FORKS, GOAL, noStats, PAGES, PALMS, PARTS, togo, walkTime,
+  type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Route,
+} from '../shared/palya.ts';
+import { phoneText } from '../shared/palyaszoveg.ts';
+import { MAX_PLAYERS } from '../shared/protocol.ts';
+import type { Rng } from './rng.ts';
+
+/** A játékos döntéseire nincs időkorlát. A bot csak rövid gondolkodás után lép. */
+export const BOARD = { szabaly: 16, helyezes: 5.2, rolled: 2.8, szedes: 3, agy: 7, lock: 0.5 };
+/** Ráadás lépés a 2. és a 3. helyért. Az első testrészt kap. */
+export const PLACE_STEPS = [0, 2, 1];
+export const RULE = { wakerLives: 1 };
+/** Ennyi kör után a Páciens magától felébred, hogy az este akkor is véget érjen, ha mindenki balszerencsés. */
+export const MAX_ROUNDS = 13;
+/** Ennyi a rövid játszmában. */
+export const SHORT_ROUNDS = 6;
+
+const each = <T>(make: (slot: number) => T): T[] => Array.from({ length: MAX_PLAYERS }, (_, i) => make(i));
+
+/** A teljes kör szerveroldali állapotgépe. Egyszerre egy bábu léphet. */
+export class Board {
+  phase: BoardPhase = 'szabaly';
+  /** A szakaszból hátralévő mp, és az eleje óta eltelt. */
+  left = 0; private t = 0;
+  /** Vége: jöhet a `chosen` játék, vagy ha `over`, a döntő. */
+  done = false;
+  parts: Part[][] = each(() => []);
+  at: number[] = each(() => 0);
+  route: Route[] = each(() => [null, null]);
+  wakers: number[] = [];
+  over = false;
+  chosen: string | null = null;
+  readonly stats: BoardStats[] = each(noStats);
+  round = 0;
+  private page = 0;
+  private playing: boolean[] = each(() => false);
+  private place: (number | null)[] = each(() => null);
+  private bonus: number[] = each(() => 0);
+  private dice: (number[] | null)[] = each(() => null);
+  private ready: boolean[] = each(() => false);
+  private fork: (number | null)[] = each(() => null);
+  private paths: number[][] = each(() => []);
+  private gains: Gain[] = [];
+  private palmed: number[] = [];
+  private order: number[] = [];
+  private turn: number | null = null;
+  private chooser: number | null = null;
+  private offer: string[] = [];
+  private eligible: string[] = [];
+  private serial = 0;
+  private delay = 0;
+
+  constructor(private readonly rng: Rng, private readonly rounds = MAX_ROUNDS) {}
+
+  /** A meccs eleje: képes szabálymagyarázat, amíg mindenki el nem olvasta. */
+  explain(playing: readonly boolean[]): void {
+    this.playing = [...playing];
+    this.page = 0;
+    this.enter('szabaly', BOARD.szabaly);
+  }
+
+  /** Az első játék előtt is ugyanaz a képes sorsoló indul. */
+  first(playing: readonly boolean[], offer: readonly string[]): void {
+    this.playing = [...playing]; this.offer = [...offer]; this.done = false;
+    this.draw();
+  }
+
+  /** A többi játékos mediánjától legalább hat mezővel elmaradó utolsó ember választhat. */
+  private trailing(human: (slot: number) => boolean): number | null {
+    const people = this.slots().filter(human);
+    if (!people.length) return null;
+    const distance = (i: number) => togo[this.at[i]];
+    const last = this.rng.shuffle(people).sort((a,b) => distance(b) - distance(a))[0];
+    const rest = this.slots().filter(i => i !== last).map(distance).sort((a,b) => a-b);
+    if (!rest.length) return null;
+    const mid = (rest.length - 1) / 2;
+    const median = (rest[Math.floor(mid)] + rest[Math.ceil(mid)]) / 2;
+    return distance(last) - median >= 6 ? last : null;
+  }
+
+  /** A sorsolás egyszer történik. Kézi döntés után csak a választott kép forog. */
+  private draw(picked?: string): void {
+    if (picked) this.offer = [picked];
+    else this.chooser = null;
+    this.chosen = picked ?? (this.offer.length ? this.rng.pick(this.offer) : null);
+    this.enter('sorsolas', DRAW_TIME);
+  }
+
+  /** Új kör. `place`: helyezés a most véget ért játékban, `human`: ki irányít embert, `offer`: a sorsolható játékok. */
+  open(place: readonly (number | null)[], playing: readonly boolean[], human: (slot: number) => boolean, offer: readonly string[], eligible: readonly string[] = offer): void {
+    this.round++;
+    this.done = false;
+    this.place = [...place]; this.playing = [...playing]; this.offer = [...offer];
+    this.eligible = [...eligible];
+    this.chosen = null; this.turn = null; this.palmed = [];
+    this.order = this.rng.shuffle(this.slots()).sort((a, b) => (place[a] ?? 99) - (place[b] ?? 99));
+    this.dice = each(() => null); this.fork = each(() => null); this.paths = each(() => []);
+    this.bonus = each((i) => (playing[i] && place[i] ? PLACE_STEPS[place[i]! - 1] ?? 0 : 0));
+    this.chooser = null;
+    this.enter('helyezes', BOARD.helyezes);
+    const last = Math.max(...this.slots().map((i) => place[i] ?? 0));
+    for (const i of this.slots()) {
+      if (place[i] === 1) { this.stats[i].wins++; this.give(i); }
+      else if (place[i] === last) this.stats[i].lasts++;
+      else if (place[i] === 2) this.stats[i].seconds++;
+    }
+  }
+
+  step(dt: number, human: (slot: number) => boolean): void {
+    if (this.done) return;
+    this.left = Math.max(0, this.left - dt);
+    this.t += dt;
+    const slot = this.turn;
+    if (this.phase === 'szabaly') {
+      const people = this.slots().filter(human);
+      if (people.length && people.every(i => this.ready[i])) this.left = Math.min(this.left, BOARD.lock);
+    } else if (this.waiting) {
+      const player = this.phase === 'valasztas' ? this.chooser : slot;
+      if (player !== null && (human(player) || this.t < this.delay)) return;
+      if (this.phase === 'dobas') this.roll(slot!);
+      else if (this.phase === 'ut') this.chooseRoute(slot!, this.rng.chance(this.parts[slot!].length < 3 ? 0.4 : 0.1));
+      else this.draw();
+    }
+    if (this.left > 0) return;
+    switch (this.phase) {
+      case 'szabaly':
+        if (++this.page < PAGES) this.enter('szabaly', BOARD.szabaly);
+        else { this.page = PAGES - 1; this.done = true; }
+        break;
+      case 'helyezes':
+      case 'szedes': this.advance(human); break;
+      case 'dobas':
+      case 'ut': this.travel(slot!); break;
+      case 'lepes': this.land(slot!, human); break;
+      case 'valasztas': break;
+      case 'sorsolas': this.done = true; break;
+      case 'agy': this.done = true; break;
+    }
+  }
+
+  /** Csak a dobás, az út és a minijáték vár kézi válaszra. */
+  get waiting(): boolean {
+    if (this.phase === 'valasztas') return this.chosen === null && this.offer.length > 1;
+    return this.turn !== null && (this.phase === 'dobas' ? !this.dice[this.turn] : this.phase === 'ut' && !this.ready[this.turn]);
+  }
+
+  /** Csak az aktuális játékos élő kérdésének érvényes válaszát fogadjuk el. */
+  decide(slot: number, of: string, n: number, _late = 0): boolean {
+    if (typeof of !== 'string' || of !== this.asked(slot) || !Number.isInteger(n) || n < 0) return false;
+    if (this.phase === 'valasztas' && n < this.offer.length) {
+      this.draw(this.offer[n]);
+    } else if (this.phase === 'ut' && n < 2) this.chooseRoute(slot, n === 0);
+    else if (this.phase === 'dobas' && n === 0) this.roll(slot);
+    else if (this.phase === 'szabaly' && n === 0) this.ready[slot] = true;
+    else return false;
+    return true;
+  }
+  asked(slot: number): string | null {
+    if (this.done || !this.playing[slot] || this.ready[slot]) return null;
+    if (this.phase === 'valasztas' && slot === this.chooser && !this.chosen) return `${this.round}.jatek`;
+    if (this.phase === 'szabaly' || (slot === this.turn && (this.phase === 'dobas' || this.phase === 'ut'))) return `${this.round}.${this.serial}`;
+    return null;
+  }
+  /** A házigazda döntést senkitől sem vehet el. */
+  hurry(): void {
+    if (this.phase !== 'szabaly' && this.slots().some(i => this.asked(i) !== null)) return;
+    this.left = 0;
+  }
+
+  /** Új játékos ült a helyre: a leghátul állóval egy mezőről, a legkevesebb testrésszel indul. */
+  seat(slot: number, others: readonly number[]): void {
+    // A dobási sorrend a kör elején rögzül. A botot átvevő játékos örökli az állást.
+    if (this.playing[slot] && !this.done && this.phase !== 'szabaly') return;
+    const last = [...others].sort((a, b) => togo[this.at[b]] - togo[this.at[a]])[0], want = others.length ? Math.min(...others.map((i) => this.parts[i].length)) : 0;
+    this.at[slot] = last === undefined ? 0 : this.at[last];
+    this.route[slot] = last === undefined ? [null, null] : [...this.route[last]];
+    this.parts[slot] = this.rng.shuffle([...PARTS]).slice(0, want);
+    this.paths[slot] = [];
+    this.stats[slot] = noStats();
+    if (this.phase === 'szabaly') this.playing[slot] = true;
+  }
+  /** Ennyi élettel indul a döntőben: egy alapból, egy minden testrészért, és még egy annak, aki felébresztette a Pácienst. */
+  lives(slot: number): number { return 1 + this.parts[slot].length + (this.wakers.includes(slot) ? RULE.wakerLives : 0); }
+
+  state(): BoardState {
+    return {
+      phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
+      dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed,
+      chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
+    };
+  }
+  phone(slot: number, name: (slot: number) => string): PhoneBoard {
+    const id = this.asked(slot), { title, text, buttons, fast } = phoneText(this.state(), slot, id !== null, name);
+    return { parts: this.parts[slot], left: togo[this.at[slot]], title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
+  }
+  /** Mennyire feszült a helyzet, 0-1. Az agyhoz közeledve egyre jobban. */
+  get tension(): number {
+    if (this.phase === 'agy') return 1;
+    const near = this.slots().length ? Math.max(0, 1 - Math.min(...this.slots().map((i) => togo[this.at[i]])) / 24) : 0;
+    return Math.min(1, 0.15 + 0.45 * near);
+  }
+
+  /** Minden új szakasznál és kérdésnél más. */
+  get moment(): number { return this.serial; }
+
+  private slots(): number[] { return this.playing.flatMap((p, i) => (p ? [i] : [])); }
+  private enter(phase: BoardPhase, seconds: number): void {
+    this.phase = phase; this.left = seconds; this.t = 0; this.serial++;
+    this.gains = []; this.ready = each(() => false); this.paths = each(() => []);
+    this.delay = this.rng.range(0.9, 1.3);
+  }
+
+  /** Mindenki befejezheti a körét akkor is, ha valaki már beért. */
+  private advance(human: (slot: number) => boolean): void {
+    const next = this.turn === null ? 0 : this.order.indexOf(this.turn) + 1;
+    this.turn = this.order[next] ?? null;
+    this.palmed = []; this.fork.fill(null);
+    if (this.turn !== null) this.enter('dobas', 0);
+    else if (this.lastRoll) {
+      this.chooser = null; this.over = true; this.enter('agy', BOARD.agy);
+    } else {
+      this.chooser = this.eligible.length >= 2 ? this.trailing(human) : null;
+      if (this.chooser === null) this.draw();
+      else {
+        this.offer = this.eligible;
+        this.enter('valasztas', 0);
+      }
+    }
+  }
+  private get lastRoll(): boolean { return this.wakers.length > 0 || this.round >= this.rounds; }
+  private roll(slot: number): void {
+    this.dice[slot] = [this.rng.int(1, 6)];
+    if (this.dice[slot]![0] === 6) this.stats[slot].sixes++;
+    this.ready[slot] = true;
+    this.left = BOARD.rolled;
+  }
+  private chooseRoute(slot: number, arm: boolean): void {
+    this.route[slot][this.fork[slot]!] = arm;
+    this.ready[slot] = true; this.left = 0.85;
+  }
+
+  private total(slot: number): number { return this.dice[slot]!.reduce((a, b) => a + b, 0) + this.bonus[slot]; }
+
+  /** A teljes út csak a szükséges útválasztások után indul el. */
+  private travel(i: number): void {
+    const total = this.total(i), path = [this.at[i]];
+    while (path.length <= total && path.at(-1) !== GOAL) {
+      const from = path.at(-1)!;
+      if (this.parts[i].length === PARTS.length) {
+        const fork = FORKS.findIndex(f => f.from === from);
+        if (fork >= 0 && this.route[i][fork] === null) this.route[i][fork] = false;
+      }
+      const next = after(from, this.route[i]);
+      if (next === null) break;
+      path.push(next);
+    }
+    const end = path.at(-1)!, fork = FORKS.findIndex(f => f.from === end);
+    if (fork >= 0 && path.length <= total && this.route[i][fork] === null) {
+      this.fork[i] = fork; this.enter('ut', 0); return;
+    }
+    this.fork[i] = null;
+    this.enter('lepes', walkTime([path]));
+    this.paths[i] = path; this.at[i] = end;
+    if (path.slice(1).some(id => PALMS.includes(id))) this.palmed = [i];
+    if (end === GOAL) this.wakers = [...this.wakers, i];
+  }
+
+  /** A kék mezőre érkezés és a tenyér érintése automatikus jutalom. */
+  private land(i: number, human: (slot: number) => boolean): void {
+    const field = FIELDS[this.at[i]], palm = this.palmed.includes(i);
+    if (this.at[i] !== GOAL && (!(palm || field?.part) || this.parts[i].length === PARTS.length)) {
+      this.advance(human);
+      return;
+    }
+    this.enter('szedes', BOARD.szedes);
+    if (palm) this.give(i);
+    if (field?.part) this.give(i, field.part);
+  }
+
+  /** Testrész a pályáról. Ha az a darab már megvan, egy másik hiányzót kap helyette. */
+  private give(slot: number, want?: Part): void {
+    const lack = PARTS.filter((p) => !this.parts[slot].includes(p));
+    if (!lack.length) return;
+    const part = want && lack.includes(want) ? want : this.rng.pick(lack);
+    this.parts[slot] = [...this.parts[slot], part];
+    this.gains = [...this.gains, { part, to: slot, from: null }];
+  }
+}

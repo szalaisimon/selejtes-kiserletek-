@@ -1,0 +1,124 @@
+/** A Páciens: a közös pálya adatai. A szerver írja, a kijelző és a telefon rajzolja. A mezők térbeli helye: `src/display/palyaadat.ts`. */
+export const PARTS = ['agy', 'sziv', 'szem', 'ful', 'kar', 'lab'] as const;
+export type Part = (typeof PARTS)[number];
+/** Név, és ragozva: "egy szemet visz". */
+export const PART_NAMES: Record<Part, string> = { agy: 'Agy', sziv: 'Szív', szem: 'Szem', ful: 'Fül', kar: 'Kar', lab: 'Láb' };
+export const PART_ACC: Record<Part, string> = { agy: 'agyat', sziv: 'szívet', szem: 'szemet', ful: 'fület', kar: 'kart', lab: 'lábat' };
+
+export interface Field { part?: Part; palm?: true }
+
+/** A gombok helye a modell eredeti rögzítési pontjain. A ritkább út a két kart is bejárja. */
+const anchors = {
+  has: [0,2,4,6,8,10,11,13,15,17,31,33,35,37,39,40],
+  rovid1: [42,43], kar1: [44,46,48,50,52,54,56,58,60,62],
+  mell: [64,66,68,69], rovid2: [70], kar2: [71,73,75,77,79,80,82,84,86,88,90],
+  fej: [91,93,95,97,99],
+};
+export const TRACK = Object.values(anchors).flat();
+export const SECTIONS = Object.fromEntries(Object.entries(anchors).map(([k,v]) => [k, v.length])) as Record<keyof typeof anchors, number>;
+export type Section = keyof typeof SECTIONS;
+export const FIRST = Object.fromEntries(Object.keys(SECTIONS).map((k, i, all) => [k, all.slice(0, i).reduce((n, s) => n + SECTIONS[s as Section], 0)])) as Record<Section, number>;
+export const FIELD_COUNT = Object.values(SECTIONS).reduce((a, b) => a + b, 0);
+/** Az agy: aki ide ér, felébreszti a Pácienst. */
+export const GOAL = FIELD_COUNT;
+/** Az első ennyi mező van a lábon. */
+export const LEG = 6;
+export const sectionOf = (id: number): Section | 'agy' => (Object.keys(SECTIONS) as Section[]).find((s) => id >= FIRST[s] && id < FIRST[s] + SECTIONS[s]) ?? 'agy';
+
+const at = (s: Section, i: number) => FIRST[s] + i;
+const PART_FIELDS: [Section, number, Part][] = [
+  ['has', 2, 'lab'], ['has', 6, 'szem'], ['has', 10, 'ful'], ['has', 13, 'agy'],
+  ['kar1', 2, 'kar'], ['kar1', 8, 'sziv'], ['kar2', 2, 'lab'], ['kar2', 8, 'kar'],
+  ['mell', 1, 'sziv'], ['fej', 2, 'szem'],
+];
+export const PALMS: readonly number[] = [at('kar1', 5), at('kar2', 5)];
+export const FIELDS: readonly Field[] = (() => {
+  const f: Field[] = Array.from({ length: FIELD_COUNT }, () => ({}));
+  for (const [s, i, part] of PART_FIELDS) f[at(s, i)] = { part };
+  for (const id of PALMS) f[id] = { palm: true };
+  return f;
+})();
+
+/** A két válaszút: az utolsó közös mező. A `kar` útvonal a kerülő. */
+export const FORKS = [
+  { from: at('mell', 0) - SECTIONS.kar1 - SECTIONS.rovid1 - 1, arm: FIRST.kar1, short: FIRST.rovid1, armEnd: at('kar1', SECTIONS.kar1 - 1), shortEnd: at('rovid1', SECTIONS.rovid1 - 1), join: FIRST.mell },
+  { from: at('mell', SECTIONS.mell - 1), arm: FIRST.kar2, short: FIRST.rovid2, armEnd: at('kar2', SECTIONS.kar2 - 1), shortEnd: at('rovid2', SECTIONS.rovid2 - 1), join: FIRST.fej },
+] as const;
+/** Melyik kart választotta a két válaszútnál. `null`: még nem döntött. */
+export type Route = [boolean | null, boolean | null];
+/** A következő mező. `null`: előbb dönteni kell. */
+export function after(id: number, route: Route): number | null {
+  const f = FORKS.findIndex((x) => x.from === id);
+  if (f >= 0) return route[f] === null ? null : route[f] ? FORKS[f].arm : FORKS[f].short;
+  for (const x of FORKS) if (id === x.armEnd || id === x.shortEnd) return x.join;
+  return Math.min(GOAL, id + 1);
+}
+export function before(id: number, route: Route): number {
+  FORKS.forEach((x) => { if (id === x.arm || id === x.short) id = x.from + 1; });
+  const f = FORKS.findIndex((x) => x.join === id);
+  if (f >= 0) return route[f] ? FORKS[f].armEnd : FORKS[f].shortEnd;
+  return Math.max(0, id - 1);
+}
+/** Ennyi lépés az agy, ha innen már a rövid úton megy. */
+export const togo: readonly number[] = Array.from({ length: GOAL + 1 }, (_, id) => { let n = 0; for (let at = id; at !== GOAL; at = after(at, [false, false])!) n++; return n; });
+
+/** Egy ugrás ideje mp-ben a mezők között, és a szünet a lépés végén. */
+export const HOP = 0.42, SETTLE = 1.3;
+export const walkTime = (paths: readonly (readonly number[])[]) => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + SETTLE : 0; };
+
+/** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
+export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'agy';
+export const PAGES = 3;
+/** Szerver és kijelző ugyanazt az idővonalat használja. */
+export const DRAW = { preview: 1.8, spin: 4.2, result: 2.5 };
+export const DRAW_TIME = DRAW.preview + DRAW.spin + DRAW.result;
+/** Egy testrész gazdát cserél. `from` null: a pályáról jött, `to` null: elveszett. */
+export interface Gain { part: Part; to: number | null; from: number | null }
+
+/** Minden tömb hely (0-5) szerint indexelt, kivéve ahol más van írva. Csak eseménykor változik, nem képkockánként. */
+export interface BoardState {
+  phase: BoardPhase; round: number; /** Legfeljebb ennyi kör. */ rounds: number;
+  /** Dobási sorrend és az éppen soron lévő hely. */
+  order: number[]; turn: number | null;
+  /** Hányadik szabályoldal, és ki olvasta már el. */
+  page: number;
+  playing: boolean[];
+  /** Hol áll a mostani szakasz VÉGÉN, és milyen mezőkön át jut oda (a kiinduló mezővel kezdve; üres, ha nem mozdul). */
+  at: number[]; paths: number[][];
+  parts: Part[][]; route: Route[];
+  place: (number | null)[];
+  /** Ráadás lépés a helyezésért. */
+  bonus: number[];
+  /** A dobás: egy kocka. `null`: még nem dobott. */
+  dice: (number[] | null)[];
+  /** Kész van-e a mostani kérdéssel (dobott, választott, elolvasta). */
+  ready: boolean[];
+  /** Ki áll válaszútnál, és melyiknél. */
+  fork: (number | null)[];
+  /** Kik kaptak vagy vesztettek testrészt a mostani szakaszban. */
+  gains: Gain[];
+  palmed: number[];
+  /** Aki a következő játékot választja, a kínálat, és a döntése. */
+  chooser: number | null; offer: string[]; chosen: string | null;
+  /** Akik felébresztették a Pácienst; üres, ha magától ébredt. `lives`: ennyi élettel indulnak a döntőben. */
+  wakers: number[]; lives: number[];
+  /** A meccs számai a végi díjakhoz. */
+  stats: BoardStats[];
+}
+/** `wins`, `seconds`, `lasts`: helyezések a minijátékokban, `sixes`: hatos dobások, a többi a játékokból gyűlik (`src/server/statisztika.ts`). */
+export const STATS = ['wins', 'seconds', 'lasts', 'sixes', 'flat', 'close', 'shoves', 'eyes', 'farts', 'booms', 'acid', 'foam', 'trails', 'drops'] as const;
+export type Stat = (typeof STATS)[number];
+export type BoardStats = Record<Stat, number>;
+export const noStats = (): BoardStats => Object.fromEntries(STATS.map((s) => [s, 0])) as BoardStats;
+
+/** Egy gomb a telefonon. */
+export interface PhoneButton { label: string; sub?: string; /** Játékost jelöl. */ slot?: number; part?: Part; /** Minijátékot jelöl. */ game?: string }
+/** Amit a telefon a pálya alatt mutat. A szövegek készen jönnek, a telefon csak kirajzolja. */
+export interface PhoneBoard {
+  parts: Part[];
+  /** Ennyi mező van még az agyig. */
+  left: number;
+  title: string; text: string;
+  /** Amit most eldönthet. `id`: erre a kérdésre válaszol, így egy elkésett koppintás nem szól bele a következőbe. */
+  ask: { id: string; buttons: PhoneButton[]; /** Azonnal, minden érintésre küld: reflexhez, nyomkodáshoz. */ fast: boolean } | null;
+}

@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { World } from '../../src/server/world.ts';
+import { CELLS, owner, percent } from '../../src/minigames/mutagen/state.ts';
+import type { ExtraState } from '../../src/minigames/index.ts';
+
+const dt = 1 / 60;
+function setup(mode: string, players = 6) {
+  const w = new World(938);
+  w.seats.forEach((s, i) => { s.out = i >= players; w.setBot(i, false); });
+  w.setMode(mode);
+  return w;
+}
+function read<K extends ExtraState['kind']>(w: World, kind: K) {
+  const s = w.extra();
+  assert.equal(s?.kind, kind);
+  return s as Extract<ExtraState, { kind: K }>;
+}
+function advance(w: World, frames: number) {
+  return Array.from({ length: frames }, () => w.step(dt)).flat();
+}
+
+test('Szkenner: előjelzés, a megálló megússza, a futó és a gyors koppintó kiesik, következő menetben visszajön', () => {
+  const w = setup('szkenner');
+  w.press(0, 'hold', 1);
+  w.press(1, 'hold', 2);
+  const state = () => read(w, 'szkenner');
+  let warned = false;
+  for (let n = 0; n < 180 && state().signal === 'green'; n++) {
+    if (w.step(dt).some(e => e.cue === 'csipp')) warned = true;
+  }
+  assert.equal(state().signal, 'amber');
+  assert.ok(warned);
+  w.release(0, 'hold');
+  const start = w.actors[0].x;
+  advance(w, 44);
+  assert.equal(state().signal, 'amber');
+  const events = advance(w, 14);
+  assert.equal(state().signal, 'red');
+  assert.equal(w.actors[0].x, start);
+  assert.deepEqual(events.filter(e => e.type === 'hit').map(e => e.slot), [1]);
+  w.press(2, 'hold', 3);
+  w.release(2, 'hold');
+  assert.deepEqual(state().out.slice(0, 3), [false, true, true]);
+  advance(w, 65);
+  assert.ok(w.actors[1].y < -1);
+  for (let n = 0; n < 1080 && state().heat === 1; n++) w.step(dt);
+  assert.equal(state().heat, 2);
+  assert.ok(!state().out.some(Boolean));
+  assert.equal(w.actors[1].y, 0);
+});
+
+test('Mutagén: minden átfestés után a teljes képből visszaszámolt lefedettség egyezik, a végeredmény rögzül', () => {
+  const w = setup('mutagen');
+  for (let t = 0; t < 1630; t++) {
+    if (t % 20 === 0) w.actors.forEach((_, i) => w.setMove(i, Math.cos(i + t / 120), Math.sin(i - t / 80)));
+    w.step(dt);
+    if (t % 13) continue;
+    const s = read(w, 'mutagen');
+    const counts = s.counts.map(() => 0);
+    for (let k = 0; k < CELLS; k++) {
+      const slot = owner(s.paint, k) - 1;
+      if (slot >= 0) counts[slot]++;
+    }
+    assert.deepEqual(s.counts, counts);
+  }
+  const end = read(w, 'mutagen');
+  assert.deepEqual(end.counts, w.seats.map(s => s.score));
+  assert.ok(end.result > 0);
+  assert.equal(percent(CELLS / 2), '50,00%');
+  advance(w, 240);
+  assert.equal(read(w, 'mutagen').paint, end.paint);
+  assert.ok(w.done);
+});
+
+test('Mutagén: egyforma távolságban a szín megmarad, átfestve pontosan egyszer cserél gazdát', () => {
+  const w = setup('mutagen', 2);
+  w.actors[0].place(0, 0, 0);
+  w.step(dt);
+  const start = read(w, 'mutagen').counts[0];
+  const before = read(w, 'mutagen').counts[1];
+  assert.ok(start > 0);
+  w.actors[1].place(0, 0, 0);
+  w.step(dt);
+  assert.equal(read(w, 'mutagen').counts[0], start);
+  w.actors[0].place(4, 0, 0);
+  w.step(dt);
+  assert.equal(read(w, 'mutagen').counts[1], start + before);
+});
+
+for (const n of [2, 3, 4, 5, 6]) {
+  test(`Kötélhúzás ${n} fővel: azonos ütemre pontos egyensúly, dupla koppintás nem ad pluszt`, () => {
+    const w = setup('kabel', n);
+    const state = () => read(w, 'kabel');
+    const side = state().side;
+    assert.equal(side.filter(s => s === 1).length, Math.floor(n / 2));
+    for (let t = 0; t < 25; t++) {
+      for (let i = 0; i < n; i++) w.press(i, 'tap', t * 2);
+      w.press(0, 'tap', t * 2 + 1);
+      advance(w, 8);
+      assert.equal(state().offset, 0);
+    }
+    const fallen: number[] = [];
+    for (let t = 0; t < 10; t++) {
+      side.forEach((s, i) => { if (s === 1) w.press(i, 'tap', 100 + t); });
+      fallen.push(...advance(w, 8).filter(e => e.type === 'fell').map(e => e.slot));
+    }
+    assert.equal(state().winner, 1);
+    assert.deepEqual(fallen, side.flatMap((s, i) => s === -1 ? [i] : []));
+    advance(w, 60);
+    assert.ok(fallen.every(i => w.actors[i].y < -1 && w.seats[i].score === 0));
+    assert.deepEqual(w.seats.map(s => s.score), side.map(s => s === 1 ? 2 : 0));
+  });
+}
+
+test('Kötélhúzás: késői csatlakozás után is egyenlő erő, a korábbi előny megmarad', () => {
+  const w = setup('kabel', 4);
+  w.press(0, 'tap', 1);
+  advance(w, 10);
+  const x = read(w, 'kabel').offset;
+  assert.equal(Math.abs(x), 0.05);
+  w.resetSlot(4);
+  for (let i = 0; i < 5; i++) w.press(i, 'tap', 2);
+  advance(w, 10);
+  assert.equal(read(w, 'kabel').offset, x);
+});
+
+test('Instabil lombik: mindenkinek saját tálca és azonos útvonal, gyors sorozatban 1, 2, majd 3 pont az arany', () => {
+  const w = setup('kapszula', 4);
+  w.resetSlot(4);
+  w.resetSlot(5);
+  let sum = 0;
+  for (let n = 0; n < 10; n++) {
+    const { targets, centers } = read(w, 'kapszula');
+    assert.equal(new Set(centers.map(p => JSON.stringify(p))).size, 6);
+    targets.forEach((p, i) => {
+      for (const axis of ['x', 'z'] as const) {
+        assert.ok(Math.abs(p[axis] - centers[i][axis] - targets[0][axis] + centers[0][axis]) < 1e-8);
+      }
+      w.actors[i].place(p.x, 0, p.z);
+    });
+    advance(w, 2);
+    sum += Math.min(3, n + 1);
+    assert.ok(w.seats.every(s => s.score === sum));
+  }
+  w.setMove(0, 1, 1);
+  advance(w, 150);
+  const p = w.actors[0], c = read(w, 'kapszula').centers[0];
+  assert.ok(Math.abs(p.x - c.x) <= 3.701 && Math.abs(p.z - c.z) <= 3.051);
+  // Ha elszalad az idő, a sorozat elölről kezdődik.
+  assert.equal(read(w, 'kapszula').sor[0], 1);
+});
+
+test('Instabil lombik: a növő savfolt még ártalmatlan, a kész elszédít és egy pontot visz, de sosem mínuszba', () => {
+  const w = setup('kapszula', 2), s = () => read(w, 'kapszula');
+  while (!s().sav.length) w.step(dt);
+  const at = () => { const f = s().sav[0], c = s().centers[0]; w.actors[0].place(c.x + f.x, 0, c.z + f.z); };
+  for (let n = 0; n < 50; n++) { at(); assert.ok(!w.step(dt).some(e => e.type === 'hit')); }
+  const before = w.seats[0].score;
+  let hits = 0;
+  for (let n = 0; n < 40 && !hits; n++) { at(); hits += w.step(dt).filter(e => e.type === 'hit' && e.slot === 0).length; }
+  assert.equal(hits, 1); assert.ok(s().kaba[0]);
+  assert.ok(w.seats[0].score >= Math.max(0, before - 1));
+  for (let n = 0; n < 60; n++) { at(); assert.ok(!w.step(dt).some(e => e.type === 'hit'), 'utána védett'); }
+});
+
+test('Instabil lombik: aki először éri el a lilát, mindenki másnak savat fröccsent, neki nem', () => {
+  const w = setup('kapszula', 4), s = () => read(w, 'kapszula');
+  while (!s().lila) w.step(dt);
+  const { x, z } = s().lila!, c = s().centers[2];
+  w.actors[2].place(c.x + x, 0, c.z + z);
+  w.step(dt);
+  assert.equal(s().lila, null);
+  assert.deepEqual(s().froccs.map(Boolean), [true, true, false, true, false, false]);
+  const f = s().froccs[0]!, a = s().centers[0];
+  w.actors[0].place(a.x + f.x, 0, a.z + f.z);
+  assert.ok(!w.step(dt).some(e => e.type === 'hit'), 'esés közben még el lehet gurulni');
+});

@@ -1,0 +1,71 @@
+import { Szkenner } from './szkenner/rules.ts';
+import type { SzkennerState } from './szkenner/state.ts';
+import { Mutagen } from './mutagen/rules.ts';
+import type { MutagenState } from './mutagen/state.ts';
+import { Kabel } from './kabel/rules.ts';
+import type { KabelState } from './kabel/state.ts';
+import { Kapszula } from './kapszula/rules.ts';
+import type { KapszulaState } from './kapszula/state.ts';
+import { Lift } from './lift/rules.ts';
+import type { LiftState } from './lift/state.ts';
+import { Haz } from './haz/rules.ts';
+import type { HazState } from './haz/state.ts';
+import { Szem } from './szem/rules.ts';
+import type { SzemState } from './szem/state.ts';
+import { Csik } from './csik/rules.ts';
+import type { CsikState } from './csik/state.ts';
+import { Kosar } from './kosar/rules.ts';
+import type { KosarState } from './kosar/state.ts';
+import { Kar } from './kar/rules.ts';
+import type { KarState } from './kar/state.ts';
+import { Korong } from './korong/rules.ts';
+import type { KorongState } from './korong/state.ts';
+import { Pres } from './pres/rules.ts';
+import type { PresState } from './pres/state.ts';
+import { Reaktor } from './reaktor/rules.ts';
+import type { ReaktorState } from './reaktor/state.ts';
+import { Donto } from './donto/rules.ts';
+import type { DontoState } from './donto/state.ts';
+import { Defib } from './defib/rules.ts';
+import type { DefibState } from './defib/state.ts';
+import { Csurig } from './csurig/rules.ts';
+import type { CsurigState } from './csurig/state.ts';
+import { Csempe } from './csempe/rules.ts';
+import type { CsempeState } from './csempe/state.ts';
+import { Lombik } from './lombik/rules.ts';
+import type { LombikState } from './lombik/state.ts';
+import { Futoszalag } from './futoszalag/rules.ts';
+import type { FutoszalagState } from './futoszalag/state.ts';
+import { Kiomlott } from './kiomlott/rules.ts';
+import type { KiomlottState } from './kiomlott/state.ts';
+import type { Arena, Rules } from './rules.ts';
+import { Szallitas } from './szallitas/rules.ts';
+import type { SzallitasState } from './szallitas/state.ts';
+
+export type ExtraState = KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
+  | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
+export type RulesId = ExtraState['kind'];
+
+export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
+  szkenner: (a) => new Szkenner(a),
+  mutagen: (a) => new Mutagen(a),
+  kabel: (a) => new Kabel(a),
+  kapszula: (a) => new Kapszula(a),
+  donto: (a) => new Donto(a),
+  defib: (a) => new Defib(a),
+  csurig: (a) => new Csurig(a),
+  csempe: (a) => new Csempe(a),
+  lombik: (a) => new Lombik(a),
+  futoszalag: (a) => new Futoszalag(a),
+  kiomlott: (a) => new Kiomlott(a),
+  lift: (a) => new Lift(a),
+  haz: (a) => new Haz(a),
+  szem: (a) => new Szem(a),
+  csik: (a) => new Csik(a),
+  kosar: (a) => new Kosar(a),
+  kar: (a) => new Kar(a),
+  korong: (a) => new Korong(a),
+  pres: (a) => new Pres(a),
+  reaktor: (a) => new Reaktor(a),
+  szallitas: (a) => new Szallitas(a),
+};

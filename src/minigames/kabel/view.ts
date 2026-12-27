@@ -1,0 +1,67 @@
+import { Group } from 'three';
+import { block, ink, orb, panel, tray } from '../labor.ts';
+import type { View } from '../view.ts';
+import type { KabelState } from './state.ts';
+
+const blue = '#55e6ff', pink = '#ff70b6', acid = '#c9ff4f';
+
+export async function loadKabel(): Promise<View<KabelState>> {
+  const root = new Group(), pitch = 33;
+  const sign = panel(root, 10, 2, pitch, -7, 2.6);
+  for (const k of [-1, 1]) {
+    const deck = new Group(), color = k < 0 ? blue : pink;
+    deck.position.x = 7.7 * k;
+    root.add(deck);
+    tray(deck, 11, 8, color);
+    block(root, k * 2.2, 1.2, -2.7, 0.28, 2.4, 0.35, color, true);
+    block(root, k * 2.2, 0.1, 0, 0.2, 0.14, 7.8, color, true);
+    for (const dz of [-1, 1]) {
+      block(root, k * 8, 0.05, dz * 2.7, 7, 0.09, 0.14, color, true);
+      for (const d of [-1, 1]) block(root, k * 11, 0.08, dz * 2.7 + 0.31 * d, 1.25, 0.12, 0.18, color, true).rotation.y = d * k * 0.56;
+    }
+  }
+  block(root, 0, -1.45, 0, 4.1, 0.4, 10, acid, true);
+  const bubbles = Array.from({ length: 14 }, () => orb(root, 0.15, '#f3ffb3', true));
+  const core = block(root, 0, 1, 0, 20, 0.24, 0.24, '#183243');
+  const wire = Array.from({ length: 60 }, (_, j) => orb(root, 0.2, j % 2 ? '#f5ffff' : '#6dd3ed', true));
+  const mark = block(root, 0, 1, 0, 0.72, 0.72, 0.72, '#ffe450', true);
+  mark.rotation.z = Math.PI / 4;
+  let sparks = 0, offset = 0;
+  return {
+    root, background: ink, shadows: true,
+    shot: { x: 0, y: 0, z: -1, pitch, width: 30.5, height: 14, fov: 23 },
+    reset() { sparks = offset = 0; },
+    handle(e, { particles, poses }) {
+      if (e.type === 'fell') particles.burst(Math.sign(poses[e.slot].x), -0.6, 0, 9, acid, 6);
+    },
+    update(s, { time, dt, poses, particles }) {
+      const win = s.winner;
+      const text = win === null ? `HÚZD!   ·   ${s.remaining} mp` : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
+      sign.label(`${s.heat}/3   ·   ${text}`, !win ? '#efffff' : win < 0 ? blue : pink);
+      bubbles.forEach((b, j) => b.position.set(Math.sin(37 * j) * 1.6, -1.3 + ((time + j / 3) % 1) * 0.57, (j - 7) * 0.64));
+      offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));
+      core.position.x = 1.9 * offset;
+      core.visible = mark.visible = win === null;
+      mark.position.set(2.2 * offset, 1.25, 0.35);
+      wire.forEach((b, j) => {
+        b.visible = core.visible;
+        const wave = j * 0.54 + time * (2 + 10 * s.tension);
+        b.position.set((j - 29.5) * 0.34 + core.position.x,
+          1 + (0.13 + 0.13 * s.tension) * Math.sin(wave), 0.2 * Math.cos(wave));
+      });
+      sparks -= dt;
+      if (sparks <= 0 && s.tension > 0.38 && win === null) {
+        particles.burst(mark.position.x, 1.4, 0, 3, '#ffe479', 3);
+        sparks = 0.17;
+      }
+      poses.forEach((p, i) => {
+        const lost = win && s.side[i] === -win;
+        p.ring = !lost;
+        p.floor = lost ? null : 0;
+        p.clip = lost ? 'Fall' : win ? 'Win' : 'Carry';
+        if (p.y < -1.3) p.node.visible = false;
+        if (!win) p.node.position.x += s.side[i] * Math.sin(time * 17) * 0.09 * s.tension;
+      });
+    },
+  };
+}

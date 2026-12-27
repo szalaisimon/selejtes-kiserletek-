@@ -1,0 +1,400 @@
+import NoSleep from 'nosleep.js';
+import { BUILD } from '../shared/build.ts';
+import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
+import { cargoSvg } from '../shared/ikonok.ts';
+import type { Controls } from '../shared/modes.ts';
+import { PARTS, type PhoneBoard } from '../shared/palya.ts';
+import { CLOSE_REPLACED, type Action, type PhoneMsg, type PhoneScreen, type ToPhone } from '../shared/protocol.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const nameInput = $<HTMLInputElement>('name');
+const stick = $('stick'), base = $('base'), knob = $('knob');
+
+// Privát böngészésben a tárolás hibát dobhat, attól még játszhasson.
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* nem baj */ } },
+};
+// A crypto.randomUUID sima http-n nem elérhető, a getRandomValues igen.
+let token = store.get('token');
+if (!token) {
+  token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  store.set('token', token);
+}
+nameInput.value = store.get('name') ?? '';
+nameInput.placeholder = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].name;
+
+let socket: WebSocket | null = null;
+let stopped = true;
+let retry = 0;
+let lastHeard = 0; // Date.now(), mert a másik óra zárolt telefonon megállhat.
+let seq = Date.now() % 1e9;
+const pressed = new Map<number, number>();
+const rtts: number[] = [];
+let myName = '';
+let noSleep: NoSleep | null = null;
+/** Ami most látszik. A sorszámát minden pinggel visszajelezzük, így elveszett váltás nem ragadhat be. */
+let screen: PhoneScreen | null = null, rev = 0;
+
+function send(msg: PhoneMsg) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+}
+function showLost(text: string | null) {
+  $('lost').hidden = text === null;
+  $('lost').firstElementChild!.textContent = text ?? '';
+}
+
+/** Régi iPhone-on csak érintési események vannak. Egy ujjnak csak az egyik eseménysorát figyeljük. */
+type Contact = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY' | 'isPrimary'>;
+function onContact(el: EventTarget, kind: 'down' | 'move' | 'up' | 'cancel', handle: (e: Contact) => void) {
+  if (window.PointerEvent) {
+    el.addEventListener('pointer' + kind, (e) => handle(e as PointerEvent));
+    return;
+  }
+  const type = { down: 'touchstart', move: 'touchmove', up: 'touchend', cancel: 'touchcancel' }[kind];
+  el.addEventListener(type, (event) => {
+    const { touches, changedTouches } = event as TouchEvent;
+    for (let i = 0; i < changedTouches.length; i++) {
+      const { identifier, clientX, clientY } = changedTouches[i];
+      handle({ pointerId: identifier, clientX, clientY, isPrimary: !i && touches.length === changedTouches.length });
+    }
+  }, { passive: true });
+}
+
+function connect() {
+  clearTimeout(retry);
+  if (stopped || document.hidden) return;
+  const old = socket, s = new WebSocket(`ws://${location.host}/telefon`);
+  socket = s;
+  old?.close();
+  lastHeard = Date.now();
+  s.onopen = () => { if (s === socket) send({ t: 'hello', token: token!, name: nameInput.value.trim(), build: BUILD }); };
+  s.onmessage = (e) => { if (s === socket) { lastHeard = Date.now(); receive(JSON.parse(e.data)); } };
+  s.onclose = (e) => {
+    if (s !== socket || stopped) return;
+    if (e.code === CLOSE_REPLACED) { stopped = true; showLost('A játék egy másik lapon fut tovább. Ezt bezárhatod.'); return; }
+    dropped();
+  };
+}
+function dropped() {
+  dropHolds();
+  const old = socket;
+  socket = null;
+  old?.close();
+  showLost('Megszakadt a kapcsolat. Már varrjuk vissza.');
+  clearTimeout(retry);
+  retry = window.setTimeout(connect, 400);
+}
+
+function receive(msg: ToPhone) {
+  if (msg.t === 'reload') {
+    stopped = true;
+    // Egy kiadáshoz csak egyszer próbáljuk, hogy ne kerülhessen végtelen körbe.
+    let tried = true;
+    try { tried = sessionStorage.getItem('reload') === msg.build; sessionStorage.setItem('reload', msg.build); } catch { /* marad a kézi frissítés */ }
+    if (tried) showLost('Új változat fut a laptopon. Frissítsd az oldalt!'); else location.reload();
+  } else if (msg.t === 'welcome') {
+    myName = msg.name;
+    $('join').hidden = true;
+    screen = null;
+    rev = 0;
+    pressed.clear();
+    rtts.length = 0;
+  } else if (msg.t === 'screen') {
+    const first = !screen;
+    show(msg);
+    rev = msg.rev;
+    if (first) {
+      showLost(null);
+      ping();
+      // Csak az új kiosztásban is megmaradt irányt és tartást állítjuk vissza.
+      if (finger !== null) sendMove(true);
+      for (const p of pads) if (p.action === 'hold' && p.fingers.size) send({ t: 'press', action: 'hold', seq: ++seq, phase: msg.phase });
+    }
+  } else if (msg.t === 'full') {
+    stopped = true;
+    showLost('Megtelt. Hat alanyra van engedélyünk. Ha felszabadul egy hely, frissítsd az oldalt.');
+  } else if (msg.t === 'pong') {
+    rtts.push(performance.now() - msg.c);
+    if (rtts.length > 10) rtts.shift();
+  } else if (msg.t === 'shown') {
+    const at = pressed.get(msg.seq);
+    if (at === undefined || !rtts.length) return;
+    pressed.delete(msg.seq);
+    // A visszajelzés hazaútja nem része a válaszidőnek, ezért levonjuk.
+    send({ t: 'latency', ms: performance.now() - at - Math.min(...rtts) / 2 });
+  } else if (msg.t === 'hit') feedback(40);
+  else if (msg.t === 'fell') feedback(250);
+}
+const ping = () => send({ t: 'ping', c: performance.now(), rev });
+
+// --- Képernyők ---
+function show(next: PhoneScreen) {
+  const before = screen;
+  screen = next;
+  // A KÉSZ annak a képernyőnek szólt, amelyiken elkezdte nyomni.
+  if (next.screen !== before?.screen || next.phase !== before.phase || next.slot !== before.slot) dropHolds();
+  const { controls, ready, slot, board } = next, lobby = next.screen === 'lobby', results = next.screen === 'results' || next.screen === 'final';
+  document.documentElement.style.setProperty('--c', CHARACTERS[slot].color);
+  $('game').hidden = !controls;
+  $('card').hidden = !!controls || !!board;
+  $('tabla').hidden = !board;
+  if (controls) {
+    showControls(controls);
+    const practice = next.screen === 'practice';
+    strip.classList.toggle('hold', practice);
+    strip.classList.toggle('on', practice && ready);
+    if (practice) label(strip, ready ? 'PRÓBA · KÉSZ VAGY. MÉGSEM?' : 'PRÓBA · KÉSZ? TARTSD NYOMVA!');
+    else if (next.screen === 'countdown') label(strip, 'ÉLES KÖR INDUL!');
+    else strip.lastElementChild!.innerHTML = symbolSvg(slot) + ' ÉLES JÁTÉK';
+    $('spectator').hidden = controls.stick || !!controls.buttons.length;
+    return;
+  }
+  release();
+  lift();
+  showBoard(board, slot);
+  if (board) return;
+  $('card').classList.toggle('done', ready);
+  // A név nélkül belépőt az alanya nevén hívjuk.
+  const name = CHARACTERS.some((c) => c.name === myName) ? CHARACTERS[slot].name : myName;
+  $<HTMLImageElement>('face').src = `/portre/${slot}.webp`;
+  $('badge').hidden = results;
+  $('faces').hidden = !lobby || ready;
+  faces.forEach((f, i) => { f.classList.toggle('mine', i === slot); f.disabled = next.taken.includes(i); });
+  $('place').hidden = !results;
+  $('place').textContent = next.place === null ? '' : `${next.place}.`;
+  $('name-big').hidden = results && next.place !== null;
+  $('name-big').textContent = upper(name);
+  $('line').textContent = next.screen === 'final' ? (next.place === 1 ? 'Te vagy a legkevésbé selejtes.' : `${next.gained} testrésszel zártál. A tudomány köszöni.`)
+    : results ? `${next.gained} pont` : ready ? 'Kész vagy, már csak a többieket várjuk.' : 'Válassz egy figurát, aztán tartsd nyomva a KÉSZ gombot. Reklamációt nem fogadunk el.';
+  $('vib').hidden = results || !navigator.vibrate;
+  readyBig.hidden = next.screen === 'results';
+  label(readyBig, ready ? 'MÉGSEM' : next.screen === 'final' ? 'MÉG EGYET? TARTSD NYOMVA!' : 'KÉSZ? TARTSD NYOMVA!');
+}
+
+// --- A Páciens: egyszerre mindig csak egy kérdés van. A szövegek készen jönnek. ---
+let asked = '', askedAt = 0;
+function showBoard(board: PhoneBoard | null, me: number) {
+  if (!board) { asked = ''; return; }
+  const { title, text, ask, parts, left } = board, box = $('kerdes');
+  if ($('cim').textContent !== title) $('cim').textContent = title;
+  if ($('mondat').textContent !== text) $('mondat').textContent = text;
+  // A gombok csak új kérdésnél épülnek újra, különben az ujj alól tűnnének el.
+  const key = ask ? JSON.stringify(ask) : `nincs${me}`;
+  if (key !== asked) {
+    if (ask) { feedback(60); askedAt = performance.now(); } // Fel a fejjel: most te jössz.
+    asked = key;
+    if (ask?.fast) box.dataset.fast = '1'; else delete box.dataset.fast;
+    // Egyetlen célpontnál is a játékos neve, jele és színe a fontos, nem az óriásgomb.
+    box.className = !ask ? '' : ask.buttons.length === 1 && ask.buttons[0].slot === undefined ? 'egy' : ask.buttons.length > 3 ? 'racs' : 'par';
+    box.classList.toggle('palyak', !!ask?.buttons[0]?.game);
+    box.textContent = ''; // A régebbi mobilböngészőkben nincs replaceChildren.
+    box.append(...(ask?.buttons ?? []).map(({ label: name, sub, slot, game }, n) => {
+      const b = document.createElement('button'), main = document.createElement('b');
+      b.type = 'button';
+      main.textContent = name;
+      if (slot !== undefined) { b.className = 'alany'; b.style.background = CHARACTERS[slot].color; b.innerHTML = symbolSvg(slot); }
+      if (game) b.append(Object.assign(new Image(), { src: `/palyak/jatek-${game}.jpg`, alt: '' }));
+      b.append(main);
+      if (sub) b.append(Object.assign(document.createElement('small'), { textContent: sub }));
+      b.disabled = !name; // Ezt a fogat már kihúztad.
+      const go = () => { buzz(20); send({ t: 'decide', of: ask!.id, n, at: performance.now() }); };
+      if (ask!.fast) onContact(b, 'down', go);
+      // Ha épp most cserélődött ki a kérdés, a koppintás még az előzőnek szólt.
+      else b.addEventListener('click', () => { if (performance.now() - askedAt > 350) go(); });
+      return b;
+    }));
+    if (!ask) box.append(Object.assign(new Image(), { src: `/portre/${me}.webp`, alt: '' })); // Amíg nincs dolgod, magadat látod.
+  }
+  const bag = $('keszlet'), content = `v${parts.join()}`;
+  if (bag.dataset.van !== content) {
+    bag.innerHTML = PARTS.map((p) => `<i class="${parts.includes(p) ? 'on' : ''}">${cargoSvg(p)}</i>`).join('');
+    bag.dataset.van = content;
+  }
+  $('tavolsag').textContent = `${left ? `Még ${left} mező az agyig` : 'Elérted az agyat'}.`;
+}
+/** Karakterválasztó: a foglalt alany nem választható. */
+const faces = CHARACTERS.map((c, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.style.background = c.color;
+  b.setAttribute('aria-label', c.name);
+  b.innerHTML = `<img src="/portre/${i}.webp" alt="">`;
+  b.addEventListener('click', () => send({ t: 'choose', slot: i }));
+  $('faces').append(b);
+  return b;
+});
+const strip = $('strip'), readyBig = $('ready-big');
+function label(el: HTMLElement, text: string) {
+  if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
+}
+
+/** Készre nyomva kell tartani, visszavonni elég egy koppintás. */
+const HOLD_MS = 600;
+const holds = [strip, readyBig].map((el) => {
+  let timer = 0, by = -1;
+  const drop = (id = by) => { if (id === by) { by = -1; clearTimeout(timer); el.classList.remove('down'); } };
+  onContact(el, 'down', (e) => {
+    if (!el.classList.contains('hold') || !screen) return;
+    const { phase } = screen;
+    if (screen.ready) { send({ t: 'ready', on: false, phase }); return; }
+    drop();
+    by = e.pointerId;
+    el.classList.add('down');
+    timer = window.setTimeout(() => { drop(); buzz(30); send({ t: 'ready', on: true, phase }); }, HOLD_MS);
+  });
+  return drop;
+});
+function dropHolds(id?: number) { for (const drop of holds) drop(id); }
+
+setInterval(() => {
+  // Háttérben is járhat az időzítő. Ne akadályozza a botot az átvételben.
+  if (stopped || document.hidden) return;
+  if (socket && Date.now() - lastHeard > 2500) { dropped(); return; }
+  ping();
+  if (finger !== null) sendMove(true); // A mozdulatlan ujj nem küld semmit, pedig a figura közben új helyre kerülhetett.
+}, 500);
+document.addEventListener('visibilitychange', () => {
+  letGo();
+  if (document.hidden || stopped) return;
+  if (socket?.readyState !== WebSocket.OPEN || Date.now() - lastHeard > 2500) connect();
+  else ping();
+  noSleep?.enable().catch(() => { /* legfeljebb elalszik a képernyő */ });
+});
+// Hívás, értesítés, elforgatás: ilyenkor a gomb felengedése sokszor nem érkezik meg.
+for (const type of ['blur', 'pagehide', 'orientationchange'] as const) addEventListener(type, letGo);
+window.screen.orientation?.addEventListener?.('change', letGo);
+
+// --- Visszajelzés: Androidon rezgés, mindenhol villanás ---
+function buzz(ms: number) { navigator.vibrate?.(ms); }
+function feedback(ms: number) {
+  buzz(ms);
+  $('flash').animate?.([{ opacity: 0.8 }, { opacity: 0 }], { duration: Math.max(120, ms) });
+}
+$('vib').addEventListener('click', () => {
+  $('vib').textContent = navigator.vibrate?.([100, 60, 100, 60, 300]) ? 'Rezgett? Akkor jó.' : 'Ez a telefon nem tud rezegni.';
+  setTimeout(() => { $('vib').textContent = 'Rezgésteszt'; }, 2000);
+});
+
+// --- Irányítás: a joystick ott jelenik meg, ahová az ujjad teszed ---
+const REACH = 60;
+let finger: number | null = null, ox = 0, oy = 0;
+let move = { x: 0, y: 0 }, sent = { x: 0, y: 0 }, queued = false;
+
+function sendMove(force = false) {
+  queued = false;
+  if (!force && move.x === sent.x && move.y === sent.y) return;
+  sent = move;
+  send({ t: 'move', x: +move.x.toFixed(3), y: +move.y.toFixed(3) });
+}
+function queueMove() {
+  if (!queued) { queued = true; requestAnimationFrame(() => sendMove()); }
+}
+function place(el: HTMLElement, x: number, y: number) {
+  const r = stick.getBoundingClientRect();
+  el.style.left = `${x - r.left}px`;
+  el.style.top = `${y - r.top}px`;
+}
+function release() {
+  finger = null;
+  move = { x: 0, y: 0 };
+  // Alaphelyzetben középen látszik, hogy ez mozgatás.
+  for (const el of [base, knob]) el.style.left = el.style.top = '';
+  sendMove();
+}
+onContact(stick, 'down', (e) => {
+  // Az első ujj mindig új kezdet: ha a korábbi felengedése elveszett, nem ragad be a kar.
+  if (finger !== null && !e.isPrimary) return;
+  finger = e.pointerId; ox = e.clientX; oy = e.clientY;
+  move = { x: 0, y: 0 };
+  place(base, ox, oy); place(knob, ox, oy);
+  queueMove();
+});
+onContact(window, 'move', (e) => {
+  if (e.pointerId !== finger) return;
+  const dx = e.clientX - ox, dy = e.clientY - oy;
+  const scale = Math.max(REACH, Math.hypot(dx, dy));
+  move = { x: dx / scale, y: dy / scale };
+  place(knob, ox + move.x * REACH, oy + move.y * REACH);
+  queueMove();
+});
+
+const pads: { action: Action; el: HTMLElement; fingers: Set<number> }[] = [];
+/** Felengedi a gombokat: egy ujjét, vagy mindet. A `release` akkor is elmegy, ha a gomb közben eltűnt. */
+function lift(id?: number) {
+  for (const p of pads) {
+    if (!p.fingers.size || (id !== undefined && !p.fingers.delete(id))) continue;
+    if (id === undefined) p.fingers.clear();
+    if (p.fingers.size) continue;
+    p.el.classList.remove('down');
+    send({ t: 'release', action: p.action });
+  }
+}
+/** Mindent elenged, amit ujj foghat. */
+function letGo() { release(); lift(); dropHolds(); }
+// Az ablak figyel, nem a gomb: az ujj lecsúszhat róla, és a gombot közben el is vehetjük.
+for (const type of ['up', 'cancel'] as const) {
+  onContact(window, type, (e) => {
+    if (e.pointerId === finger) release();
+    lift(e.pointerId);
+    dropHolds(e.pointerId);
+  });
+}
+
+let built = '';
+function showControls(controls: Controls) {
+  // Csak akkor építjük újra, ha tényleg más, különben az ujj alól tűnne el a gomb.
+  const key = JSON.stringify(controls, (k, v) => (k === 'on' ? undefined : v));
+  if (key === built) return mark(controls);
+  built = key;
+  release();
+  lift();
+  stick.hidden = !controls.stick;
+  const box = $('buttons');
+  box.className = controls.stick ? '' : 'solo';
+  box.hidden = !controls.buttons.length;
+  box.textContent = '';
+  pads.length = 0;
+  for (const { action, label: text } of controls.buttons) {
+    const el = document.createElement('div'), face = document.createElement('span'), pad = { action, el, fingers: new Set<number>() };
+    el.className = 'pad big';
+    el.dataset.action = action;
+    face.textContent = text;
+    el.append(face);
+    onContact(el, 'down', (e) => {
+      if (e.isPrimary) lift(); // Az első ujjnál semmi más nem lehet lenyomva.
+      pad.fingers.add(e.pointerId);
+      el.classList.add('down');
+      if (action === 'hold' && pad.fingers.size > 1) return; // Tartásnál a második ujj nem új nyomás.
+      seq++;
+      pressed.set(seq, performance.now());
+      if (pressed.size > 20) pressed.delete(pressed.keys().next().value!);
+      sendMove(); // A legfrissebb irány előzze meg a gombot.
+      send({ t: 'press', action, seq, at: pressed.get(seq), phase: screen?.phase });
+    });
+    pads.push(pad);
+    box.append(el);
+  }
+  mark(controls);
+}
+/** Amit választott, az kijelölve marad. */
+function mark(controls: Controls) {
+  controls.buttons.forEach((b, i) => pads[i]?.el.classList.toggle('on', !!b.on));
+}
+// iPhone-on ez akadályozza meg a görgetést és a dupla koppintásos nagyítást. A gyors nyomkodásnál a pályán is kell.
+// Csak a gyors nyomkodásnál, mert ez a kattintást is elnyeli: a DOBJ! és az ÉRTEM! arra vár.
+$('kerdes').addEventListener('touchstart', (e) => { if (e.cancelable && $('kerdes').dataset.fast) e.preventDefault(); }, { passive: false });
+$('game').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+$('join').addEventListener('submit', (e) => {
+  e.preventDefault();
+  nameInput.blur();
+  store.set('name', nameInput.value.trim());
+  showLost('Csatlakozás...');
+  stopped = false;
+  connect();
+  // Csak kényelmi funkciók, a hibájuk nem akadályozhatja a belépést.
+  try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* iPhone-on nincs */ }); } catch { /* ugyanaz */ }
+  try { noSleep = noSleep ?? new NoSleep(); noSleep.enable().catch(() => { /* legfeljebb elalszik a képernyő */ }); } catch { /* ugyanaz */ }
+});

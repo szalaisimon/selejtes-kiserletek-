@@ -1,0 +1,18 @@
+name: Hibajelentés
+description: Valami nem indul, nem csatlakozik vagy rosszul működik
+labels: [bug]
+body:
+  - type: textarea
+    id: mi
+    attributes: { label: "Mi történt?", description: "Mit csináltál, és mit láttál helyette? A pontos hibaüzenet sokat segít." }
+    validations: { required: true }
+  - type: dropdown
+    id: laptop
+    attributes: { label: Laptop, options: [Windows, Linux, macOS] }
+    validations: { required: true }
+  - type: input
+    id: telefon
+    attributes: { label: "Telefon és böngésző", placeholder: "például iPhone 13, Safari" }
+  - type: input
+    id: verzio
+    attributes: { label: "Melyik kiadás?", placeholder: "v1.0.0" }

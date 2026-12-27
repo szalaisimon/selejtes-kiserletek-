@@ -1,0 +1,189 @@
+import { symbolSvg, upper } from '../shared/characters.ts';
+import { cargoSvg } from '../shared/ikonok.ts';
+import { findMode, MODES } from '../shared/modes.ts';
+import { DRAW, DRAW_TIME, PARTS, togo, type BoardState } from '../shared/palya.ts';
+import { screenText } from '../shared/palyaszoveg.ts';
+import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
+import { ROLL_TIME } from './kockak.ts';
+
+
+const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
+const make = (className: string, html = '') => { const e = document.createElement('div'); e.className = className; e.innerHTML = html; return e; };
+/** A nevet a játékos írja be: szövegként kerül a lapra. */
+const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/** A sor végig rögzített, a kiemelés balról jobbra halad. */
+export class BoardLabels {
+  private head = make('mondo sign', '<div><header></header><h2 class="big"></h2><p></p></div>');
+  private next = make('sorsolo');
+  private drawKey = '';
+  private spin?: Animation;
+  private drawTitle?: HTMLElement;
+  private drawWinner = '';
+  private row = make('lapok');
+  private flying = make('repul');
+  private marker = make('jelolo');
+  private cards = SLOTS.map(i => {
+    const card = make('jatekos', `<b class="lepes"></b><header>${symbolSvg(i)}<span></span><small></small></header><div class="reszek">${PARTS.map(p => `<i>${cargoSvg(p)}</i>`).join('')}</div><footer></footer>`);
+    card.style.setProperty('--c', COLORS[i]);
+    return card;
+  });
+  private board: BoardState | null = null;
+  private flown = '';
+  private rolledAt = 0;
+  private remaining: number | null = null;
+  private current = '';
+  private message = '';
+
+  constructor(private root: HTMLElement, private at: (slot: number) => { x: number; y: number }, private online: (slot: number) => boolean) {
+    this.row.append(...this.cards);
+    root.append(this.marker, this.head, this.next, this.row, this.flying);
+  }
+
+  draw(b: BoardState, name: (slot: number) => string): void {
+    const before = this.board, turn = b.turn;
+    this.board = b;
+    this.root.dataset.phase = b.phase;
+    const {title, text} = screenText(b, name);
+    const [header,h,p] = this.head.firstElementChild!.children;
+    const isTurn = turn !== null;
+    this.root.classList.toggle('soros', isTurn);
+    if (isTurn) {
+      this.root.style.setProperty('--active', COLORS[turn]);
+      const n = b.order.indexOf(turn);
+      const html = `<b>${symbolSvg(turn)}${safe(upper(name(turn)))}</b><span>${b.round}. KÖR · ${n+1}/${b.order.length}</span>`;
+      if (header.innerHTML !== html) header.innerHTML = html;
+      if (turn !== before?.turn) this.marker.innerHTML = symbolSvg(turn);
+      if (b.dice[turn] && !before?.dice[turn]) this.rolledAt = performance.now();
+    }
+    this.marker.hidden = !isTurn;
+    this.current = title; this.message = text;
+    if (h.textContent !== title) h.textContent = title;
+    if (p.textContent !== text) p.textContent = text;
+    const active = b.phase === 'valasztas' && !b.chosen ? b.chooser : turn;
+    for (const i of SLOTS) {
+      const card = this.cards[i], had = before?.parts[i] ?? b.parts[i];
+      card.hidden = !b.playing[i];
+      if (!b.playing[i]) continue;
+      const [badge, top, parts, footer] = card.children;
+      const index = b.order.indexOf(i);
+      card.style.order = String(index);
+      top.children[1].textContent = upper(name(i));
+      top.lastElementChild!.textContent = `${b.parts[i].length}/6`;
+      const left = togo[b.at[i]];
+      footer.textContent = (left ? `${left} mező az agyig` : 'Célba ért!');
+      PARTS.forEach((part, n) => {
+        const box = parts.children[n], on = b.parts[i].includes(part);
+        box.classList.toggle('van', on);
+        if (on && !had.includes(part)) this.flash(box, 'uj'); else if (!on && had.includes(part)) this.flash(box, 'ment');
+      });
+      const now = active === i;
+      card.classList.toggle('most', now);
+      card.classList.toggle('kesz', b.ready[i] && b.phase === 'szabaly');
+      badge.textContent = b.phase === 'agy' ? b.lives[i] + ' ÉLET'
+        : b.phase === 'helyezes' ? `${b.place[i]}. HELY${b.bonus[i] ? '  +'+b.bonus[i] : ''}`
+        : now ? (b.phase === 'valasztas' ? 'VÁLASZT' : 'MOST')
+        : isTurn && index === b.order.indexOf(turn)+1 ? 'UTÁNA' : '';
+    }
+    this.fly(b);
+    this.drawGames(b, name);
+    this.tick(this.remaining);
+  }
+
+  /** A nyerő kártya helyét a szerver eredménye rögzíti, a kijelző csak lejátszik. */
+  private drawGames(b: BoardState, name: (slot: number) => string): void {
+    const choosing = b.phase === 'valasztas';
+    this.next.hidden = !choosing && b.phase !== 'sorsolas';
+    if (this.next.hidden) { this.drawKey = ''; this.spin?.cancel(); return; }
+    const ids = b.offer;
+    const key = [b.round,b.phase,b.chooser,b.chosen,...ids].join('.');
+    if (key === this.drawKey) return;
+    this.drawKey = key;
+    this.remaining = DRAW_TIME;
+    this.spin?.cancel();
+    const card = (id: string) => {
+      const mode = findMode(id)!;
+      return `<article class="${ids.includes(id) ? 'eszelyes' : 'kimarad'}"><img src="/palyak/jatek-${mode.id}.jpg" alt=""><b class="big">${safe(upper(mode.name))}</b></article>`;
+    };
+    const manual = b.chooser !== null;
+    const source = manual ? `${safe(name(b.chooser!))} ${choosing ? 'választhat a színes játékok közül' : 'választása'}` : `${b.round === 0 ? 'Első minijáték' : 'Következő minijáték'} · ${b.round + 1}. kör, legfeljebb ${b.rounds} · ${ids.length} esélyes`;
+    this.next.className = 'sorsolo' + (choosing ? ' dontes' : '');
+    this.next.innerHTML = `<div class="forras">${source}</div><h2 class="big"></h2>
+      <div class="kinalat">${MODES.map(m => card(m.id)).join('')}</div>`;
+    this.drawTitle = this.next.querySelector('h2')!;
+    if (choosing) {
+      this.drawTitle.textContent = 'VÁLASSZ A TELEFONODON!';
+      return;
+    }
+    const selected = b.chosen!;
+    this.drawWinner = upper(findMode(selected)!.name);
+    this.drawTitle.textContent = manual ? 'KIVÁLASZTVA' : 'SORSOLÁS';
+    const reel = make('dob'), strip = make('szalag');
+    const stop = 18, start = 2, win = ids.indexOf(selected);
+    strip.innerHTML = Array.from({length: stop+3}, (_,i) => card(ids[(win+i-stop+ids.length*stop)%ids.length])).join('');
+    strip.children[stop].className = 'nyertes';
+    reel.append(strip, make('mutato'));
+    this.next.append(reel);
+    const shift = (n: number) => `translate3d(${-100*n}%,0,0)`;
+    this.spin = strip.animate([{ transform: shift(start) }, { transform: shift(stop) }], {
+      duration: DRAW.spin*1000, delay: DRAW.preview*1000, easing: 'cubic-bezier(.12,.48,.15,1)', fill: 'both'
+    });
+    this.spin.pause();
+  }
+
+  /** Kocka és ráadás külön látszik, a végösszeg a lépés alatt is olvasható. */
+  tick(left: number | null): void {
+    this.remaining = left;
+    const b = this.board;
+    if (b?.phase === 'sorsolas' && this.spin && this.drawTitle && left !== null) {
+      const reveal = left <= DRAW.result;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.spin.currentTime = reduced ? (reveal ? DRAW_TIME*1000 : 0) : Math.max(0, (DRAW_TIME - left) * 1000);
+      this.next.classList.toggle('megvan', reveal);
+      const label = reveal ? this.drawWinner : b.chooser !== null ? 'KIVÁLASZTVA' : 'SORSOLÁS';
+      if (this.drawTitle.textContent !== label) this.drawTitle.textContent = label;
+    }
+    if (!b || b.turn === null) return;
+    const i = b.turn, d = b.dice[i], bonus = b.bonus[i];
+    let title = this.current, text = this.message;
+    if (d && (b.phase === 'dobas' || b.phase === 'lepes')) {
+      const n = d.reduce((a,b) => a+b, 0) + bonus;
+      if (b.phase === 'lepes' || performance.now() - this.rolledAt >= ROLL_TIME * 1000) {
+        const actual = b.phase === 'lepes' ? b.paths[i].length - 1 : n;
+        title = `${actual} LÉPÉS`;
+        text = `Dobás · ${d.join(' + ')}${bonus ? ' + ' + bonus + ' ráadás' : ''}`;
+      } else title = 'GURUL A KOCKA…';
+    } else if (b.phase === 'dobas') {
+      if (!this.online(i)) { title = 'TELEFONRA VÁRUNK'; text = 'Megszakadt a kapcsolat, ezért nyisd meg újra a játékot a telefonodon.'; }
+    }
+    const [,h,p] = this.head.firstElementChild!.children;
+    if (h.textContent !== title) h.textContent = title;
+    if (p.textContent !== text) p.textContent = text;
+  }
+
+  follow(): void {
+    const i = this.board?.turn;
+    if (i == null) return;
+    const {x,y} = this.at(i);
+    this.marker.style.transform = `translate(${x}px,${y}px) translate(-50%,-125%)`;
+  }
+
+  private flash(e: Element, name: string): void { e.classList.remove('uj', 'ment'); void (e as HTMLElement).offsetWidth; e.classList.add(name); }
+
+  /** A megszerzett vagy ellopott testrész odarepül az új gazdája kártyájára. */
+  private fly(b: BoardState): void {
+    const key = `${b.round}.${b.phase}.${JSON.stringify(b.gains)}`;
+    if (key === this.flown || !b.gains.length) { if (!b.gains.length) this.flown = key; return; }
+    this.flown = key;
+    const fresh = b.gains;
+    fresh.forEach((g, n) => {
+      const who = g.to ?? g.from!, card = this.cards[who].children[2].children[PARTS.indexOf(g.part)].getBoundingClientRect(), from = g.from !== null && g.to !== null ? this.cards[g.from].children[2].children[PARTS.indexOf(g.part)].getBoundingClientRect() : null;
+      const head = this.at(who), a = from ? { x: from.x + from.width / 2, y: from.y } : g.to === null ? { x: card.x, y: card.y } : head, c = g.to === null ? { x: head.x, y: innerHeight * 1.2 } : { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+      const e = make('darab', cargoSvg(g.part)), high = Math.min(a.y, c.y) - innerHeight * 0.16;
+      e.style.setProperty('--c', COLORS[who]);
+      this.flying.append(e);
+      const frames = Array.from({ length: 13 }, (_, i) => { const t = i / 12, y = (1 - t) ** 2 * a.y + 2 * t * (1 - t) * (2 * high - (a.y + c.y) / 2) + t * t * c.y; return { transform: `translate(${a.x + (c.x - a.x) * t}px,${y}px) translate(-50%,-50%) rotate(${360 * t}deg) scale(${1.9 - 1.1 * t})` }; });
+      e.animate(frames, { duration: 850, delay: n * 130, easing: 'ease-in', fill: 'backwards' }).onfinish = () => e.remove();
+    });
+  }
+
+}

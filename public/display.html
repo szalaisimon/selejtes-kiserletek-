@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Selejtes kísérletek</title>
+<link rel="stylesheet" href="/ui.css">
+<style>
+/* Minden méret a képernyő magasságához igazodik: a kanapéról is olvasható legyen. */
+html,body{background:#a9d6ef;color:var(--ink);font-size:max(14px,3vh);cursor:default;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%}
+section{position:fixed;inset:0;pointer-events:none}
+section button,section .sign{pointer-events:auto}
+/* Zománctábla */
+.sign{background:var(--enamel);color:var(--ink);padding:.7vh;box-shadow:none}
+.sign>div{border:.55vh solid var(--ink);height:100%}
+button{font-size:4.6vh;padding:1.2vh 2.4vh}
+.main{background:var(--ink);color:var(--enamel)}
+.side{background:var(--enamel);color:var(--ink);box-shadow:inset 0 0 0 .4vh var(--ink)}
+button:hover,button:focus-visible{background:var(--ink);color:var(--enamel);outline:0;box-shadow:inset 0 0 0 .4vh var(--enamel)}
+kbd{font:inherit;opacity:.55;margin-left:.35em}
+
+/* Váró */
+#qr-sign{position:absolute;left:4vh;top:4vh;bottom:4vh;width:min(37vw,72vh);text-align:center}
+#qr-sign>div{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:1vh 2vh}
+#qr-sign h2{font-size:11vh}
+#qr{width:min(54vh,31vw)!important;height:min(54vh,31vw)!important;image-rendering:pixelated}
+#url{font-size:5.2vh;user-select:text;-webkit-user-select:text}
+#tip{font:700 max(13px,2.7vh)/1.3 Szoveg,sans-serif;color:var(--muted)}
+#other{font:700 max(13px,2.6vh)/1.3 Szoveg,sans-serif;background:none;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:.3em}
+#lobby h1{position:absolute;right:4vh;top:3.5vh;left:calc(min(37vw,72vh) + 9vh);font-size:min(10.5vh,5.9vw);white-space:nowrap}
+#lobby h1+div{position:absolute;left:calc(min(37vw,72vh) + 9vh);bottom:4vh;right:4vh;display:flex;gap:2vh;align-items:center;justify-content:flex-end}
+#line{flex:1;font-size:3.3vh}
+.tag{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;gap:.35em;font-size:3.9vh;height:5vh;min-width:21vh;padding:0 1.2vh;white-space:nowrap;color:var(--c)}
+.tag .sym{font-size:3.2vh}
+.tag.on{background:var(--c);color:var(--ink)}
+.tag.off{opacity:.5}
+.tag.ready::after{content:"";width:.34em;height:.62em;border:solid var(--ink);border-width:0 .16em .16em 0;transform:rotate(42deg) translate(-.06em,-.1em);margin-left:.15em}
+
+/* Próba: a tábla alul, a kész-jelek fent */
+#practice .sign{position:absolute;left:4vh;right:4vh;bottom:3vh;height:30vh}
+#practice .sign>div{display:flex;align-items:center;gap:3vh;padding:0 3vh}
+#picto{width:19vh;height:19vh;flex:none}
+#verb{font-size:min(11vh,7.4vw);white-space:nowrap}
+#hint{margin-top:.4vh;font-size:max(14px,3.4vh);line-height:1.18;color:var(--ink)}
+#note{margin-left:auto;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:1.4vh 0;font-size:3vh;color:var(--muted);text-align:right;white-space:nowrap;flex:none}
+#note b{font:900 4.4vh/1 Tabla,sans-serif;background:var(--ink);color:var(--enamel);padding:.6vh 1.2vh}
+#readies{position:absolute;left:4vh;top:4vh;display:flex;gap:1.2vh;align-items:center}
+.chip{width:8vh;height:8vh;display:flex;align-items:center;justify-content:center;font-size:5vh;color:var(--c);background:var(--ink);box-shadow:inset 0 0 0 .5vh var(--c)}
+.chip.on{background:var(--c);color:var(--ink)}
+#wait{color:var(--enamel);font:900 5vh/1 Tabla,sans-serif;background:var(--ink);padding:1.5vh 1.6vh;height:8vh}
+
+/* 3-2-1 */
+/* A pálya közepén, ahol induláskor senki sem áll. */
+#count .sign{position:absolute;left:50%;top:33vh;width:32vh;height:32vh;margin-left:-16vh}
+#count .sign>div{display:flex;align-items:center;justify-content:center;font:900 28vh/1 Tabla,sans-serif}
+#count.go .sign{width:62vh;margin-left:-31vh;height:27vh}
+#count.go .sign>div{font-size:22vh}
+#count.kicsi .sign{top:4vh;width:16vh;height:16vh;margin-left:-8vh}
+#count.kicsi .sign>div{font-size:14vh}
+#count.kicsi.go .sign{width:34vh;margin-left:-17vh}
+#count.kicsi.go .sign>div{font-size:12vh}
+
+/* Játék közben: hat felakasztott cédula és az óra */
+#tags{position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;gap:1.4vh;transition:transform .18s ease-out}
+#tags.away{transform:translateY(-17vh)}
+.score{position:relative;margin-top:2vh;height:11vh;min-width:15vh;padding:0 1.6vh;display:flex;align-items:center;justify-content:center;gap:.9vh;background:var(--c);color:var(--ink);clip-path:polygon(2.6vh 0,calc(100% - 2.6vh) 0,100% 2.6vh,100% 100%,0 100%,0 2.6vh);font:900 9.5vh/1 Tabla,sans-serif;font-variant-numeric:tabular-nums}
+.score .sym{font-size:4.6vh}
+.score.bump{background:var(--enamel)}
+.score.lead{height:13vh}
+#clock{position:absolute;right:4vh;top:2vh;min-width:13vh;height:11vh;padding:0 1.5vh;display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--enamel);font:900 9.5vh/1 Tabla,sans-serif;font-variant-numeric:tabular-nums}
+#clock.last{background:var(--enamel);color:var(--ink);font-size:17vh;height:19vh;min-width:19vh}
+.plus{position:absolute;left:0;top:0;font:900 7vh/1 Tabla,sans-serif;color:var(--ink);background:var(--c);padding:.2vh 1vh;will-change:transform}
+
+/* Eredmény: elönti a képernyőt a győztes színe */
+#results{color:var(--ink)}
+#won{position:absolute;left:49vw;top:7vh;right:4vh}
+#won-name{font-size:min(23vh,13vw);white-space:nowrap}
+#won-sym{font-size:11.5vh;margin-bottom:2.5vh}
+#stamp{display:inline-block;margin-top:3vh;font-size:11vh;border:1vh solid var(--ink);padding:.6vh 2vh;transform:rotate(-7deg)}
+#won-line{font-size:3.6vh;margin-top:4.4vh}
+#board{position:absolute;left:0;right:0;bottom:0;height:26vh;background:var(--ink);color:var(--enamel);display:flex;align-items:center;padding:0 4vh;gap:4.5vh}
+.row{color:var(--c);display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:1vh}
+.row .sym{font-size:6vh}
+.row b{font:900 10vh/1 Tabla,sans-serif;font-variant-numeric:tabular-nums}
+.row small{grid-column:1/3;font:900 4.2vh/1.1 Tabla,sans-serif;color:var(--enamel);white-space:nowrap}
+.row i{grid-column:1/3;font:700 max(13px,2.8vh)/1.3 Szoveg,sans-serif;color:var(--enamel);opacity:.75;white-space:nowrap}
+.row.vege{grid-template:auto auto/auto auto;gap:.8vh 1.2vh}
+.row.vege .sym{order:1;font-size:4vh}
+.row.vege small{order:2;grid-column:auto;font-size:3.6vh;max-width:14.5vh;overflow:hidden;text-overflow:ellipsis}
+.row.vege b{order:3;font-size:8.5vh}
+.row .reszek{order:4;display:grid;grid-template-columns:repeat(3,3.9vh);gap:.3vh}
+.row .reszek span{height:3.9vh;padding:.4vh;color:var(--enamel)}
+.row .reszek span:not(.van){opacity:.2}
+.row .reszek svg{display:block;width:100%;height:100%}
+.row .reszek .van{background:var(--c);color:var(--ink)}
+#board:has(.vege){gap:2.8vh}
+#board:has(.vege) button{font-size:4vh;padding:1.2vh 0}
+#board button{margin-left:auto;white-space:nowrap}
+
+/* A Páciens: fent a mondat, lent a játékosok, középen a próbatétel műszere. */
+#tabla>*{position:absolute}
+#tabla .mondo{left:3vh;top:3vh;max-width:min(94vh,62vw)}
+#tabla .mondo>div{padding:1.5vh 2.4vh 1.9vh}
+#tabla .mondo h2{font-size:7.6vh}
+#tabla .mondo p{margin:.7vh 0 0;font-size:max(14px,3.3vh);line-height:1.22}
+#tabla .mondo p:empty{display:none}
+#tabla .mondo.uj{animation:belep .22s ease-out}
+#tabla[data-phase=szabaly] .mondo h2{font-size:8.6vh}
+#tabla[data-phase=szabaly] .mondo p{font-size:max(16px,4vh)}
+#tabla .kovetkezo{right:3vh;top:3vh;min-width:32vh}
+#tabla .kovetkezo>div{padding:1.2vh 1.6vh 1.5vh;display:grid;gap:.8vh}
+#tabla .kovetkezo p{margin:0;font-size:max(13px,2.5vh)}
+#tabla .kovetkezo span{display:flex;align-items:center;gap:1.2vh;font-size:4.4vh;white-space:nowrap}
+#tabla .kovetkezo svg{width:6vh;height:6vh;flex:none}
+#tabla .lapok{left:2vh;right:2vh;bottom:2vh;display:flex;justify-content:center;gap:1.2vh}
+#tabla .jatekos{position:relative;flex:0 1 38vh;min-width:0;background:var(--c);padding:.7vh;transition:transform .18s ease-out}
+#tabla .jatekos.most{transform:translateY(-2.4vh)}
+#tabla .jatekos header{display:flex;align-items:center;gap:.6vh;padding:.1vh .4vh .6vh;font:900 3.6vh/1.15 Tabla,sans-serif}
+#tabla .jatekos header .sym{font-size:3vh}
+#tabla .jatekos header span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabla .jatekos header small{font-size:2.5vh;white-space:nowrap}
+#tabla .jatekos .reszek{display:grid;grid-template-columns:repeat(6,1fr);gap:.4vh}
+#tabla .jatekos .reszek i{height:5vh;padding:.7vh .2vh;background:#10201f1c;color:#10201f38;transform-origin:50% 60%}
+#tabla .jatekos .reszek svg{display:block;width:100%;height:100%}
+#tabla .jatekos .reszek .van{background:var(--ink);color:var(--c)}
+#tabla .jatekos .reszek .uj{animation:bele .3s ease-out .8s backwards}
+#tabla .jatekos .reszek .ment{animation:kopik .5s ease-in}
+#tabla .jatekos .lepes{position:absolute;left:0;bottom:100%;padding:.4vh 1.2vh;background:var(--ink);color:var(--c);font:900 4.6vh/1.1 Tabla,sans-serif;white-space:nowrap}
+#tabla .jatekos .lepes:empty{display:none}
+#tabla .jatekos.kesz::after{content:"";position:absolute;right:1vh;bottom:calc(100% + .4vh);width:1.5vh;height:3.2vh;border:solid var(--ink);border-width:0 .9vh .9vh 0;transform:rotate(42deg)}
+#tabla .jatekos.kaba header small::before{content:"KÁBA ";background:var(--ink);color:var(--c);padding:0 .3em;margin-right:.3em}
+#tabla .repul{inset:0}
+#tabla .darab{position:absolute;left:0;top:0;width:9vh;height:9vh;padding:1vh;color:var(--ink);background:var(--c);border-radius:50%}
+#tabla .darab svg{display:block;width:100%;height:100%}
+#tabla{background:linear-gradient(180deg,#07162054,transparent 29%,transparent 67%,#071620c9)}
+#tabla .mondo,#tabla .kovetkezo{padding:0;border-radius:1.9vh;box-shadow:0 .6vh 0 #081817aa,0 1vh 3vh #04131444;overflow:hidden}
+#tabla .sign>div{border:0}
+#tabla .mondo>div{padding:1.8vh 2.5vh 2vh}
+#tabla .mondo h2{font-size:6.4vh}
+#tabla .mondo p{font-size:max(15px,3.05vh);line-height:1.15;white-space:pre-wrap}
+#tabla .mondo header{display:none}
+#tabla.soros .mondo{max-width:min(53vw,73vh);min-width:min(39vw,47vh)}
+#tabla.soros .mondo h2{font-size:5.5vh}
+#tabla.soros .mondo header{display:flex;align-items:center;justify-content:space-between;gap:3vh;background:var(--active);margin:-1.8vh -2.5vh 1.4vh;padding:1vh 2.5vh;font:900 4vh/1.1 Tabla,sans-serif}
+#tabla .mondo header b{display:flex;align-items:center;gap:1vh;font-weight:900;overflow-wrap:anywhere}
+#tabla .mondo header span{font-size:2.6vh;white-space:nowrap}
+#tabla .mondo header .sym{width:.82em;height:.82em}
+#tabla .jelolo{background:var(--active);color:var(--ink);border:.45vh solid var(--ink);border-radius:50%;width:5.8vh;height:5.8vh;display:grid;place-items:center;box-shadow:0 0 0 .28vh white;will-change:transform}
+#tabla .jelolo:after{content:'';position:absolute;top:100%;border:1.3vh solid transparent;border-top:1.6vh solid var(--ink)}
+#tabla .jelolo .sym{font-size:3.1vh}
+#tabla .lapok{bottom:2.7vh;gap:1.6vh;align-items:end}
+#tabla .jatekos{border-radius:1.4vh;background:#10201ff5;color:var(--enamel);padding:1vh;box-shadow:0 .5vh 1vh #0004}
+#tabla .jatekos header{font-size:min(3.7vh,2.4vw);color:var(--c);padding:.1vh .3vh .8vh}
+#tabla .jatekos .reszek i{border-radius:.5vh;background:#ffffff0d;color:#ffffff30;height:min(4.5vh,2.8vw)}
+#tabla .jatekos .reszek .van{background:var(--c);color:var(--ink)}
+#tabla .jatekos footer{font-size:min(2.4vh,1.55vw);line-height:1.1;margin:.75vh .25vh 0}
+#tabla .jatekos.most{transform:translateY(-1.1vh);outline:.45vh solid var(--enamel);background:var(--c);color:var(--ink)}
+#tabla .jatekos.most header{color:inherit}
+#tabla .jatekos.most .reszek i{background:#10201f19;color:#10201f55}
+#tabla .jatekos.most .reszek .van{background:var(--ink);color:var(--c)}
+#tabla .jatekos .lepes{left:1vh;padding:.55vh 1.5vh .75vh;font-size:3.1vh;border-radius:.9vh .9vh 0 0;color:var(--ink);background:var(--c)}
+#tabla .jatekos.most .lepes{background:var(--enamel)}
+#tabla .jatekos.kesz::after{border-color:white}
+#tabla:not([hidden])~#hang{top:auto;bottom:24vh;right:3vh}
+@keyframes belep{from{transform:translateY(-3vh);opacity:.2}}
+@keyframes bele{from{transform:scale(1.9);background:none;color:#10201f38}}
+@keyframes kopik{from{background:var(--ink);color:var(--c);transform:rotate(14deg) translateY(-2vh)}}
+/* Díjak a végén: mindenki neve fölött a sajátja. */
+.dij{position:absolute;left:0;bottom:calc(100% + 4.4vh);width:max-content;max-width:23vh;background:var(--c);color:var(--ink);box-shadow:0 0 0 .45vh var(--ink);padding:.7vh 1.1vh .9vh;font-size:max(12px,2.3vh);line-height:1.15}
+.row.vege .dij b{display:block;font:900 3.4vh/1.05 Tabla,sans-serif}
+.row.vege{position:relative}
+.vegso #won{top:3.5vh}
+.vegso #won-sym{font-size:8vh;margin-bottom:1.5vh}
+.vegso #won-name{font-size:min(16vh,10vw)}
+.vegso #stamp{font-size:8vh;margin-top:2.4vh}
+.vegso #won-line{margin-top:2.6vh}
+
+/* Játékválasztó */
+#games{background:#10201fcc;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+#games .sign{width:min(154vh,94vw)}
+#games .sign>div{padding:2.5vh 3vh}
+#games h2{font-size:8vh;margin-bottom:1.5vh}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2vh}
+#list button{display:flex;align-items:center;gap:1.6vh;text-align:left;font-size:min(3.4vh,1.88vw);padding:.6vh 1.4vh;color:var(--ink);background:none;box-shadow:inset 0 0 0 .4vh var(--ink)}
+#list button:hover,#list button:focus-visible{background:var(--ink);color:var(--enamel)}
+#list svg{width:4.8vh;height:4.8vh}
+#list kbd{margin-left:auto}
+#options{background:#10201fcc;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+#options .sign{width:min(112vh,94vw)}
+#options .sign>div{padding:2.5vh 3.5vh 3vh}
+#options h2{font-size:8vh;margin-bottom:1vh}
+#options .sor{margin-bottom:2.4vh}
+#options h3{font:900 4vh/1.1 Tabla,sans-serif;margin:0 0 .9vh}
+#options .sor>div{display:flex;gap:1vh}
+#options .sor button{flex:1;padding:1vh .6vh;font-size:min(4.4vh,3.6vw);color:var(--ink);background:none;box-shadow:inset 0 0 0 .4vh var(--ink)}
+#options .sor button[aria-pressed=true]{background:var(--ink);color:var(--enamel)}
+#options small{display:block;margin-top:.8vh;font:700 max(13px,2.5vh)/1.25 Szoveg,sans-serif;color:var(--muted)}
+#options-close{width:100%}
+#lobby h1+div button{font-size:min(4.6vh,2.5vw);white-space:nowrap}
+
+#help{position:fixed;left:calc(min(37vw,72vh) + 9vh);right:4vh;top:16vh;pointer-events:auto}
+#help>div{padding:2vh 2.6vh;color:var(--ink)}
+#help h2{font-size:6vh}
+#help ol{margin:1vh 0;padding-left:1.3em;font-size:max(14px,2.9vh);line-height:1.35}
+#help button{background:var(--ink);color:var(--enamel);font-size:3.6vh}
+/* Csak akkor látszik, ha nem szól a hang. Játék közben az óra, a váróban a cím alá húzódik. */
+#hang{color:var(--enamel);position:fixed;right:4vh;top:4vh;display:flex;align-items:center;gap:.8vh;padding:.7vh 1.2vh;background:var(--ink);font:900 max(14px,3.3vh)/1.1 Tabla,sans-serif}
+#hang svg{width:1.1em;height:1.1em}
+#hud:not([hidden])~#hang{top:23vh}
+#lobby:not([hidden])~#hang{top:3.6vh;right:3vh;font-size:max(12px,min(2.7vh,1.5vw))}
+#lobby:not([hidden])~#hang span{max-width:6.4em}
+#help:not([hidden])~#hang{display:none}
+#settings{display:flex;gap:.8vh;align-items:center;justify-content:center;flex-wrap:wrap}
+#settings button{font-size:min(2.65vh,1.52vw);padding:.65vh 1vh}
+#graphics[aria-pressed=true]{background:var(--ink);color:#ffdc76}
+#settings small{width:100%;font:700 1.95vh Szoveg,sans-serif}
+#qr{width:min(49vh,30vw)!important;height:min(49vh,30vw)!important}
+#music{font-size:3.1vh;padding:.65vh 1.4vh}
+#volume{position:fixed;right:3vh;bottom:3vh;padding:1vh 2vh;background:var(--ink);color:var(--enamel);font-size:4vh;pointer-events:none}
+#perf{position:fixed;left:0;bottom:0;padding:4px 10px;font-size:15px;background:var(--ink);color:var(--enamel)}
+#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#a9d6ef;font:900 8vh/1.1 Tabla,sans-serif;text-align:center;padding:8vh}
+@keyframes stamp{from{opacity:0;transform:rotate(-7deg) scale(1.9)}}
+@keyframes slide{from{transform:translateY(34vh)}}
+@keyframes slam{from{transform:scale(1.35)}}
+/* A késés a bélyegző hangjához igazodik. */
+#stamp.play{animation:stamp .12s ease-in .35s backwards}
+
+#count.play .sign{animation:slam .12s ease-out}
+@media (prefers-reduced-motion:reduce){#tabla .mondo.uj{animation:none}#stamp.play,#practice.play .sign,#count.play .sign{animation:none}}
+/* A próba kerete a pálya teljes képarányát őrzi. */
+body[data-phase="practice"]{background:var(--ink)}
+body[data-phase="practice"] #view{inset:3.6vh 2.6vw auto auto;width:60vw;height:60vh;outline:.55vh solid var(--enamel)}
+#training{position:absolute;left:3.6vw;top:3.6vh;height:60vh;width:30vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2.1vh;color:var(--enamel);font-size:min(4.4vh,2.8vw);line-height:1.12}
+#training strong{font-size:min(16vh,10.5vw);line-height:.95}
+#training small{font-size:min(3.2vh,2.3vw);line-height:1.2}
+#readies{position:relative;inset:auto;gap:.55vw;flex-wrap:wrap}
+.chip{width:min(7vh,4.4vw);height:min(7vh,4.4vw);font-size:min(4.6vh,3vw)}
+#wait{position:absolute;left:0;bottom:-4.7vh;font-size:3.6vh;height:auto;padding:0}
+#readies:has(#wait:not([hidden])){margin-bottom:4vh}
+#note b{font-size:min(3.6vh,2.2vw)}
+#verb{font-size:min(9.3vh,6vw)}
+#hint{font-size:min(3.4vh,2.1vw)}
+body[data-phase="countdown"] #count::before,#hud::before{position:absolute;background:var(--ink);color:var(--enamel);font:900 5vh/1 Tabla,sans-serif;letter-spacing:.04em;padding:1vh 1.6vh;content:"ÉLES";left:2vh;top:2vh}
+body[data-phase="countdown"] #count::before{content:"ÉLES KÖR INDUL";font-size:8vh;top:18vh;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.4vh 3vh}
+#tags{gap:.65vh}
+.score{height:7vh;min-width:10vh;font-size:5.7vh;gap:.55vh;padding:0 1vh}
+.score.lead{height:8vh}
+.score .sym{font-size:3.6vh}
+#clock,#clock.last{height:8vh;min-width:10vh;font-size:6.5vh;right:2vh}
+#clock.last{outline:.5vh solid var(--ink)}
+/* A minijátékok fotói ugyanabban a sorrendben jelennek meg, mint a telefonon. */
+#tabla[data-phase="sorsolas"] .mondo,#tabla[data-phase="valasztas"] .mondo{display:none}
+#tabla .sorsolo{inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--enamel);background:radial-gradient(ellipse at 50% 30%,#234540f5,#071515fc 85%);overflow:hidden}
+.sorsolo .forras{font-size:3.3vh;letter-spacing:.03em;color:#bbdbd4}
+.sorsolo h2{font-size:9vh;line-height:1.04;margin:.7vh 0 3vh}
+.sorsolo article{border-radius:1.3vh;overflow:hidden;background:var(--enamel);color:var(--ink);box-shadow:0 .7vh 1vh #0004}
+.sorsolo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.sorsolo b{display:block;text-align:center;padding:.7vh .3vh;white-space:nowrap;font-size:min(3.2vh,2vw)}
+.sorsolo .kinalat{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:1vh;width:min(94vw,171vh)}
+.kinalat .kimarad{filter:grayscale(1);opacity:.44}
+.kinalat .eszelyes{outline:.36vh solid #8cebc7}
+.kinalat b{font-size:min(2.14vh,1.18vw);padding:.5vh 0}
+.sorsolo .kinalat img{aspect-ratio:2.1}
+.sorsolo h2{font-size:7.2vh;margin:.35vh 0 2.4vh}
+.sorsolo .forras{font-size:3vh}
+.sorsolo .dob{position:relative;width:100%;margin-top:3vh;background:#050f10b0;padding:2vh 0;border-block:.35vh solid #88b5a955;--step:min(33vw,46vh)}
+.sorsolo .szalag{display:flex;width:var(--step);margin-left:calc(50% - var(--step)/2);will-change:transform}
+.sorsolo .szalag article{flex:none;width:94%;margin:0 3%;opacity:.85}
+.sorsolo .szalag b{font-size:min(4.85vh,3.4vw);padding:1.2vh 0}
+.sorsolo .mutato{position:absolute;inset:0;box-shadow:inset 10vw 0 8vw -6vw #071515,inset -10vw 0 8vw -6vw #071515}
+.sorsolo .mutato:before,.sorsolo .mutato:after{content:'';position:absolute;left:50%;transform:translateX(-50%);border-inline:2.1vh solid transparent;filter:drop-shadow(0 .3vh .3vh #0007)}
+.sorsolo .mutato:before{top:-1vh;border-top:3.8vh solid #ffdb66}
+.sorsolo .mutato:after{bottom:-1vh;border-bottom:3.8vh solid #ffdb66}
+.sorsolo.megvan .szalag article:not(.nyertes){opacity:.22}
+.sorsolo.megvan .szalag .nyertes{opacity:1;outline:.7vh solid #ffdb66;background:#ffdb66}
+.sorsolo.megvan h2{color:#ffdb66}
+#tabla[data-phase="sorsolas"]:not([hidden])~#hang,#tabla[data-phase="valasztas"]:not([hidden])~#hang{top:1.5vh;bottom:auto;right:1.5vh;font-size:2.2vh}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<section id="lobby" hidden>
+  <div id="qr-sign" class="sign"><div>
+    <h2>OLVASD BE!</h2>
+    <canvas id="qr"></canvas>
+    <div id="url" class="big"></div>
+    <div id="tip"></div>
+    <button id="other" hidden></button><div id="settings"><button id="settings-open" class="side">BEÁLLÍTÁSOK (B)</button><button class="side" id="graphics" aria-label="Prémium grafika">GRAFIKA · KLASSZIKUS</button>
+    <button id="music" class="side" title="Csak a zene hangereje">ZENE 50% (Z)</button><small>Prémium grafika 4 laborpróbához</small></div>
+  </div></div>
+  <h1>SELEJTES KÍSÉRLETEK</h1>
+  <div><div id="line"></div><button id="pick" class="side">JÁTÉKOK</button><button id="start" class="main">INDÍTÁS<kbd>SZÓKÖZ</kbd></button></div>
+  <div id="labels"></div>
+</section>
+<section id="practice" hidden>
+  <div id="training">
+    <strong class="big">PRÓBA</strong>
+    <div>Próbáld ki nyugodtan, mert most még nem számít az eredmény.</div>
+    <div id="readies"></div>
+    <small>Ha már érted a játékot, tartsd nyomva a <b>KÉSZ</b> gombot a telefonodon, és ha mindenki kész, indulunk.</small>
+  </div>
+  <div class="sign"><div>
+    <div id="picto"></div>
+    <div><div id="verb" class="big"></div><div id="hint"></div></div>
+    <div id="note"><b></b><span></span></div>
+  </div></div>
+</section>
+<section id="count" hidden><div class="sign"><div></div></div></section>
+<section id="hud" hidden><div id="tags"></div><div id="clock"></div><div id="pluses"></div></section>
+<section id="tabla" hidden></section>
+<section id="results" hidden>
+  <div id="won"><div id="won-sym"></div><div id="won-name" class="big"></div><div id="stamp" class="big"></div><div id="won-line"></div></div>
+  <div id="board"><div id="rows" style="display:contents"></div><button id="more" class="main"></button></div>
+</section>
+<section id="games" hidden><div class="sign"><div><h2>MELYIK LEGYEN?</h2><div id="list"></div></div></div></section>
+<section id="options" hidden><div class="sign"><div><h2>BEÁLLÍTÁSOK</h2><div id="option-rows"></div><button id="options-close" class="main">RENDBEN</button></div></div></section>
+<div id="help" class="sign" hidden><div></div></div>
+<div id="hang" hidden><svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M4 22h13L34 8v48L17 42H4z"/><path d="M42 24 58 40M58 24 42 40" stroke="currentColor" stroke-width="7"/></svg><span></span></div>
+<div id="volume" class="big" hidden></div>
+<div id="perf" hidden></div>
+<div id="msg">A labor bemelegszik...</div>
+<script src="/display.js"></script>
+</body>
+</html>

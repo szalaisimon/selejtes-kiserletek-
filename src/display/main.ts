@@ -1,0 +1,468 @@
+import { graphics } from './graphics.ts';
+import { percent } from '../minigames/mutagen/state.ts';
+import QRCode from 'qrcode';
+import { Vector3 } from 'three';
+import { BUILD } from '../shared/build.ts';
+import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
+import { FINALE, MODES } from '../shared/modes.ts';
+import { cargoSvg } from '../shared/ikonok.ts';
+import { PARTS } from '../shared/palya.ts';
+import { awards } from '../shared/palyaszoveg.ts';
+import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type DisplayMsg, type MatchInfo, type PlayerInfo, type ToDisplay } from '../shared/protocol.ts';
+import { pictogram } from './pictograms.ts';
+import { Sound } from './sound.ts';
+import { Stage, type Frame } from './stage.ts';
+import { BoardLabels } from './palyafelirat.ts';
+import { rehearse } from './palyaproba.ts';
+
+const $ = (id: string) => document.getElementById(id)!;
+const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
+const el = (className: string, html = '', slot?: number) => {
+  const e = document.createElement('div');
+  e.className = className;
+  e.innerHTML = html;
+  if (slot !== undefined) e.style.setProperty('--c', CHARACTERS[slot].color);
+  return e;
+};
+/** A DOM-hoz csak változáskor nyúlunk, mert a játék másodpercenként 60-szor hív ide. */
+function text(e: Element, value: string) { if (e.textContent !== value) e.textContent = value; }
+function cls(e: Element, name: string, on: boolean) { if (e.classList.contains(name) !== on) e.classList.toggle(name, on); }
+function hide(e: HTMLElement, on: boolean) { if (e.hidden !== on) e.hidden = on; }
+/** Újraindítja a belépő mozgást. */
+function replay(e: HTMLElement) { e.classList.remove('play'); void e.offsetWidth; e.classList.add('play'); }
+function message(value: string | null) {
+  $('msg').hidden = value === null;
+  $('msg').textContent = value ?? '';
+}
+
+let stage: Stage;
+const sound = new Sound();
+sound.onchange = () => {
+  text($('music'), 'ZENE ' + sound.volume + '% (Z)');
+  hide($('hang'), !sound.muted && !sound.locked);
+  $('hang').lastElementChild!.innerHTML = sound.muted ? 'NÉMÍTVA<kbd>M</kbd>' : 'KATTINTS, HOGY SZÓLJON!';
+};
+let fadeMusic = 0;
+function cycleMusic() {
+  sound.cycleMusic();
+  text($('volume'), 'ZENE ' + sound.volume + '%');
+  hide($('volume'), false);
+  clearTimeout(fadeMusic);
+  fadeMusic = window.setTimeout(() => hide($('volume'), true), 1200);
+}
+$('music').onclick = () => { $('music').blur(); cycleMusic(); };
+void sound.load();
+let frameState: Frame = { figures: [], items: [], sweeper: null, elements: [], ice: '', extra: null };
+let stateAt = 0, fresh = false, left: number | null = null;
+let match: MatchInfo | null = null;
+let players: PlayerInfo[] = [];
+let socket: WebSocket;
+const send = (m: DisplayMsg) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
+const modeOf = (id: string) => (id === FINALE.id ? FINALE : MODES.find((m) => m.id === id) ?? MODES[0]);
+const nameOf = (i: number) => players[i]?.name || CHARACTERS[i].name;
+const table = new BoardLabels($('tabla'), slot => stage.boardHead(slot), slot => !players[slot]?.human || players[slot].online);
+
+// --- Kapcsolat a szerverrel ---
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/kijelzo`);
+  socket.onopen = () => { message(null); if (saved) send({ t: 'options', options: saved }); };
+  socket.onmessage = (e) => {
+    const msg: ToDisplay = JSON.parse(e.data);
+    if (msg.t === 'state') {
+      if (msg.ice !== frameState.ice && !document.hidden) sound.ice(frameState.ice, msg.ice);
+      frameState = msg;
+      left = msg.left; between = msg.count;
+      if (!document.hidden) sound.tension(msg.tension);
+      stateAt = performance.now();
+      fresh = true;
+      if ((msg.events.length || msg.fx.length) && !document.hidden) {
+        stage.handle(msg.events, msg.fx, msg.figures);
+        sound.world(msg.events, msg.fx);
+        for (const ev of msg.events) {
+          if (match?.screen !== 'play') continue;
+          if (ev.type === 'score' && match.mode !== 'mutagen') plus(ev.slot, `+${ev.points ?? 1}`);
+          else if (ev.type === 'fell' && modeOf(match.mode).score === 'tuleles') plus(ev.slot, '-1');
+        }
+      }
+      tick();
+    } else if (msg.t === 'match') showMatch(msg);
+    else if (msg.t === 'players') {
+      // A polcra pottyanás ideje a színpad `lineup` esését követi.
+      if (match?.screen === 'lobby') for (const p of msg.players) if (p.human && !players[p.slot]?.human) sound.join(p.slot, 0.6);
+      players = msg.players;
+      if (match?.screen === 'board' && match.board) table.draw(match.board, nameOf);
+      drawPlayers();
+      drawHelp();
+    }
+    else {
+      if (msg.build !== BUILD && sessionStorage.getItem('reload') !== msg.build) { sessionStorage.setItem('reload', msg.build); location.reload(); return; }
+      drawNet(msg.links, msg.reached);
+    }
+  };
+  socket.onclose = () => { message('Leállt a játék. Indítsd el újra, ez az oldal magától kapcsolódik.'); setTimeout(connect, 1000); };
+}
+
+// --- Képernyők ---
+const screens = { lobby: $('lobby'), practice: $('practice'), count: $('count'), hud: $('hud'), results: $('results') };
+function showMatch(next: MatchInfo) {
+  const before = match, mode = modeOf(next.mode);
+  match = next;
+  document.body.dataset.phase = next.screen;
+  const s = next.screen, fresh = s === 'countdown' && before?.screen !== s;
+  if (before?.mode !== next.mode || fresh) stage.setMode(mode);
+  const results = s === 'results' || s === 'final';
+  hide(screens.lobby, s !== 'lobby');
+  hide(screens.practice, s !== 'practice');
+  hide($('readies'), s !== 'practice');
+  hide($('tabla'), s !== 'board');
+  if (before?.screen !== s) { hide(screens.count, true); counted = null; } // A `count` mutatja meg, amikor kell.
+  cls(screens.count, 'kicsi', s === 'practice');
+  hide(screens.hud, s !== 'play');
+  hide(screens.results, !results);
+  if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode) {
+    sound.screen(next);
+    if (s !== 'lobby') { hide($('games'), true); hide($('options'), true); }
+    if (!screens.practice.hidden) {
+      $('picto').innerHTML = pictogram(mode.id);
+      text($('verb'), mode.verb);
+      text($('hint'), mode.leiras);
+      const [tag, count] = $('note').children;
+      text(tag, next.finale ? 'DÖNTŐ' : mode.name.toLocaleUpperCase('hu'));
+      text($('training').children[1], next.finale ? 'Most senki sem esik ki, és a rajtnál mindenki visszakapja az életeit.' : 'Próbáld ki nyugodtan, mert most még nem számít az eredmény.');
+      text(count, next.finale || !next.rounds ? '' : `${next.round}. játék`);
+
+    }
+    if (results) drawResults(next);
+  }
+  drawOptions(next.options);
+  drawView();
+  if (s === 'board' && next.board) {
+    sound.board(before?.screen === 'board' ? before.board : null, next.board);
+    stage.setBoard(next.board);
+    table.draw(next.board, nameOf);
+  }
+  drawPlayers();
+  drawHelp();
+}
+function drawView() {
+  if (!match) return;
+  const s = match.screen;
+  if (s === 'lobby') stage.show({ kind: 'shelf', present: SLOTS.map((i) => !!players[i]?.human) });
+  else if (s === 'results' || s === 'final') stage.show({ kind: 'winner', slots: match.result?.winners.length ? match.result.winners : [0], rest: s === 'final' ? SLOTS.filter((i) => match!.result?.place[i] && !match!.result.winners.includes(i)).sort((a, b) => match!.result!.place[a]! - match!.result!.place[b]!) : [] });
+  else if (s === 'board') stage.show({ kind: 'board' });
+  else stage.show({ kind: 'game', sign: false });
+}
+
+/** Ami az idővel változik: visszaszámlálás, óra, várakozás. */
+let counted: string | null = null;
+/** A játék saját visszaszámlálása két menet között. */
+let between: number | null = null;
+function count(show: string) {
+  if (show === counted) return;
+  counted = show;
+  hide(screens.count, !show);
+  sound.count(show);
+  cls(screens.count, 'go', show.length > 1);
+  // A Két kosárnál a 3-2-1 alatt még választanak: ne takarja a kosarakat.
+  if (match?.screen === 'play') cls(screens.count, 'kicsi', match.mode === 'kosar' && show.length === 1);
+  if (show) { text(screens.count.firstElementChild!.firstElementChild!, show); replay(screens.count); }
+}
+function tick() {
+  if (!match) return;
+  const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
+  if (s === 'board') table.tick(left);
+  else if (s === 'practice') {
+    hide(wait, left === null);
+    if (left !== null) text(wait, `INDUL: ${seconds}`);
+    count('');
+  } else if (s === 'countdown' || s === 'play') {
+    const go = s === 'play', show = go ? (left! > mode.seconds - 0.6 || between === 0 ? 'RAJT!' : between === 4 ? 'DUPLA!' : between ? String(between) : '') : String(Math.max(1, seconds));
+    count(show);
+    const clock = $('clock'), shown = go ? seconds : mode.seconds;
+    hide(clock, !!mode.hideClock);
+    if (go && shown <= 5 && !mode.hideClock && clock.textContent !== String(shown)) sound.lastSeconds(shown);
+    text(clock, String(shown));
+    cls(clock, 'last', go && shown <= 5);
+    drawScores();
+  }
+}
+
+// --- Cédulák ---
+const labels = SLOTS.map((i) => { const e = el('tag', '', i); $('labels').append(e); return e; });
+const chips = SLOTS.map((i) => { const e = el('chip', symbolSvg(i), i); $('readies').append(e); return e; });
+const wait = el('');
+wait.id = 'wait';
+wait.hidden = true;
+$('readies').append(wait);
+const scores = SLOTS.map((i) => { const e = el('score', `${symbolSvg(i)}<span></span>`, i); $('tags').append(e); return e; });
+
+let playersKey = '';
+function drawPlayers() {
+  if (!match) return;
+  const key = JSON.stringify([players.map((p) => [p.name, p.human, p.online]), match.ready, match.screen, options]);
+  if (key === playersKey) return;
+  playersKey = key;
+  drawView();
+  for (const p of players) {
+    const ready = match.ready[p.slot], label = labels[p.slot];
+    label.className = `tag big${p.human ? ' on' : ''}${p.human && !p.online ? ' off' : ''}${ready ? ' ready' : ''}`;
+    label.innerHTML = symbolSvg(p.slot);
+    if (p.human) label.append(upper(p.name));
+    chips[p.slot].hidden = !p.human || !p.online;
+    cls(chips[p.slot], 'on', ready);
+  }
+  const here = players.filter((p) => p.human).length;
+  text($('line'), lineup(here));
+  placeLabels();
+}
+const spot = new Vector3();
+function placeLabels() {
+  for (const i of SLOTS) { const at = stage.project(i, 'shelf', spot); if (at) labels[i].style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) translate(-50%,-50%)`; }
+}
+
+const shownScore: number[] = SLOTS.map(() => NaN);
+/** Az állás csak akkor csúszik be, amikor változott: játék közben a pályát nézzék, ne a számokat. */
+let scoredAt = -Infinity;
+function drawScores() {
+  cls($('tags'), 'away', match?.mode === 'mutagen' || performance.now() - scoredAt > 2600);
+  const best = Math.max(...frameState.figures.filter((f) => !f.out).map((f) => f.score));
+  frameState.figures.forEach((f, i) => {
+    const e = scores[i];
+    hide(e, f.out);
+    if (f.score === shownScore[i]) return;
+    const changed = match?.screen === 'play' && !Number.isNaN(shownScore[i]);
+    shownScore[i] = f.score;
+    text(e.lastElementChild!, String(f.score));
+    if (changed) { e.classList.add('bump'); setTimeout(() => e.classList.remove('bump'), 90); scoredAt = performance.now(); }
+  });
+  frameState.figures.forEach((f, i) => cls(scores[i], 'lead', !f.out && f.score === best && best > 0 && frameState.figures.some((o) => !o.out && o.score < best)));
+}
+
+/** A pont ott jelenik meg, ahol megszerezték. Ha ott már van egy, fölé kerül. */
+const plusAt: { x: number; y: number }[] = [];
+function plus(slot: number, value: string) {
+  const at = stage.project(slot, 'head', spot);
+  if (!at || $('pluses').childElementCount > 12) return;
+  const e = el('plus', value, slot), h = innerHeight * 0.085, x = Math.max(h, Math.min(innerWidth - h, at.x));
+  let y = Math.max(innerHeight * 0.24, at.y);
+  while (plusAt.some((p) => Math.abs(p.x - x) < h * 1.4 && Math.abs(p.y - y) < h)) y -= h;
+  const spotTaken = { x, y };
+  plusAt.push(spotTaken);
+  $('pluses').append(e);
+  e.animate([
+    { transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(1.5)` },
+    { transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(1)`, offset: 0.15 },
+    { transform: `translate(${x}px,${y - innerHeight * 0.07}px) translate(-50%,-50%) scale(1)` },
+  ], { duration: 750, easing: 'ease-out' }).onfinish = () => { e.remove(); plusAt.splice(plusAt.indexOf(spotTaken), 1); };
+}
+
+// --- Eredmény ---
+function drawResults(m: MatchInfo) {
+  const r = m.result;
+  if (!r) return;
+  const final = m.screen === 'final', first = r.winners[0] ?? 0, tie = r.winners.length > 1, place = r.place[first] ?? 1;
+  const human = !!players[first]?.human, anyHuman = players.some((p) => p.human);
+  $('won-sym').innerHTML = r.winners.map(symbolSvg).join('');
+  $('won-sym').style.display = 'flex';
+  const name = $('won-name');
+  text(name, tie ? 'HOLTVERSENY' : upper(nameOf(first)));
+  name.style.fontSize = '';
+  if (name.scrollWidth > name.clientWidth) name.style.fontSize = `calc(min(23vh,13vw)*${(name.clientWidth / name.scrollWidth).toFixed(3)})`;
+  // Ember mellett gép nem nyerhet, de a tábla nem hazudik arról, hányadik lett.
+  text($('stamp'), tie ? 'EGYFORMA SELEJT' : final ? `${['I', 'II', 'III', 'IV', 'V', 'VI'][place - 1]}. OSZTÁLYÚ` : human ? 'MEGFELELT' : 'CSAK EGY GÉP');
+  text($('won-line'), tie ? r.winners.map(nameOf).join(', ')
+    : !final ? ''
+      : !anyHuman ? 'Emberre már szükség sincs.' : place > 1 ? 'A gépek versenyen kívül indultak.' : 'Mindenki más mehet vissza a gyártósorra.');
+  const order = SLOTS.filter((i) => r.place[i] !== null).sort((a, b) => r.place[a]! - r.place[b]!);
+  $('rows').replaceChildren(...order.map((i) => {
+    const parts = final && m.board ? `<div class="reszek">${PARTS.map((p) => `<span${m.board!.parts[i].includes(p) ? ' class="van"' : ''}>${cargoSvg(p)}</span>`).join('')}</div>` : `<i>${r.place[i]}. hely</i>`;
+    const row = el(`row${final && m.board ? ' vege' : ''}`, `${symbolSvg(i)}<b>${final ? `${r.place[i]}.` : m.mode === 'mutagen' ? percent(r.score[i]) : r.score[i]}</b><small></small>${parts}`, i);
+    if (!final && m.mode === 'mutagen') row.querySelector('b')!.style.fontSize = '6.5vh';
+    text(row.querySelector('small')!, upper(nameOf(i)));
+    return row;
+  }));
+  // Mindenki kaphat egy díjat azért, amiben tényleg ő volt az első.
+  for (const a of final && m.board ? awards(m.board) : []) {
+    const e = el('dij', '<b></b><span></span>', a.slot);
+    text(e.children[0], upper(a.title)); text(e.children[1], a.text);
+    $('rows').children[order.indexOf(a.slot)]?.append(e);
+  }
+  cls($('results'), 'vegso', final);
+  // Játszma közben ez csak rövid ünneplés, magától jön utána a tábla.
+  hide($('more'), !final && m.rounds !== 0);
+  $('more').innerHTML = 'MÉG EGYET!<kbd>SZÓKÖZ</kbd>';
+  replay($('stamp'));
+}
+
+// --- Vezérlés a laptopról ---
+function next() {
+  // Teljes képernyő csak kattintásra vagy billentyűre kérhető, ezért itt.
+  if (match?.screen === 'lobby' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { /* ablakban is jó */ });
+  send({ t: 'next' });
+}
+/** Melyik billentyű melyik játékot nyitja. A listán is ez áll. */
+const KEYS = '1234567890QWERTYUI';
+MODES.forEach((m, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `${pictogram(m.id)}<span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;
+  b.onclick = () => { b.blur(); send({ t: 'pick', id: m.id }); };
+  $('list').append(b);
+});
+$('start').onclick = $('more').onclick = (e) => { (e.currentTarget as HTMLElement).blur(); next(); };
+$('pick').onclick = () => { $('pick').blur(); hide($('games'), false); };
+
+// --- Beállítások a váróban ---
+let options: GameOptions = DEFAULT_OPTIONS;
+/** A legutóbbi estén választott beállítás. Hibás adatnál a szerver a sajátját tartja meg. */
+let saved: GameOptions | null = null;
+try { saved = JSON.parse(localStorage.getItem('selejtes.options') ?? 'null'); } catch { /* privát ablak */ }
+const SKILLS = ['KÖNNYŰ', 'KÖZEPES', 'NEHÉZ'];
+/** Ki indul most: emberek és gépek, a szerver szabálya szerint. */
+function lineup(people: number): string {
+  if (!people) return '';
+  const bots = Math.min(MAX_PLAYERS - people, Math.max(2 - people, options.bots ?? 4 - people, 0));
+  return `${people} ember${bots ? ` és ${bots} gép` : ''} indul, ha mindenki kész.`;
+}
+function setOption(change: Partial<GameOptions>) {
+  saved = { ...options, ...change };
+  try { localStorage.setItem('selejtes.options', JSON.stringify(saved)); } catch { /* privát ablak */ }
+  send({ t: 'options', options: saved });
+}
+const ROWS: { title: string; help: string; choices: { label: string; is: (o: GameOptions) => boolean; set: Partial<GameOptions> }[] }[] = [
+  { title: 'JÁTSZMA', help: 'A rövid legfeljebb 6 kör, a teljes legfeljebb 13.', choices: [{ label: 'RÖVID', is: (o) => o.short, set: { short: true } }, { label: 'TELJES', is: (o) => !o.short, set: { short: false } }] },
+  { title: 'GÉPI JÁTÉKOSOK', help: 'Az AUTO négy főre egészíti ki a csapatot, összesen hatan játszhattok.', choices: [null, 0, 1, 2, 3, 4, 5].map((bots) => ({ label: bots === null ? 'AUTO' : String(bots), is: (o) => o.bots === bots, set: { bots } })) },
+  { title: 'A GÉPEK ÜGYESSÉGE', help: 'Gyerekekkel a könnyű, rutinos társaságban a nehéz ad szoros játékot.', choices: SKILLS.map((label, n) => ({ label, is: (o) => o.skill === n, set: { skill: n as GameOptions['skill'] } })) },
+];
+const switches: { button: HTMLButtonElement; is: (o: GameOptions) => boolean }[] = [];
+for (const { title, help, choices } of ROWS) {
+  const row = el('sor', `<h3>${title}</h3><div></div><small>${help}</small>`);
+  for (const { label, is, set } of choices) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.onclick = () => { button.blur(); setOption(set); };
+    row.children[1].append(button);
+    switches.push({ button, is });
+  }
+  $('option-rows').append(row);
+}
+function drawOptions(next: GameOptions) {
+  options = next;
+  for (const { button, is } of switches) { const on = is(next); if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on)); }
+}
+$('settings-open').onclick = () => { $('settings-open').blur(); hide($('options'), false); };
+$('options-close').onclick = () => hide($('options'), true);
+$('options').onclick = (e) => { if (e.target === $('options')) hide($('options'), true); };
+$('games').onclick = (e) => { if (e.target === $('games')) hide($('games'), true); };
+for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => sound.unlock());
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
+  else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { hide($('games'), true); hide($('options'), !$('options').hidden); }
+  else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) hide($('games'), true); else send({ t: 'lobby' }); }
+  else if (e.key.toLowerCase() === 'm') sound.toggle();
+  else if (e.key.toLowerCase() === 'z') cycleMusic();
+  else if (e.key.toLowerCase() === 'f') hide($('perf'), !$('perf').hidden);
+  else if (e.key.length === 1) { const m = MODES[KEYS.indexOf(e.key.toUpperCase())]; if (m) send({ t: 'pick', id: m.id }); }
+});
+
+// --- Csatlakozási tábla és hibakereső segítség ---
+let links: { name: string; url: string }[] = [], chosen = '', netKey = '', reached = false;
+const startedAt = performance.now();
+let helpClosed = false;
+
+function drawNet(next: typeof links, isReached: boolean) {
+  links = next;
+  reached = isReached;
+  if (!links.some((l) => l.url === chosen)) chosen = links[0]?.url ?? '';
+  const key = JSON.stringify([links, chosen, reached]);
+  if (key === netKey) return;
+  netKey = key;
+  const at = links.findIndex((l) => l.url === chosen);
+  hide($('qr'), !chosen);
+  text($('url'), chosen.replace(/^http:\/\/|\/$/g, ''));
+  text($('tip'), chosen ? 'Csak akkor nyílik meg, ha a telefon ugyanazon a wifin van, mint a laptop.' : 'Nincs hálózat, ezért csatlakoztasd a laptopot a wifire.');
+  if (chosen) QRCode.toCanvas($('qr') as HTMLCanvasElement, chosen, { scale: 12, margin: 1, color: { dark: '#10201f', light: '#edf2ee' } });
+  hide($('other'), links.length < 2);
+  text($('other'), `Másik hálózat (${at + 1}/${links.length}: ${links[at]?.name})`);
+  $('other').onclick = () => { $('other').blur(); chosen = links[(at + 1) % links.length].url; drawNet(links, reached); };
+  drawHelp();
+}
+
+function drawHelp() {
+  const show = match?.screen === 'lobby' && !reached && !helpClosed && !!chosen && !players.some((p) => p.human) && performance.now() - startedAt > 25000;
+  if (show === !$('help').hidden) return;
+  $('help').hidden = !show;
+  if (!show) return;
+  const title = document.createElement('h2'), list = document.createElement('ol'), close = document.createElement('button');
+  title.textContent = 'BEOLVASTAD, ÉS SEMMI?';
+  const steps = [
+    'Kapcsold ki a telefonon a mobilnetet, és lépj ugyanarra a wifire, amelyen a laptop is van, de ez ne vendégwifi legyen.',
+    /Windows/.test(navigator.userAgent)
+      ? 'Futtasd a játék mappájában a TUZFAL-ENGEDELYEZES.bat fájlt, majd olvasd be újra a kódot.'
+      : 'Ha be van kapcsolva a tűzfal, futtasd a laptopon ezt a parancsot: sudo ufw allow 8080:8089/tcp',
+    'Kapcsold ki a VPN-t a laptopon, és ha a kód alatt látod a „Másik hálózat” feliratot, kattints rá.',
+    'Ha így sem megy, kapcsolj be hotspotot az egyik telefonon, és a laptoppal meg a többi telefonnal is arra lépjetek.',
+  ];
+  list.append(...steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
+  close.textContent = 'ÉRTEM';
+  close.onclick = () => { helpClosed = true; $('help').hidden = true; };
+  $('help').firstElementChild!.replaceChildren(title, list, close);
+}
+
+// --- Képkocka ---
+const seen: number[] = Array(MAX_PLAYERS).fill(0);
+const shown: DisplayMsg[] = [];
+let previous = performance.now();
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  // Az előző képkockában kirajzolt gombnyomások mostanra kikerültek a képernyőre.
+  for (const s of shown) send(s);
+  shown.length = 0;
+  // 120-144 Hz-es kijelzőn minden második frissítés elég, így fele annyi a munka.
+  if (now - previous < 9) return;
+  for (let i = 0; i < frameState.figures.length; i++) {
+    const { seq } = frameState.figures[i];
+    if (seq === seen[i]) continue;
+    seen[i] = seq;
+    if (seq) shown.push({ t: 'shown', slot: i, seq });
+  }
+
+  const dt = Math.min(0.1, (now - previous) / 1000);
+  previous = now;
+  stage.render(frameState, Math.min(0.034, Math.max(0, (performance.now() - stateAt) / 1000)), fresh, dt);
+  if (match?.screen === 'board') table.follow();
+  fresh = false;
+  if (stage.keepUp(now) && !$('perf').hidden) {
+    const ms = players.filter((p) => p.human && p.p95 !== null).map((p) => `${p.name} ${p.p95} ms`).join(', ');
+    $('perf').textContent = `${stage.description}${ms ? ` | ${ms}` : ''}`;
+  }
+}
+
+async function start() {
+  const canvas = $('view') as HTMLCanvasElement;
+  const query = new URLSearchParams(location.search);
+  // Alvás után a böngésző elveheti a videokártyát. Többnyire vissza is adja, és a kép folytatódik. Ha nem, újratöltjük az oldalt, amint él a szerver.
+  let lost = 0;
+  canvas.addEventListener('webglcontextlost', () => { clearInterval(lost); lost = window.setInterval(() => { if (!document.hidden && (!socket || socket.readyState === WebSocket.OPEN)) location.reload(); }, 4000); });
+  canvas.addEventListener('webglcontextrestored', () => clearInterval(lost));
+  try {
+    stage = new Stage(canvas, query.get('gyors') === '1', nameOf);
+    stage.onknock = (force) => sound.knock(force);
+  } catch {
+    message('A böngésző nem tud 3D-t megjeleníteni. Kapcsold be a hardveres gyorsítást, vagy próbáld Chrome-ban.');
+    return;
+  }
+  addEventListener('resize', () => { stage.resize(); placeLabels();});
+  try {
+    await stage.load();
+    graphics(stage, $('graphics') as HTMLButtonElement);
+  } catch (e) {
+    message(`Nem töltődött be a játék. Frissítsd az oldalt! (${(e as Error).message})`);
+    return;
+  }
+  message(null);
+  if (query.has('palya')) rehearse(query, (m, time) => { left = time; showMatch(m); tick(); }); else connect();
+  previous = performance.now();
+  requestAnimationFrame(frame);
+}
+start();

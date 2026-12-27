@@ -70,14 +70,6 @@ jobs:
             "{0,-34} {1}x{2}  {3} szín" -f $k.Name, $b.Width, $b.Height, $szin.Count; if ($szin.Count -lt 60) { $ures++ }; $b.Dispose()
           }
           if (-not $kepek) { throw 'nem készült kép' }; if ($ures) { throw "$ures kép üresnek látszik" }
-      - name: Áttekintő kép a naplóba (ideiglenes)
-        if: always() && matrix.mit != 'telefon' && matrix.mit != 'tempo'
-        run: |
-          Add-Type -AssemblyName System.Drawing; $k = @(Get-ChildItem kepek-ki -Filter *.png | Where-Object Name -notmatch 'szabaly-[1-3]' | Select-Object -First 20); if (-not $k) { exit 0 }
-          $o = [Math]::Min(4, $k.Count); $sz = if ($k.Count -eq 1) { 1100 } else { 480 }; $m = [int]($sz * 0.5625); $lap = New-Object Drawing.Bitmap ($o * $sz), ([Math]::Ceiling($k.Count / $o) * $m); $g = [Drawing.Graphics]::FromImage($lap); $g.InterpolationMode = 'HighQualityBicubic'
-          for ($i = 0; $i -lt $k.Count; $i++) { $b = New-Object Drawing.Bitmap $k[$i].FullName; $a = [Math]::Min($sz / $b.Width, $m / $b.Height); $g.DrawImage($b, [single](($i % $o) * $sz), [single]([Math]::Floor($i / $o) * $m), [single]($b.Width * $a), [single]($b.Height * $a)); $b.Dispose() }
-          $ms = New-Object IO.MemoryStream; $lap.Save($ms, [Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String($ms.ToArray())
-          for ($i = 0; $i -lt $t.Length; $i += 3000) { 'KEP:' + $t.Substring($i, [Math]::Min(3000, $t.Length - $i)) }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'kepek-${{ matrix.mit }}-${{ matrix.os }}', path: kepek-ki, if-no-files-found: ignore }

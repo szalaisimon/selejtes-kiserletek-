@@ -102,12 +102,12 @@ try {
   };
 
   /** Mint egy ember: ha a KÉSZ elsőre nem sikerült (túl rövid tartás, megszakadt kapcsolat), újra megnyomja. A naplóból látszik, ha ez kellett. */
-  const ready = async () => {
-    for (let i = 1; i <= 6 && (await info()).screen === 'practice'; i++) {
-      if (await phone.locator('#strip').evaluate((e) => e.classList.contains('on'))) return;
-      if (i > 1) note(`a KÉSZ ${i}. próbálkozása, megszakadt: ${await phone.locator('#lost').isVisible()}`);
+  const ready = async (selector, from) => {
+    for (let i = 1; i <= 6 && (await info()).screen === from; i++) {
+      if (await phone.locator(selector).evaluate((e) => e.classList.contains('on') || /MÉGSEM/.test(e.textContent))) return;
+      if (i > 1) note(`a KÉSZ ${i}. próbálkozása (${from}), megszakadt: ${await phone.locator('#lost').isVisible()}`);
       await phone.waitForSelector('#lost', { state: 'hidden', timeout: 20000 * slow });
-      await hold(phone, '#strip', 750 * i);
+      await hold(phone, selector, 750 * i);
       await phone.waitForTimeout(700 * slow);
     }
   };
@@ -137,7 +137,7 @@ try {
     if (phone) {
       const controls = JSON.parse(await phone.evaluate(() => JSON.stringify({ stick: !document.getElementById('stick').hidden, buttons: [...document.querySelectorAll('.pad')].map((p) => ({ action: p.dataset.action })) })));
       await play(controls, 2, async () => (await info()).screen !== 'practice');
-      await ready();
+      await ready('#strip', 'practice');
       await until('play', 12000);
       const had = events;
       await play(controls, 120, async () => (await info()).screen !== 'play');
@@ -175,7 +175,7 @@ try {
     await shot(laptop, 'veg'); if (phone) await shot(phone, 'tel-veg');
     assert.deepEqual(last.result.winners, [last.result.place.indexOf(1)], 'az utolsó túlélő nyer');
     note(`győztes ${JSON.stringify(last.result.winners)}`);
-    if (phone) await hold(phone, '#ready-big'); else { await laptop.waitForTimeout(1500); await laptop.keyboard.press('Space'); }
+    if (phone) await ready('#ready-big', 'final'); else { await laptop.waitForTimeout(1500); await laptop.keyboard.press('Space'); }
     m = await until(phone ? 'practice' : 'board', 15000); assert.ok(m.round <= 1);
     note('új játszma indult');
   }

@@ -1,6 +1,7 @@
 // Elfogadási próba: egy telefon és három bot valós időben, igazi böngészőben játszik két kört a pályával együtt (kb. 3 perc).
 // `--vegig`: a teljes játszma a döntőig (15-25 perc). `--botok`: telefon nélkül.
 // `LASSU=3`: háromszoros türelem videokártya nélküli gépen, ahol a rajzolás a szervertől is elveszi az időt.
+// `MERET=960x540`: kisebb kijelző, hogy szoftveres rajzolással is közel valós időben menjen.
 // Futtatás: npm run test:jatszma (előtte npm run build). Képek: KEPEK=<mappa>
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,7 +9,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = Number(process.env.PORT) || 8191, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, bots = process.argv.includes('--botok');
-const slow = Number(process.env.LASSU) || 1;
+const slow = Number(process.env.LASSU) || 1, [width, height] = (process.env.MERET || '1366x768').split('x').map(Number);
 const errors = [], log = [], started = Date.now();
 const note = (s) => { log.push(s); console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} mp  ${s}`); };
 const server = spawn(process.execPath, [`${dist}/server.cjs`], { env: { ...process.env, PORT: String(PORT), NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -31,7 +32,7 @@ const hold = async (page, selector, ms = 750) => {
 };
 try {
   const fast = process.env.GYORS === '1';
-  const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width: 1366, height: 768 }, false);
+  const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width, height }, false);
   // Amit a szerver a kijelzőnek mond, azt vetjük össze azzal, ami látszik.
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 90000 });
   const watcher = await (await browser.newContext()).newPage();
@@ -86,6 +87,17 @@ try {
     if (live.length) await touch('touchEnd', []);
   };
 
+  /** Mint egy ember: ha a KÉSZ elsőre nem sikerült (túl rövid tartás, megszakadt kapcsolat), újra megnyomja. A naplóból látszik, ha ez kellett. */
+  const ready = async () => {
+    for (let i = 1; i <= 6 && (await info()).screen === 'practice'; i++) {
+      if (await phone.locator('#strip').evaluate((e) => e.classList.contains('on'))) return;
+      if (i > 1) note(`a KÉSZ ${i}. próbálkozása, megszakadt: ${await phone.locator('#lost').isVisible()}`);
+      await phone.waitForSelector('#lost', { state: 'hidden', timeout: 20000 * slow });
+      await hold(phone, '#strip', 750 * i);
+      await phone.waitForTimeout(700 * slow);
+    }
+  };
+
   const full = process.argv.includes('--vegig'), ROUNDS = full ? 13 : 2;
   /** Ha a telefon a pályán kérdez, megnyom egy gombot. */
   const answer = async (page, nth) => {
@@ -111,7 +123,7 @@ try {
     if (phone) {
       const controls = JSON.parse(await phone.evaluate(() => JSON.stringify({ stick: !document.getElementById('stick').hidden, buttons: [...document.querySelectorAll('.pad')].map((p) => ({ action: p.dataset.action })) })));
       await play(controls, 2, async () => (await info()).screen !== 'practice');
-      if ((await info()).screen === 'practice') await hold(phone, '#strip');
+      await ready();
       await until('play', 12000);
       const had = await watcher.evaluate(() => window.events);
       await play(controls, 120, async () => (await info()).screen !== 'play');

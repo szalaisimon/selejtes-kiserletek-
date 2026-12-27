@@ -55,7 +55,7 @@ jobs:
         run: |
           $env:OUT = $env:CSOMAG; $node = "$env:CSOMAG\node\node.exe"; & $node -p "process.version + ' ' + process.arch"
           switch ('${{ matrix.mit }}') {
-            'vegig' { $env:GYORS = '1'; & $node test/jatszma.mjs --vegig }
+            'vegig' { $env:GYORS = '1'; $env:MERET = '960x540'; & $node test/jatszma.mjs --vegig }
             'tempo' { & $node test/windows/tempo.mjs }
             default { & $node "test/$_.mjs" }
           }

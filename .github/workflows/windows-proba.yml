@@ -1,0 +1,59 @@
+name: Windows-próba
+# A már kiadott windowsos csomagot próbálja ki valódi Windowson: indítás, tűzfal, telefonok, teljes játszma.
+on:
+  workflow_dispatch:
+    inputs:
+      cimke: { description: 'Melyik kiadás (üresen a legutóbbi)', required: false }
+  push:
+    branches: [chore/quality-tuning]
+    paths: ['.github/workflows/windows-proba.yml', 'test/windows/**']
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+jobs:
+  proba:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        mit: [inditas, bongeszo, telefon, jatszma, vegig]
+    name: ${{ matrix.mit }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm i --no-save playwright
+        if: matrix.mit != 'inditas'
+      - name: A kiadott csomag letöltése, ellenőrzése, kicsomagolása
+        run: |
+          $c = '${{ inputs.cimke }}'; if (-not $c) { $c = gh release view --json tagName --jq .tagName }
+          gh release download $c -p Selejtes-Windows.zip -p SHA256SUMS.txt; if ($LASTEXITCODE) { exit 1 }
+          $var = (Select-String 'Selejtes-Windows.zip' SHA256SUMS.txt).Line.Split(' ')[0]; $van = (Get-FileHash Selejtes-Windows.zip).Hash.ToLower()
+          if ($var -ne $van) { throw "Hibás ellenőrzőösszeg: $van" }
+          # Szóköz, ékezet és zárójel: ilyen helyre csomagolnak ki az emberek.
+          $hova = Join-Path $env:RUNNER_TEMP 'Kovács Béla (2)\Letöltések & játék'; New-Item -ItemType Directory -Force $hova | Out-Null
+          Expand-Archive Selejtes-Windows.zip -DestinationPath $hova
+          "CSOMAG=$hova\selejtes-kiserletek" >> $env:GITHUB_ENV
+          "$c, $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version), $env:PROCESSOR_ARCHITECTURE"
+          New-Item -ItemType Directory -Force kepek-ki | Out-Null
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; "CHROME=$edge" >> $env:GITHUB_ENV; "Edge $((Get-Item $edge).VersionInfo.ProductVersion)"
+      - if: matrix.mit == 'inditas'
+        run: test/windows/inditas.ps1
+      # A teszteket a csomagban lévő node.exe futtatja, és a csomag szerverét indítja.
+      - if: matrix.mit != 'inditas'
+        env: { KEPEK: kepek-ki }
+        run: |
+          $env:OUT = $env:CSOMAG; $node = "$env:CSOMAG\node\node.exe"; & $node -p "process.version + ' ' + process.arch"
+          switch ('${{ matrix.mit }}') {
+            'vegig' { $env:GYORS = '1'; & $node test/jatszma.mjs --vegig }
+            default { & $node "test/$_.mjs" }
+          }
+          exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'kepek-${{ matrix.mit }}-${{ matrix.os }}', path: kepek-ki, if-no-files-found: ignore }

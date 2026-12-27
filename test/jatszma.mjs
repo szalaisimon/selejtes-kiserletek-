@@ -1,5 +1,6 @@
 // Elfogadási próba: egy telefon és három bot valós időben, igazi böngészőben játszik két kört a pályával együtt (kb. 3 perc).
 // `--vegig`: a teljes játszma a döntőig (15-25 perc). `--botok`: telefon nélkül.
+// `LASSU=3`: háromszoros türelem videokártya nélküli gépen, ahol a rajzolás a szervertől is elveszi az időt.
 // Futtatás: npm run test:jatszma (előtte npm run build). Képek: KEPEK=<mappa>
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -7,6 +8,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = Number(process.env.PORT) || 8191, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, bots = process.argv.includes('--botok');
+const slow = Number(process.env.LASSU) || 1;
 const errors = [], log = [], started = Date.now();
 const note = (s) => { log.push(s); console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} mp  ${s}`); };
 const server = spawn(process.execPath, [`${dist}/server.cjs`], { env: { ...process.env, PORT: String(PORT), NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -45,7 +47,7 @@ try {
     } else if (m.t === 'state') { window.figures = m.figures; window.events += m.events.length; } };
   }, PORT);
   const info = () => watcher.evaluate(() => window.info);
-  const until = async (screen, ms) => { await watcher.waitForFunction((s) => window.info?.screen === s, screen, { timeout: ms }); return info(); };
+  const until = async (screen, ms) => { await watcher.waitForFunction((s) => window.info?.screen === s, screen, { timeout: ms * slow }); return info(); };
 
   let phone = null;
   if (!bots) {
@@ -97,7 +99,7 @@ try {
   m = await until('board', 8000);
   for (let page = 0; page < 4 && m.screen === 'board' && m.board.phase === 'szabaly'; page = m.board.page) {
     assert.equal(m.board.phase, 'szabaly'); await laptop.waitForTimeout(1500); await shot(laptop, `szabaly-${page}`); if (phone) { await shot(phone, `tel-szabaly-${page}`); await answer(phone, 0); }
-    await watcher.waitForFunction((p) => window.info.screen !== 'board' || window.info.board.phase !== 'szabaly' || window.info.board.page > p, page, { timeout: 20000 }); m = await info();
+    await watcher.waitForFunction((p) => window.info.screen !== 'board' || window.info.board.phase !== 'szabaly' || window.info.board.page > p, page, { timeout: 20000 * slow }); m = await info();
   }
   for (let round = 1; round <= ROUNDS; round++) {
     m = await until('practice', 15000);
@@ -118,8 +120,14 @@ try {
     m = await until('board', 125000);
     // A pálya: a telefon minden kérdésre felel, és közben szakaszonként egy kép készül.
     const seen = new Set();
-    for (const end = Date.now() + 90000; (m = await info()).screen === 'board'; await laptop.waitForTimeout(120)) {
-      assert.ok(Date.now() < end, 'beragadt a pálya');
+    // Akkor ragadt be, ha egy szakasz nem halad. A teljes kör hossza a játékosok számától és a gép sebességétől is függ.
+    for (let step = '', since = Date.now(); (m = await info()).screen === 'board'; await laptop.waitForTimeout(120)) {
+      const now = `${m.board.phase} ${m.board.turn}`;
+      if (now !== step) { step = now; since = Date.now(); }
+      if (Date.now() - since > 25000 * slow) {
+        await shot(laptop, 'beragadt'); if (phone) await shot(phone, 'tel-beragadt');
+        assert.fail(`beragadt a pálya: ${JSON.stringify({ kor: m.round, szakasz: m.board.phase, soron: m.board.turn, eddig: [...seen], mezok: m.board.at, kerdes: phone && await phone.locator('#kerdes').innerText({ timeout: 2000 }).catch(() => null) })}`);
+      }
       const part = m.board.phase;
       if (!seen.has(part)) {
         seen.add(part);

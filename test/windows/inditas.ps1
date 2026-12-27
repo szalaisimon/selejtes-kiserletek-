@@ -44,11 +44,15 @@ Jo ([bool](Bongeszo '*kijelzo?gyors=1*')) 'a böngésző a könnyebb grafikával
 Leall $gyors
 
 'TUZFAL-ENGEDELYEZES.bat (rendszergazdaként)'
+# Ha valaki a Windows kérdésénél a Mégse gombra nyom, tiltó szabály marad, és az erősebb az engedélyezőnél.
+New-NetFirewallRule -DisplayName 'node.exe' -Direction Inbound -Action Block -Program "$env:CSOMAG\node\node.exe" -Protocol TCP | Out-Null
 Set-Content sor.txt "`r`n"
 Start-Process "$env:CSOMAG\TUZFAL-ENGEDELYEZES.bat" -RedirectStandardInput sor.txt -RedirectStandardOutput ki.txt -NoNewWindow -PassThru | Wait-Process -Timeout 40
 Jo ((Get-Content ki.txt -Raw) -match 'Kesz\.') 'jelzi, hogy kész'
 $szabaly = Get-NetFirewallRule -DisplayName 'Selejtes kiserletek' -ErrorAction SilentlyContinue
 Jo ([bool]$szabaly) 'létrejött a tűzfalszabály'
+$tilt = @(Get-NetFirewallApplicationFilter -Program "$env:CSOMAG\node\node.exe" -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object Action -eq 'Block')
+Jo ($tilt.Count -eq 0) 'a korábbi elutasításból maradt tiltást törli'
 if ($szabaly) {
   Jo (($szabaly | Get-NetFirewallApplicationFilter).Program -eq "$env:CSOMAG\node\node.exe") 'a szabály ennek a mappának a node.exe fájljára szól'
   Jo (($szabaly | Get-NetFirewallPortFilter).LocalPort -eq '8080-8089') 'csak a játék portjait nyitja'

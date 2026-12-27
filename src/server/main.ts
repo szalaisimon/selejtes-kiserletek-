@@ -19,7 +19,8 @@ async function main() {
       if (!process.env.NO_OPEN) openBrowser(display);
       return;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw e;
+      // EACCES: a portot maga a Windows foglalta le, például Hyper-V, WSL vagy Docker mellett.
+      if (!['EADDRINUSE', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
     }
   }
   throw new Error(`Nincs szabad port ${first} es ${first + 9} kozott.`);

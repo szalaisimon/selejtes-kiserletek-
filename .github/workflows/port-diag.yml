@@ -1,0 +1,27 @@
+name: Port-diagnózis (ideiglenes)
+on:
+  push:
+    branches: [chore/quality-tuning]
+    paths: ['.github/workflows/port-diag.yml']
+permissions:
+  contents: read
+jobs:
+  port:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - run: |
+          function Probal($p, $mi) { $e = node -e "const s=require('net').createServer();s.on('error',e=>console.log(e.code));s.listen($p,'0.0.0.0',()=>{console.log('SIKERULT');s.close()})"; "EREDMENY $mi port=$p -> $e" }
+          'EREDMENY tartományok:'; netsh int ipv4 show excludedportrange protocol=tcp | ForEach-Object { "EREDMENY   $_" }
+          Probal 8080 'szabad port'
+          netsh int ipv4 add excludedportrange protocol=tcp startport=8080 numberofports=2 | Out-Null
+          Probal 8080 'netsh kizárás'
+          netsh int ipv4 delete excludedportrange protocol=tcp startport=8080 numberofports=2 | Out-Null
+          foreach ($l in (netsh int ipv4 show excludedportrange protocol=tcp)) { if ($l -match '^\s*(\d+)\s+(\d+)\s*(\*?)\s*$') { Probal ([int]$Matches[1]) "meglévő tartomány $($Matches[1])-$($Matches[2]) $($Matches[3])" } }
+          $t = Add-Type -PassThru -Name F -Namespace P -MemberDefinition '[DllImport("iphlpapi.dll")] public static extern uint CreatePersistentTcpPortReservation(ushort s, ushort n, out ulong t); [DllImport("iphlpapi.dll")] public static extern uint DeletePersistentTcpPortReservation(ushort s, ushort n);'
+          $s = [uint16][BitConverter]::ToUInt16([byte[]](0x1F,0x90), 0); $tok = [uint64]0; "EREDMENY foglalás kódja: $($t::CreatePersistentTcpPortReservation($s, 10, [ref]$tok))"
+          Probal 8080 'CreatePersistentTcpPortReservation'
+          $t::DeletePersistentTcpPortReservation($s, 10) | Out-Null
+          $h = [Net.HttpListener]::new(); $h.Prefixes.Add('http://+:8080/'); $h.Start(); Probal 8080 'HTTP.sys (IIS)'; $h.Stop()

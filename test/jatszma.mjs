@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import { WebSocket } from 'ws';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -24,6 +25,8 @@ const open = async (path, viewport, phone) => {
   await page.goto(`http://localhost:${PORT}${path}`);
   return page;
 };
+// Az igazi játékos nem a laptop processzorán osztozik a rajzolással: a teszt se szoruljon ki.
+if (process.platform === 'win32') os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL);
 let n = 0, stop = () => {};
 const shot = (page, name) => (dir ? page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${name}.png`, timeout: 30000 * slow }) : null);
 const hold = async (page, selector, ms = 750) => {

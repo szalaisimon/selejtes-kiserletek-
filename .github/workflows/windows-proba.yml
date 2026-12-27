@@ -1,12 +1,13 @@
 name: Windows-próba
-# A már kiadott windowsos csomagot próbálja ki valódi Windowson: indítás, tűzfal, telefonok, teljes játszma.
+# Valódi Windowson: indítás, tűzfal, telefonok, teljes játszma. Kézi indításnál a már kiadott csomagot próbálja ki,
+# a munkaág módosításakor pedig az ág friss buildjét, a kiadott csomag node.exe fájljával.
 on:
   workflow_dispatch:
     inputs:
       cimke: { description: 'Melyik kiadás (üresen a legutóbbi)', required: false }
   push:
     branches: [chore/quality-tuning]
-    paths: ['.github/workflows/windows-proba.yml', 'test/windows/**', 'test/*.mjs']
+    paths: ['.github/workflows/windows-proba.yml', 'test/windows/**', 'test/*.mjs', 'src/server/**']
 permissions:
   contents: read
 env:
@@ -18,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-11-arm]
-        mit: [inditas, inditas-ag, bongeszo, telefon, tempo, jatszma, vegig]
+        mit: [inditas, bongeszo, telefon, tempo, jatszma, vegig]
         # A Windows 11-es gépen nincs videokártya, a 3D-t emulálva rajzolja: ott csak a könnyebb grafikás teljes játszma fut.
         exclude: [{ os: windows-11-arm, mit: jatszma }]
     name: ${{ matrix.mit }} (${{ matrix.os }})
@@ -30,7 +31,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm i --no-save playwright
-        if: matrix.mit != 'inditas'
       - name: A kiadott csomag letöltése, ellenőrzése, kicsomagolása
         run: |
           $c = '${{ inputs.cimke }}'; if (-not $c) { $c = gh release view --json tagName --jq .tagName }
@@ -45,12 +45,12 @@ jobs:
           New-Item -ItemType Directory -Force kepek-ki | Out-Null
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; "CHROME=$edge" >> $env:GITHUB_ENV; "Edge $((Get-Item $edge).VersionInfo.ProductVersion)"
       - name: Az ág friss buildje a kiadott csomag node.exe fájlja mellé
-        if: matrix.mit == 'inditas-ag'
+        if: github.event_name == 'push'
         run: npm run build && Copy-Item dist\server.cjs $env:CSOMAG -Force && Copy-Item dist\public $env:CSOMAG -Recurse -Force && Copy-Item packaging\*.bat $env:CSOMAG -Force
-      - if: startsWith(matrix.mit, 'inditas')
+      - if: matrix.mit == 'inditas'
         run: test/windows/inditas.ps1
       # A teszteket a csomagban lévő node.exe futtatja, és a csomag szerverét indítja.
-      - if: ${{ !startsWith(matrix.mit, 'inditas') }}
+      - if: matrix.mit != 'inditas'
         env: { KEPEK: kepek-ki, LASSU: 3 }
         run: |
           $env:OUT = $env:CSOMAG; $node = "$env:CSOMAG\node\node.exe"; & $node -p "process.version + ' ' + process.arch"
@@ -61,7 +61,7 @@ jobs:
           }
           exit $LASTEXITCODE
       - name: A 3D-s képek tényleg kirajzolódtak
-        if: ${{ !startsWith(matrix.mit, 'inditas') && matrix.mit != 'telefon' && matrix.mit != 'tempo' }}
+        if: matrix.mit != 'inditas' && matrix.mit != 'telefon' && matrix.mit != 'tempo'
         run: |
           Add-Type -AssemblyName System.Drawing; $ures = 0; $kepek = @(Get-ChildItem kepek-ki -Filter *.png | Where-Object Name -notmatch 'tel-|telefon')
           foreach ($k in $kepek) {

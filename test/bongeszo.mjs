@@ -67,7 +67,11 @@ try {
     if (MODES[i].id === 'rontgen') { for (const p of phones) await p.waitForFunction(() => [...document.querySelectorAll('#buttons.negy .pad')].filter((b) => b.textContent.length > 2).length === 4); await shot(laptop, 'rontgen-proba'); await shot(phones[0], 'tel-rontgen'); continue; }
     for (const p of phones) {
       await p.waitForFunction(([s, l]) => !document.getElementById('game').hidden && document.getElementById('stick').hidden === !s
-        && document.getElementById('buttons').textContent === l && !!document.getElementById('buttons').hidden === !l, [stick, label], { timeout: 3000 * slow });
+        && document.getElementById('buttons').textContent === l && !!document.getElementById('buttons').hidden === !l, [stick, label], { timeout: 3000 * slow }).catch(async (e) => {
+        const seen = await p.evaluate(() => ({ szakadt: !document.getElementById('lost').hidden, gombok: document.getElementById('buttons').textContent, sav: document.getElementById('strip').textContent, kartya: !document.getElementById('card').hidden }));
+        const board = await laptop.evaluate(() => ({ uzenet: document.getElementById('msg').hidden ? null : document.getElementById('msg').textContent, jatek: document.getElementById('verb').textContent, proba: !document.getElementById('practice').hidden }));
+        throw new Error(`${i + 1}. játék (${MODES[i].id}), ${phones.indexOf(p) + 1}. telefon: ${JSON.stringify({ seen, board })}`, { cause: e });
+      });
     }
     await laptop.waitForSelector('#practice', { state: 'visible' });
     assert.equal(await laptop.locator('#verb').textContent(), verb, `${i + 1}. játék táblája`);

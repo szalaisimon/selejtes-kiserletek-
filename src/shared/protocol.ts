@@ -20,6 +20,7 @@ export type Screen = 'lobby' | Phase | 'board' | 'final';
 
 /** Telefon -> szerver */
 export type PhoneMsg =
+  | { t: 'submit' | 'progress'; of: string; v: number[] }
   | { t: 'hello'; token: string; name: string; build: string }
   | { t: 'move'; x: number; y: number }
   /** `at`: a telefon órája a nyomáskor, ugyanaz az óra, mint a `ping` `c` mezője. */
@@ -35,7 +36,12 @@ export type PhoneMsg =
   | { t: 'latency'; ms: number };
 
 /** Minden, amit a telefon kirajzol. Mindig teljes, így egyetlen üzenet is helyreállítja. */
+export interface Turn {
+  of: string; round: number; status: 'go' | 'sent' | 'wait' | 'out';
+  param: number; duration: number; elapsed: number; saved: number[];
+}
 export interface PhoneScreen {
+  turn?: Turn;
   screen: Screen;
   /** A szerver szakaszazonosítója. A rev-től eltérően egy új kijelölés vagy belépő nem változtatja meg. */
   phase?: number;

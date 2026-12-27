@@ -52,7 +52,7 @@ interface Player {
 }
 
 /** Ennyi mp-cel ezelőtt nyomott a leggyorsabb úthoz képest. Így a wifi akadozása a ritmusjátékban sem számít. */
-const lateness = (p: Player, at: unknown) => (Number.isFinite(at) && p.skews.length ? Math.min(MAX_INPUT_DELAY, Math.max(0, performance.now() - (at as number) - Math.min(...p.skews)) / 1000) : 0);
+const lateness = (p: Player, at: unknown, limit = MAX_INPUT_DELAY) => (Number.isFinite(at) && p.skews.length ? Math.min(limit, Math.max(0, performance.now() - (at as number) - Math.min(...p.skews)) / 1000) : 0);
 
 export interface Options {
   port: number; publicDir: string;
@@ -123,9 +123,12 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
   const syncPhone = (slot: number, has?: number) => {
     const p = players[slot];
     if (!p?.socket) return;
-    const screen = { ...match.phone(slot), phase: currentPhase() }, key = JSON.stringify(screen);
+    const screen = { ...match.phone(slot), phase: currentPhase() };
+    // Újracsatlakozáskor friss órát és saját állást küldünk, egyébként csak váltáskor.
+    const turn = screen.controls?.gesture ? world.rules?.phoneTurn?.(slot) : undefined;
+    const key = JSON.stringify([screen, turn?.of, turn?.status]);
     if (key !== p.screen) { p.screen = key; p.rev++; } else if (has === undefined || has === p.rev) return;
-    toPhone(slot, { t: 'screen', rev: p.rev, ...screen });
+    toPhone(slot, { t: 'screen', rev: p.rev, ...screen, turn });
   };
   const links = () => {
     const actual = (http.address() as AddressInfo).port;
@@ -239,8 +242,10 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       world.setBot(slot, false);
       if ((msg.t === 'ready' || msg.t === 'press') && msg.phase !== undefined && msg.phase !== currentPhase()) return;
       if (msg.t === 'move' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) world.setMove(slot, msg.x, msg.y);
+      else if ((msg.t === 'submit' || msg.t === 'progress') && match.live && !world.seats[slot].out)
+        world.rules?.submit?.(slot, msg.of, msg.v, msg.t === 'progress');
       else if (msg.t === 'press' && Number.isInteger(msg.seq) && ACTIONS.includes(msg.action)) {
-        if ((match.live || match.screen === 'countdown') && world.controls(slot).buttons.some((b) => b.action === msg.action)) match.press(slot, msg.action, msg.seq, lateness(player, msg.at));
+        if ((match.live || match.screen === 'countdown') && world.controls(slot).buttons.some((b) => b.action === msg.action)) match.press(slot, msg.action, msg.seq, lateness(player, msg.at, world.mode.id === 'beka' ? 0.7 : MAX_INPUT_DELAY));
       }
       else if (msg.t === 'release' && ACTIONS.includes(msg.action)) world.release(slot, msg.action);
       else if (msg.t === 'choose') {

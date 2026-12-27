@@ -6,12 +6,13 @@ import type { RulesId } from '../minigames/index.ts';
 import type { Action } from './protocol.ts';
 
 /** Amit egy játék a telefontól kér. Csak ez jelenik meg rajta. */
-export interface Controls { stick: boolean; arrows?: boolean; vote?: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean }[] }
+export type Gesture = 'futas' | 'sav' | 'szog' | 'sikalas' | 'vagas';
+export interface Controls { gesture?: Gesture; stick: boolean; arrows?: boolean; vote?: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean }[] }
 
 /** Kemény felső határ. Alapból legfeljebb 2 legyen: a játékos a kijelzőt nézi, nem a telefont. */
 export const MAX_MECHANICS = 3;
 /** A négy válaszgomb együtt egyetlen kérdés, ezért egynek számít. */
-export const mechanics = (c: Controls) => (c.stick ? 1 : 0) + (c.buttons.some((b) => b.action === 'v1') ? 1 : c.buttons.length);
+export const mechanics = (c: Controls) => c.gesture ? 1 : (c.stick ? 1 : 0) + (c.buttons.some((b) => b.action === 'v1') ? 1 : c.buttons.length);
 
 export interface ElementSpec {
   kind: ElementKind; x: number; z: number;

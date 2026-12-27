@@ -1,7 +1,7 @@
 import type { Actor } from '../game/actor.ts';
 import type { Rng } from '../game/rng.ts';
 import type { Controls } from '../shared/modes.ts';
-import type { Action, WorldEvent } from '../shared/protocol.ts';
+import type { Action, Turn, WorldEvent } from '../shared/protocol.ts';
 
 /** Amit a világból egy minijáték szabályai láthatnak. */
 export interface Arena {
@@ -46,6 +46,8 @@ export interface Rules<S = unknown> {
   step(dt: number): void;
   /** `late`: ennyi mp-cel ezelőtt nyomta meg valójában (a wifi késése). Csak ritmusnál számít. */
   press?(slot: number, action: Action, late: number): void;
+  phoneTurn?(slot: number): Turn;
+  submit?(slot: number, of: string, v: number[], partial: boolean): void;
   release?(slot: number, action: Action): void;
   /** A bot döntése lépésenként. Ha nincs megadva, a világ általános botja játszik. */
   bot?(slot: number, dt: number): void;

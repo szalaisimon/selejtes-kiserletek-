@@ -1,3 +1,4 @@
+import { controller } from './gesture.ts';
 import NoSleep from 'nosleep.js';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
@@ -130,6 +131,11 @@ const ping = () => send({ t: 'ping', c: performance.now(), rev });
 
 const isArrow = (a: Action, c: Controls | null) => (a === 'left' || a === 'right') && !!c?.arrows;
 
+const touch = controller($<HTMLCanvasElement>('surface'), $('reading'), send);
+for (const kind of ['down', 'move', 'up', 'cancel'] as const) {
+  onContact(kind === 'down' ? $('surface') : window, kind, e => touch.point(kind, e));
+}
+
 // --- Képernyők ---
 function show(next: PhoneScreen) {
   const before = screen;
@@ -141,8 +147,13 @@ function show(next: PhoneScreen) {
   $('game').hidden = !controls;
   $('card').hidden = !!controls || !!board;
   $('tabla').hidden = !board;
+  $('touch').hidden = !controls?.gesture;
+  $('pads').className = controls?.gesture ?? '';
+  if (!controls) touch.show(undefined, undefined, CHARACTERS[slot].color);
   if (controls) {
+    $('spectator').hidden = !!controls.gesture || controls.stick || !!controls.buttons.length;
     showControls(controls);
+    touch.show(controls.gesture, next.screen === 'countdown' ? undefined : next.turn, CHARACTERS[slot].color);
     if (before?.screen === 'countdown' && next.screen === 'play') {
       for (const p of pads) if (isArrow(p.action, controls) && p.fingers.size) send({ t: 'press', action: p.action, seq: ++seq, phase: next.phase });
     }
@@ -153,7 +164,6 @@ function show(next: PhoneScreen) {
     else if (next.screen === 'countdown') label(strip, 'ÉLES KÖR INDUL!');
     else if (controls.vote) label(strip, 'MELYIK GÉP JÖJJÖN?');
     else strip.lastElementChild!.innerHTML = symbolSvg(slot) + ' ÉLES JÁTÉK';
-    $('spectator').hidden = controls.stick || !!controls.buttons.length;
     return;
   }
   release();
@@ -333,7 +343,7 @@ function lift(id?: number) {
     if (id === undefined) p.fingers.clear();
     if (p.fingers.size) continue;
     p.el.classList.remove('down');
-    send({ t: 'release', action: p.action });
+    if (!screen?.controls?.gesture) send({ t: 'release', action: p.action });
   }
 }
 /** Mindent elenged, amit ujj foghat. */
@@ -365,6 +375,7 @@ function showControls(controls: Controls) {
   const box = $('buttons');
   // Négy válasznál két sorban, két oszlopban állnak, mint a kijelzőn.
   box.className = controls.stick ? '' : controls.buttons.length > 3 ? 'solo negy' : 'solo';
+  box.classList.toggle('szam', controls.buttons[0]?.label === '1');
   box.classList.toggle('trio', !!controls.arrows && controls.buttons.length === 3);
   box.classList.toggle('vote', !!controls.vote);
   box.hidden = !controls.buttons.length;
@@ -381,6 +392,7 @@ function showControls(controls: Controls) {
       pad.fingers.add(e.pointerId);
       el.classList.add('down');
       if (action === 'hold' && pad.fingers.size > 1) return; // Tartásnál a második ujj nem új nyomás.
+      if (controls.gesture) { touch.tap(action); return; }
       seq++;
       pressed.set(seq, performance.now());
       if (pressed.size > 20) pressed.delete(pressed.keys().next().value!);

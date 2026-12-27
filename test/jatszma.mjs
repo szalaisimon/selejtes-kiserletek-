@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { WebSocket } from 'ws';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = Number(process.env.PORT) || 8191, dist = process.env.OUT || 'dist', dir = process.env.KEPEK, bots = process.argv.includes('--botok');
@@ -23,7 +24,7 @@ const open = async (path, viewport, phone) => {
   await page.goto(`http://localhost:${PORT}${path}`);
   return page;
 };
-let n = 0;
+let n = 0, stop = () => {};
 const shot = (page, name) => (dir ? page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}-${name}.png`, timeout: 30000 * slow }) : null);
 const hold = async (page, selector, ms = 750) => {
   const r = await page.locator(selector).boundingBox();
@@ -35,20 +36,30 @@ try {
   const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width, height }, false);
   // Amit a szerver a kijelzőnek mond, azt vetjük össze azzal, ami látszik.
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 90000 });
-  const watcher = await (await browser.newContext()).newPage();
-  // A megfigyelőnek elég egy azonos eredetű lap. Ne töltsön be még egy teljes 3D-s játékot.
-  await watcher.goto(`http://localhost:${PORT}/ui.css`);
-  await watcher.evaluate((port) => {
-    window.phases = {}; window.info = null; window.figures = null; window.events = 0;
-    const s = new WebSocket(`ws://localhost:${port}/kijelzo`);
-    s.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'match') {
-      window.info = m;
+  // A megfigyelő a böngészőn kívül fut, hogy a rajzolás ne tarthassa fel. Mint az igazi kijelző, megszakadás után újracsatlakozik.
+  const phases = {};
+  let seenInfo = null, events = 0, done = false;
+  const watch = () => {
+    const s = new WebSocket(`ws://localhost:${PORT}/kijelzo`);
+    s.on('message', (raw) => {
+      const m = JSON.parse(raw);
       // A rövid jutalomképernyőt akkor is rögzíti, ha közben a telefon még nyomva tart egy gombot.
-      if (m.screen === 'board') (window.phases[m.round] ??= new Set()).add(m.board.phase);
-    } else if (m.t === 'state') { window.figures = m.figures; window.events += m.events.length; } };
-  }, PORT);
-  const info = () => watcher.evaluate(() => window.info);
-  const until = async (screen, ms) => { await watcher.waitForFunction((s) => window.info?.screen === s, screen, { timeout: ms * slow }); return info(); };
+      if (m.t === 'match') { seenInfo = m; if (m.screen === 'board') (phases[m.round] ??= new Set()).add(m.board.phase); }
+      else if (m.t === 'state') events += m.events.length;
+    });
+    s.on('error', () => {});
+    s.on('close', () => { if (!done) { note('a megfigyelő kapcsolata megszakadt, újracsatlakozik'); setTimeout(watch, 500); } });
+  };
+  stop = () => { done = true; };
+  watch();
+  const info = async () => seenInfo;
+  const waitFor = async (what, test, ms) => {
+    for (const end = Date.now() + ms * slow; !(seenInfo && test(seenInfo)); await laptop.waitForTimeout(50)) assert.ok(Date.now() < end, `${what}: ${ms * slow} ms alatt sem, most: ${seenInfo?.screen} ${seenInfo?.mode} ${seenInfo?.board?.phase ?? ''}`);
+    return seenInfo;
+  };
+  const until = (screen, ms) => waitFor(`eljut ide: ${screen}`, (m) => m.screen === screen, ms);
+  /** Friss kapcsolaton kérdezi meg a szervert: tényleg áll-e, vagy csak a megfigyelő maradt le. */
+  const truth = () => new Promise((r) => { const s = new WebSocket(`ws://localhost:${PORT}/kijelzo`); s.on('error', () => r('nem felel')); s.on('message', (raw) => { const m = JSON.parse(raw); if (m.t === 'match') { r(`${m.screen} ${m.round}. kör ${m.board?.phase} ${m.board?.turn}`); s.close(); } }); setTimeout(() => r('10 mp alatt nem felel'), 10000); });
 
   let phone = null;
   if (!bots) {
@@ -111,7 +122,7 @@ try {
   m = await until('board', 8000);
   for (let page = 0; page < 4 && m.screen === 'board' && m.board.phase === 'szabaly'; page = m.board.page) {
     assert.equal(m.board.phase, 'szabaly'); await laptop.waitForTimeout(1500); await shot(laptop, `szabaly-${page}`); if (phone) { await shot(phone, `tel-szabaly-${page}`); await answer(phone, 0); }
-    await watcher.waitForFunction((p) => window.info.screen !== 'board' || window.info.board.phase !== 'szabaly' || window.info.board.page > p, page, { timeout: 20000 * slow }); m = await info();
+    m = await waitFor('továbblép a szabály', (x) => x.screen !== 'board' || x.board.phase !== 'szabaly' || x.board.page > page, 20000);
   }
   for (let round = 1; round <= ROUNDS; round++) {
     m = await until('practice', 15000);
@@ -125,9 +136,9 @@ try {
       await play(controls, 2, async () => (await info()).screen !== 'practice');
       await ready();
       await until('play', 12000);
-      const had = await watcher.evaluate(() => window.events);
+      const had = events;
       await play(controls, 120, async () => (await info()).screen !== 'play');
-      assert.ok(await watcher.evaluate(() => window.events) > had + 3, `${m.mode}: történik valami`);
+      assert.ok(events > had + 3, `${m.mode}: történik valami`);
     } else await until('play', 15000);
     m = await until('board', 125000);
     // A pálya: a telefon minden kérdésre felel, és közben szakaszonként egy kép készül.
@@ -138,7 +149,7 @@ try {
       if (now !== step) { step = now; since = Date.now(); }
       if (Date.now() - since > 25000 * slow) {
         await shot(laptop, 'beragadt'); if (phone) await shot(phone, 'tel-beragadt');
-        assert.fail(`beragadt a pálya: ${JSON.stringify({ kor: m.round, szakasz: m.board.phase, soron: m.board.turn, eddig: [...seen], mezok: m.board.at, kerdes: phone && await phone.locator('#kerdes').innerText({ timeout: 2000 }).catch(() => null) })}`);
+        assert.fail(`beragadt a pálya: ${JSON.stringify({ kor: m.round, szakasz: m.board.phase, soron: m.board.turn, eddig: [...seen], mezok: m.board.at, szerver: await truth(), kerdes: phone && await phone.locator('#kerdes').innerText({ timeout: 2000 }).catch(() => null) })}`);
       }
       const part = m.board.phase;
       if (!seen.has(part)) {
@@ -147,8 +158,7 @@ try {
       }
       if (phone) await answer(phone, round);
     }
-    const phases = await watcher.evaluate((r) => [...(window.phases[r] ?? [])], round);
-    for (const p of ['helyezes', 'dobas', 'lepes']) assert.ok(phases.includes(p), `kimaradt: ${p}`);
+    for (const p of ['helyezes', 'dobas', 'lepes']) assert.ok(phases[round]?.has(p), `kimaradt: ${p}`);
     note(`${round}. ${before}: testrészek ${JSON.stringify(parts(m))}, mezők ${JSON.stringify(m.board.at)}, jön: ${m.mode}`);
     if (m.finale) break;
   }
@@ -170,6 +180,7 @@ try {
   console.log('OK: a játszma menete rendben');
 } finally {
   if (errors.length) console.log('Hibák az oldalakon:', errors);
+  stop();
   await browser.close();
   server.kill();
 }

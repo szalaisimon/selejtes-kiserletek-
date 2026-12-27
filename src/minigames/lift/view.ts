@@ -1,10 +1,10 @@
 import {
-  AddEquation, BufferGeometry, CircleGeometry, Color, CustomBlending, Float32BufferAttribute, Group, LinearFilter, MathUtils, Mesh, MeshBasicMaterial, Object3D, OneMinusSrcAlphaFactor,
-  RepeatWrapping, Shape, ShapeGeometry, SrcAlphaFactor, SRGBColorSpace, TextureLoader, Vector3, type MeshStandardMaterial, type Quaternion,
+  AddEquation, BufferGeometry, CanvasTexture, CircleGeometry, Color, CustomBlending, Float32BufferAttribute, Group, LinearFilter, MathUtils, Mesh, MeshBasicMaterial, Object3D, OneMinusSrcAlphaFactor,
+  RepeatWrapping, Shape, ShapeGeometry, Sprite, SpriteMaterial, SrcAlphaFactor, SRGBColorSpace, TextureLoader, Vector3, type MeshStandardMaterial, type Quaternion,
 } from 'three';
 import { Kedv } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
-import { backdrop, disc, ENAMEL, fixedCamera, OVERSCAN, parts, plain, shadowCatcher } from '../diszlet.ts';
+import { backdrop, disc, ENAMEL, fixedCamera, INK, OVERSCAN, parts, plain, shadowCatcher } from '../diszlet.ts';
 import type { Clip, Load, Pose, Shot, View, ViewContext } from '../view.ts';
 import { DOOR, ROW_Z, SCOLD, SCOLD_LENGTH, type LiftState } from './state.ts';
 
@@ -69,6 +69,20 @@ function own(o: Object3D): Object3D {
 }
 const skin = (o: Object3D, material: string, color: string) => { for (const m of meshes(o)) { const s = m.material as MeshStandardMaterial; if (s.name.startsWith(material)) s.color.set(color); } };
 
+/** Pecsét a figura fölött: kezdőként is rögtön látszik, ki bukott le, akkor is, ha többen vannak. */
+function stamp(color: string) {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, map = new CanvasTexture(c);
+  c.width = 512; c.height = 150; map.colorSpace = SRGBColorSpace;
+  const sprite = new Sprite(new SpriteMaterial({ map, toneMapped: false, depthTest: false })); sprite.renderOrder = 9; sprite.visible = false;
+  let was = '';
+  return { sprite, draw(text: string) {
+    if (text === was) return; was = text;
+    g.clearRect(0, 0, 512, 150); g.fillStyle = INK; g.beginPath(); g.roundRect(6, 6, 500, 138, 34); g.fill(); g.fillStyle = color; g.beginPath(); g.roundRect(18, 18, 476, 114, 24); g.fill();
+    g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 100px Tabla, sans-serif'; g.fillText(text, 256, 80, 440);
+    map.needsUpdate = true;
+  } };
+}
+
 /** A szekrény, amelyben a lift jár: a fülke képe mögött fut, az ablakokon át és a két oldalon látszik. A közepe messzebb van, ezért kisebb és lassabb. */
 async function shelves(shot: Shot): Promise<Mesh<BufferGeometry, MeshBasicMaterial>> {
   const map = await new TextureLoader().loadAsync('/models/labor/lift-akna.webp'), { tall, pitch } = fixedCamera(shot);
@@ -117,12 +131,12 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
   }, hatY = boss.hat.position.y;
   const shout = p.kialtas;
   const glow = (o: Mesh, opacity: number) => { const m = o.material as MeshBasicMaterial; m.transparent = true; m.opacity = opacity; m.depthWrite = false; return o; };
-  const halo = glow(new Mesh(new CircleGeometry(1, 48), plain(ENAMEL)), 0.8), puddles = SKIN.map(() => glow(disc(ENAMEL, 1.25), 0.75));
+  const halos = SKIN.map(() => glow(new Mesh(new CircleGeometry(1, 48), plain(ENAMEL)), 0.8)), stamps = SKIN.map(stamp), puddles = SKIN.map(() => glow(disc(ENAMEL, 1.25), 0.75));
   const clouds = SKIN.map(() => { const c = p.gaz.clone(); skin(c, 'gaz', GAS); return c; });
   const paunches = SKIN.map((c, i) => { const hold = new Group(), ball = own(p.has.clone()); skin(ball, 'has_bor', c); skin(ball, 'has_folt', TUMMY[i]); hold.add(ball); return hold; });
-  cabin.add(...leaves, ...lamps, p.zajmero_tu, p.jelzo_be, p.jelzo_ki, p.pok, ...floors, boss.root, halo, ...puddles);
+  cabin.add(...leaves, ...lamps, p.zajmero_tu, p.jelzo_be, p.jelzo_ki, p.pok, ...floors, boss.root, ...halos, ...puddles);
   const ground = shadowCatcher(15.3, 5.2, 0, 0, 0, 0.32);
-  root.add(shaft, wall, mask, ground, cabin, shout, ...clouds, ...paunches);
+  root.add(shaft, wall, mask, ground, cabin, shout, ...clouds, ...paunches, ...stamps.map((o) => o.sprite));
 
   const tint = new Color();
   const bellies = Array.from({ length: 6 }, () => new Spring(0.6, 190, 9)), looks = Array(6).fill(0), puffs = Array(6).fill(0), leans = Array(6).fill(0);
@@ -147,7 +161,7 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
   return {
     root, shot, background: '#d9efe8', shadows: true,
     reset() { kedv.reset(); bellies.forEach((b) => { b.x = 0.6; b.v = 0; }); looks.fill(0); puffs.fill(0); leans.fill(0); yaw = Math.PI; point = dim = 0; needle.x = 1; needle.v = 0; ears.x = ears.v = 0; },
-    update({ phase, t, round, loud, floor, belly, gas, caught, near }: LiftState, { poses, time, dt }: ViewContext) {
+    update({ phase, t, round, loud, floor, belly, gas, caught, near, laugh }: LiftState, { poses, time, dt }: ViewContext) {
       if (!rigs.length) rigs = poses.map((p) => new Rig(p.node));
       restore();
       const scold = phase === 'szidas', moving = phase === 'megy' ? loud : 0, quiet = phase === 'csend' || phase === 'ajto' || scold, flying = phase === 'repul';
@@ -171,19 +185,20 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
       ride = (ride + dt * 13 * moving) % STRIP.tall;
       shaft.material.map!.offset.y = -ride / STRIP.tall;
       const loudSign = loud > SIGN;
-      p.jelzo_be.visible = loudSign && (phase === 'megy' || scold);
+      p.jelzo_be.visible = loudSign && phase === 'megy';
       p.jelzo_ki.visible = quiet && !loudSign || phase === 'megy' && !loudSign && t > 0.3;
       floors.forEach((f, i) => { f.visible = i === floor; });
       const open = flying ? 1 : phase === 'ajto' ? smooth((t - DOOR.open) / 0.5) : back ? 1 - smooth((t - 0.75) / 0.35) : 0;
       leaves.forEach((l, i) => { l.position.x = (i ? 1 : -1) * (DOOR_W / 4 + open * (DOOR_W / 2)); });
 
       // Az ellenőr az ajtót nézi, a füle a csendben felmered. A lebukóhoz odafordul, és üvölt.
-      const victim = caught.length && !flying ? caught[Math.floor(t / 0.6) % caught.length] : -1, vx = victim < 0 ? 0 : poses[victim].x;
+      // Ha többen buktak le, mindegyikre pontosan egyszer néz rá.
+      const victim = !caught.length || flying ? -1 : scold ? caught[Math.min(caught.length - 1, Math.floor(t / (SCOLD_LENGTH - SCOLD.back) * caught.length))] : caught[Math.floor(t / 0.6) % caught.length], vx = victim < 0 ? 0 : poses[victim].x;
       const face = victim >= 0 && (phase === 'ajto' ? t > 0.75 : t < SCOLD_LENGTH - SCOLD.back) ? MathUtils.clamp(Math.atan2(vx, ROW_Z - BOSS_Z), -0.7, 0.7) : (vx || yaw < 0 ? Math.sign(vx || yaw) : 1) * Math.PI;
       // Gyanús nesz: félig felé fordul, kivár, aztán mégis hagyja.
       const doubt = phase === 'csend' && near >= 0 && t < 0.5, dx = doubt ? poses[near].x : 0, side = doubt ? Math.sign(dx || 1) : 0;
       if (doubt && yaw * side < 0) yaw += side * 2 * Math.PI;
-      yaw += ((doubt ? side * 1.75 : face) - yaw) * ease(doubt ? 14 : phase === 'ajto' ? 9 : 6.5, dt);
+      yaw += ((doubt ? side * 1.75 : face) - yaw) * ease(doubt || scold && victim >= 0 ? 14 : phase === 'ajto' ? 9 : 6.5, dt);
       const angry = scold && t > SCOLD.hush && t < SCOLD_LENGTH - SCOLD.back ? 1 : 0;
       const hop = angry * Math.abs(Math.sin(t * 17)) * 0.16;
       boss.root.visible = !(flying && k > 0.98);
@@ -207,14 +222,13 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
       shout.scale.setScalar(0.85 + 0.12 * (Math.floor(t * 12) % 2));
 
       const spot = scold && t < SCOLD_LENGTH - 0.15 ? smooth(t / 0.18) : 0;
-      halo.visible = spot > 0;
-      halo.position.set(vx, 1.9, BACK + 0.34); halo.scale.setScalar(Math.max(0.01, spot * 2.3));
 
       const best = Math.min(...belly.filter((b) => b >= 0));
       for (let i = 0; i < poses.length; i++) {
         const p = poses[i], puddle = puddles[i], cloud = clouds[i], hold = paunches[i], on = belly[i] >= 0;
-        if (!on) { cloud.visible = hold.visible = puddle.visible = false; continue; }
-        const me = caught.includes(i), late = back && lost.includes(i), loser = me && (flying || phase === 'ajto'), side = p.x > 0 ? 1 : -1, sweat = phase === 'csend' && near === i;
+        const halo = halos[i], seal = stamps[i].sprite;
+        if (!on) { cloud.visible = hold.visible = puddle.visible = halo.visible = seal.visible = false; continue; }
+        const me = caught.includes(i), late = back && lost.includes(i), loser = me && (flying || phase === 'ajto'), side = p.x > 0 ? 1 : -1, sweat = phase === 'csend' && near === i, tease = laugh.includes(i);
         // Beszálláskor mindenki felfúvódik, a végén a vesztes még egyet dagad.
         let goal = phase === 'be' ? lerp(0.05, 1, smooth((t - 0.45) / 0.6)) : belly[i];
         if (loser) goal = flying ? 1.15 * (1 - k) : Math.max(goal, goal + 0.35 * smooth((t - 0.8) / 0.6));
@@ -228,18 +242,30 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
         p.node.position.x += sx;
         p.node.rotation.set(0, looks[i] * 0.45, side * leans[i]);
         // Akit bámulnak, reszket; a többiek a szidás végén meg a kirepüléskor nevetnek rajta. Akinek a szusszanása hajszálon múlt, az a csendben is remeg.
-        const cel: Clip = flying && loser ? 'Fall' : flying && t > DOOR.out && belly[i] === best ? 'Win' : loser || sweat || scold && me ? 'Fear' : scold && t > SCOLD.hush + 0.3 || flying && t > DOOR.bump ? 'Laugh' : phase === 'be' && !round && t > 0.1 * i ? 'Wave' : 'Idle';
+        const cel: Clip = flying && loser ? 'Fall' : flying && t > DOOR.out && belly[i] === best ? 'Win' : scold && me && t > SCOLD_LENGTH - SCOLD.back ? 'Sad' : loser || sweat || scold && me ? 'Fear' : tease || scold && t > SCOLD.hush + 0.3 || flying && t > DOOR.bump ? 'Laugh' : phase === 'be' && !round && t > 0.1 * i ? 'Wave' : 'Idle';
         p.clip = kedv.valt(i, cel, dt);
         if (late && t < 0.7) { const w = smooth(t / 0.7); p.clip = 'Run'; p.node.position.set(p.x * w * w, 0, lerp(-9, ROW_Z, w)); }
         puddle.visible = scold && me && spot > 0;
         puddle.position.set(p.x, 0.02, ROW_Z + 0.35); puddle.scale.setScalar(Math.max(0.01, spot));
         if (scold && me) { p.node.rotation.z = Math.sin(time * 40) * 0.035; }
+        if (tease) p.node.position.y += Math.abs(Math.sin(time * 11 + i)) * 0.3; // Aki nevet, ugrál is hozzá.
+        halo.visible = puddle.visible;
+        halo.position.set(p.x, 1.9, BACK + 0.34); halo.scale.setScalar(Math.max(0.01, spot * 1.7));
+        // A pecsét nagyból csapódik a helyére, és a jelenet végéig ott marad. Az ajtónál azt mutatja, kit visz el a huzat.
+        const hit = scold && me ? t - 0.12 : phase === 'ajto' && loser ? t - 0.75 : -1;
+        seal.visible = hit > 0;
+        if (seal.visible) {
+          stamps[i].draw(scold ? 'LEBUKOTT!' : 'LEGTELIBB HAS!');
+          const land = smooth(hit / 0.16), size = lerp(1.9, 1, land) * (scold ? 1 - smooth((t - SCOLD_LENGTH + 0.2) / 0.2) : 1);
+          seal.position.set(p.x, 3.75, ROW_Z + 0.4); seal.material.rotation = (i % 2 ? 1 : -1) * 0.07; seal.material.opacity = land;
+          seal.scale.set(Math.max(0.01, 2.5 * size), Math.max(0.01, 2.5 * size * 150 / 512), 1);
+        }
         if (sweat) p.node.rotation.z = Math.sin(time * 44) * 0.03;
         if (phase === 'ajto' && loser && t > 0.8) { const w = (t - 0.8) * 0.09; p.node.rotation.z = Math.sin(time * 46) * w; }
         if (flying && loser) fly(p, Math.min(1, k), i);
         p.floor = flying && loser ? null : 0;
         p.node.visible = !(flying && loser && k >= 1);
-        rigs[i].bend(fat + jelly, looks[i] * 0.6, phase === 'csend' && !sweat || (scold && t < SCOLD.hush && !me));
+        rigs[i].bend(fat + jelly, looks[i] * 0.6, phase === 'csend' && !sweat || (scold && t < SCOLD.hush && !me && !tease));
         const ball = hold.children[0], size = Math.max(0.3, 0.42 + 0.68 * (fat + jelly));
         hold.visible = p.node.visible;
         hold.position.copy(p.node.position); hold.quaternion.copy(p.node.quaternion);

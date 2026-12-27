@@ -36,6 +36,16 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
   }
 }
 
+/** Amíg a pálya válaszra vár, a felirat annak szól, aki dönt: a gép nem nyom gombot, a leszakadt játékost pedig nem várjuk örökké. */
+export function waitText(b: BoardState, who: { human: boolean; online: boolean }): { title: string; text: string } | null {
+  const i = b.turn;
+  if (i === null || (b.phase === 'dobas' ? b.dice[i] : b.phase !== 'ut' || b.ready[i])) return null;
+  if (!who.human) return b.phase === 'dobas' ? { title: 'GÉP DOB', text: 'Magától dob és lép, nektek most nincs dolgotok.' } : { title: 'VÁLASZÚT', text: 'A gép most dönti el, melyik úton megy tovább.' };
+  return who.online ? null : { title: 'TELEFONRA VÁRUNK', text: 'Megszakadt a kapcsolat, ezért nyisd meg újra a játékot a telefonodon, különben hamarosan a gép dönt helyetted.' };
+}
+/** Lépés közben fogy a szám, hogy a képernyő túloldaláról is látszódjon, mennyi van még hátra. */
+export const stepText = (steps: number, done: number): string => (done >= steps ? 'MEGÉRKEZETT!' : done ? `MÉG ${steps - done} LÉPÉS` : `${steps} LÉPÉS`);
+
 /** A várakozó telefonokon nincs megnyomható gomb. */
 export function phoneText(b: BoardState, slot: number, asked: boolean, name: Name): { title: string; text: string; buttons: PhoneButton[]; fast: boolean } {
   const say = (title: string, text: string, buttons: PhoneButton[] = []) => ({ title, text, buttons, fast: false });

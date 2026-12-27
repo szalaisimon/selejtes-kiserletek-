@@ -1,3 +1,4 @@
+import type { Controls } from '../../shared/modes.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { award, beaten, clamp01, lassu, lineup } from '../kozos.ts';
 import { AGAIN, DOOR, ENTER, gapOf, ROW_Z, SCOLD, SCOLD_LENGTH, type LiftState } from './state.ts';
@@ -11,13 +12,15 @@ export const TRIPS = [
 export const GRACE = 0.2;
 /** Teljes erővel ennyit ereszt mp-enként, és ennyi idő, amíg teljes erőre kapcsol. Ezért fáj idő előtt abbahagyni. */
 const LEAK = 0.175, WARM_UP = 1.5;
-/** Ha a sok lebukás miatt ennyi mp-nél is tovább tart a menet, a lift megállás nélkül megy a földszintre, és a szidást sem követi újabb csend. */
+/** Ha a sok lebukás miatt ennyi mp-nél is tovább tart a menet, a lift megállás nélkül megy a földszintre. */
 const LONG = 11;
+/** A szidás alatt a gomb nem ereszt: a lebukóé a bajt írja ki, a többiek nevethetnek rajta. */
+const BUSTED: Controls = { stick: false, buttons: [{ action: 'hold', label: 'LEBUKTÁL!' }] }, TEASE: Controls = { stick: false, buttons: [{ action: 'hold', label: 'NEVESS!' }] };
 
 /** Egy szakasz két megállás között. A `tricks`: ennyinél kezd lassulni, de `depth` zajnál mégis továbbmegy. */
 interface Leg { run: number; slow: number; hush: number; tricks: { at: number; depth: number }[] }
 
-/** Zajban szabad, csendben tilos. Akit rajtakapnak, azt bámulják, és addig a többiek zavartalanul ereszthetnek. */
+/** Zajban szabad, csendben tilos. Ha valaki lebukik, minden megáll: senki sem ereszthet, és mást sem lehet rajtakapni, amíg le nem szidták. Egy megállásnál egyszer lehet lebukni. */
 export class Lift implements Rules<LiftState> {
   private phase: LiftState['phase'] = 'be';
   private t = 0;
@@ -30,8 +33,8 @@ export class Lift implements Rules<LiftState> {
   /** Mióta ereszt megszakítás nélkül, 0-1. */
   private power: number[];
   private gas: number[];
-  /** Lebukott, és még nem vette le az ujját a gombról. */
-  private stuck: boolean[];
+  /** Ennyit fúj vissza a szidás egy-egy lökete. */
+  private pump: number[];
   private caught: number[] = [];
   /** Hajszálon múlt: a csendben hallatszott még egy utolsó szusszanása. Az ellenőr felé kapja a fejét, de nem talál semmit. */
   private near = -1;
@@ -49,7 +52,7 @@ export class Lift implements Rules<LiftState> {
     this.belly = actors.map(() => -1);
     this.power = actors.map(() => 0);
     this.gas = actors.map(() => 0);
-    this.stuck = actors.map(() => false);
+    this.pump = actors.map(() => 0);
     this.nerve = [...rng.shuffle([0, 0.4, 0.7, 1]), ...rng.shuffle([0.2, 0.85])];
     this.limit = actors.map(() => 0.5);
     this.delay = actors.map(() => 0.3);
@@ -59,7 +62,7 @@ export class Lift implements Rules<LiftState> {
   }
 
   get done(): boolean { return this.round >= TRIPS.length; }
-  /** A zene maga a zörgés. A szidás is zaj. */
+  /** A zene maga a zörgés. Csendben és a szidás alatt hallgat. */
   get tension(): number | null {
     if (this.phase === 'be') return 0.15;
     if (this.phase === 'repul') return this.t < DOOR.out ? 0.9 : 0.15;
@@ -78,7 +81,6 @@ export class Lift implements Rules<LiftState> {
 
   private get loud(): number {
     const { t } = this;
-    if (this.phase === 'szidas') return t < SCOLD.hush ? 0 : clamp01((SCOLD_LENGTH - t) / SCOLD.back);
     if (this.phase !== 'megy') return 0;
     const { run, slow } = this.leg;
     if (t >= run) return clamp01(1 - (t - run) / slow);
@@ -93,16 +95,15 @@ export class Lift implements Rules<LiftState> {
 
   spawn(slot: number): { x: number; z: number; angle: number } { return { x: this.spots?.[slot] ?? 0, z: ROW_Z, angle: 0 }; }
 
+  controls(slot: number): Controls | null { return this.phase !== 'szidas' ? null : this.caught.includes(slot) ? BUSTED : TEASE; }
+
   bot(slot: number, dt: number): void {
     const { arena } = this, now = arena.holding(slot), want = this.wants(slot);
     if (want === now) this.delay[slot] = lassu(arena, slot) * (now ? arena.rng.range(0.27, 0.48) : arena.rng.range(0.28, 0.62) + (arena.rng.chance(0.2) ? 0.7 : 0));
     else if ((this.delay[slot] -= dt) <= 0) arena.hold(slot, want);
   }
-  /** Csak a látható zajból és abból dönt, hogy kit bámulnak. */
-  private wants(slot: number): boolean {
-    if (this.phase === 'szidas') return !this.caught.includes(slot) && (this.t < SCOLD.hush || this.loud > this.limit[slot]);
-    return this.phase === 'megy' && this.loud > this.limit[slot];
-  }
+  /** Csak a látható zajból dönt. */
+  private wants(slot: number): boolean { return this.phase === 'megy' && this.loud > this.limit[slot]; }
 
   step(dt: number): void {
     this.seats();
@@ -118,9 +119,9 @@ export class Lift implements Rules<LiftState> {
       if (t >= DOOR.pause) { this.round++; this.begin(); }
     } else {
       this.spent += dt;
+      if (phase === 'szidas') { this.scold(dt); return; }
       this.breathe(dt);
       if (phase === 'megy') { if (t >= this.leg.run + this.leg.slow) { this.hush = this.leg.hush; this.floor--; this.enter('csend'); } }
-      else if (phase === 'szidas') { if (t >= SCOLD_LENGTH) { this.hush = this.spent > LONG ? 0 : this.arena.rng.range(0.6, 0.85); this.enter('csend'); } }
       else this.listen();
     }
   }
@@ -128,15 +129,15 @@ export class Lift implements Rules<LiftState> {
   state(): LiftState {
     const r = (n: number) => Math.round(n * 100) / 100;
     return { kind: 'lift', phase: this.phase, t: r(this.t), round: this.round, loud: r(this.loud), floor: this.floor, stops: this.trip.stops,
-      belly: this.belly.map(r), gas: this.gas.map(r), caught: this.phase === 'szidas' || this.phase === 'repul' || this.phase === 'ajto' ? this.caught : [], near: this.near };
+      belly: this.belly.map(r), gas: this.gas.map(r), caught: this.phase === 'szidas' || this.phase === 'repul' || this.phase === 'ajto' ? this.caught : [], near: this.near,
+      laugh: this.phase === 'szidas' ? this.belly.flatMap((b, i) => (b >= 0 && !this.caught.includes(i) && this.arena.holding(i) ? [i] : [])) : [] };
   }
 
   private enter(phase: LiftState['phase']): void {
     this.phase = phase;
     this.t = 0;
     this.near = -1;
-    if (phase === 'megy' || phase === 'szidas') this.limit = this.nerve.map((n, i) => 0.77 - 0.47 * n + this.fear[i] + this.arena.rng.range(-0.15, 0.15));
-    if (phase === 'megy') this.stuck.fill(false);
+    if (phase === 'megy') this.limit = this.nerve.map((n, i) => 0.77 - 0.47 * n + this.fear[i] + this.arena.rng.range(-0.15, 0.15));
   }
 
   private begin(): void {
@@ -167,16 +168,15 @@ export class Lift implements Rules<LiftState> {
   }
 
   private breathe(dt: number): void {
-    const { arena, belly, power, gas, stuck } = this;
+    const { arena, belly, power, gas } = this;
     for (let i = 0; i < belly.length; i++) {
       if (belly[i] < 0) continue;
-      if (!arena.holding(i)) stuck[i] = false;
-      const watched = this.phase === 'szidas' && this.caught.includes(i), out = arena.holding(i) && !stuck[i] && !watched;
+      const out = arena.holding(i);
       if (this.phase === 'csend' && !out && gas[i] > 0 && this.t > GRACE * 0.6) { this.near = i; this.arena.emit({ type: 'cue', slot: -1, cue: 'tikk' }); }
       power[i] = out ? Math.min(1, power[i] + dt / WARM_UP) : 0;
       gas[i] = out ? 0.4 + 0.6 * power[i] : 0;
       // A teli has gyorsabban ereszt, így az utolsó cseppekért kell a legtöbbet kockáztatni.
-      belly[i] = clamp01(belly[i] + dt * (out ? -LEAK * gas[i] * (0.35 + 0.65 * belly[i]) : watched ? 0 : this.trip.fill));
+      belly[i] = clamp01(belly[i] + dt * (out ? -LEAK * gas[i] * (0.35 + 0.65 * belly[i]) : this.trip.fill));
     }
   }
 
@@ -185,15 +185,30 @@ export class Lift implements Rules<LiftState> {
     if (this.t > GRACE && loud.length) {
       this.caught = loud;
       for (const slot of loud) {
-        this.belly[slot] += (1 - this.belly[slot]) / 2;
-        this.gas[slot] = this.power[slot] = 0;
-        this.stuck[slot] = true;
+        this.pump[slot] = (1 - this.belly[slot]) / 2 / SCOLD.pumps.length;
         this.fear[slot] += 0.12;
         this.arena.emit({ type: 'out', slot, cue: 'puki' });
       }
+      this.gas.fill(0); this.power.fill(0);
       this.enter('szidas');
-    } else if (this.t >= this.hush) {
-      if (this.floor) { if (this.spent > LONG) this.floor = 1; this.enter('megy'); return; }
+    } else if (this.t >= this.hush) this.go();
+  }
+
+  /** Áll a jelenet, csak a lebukó hasa fújódik vissza, jól látható löketekben. Utána új csend nélkül indul tovább a lift. */
+  private scold(dt: number): void {
+    const { t } = this, now = (at: number) => t >= at && t - dt < at;
+    if (now(SCOLD.hush)) this.arena.emit({ type: 'cue', slot: -1, cue: 'dobb' });
+    if (SCOLD.pumps.some(now)) {
+      for (const slot of this.caught) if (this.belly[slot] >= 0) this.belly[slot] = clamp01(this.belly[slot] + this.pump[slot]);
+      this.arena.emit({ type: 'cue', slot: -1, cue: 'puff' });
+    }
+    if (t >= SCOLD_LENGTH) this.go();
+  }
+
+  /** Megállás után: tovább a következő szintre, a földszinten pedig nyílik az ajtó. */
+  private go(): void {
+    if (this.floor) { if (this.spent > LONG) this.floor = 1; this.enter('megy'); }
+    else {
       const most = Math.max(...this.belly);
       this.caught = this.belly.flatMap((b, i) => (b === most ? [i] : []));
       this.gas.fill(0);

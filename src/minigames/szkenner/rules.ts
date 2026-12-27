@@ -3,10 +3,15 @@ import { award, beaten, lassu, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import type { Signal, SzkennerState } from './state.ts';
 
-/** Három rövid futam. Sárgán még lehet futni, pirosban a tartás azonnal kiesés. */
+/** Ennyi mp-ig nem baj, ha a piros kezdetén még le van nyomva a gomb: ennyit késhet az elengedés a wifin. Ezalatt senki sem jut előbbre. */
+export const TURELEM = 0.12;
+
+/** Három rövid futam. Sárgán még lehet futni, pirosban a tartás kiesés, az új nyomás azonnal. */
 export class Szkenner implements Rules<SzkennerState> {
   private signal: Signal = 'green';
   private left = 0;
+  /** A piros kezdete óta eltelt idő. */
+  private red = 0;
   private elapsed = 0;
   private heat = 1;
   private readonly lanes: number[];
@@ -32,15 +37,16 @@ export class Szkenner implements Rules<SzkennerState> {
     this.left = this.arena.rng.range(1.35, 2.3);
     this.delay.forEach((_, i) => {
       this.delay[i] = this.arena.rng.range(0.1, 0.45) * lassu(this.arena, i);
-      const [korai, keso] = szint(this.arena, i, [0.05, 1.12], [0.22, 1], [0.5, 0.91]);
+      const [korai, keso] = szint(this.arena, i, [0.05, 1.27], [0.22, 1.14], [0.5, 1.03]);
       this.stop[i] = this.arena.rng.range(korai, keso);
     });
   }
 
   bot(i: number, dt: number) {
     this.delay[i] -= dt;
-    if (this.signal === 'amber') this.stop[i] -= dt;
-    this.arena.hold(i, !this.out[i] && (this.signal === 'green' ? this.delay[i] <= 0 : this.signal === 'amber' && this.stop[i] > 0));
+    const slowing = this.signal === 'amber' || this.signal === 'red';
+    if (slowing) this.stop[i] -= dt;
+    this.arena.hold(i, !this.out[i] && (this.signal === 'green' ? this.delay[i] <= 0 : slowing && this.stop[i] > 0));
   }
 
   /** A két világfrissítés között érkező gyors koppintás is mozgásnak számít. */
@@ -57,6 +63,7 @@ export class Szkenner implements Rules<SzkennerState> {
     const a = this.arena;
     this.elapsed += dt;
     this.left -= dt;
+    this.red += dt;
     if (this.left <= 0) {
       switch (this.signal) {
         case 'finish':
@@ -72,6 +79,7 @@ export class Szkenner implements Rules<SzkennerState> {
           break;
         case 'amber':
           this.signal = 'red';
+          this.red = 0;
           this.left = a.rng.range(1, 1.85);
           break;
         case 'red': this.green(); break;
@@ -86,12 +94,12 @@ export class Szkenner implements Rules<SzkennerState> {
         return;
       }
       if (this.signal === 'finish') return;
-      if (this.signal === 'red' && a.holding(i)) {
+      if (this.signal === 'red' && a.holding(i) && this.red >= TURELEM) {
         this.press(i, 'hold');
         return;
       }
       racing++;
-      p.vx = a.holding(i) ? 3.65 : 0;
+      p.vx = a.holding(i) && this.signal !== 'red' ? 3.65 : 0;
       p.x = Math.min(10, p.x + dt * p.vx);
       if (p.x >= 10) finished = true;
     });

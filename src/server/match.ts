@@ -36,6 +36,8 @@ export class Match {
   private owners: readonly number[] = [];
   private online: readonly number[] = [];
   private readonly human = (slot: number) => this.owners.includes(slot);
+  /** Még visszavárjuk, de most nincs itt. */
+  private readonly away = (slot: number) => this.owners.includes(slot) && !this.online.includes(slot);
   private rng: Rng;
   options: GameOptions = { ...DEFAULT_OPTIONS };
   /** Az ünneplésből hátralévő mp, és ami utána a táblára kerül. */
@@ -72,7 +74,7 @@ export class Match {
     }
     if (this.screen === 'board') {
       const board = this.board!, { phase, moment } = board;
-      board.step(dt, this.human);
+      board.step(dt, this.human, this.away);
       if (board.moment !== moment) this.age = 0;
       if (board.done) {
         if (phase === 'szabaly') {
@@ -194,7 +196,7 @@ export class Match {
     if (this.age < guard) return;
     if (this.screen === 'lobby' || this.screen === 'final') this.start();
     else if (this.screen === 'practice') this.flow.skipPractice();
-    else if (this.screen === 'board') this.board!.hurry();
+    else if (this.screen === 'board') this.board!.hurry(this.away);
     else if (this.waiting) this.openBoard();
     else if (this.screen === 'results') this.begin(this.world.mode.id);
   }

@@ -60,7 +60,7 @@ let socket: WebSocket;
 const send = (m: DisplayMsg) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
 const modeOf = (id: string) => (id === FINALE.id ? FINALE : MODES.find((m) => m.id === id) ?? MODES[0]);
 const nameOf = (i: number) => players[i]?.name || CHARACTERS[i].name;
-const table = new BoardLabels($('tabla'), slot => stage.boardHead(slot), slot => !players[slot]?.human || players[slot].online);
+const table = new BoardLabels($('tabla'), slot => stage.boardHead(slot), slot => ({ human: !!players[slot]?.human, online: !!players[slot]?.online }));
 
 // --- Kapcsolat a szerverrel ---
 function connect() {
@@ -170,7 +170,7 @@ function count(show: string) {
 function tick() {
   if (!match) return;
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
-  if (s === 'board') table.tick(left);
+  if (s === 'board') { table.tick(left); stage.boardClock(left); }
   else if (s === 'practice') {
     hide(wait, left === null);
     if (left !== null) text(wait, `INDUL: ${seconds}`);

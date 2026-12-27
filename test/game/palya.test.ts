@@ -3,10 +3,10 @@ import { describe, test } from 'node:test';
 import { Board, BOARD, MAX_ROUNDS, SHORT_ROUNDS } from '../../src/game/palya.ts';
 import { Rng } from '../../src/game/rng.ts';
 import {
-  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, 
+  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, WALK_DELAY, walkAt, walkTime,
   type Part, type Route,
 } from '../../src/shared/palya.ts';
-import { awards, phoneText, RULES, screenText, szor } from '../../src/shared/palyaszoveg.ts';
+import { awards, phoneText, RULES, screenText, stepText, szor, waitText } from '../../src/shared/palyaszoveg.ts';
 import { MODES } from '../../src/shared/modes.ts';
 import { BRAIN, SPOTS as ANCHORS } from '../../src/display/palyaadat.ts';
 
@@ -125,6 +125,29 @@ describe('egy kör', () => {
       b.step(90,ALL); assert.equal(say(0, n), true); until(() => b.phase === 'lepes'); assert.equal(b.route[0][0], arm); assert.deepEqual(b.state().paths[0], [from - 1, from, arm ? a : short, (arm ? a : short) + 1]);
     }
   });
+  test('a leszakadt játékos helyett egy idő után a gép dönt, akit várunk, arra viszont bármeddig vár', () => {
+    const run = (b: Board, s: number, away: (i: number) => boolean) => { for (let i = 0; i < Math.round(s * 60); i++) b.step(DT, ALL, away); };
+    const { b } = table([0, 0]), first = b.state().turn!, off = (i: number) => i === first;
+    run(b, 40, NONE); assert.equal(b.phase, 'dobas'); assert.equal(b.state().dice[first], null, 'aki itt van, azt kivárja');
+    run(b, BOARD.tavol - 0.5, off); assert.equal(b.state().dice[first], null); run(b, 0.2, NONE); run(b, BOARD.tavol - 0.5, off); assert.equal(b.state().dice[first], null, 'a visszatérés újrakezdi az órát');
+    run(b, 1, off); assert.ok(b.state().dice[first], 'nem akadhat el a játszma');
+    // A házigazda a leszakadtat átugorhatja, a jelenlévőt nem.
+    const c = table([0, 0]).b, one = c.state().turn!; c.hurry((i) => i !== one); c.step(DT, ALL, (i) => i !== one); assert.equal(c.state().dice[one], null); c.hurry((i) => i === one); run(c, 2.5, (i) => i === one); assert.ok(c.state().dice[one], 'a gép a szokásos gondolkodás után dob');
+  });
+  test('a szabályt nem tartja fel, akinek megszakadt a kapcsolata', () => {
+    const b = new Board(new Rng(1)); b.explain([true, true]); const away = (i: number) => i === 1; b.decide(0, b.asked(0)!, 0); for (let i = 0; i < 60; i++) b.step(DT, ALL, away); assert.equal(b.state().page, 1);
+  });
+  test('az élet csak megérkezéskor jár: a lépés elején még senki sem ébresztő', () => {
+    const { b, throws, until } = table([GOAL - 2, 0]); b.route[0] = [false, false]; throws([4], [1]); until(() => b.phase === 'lepes');
+    assert.equal(b.at[0], GOAL); assert.deepEqual(b.state().wakers, []); until(() => b.phase !== 'lepes'); assert.deepEqual(b.state().wakers, [0]);
+  });
+  test('a kép és a felirat ugyanabból az órából számol: indulás előtt nulla, a végén pont a cél, közben sosem megy vissza', () => {
+    for (const steps of [1, 4, 8]) {
+      const path = Array.from({ length: steps + 1 }, (_, i) => i), all = walkTime([path]); let last = 0;
+      assert.equal(walkAt(0, steps), 0); assert.equal(walkAt(WALK_DELAY, steps), 0); assert.equal(walkAt(all, steps), steps); assert.ok(walkAt(WALK_DELAY + steps * HOP + 0.01, steps) === steps && WALK_DELAY + steps * HOP < all);
+      for (let t = 0; t < all; t += 0.05) { const k = walkAt(t, steps); assert.ok(k >= last && k <= steps); last = k; }
+    }
+  });
   test('teljes készlettel automatikusan a rövid úton megy', () => {
     for (const f of FORKS) {
       const {b,throws} = table([f.from,0],{parts:[[...PARTS]]});
@@ -223,6 +246,13 @@ describe('a mondatok', () => {
       for (let i = 0; i < 6; i++) { const p = b.phone(i, name); check(p.title, key); check(p.text, key); for (const x of p.ask?.buttons ?? []) { check(x.label, key); check(x.sub ?? '', key); } if (b.asked(i)) assert.ok(p.ask && p.ask.buttons.length, `nincs gomb: ${key}`); }
     }); }
     assert.ok(titles.has("VÁLASZÚT"));
+  });
+  test('amíg vár a pálya, kiírja, kire: a gép magától lép, a leszakadt játékost visszahívja, a jelenlévőnél marad a rendes szöveg', () => {
+    const s = table([0, 0]).b.state(), i = s.turn!, all = [{ human: false, online: false }, { human: true, online: false }] as const;
+    assert.equal(waitText(s, { human: true, online: true }), null); assert.deepEqual(all.map((w) => waitText(s, w)!.title), ['GÉP DOB', 'TELEFONRA VÁRUNK']);
+    assert.equal(waitText({ ...s, dice: s.dice.map((d, n) => (n === i ? [3] : d)) }, all[0]), null, 'dobás után már nem vár'); assert.equal(waitText({ ...s, turn: null }, all[0]), null);
+    for (const phase of ['dobas', 'ut'] as const) for (const who of all) { const { title, text } = waitText({ ...s, phase }, who)!; check(title, phase); check(text, phase); assert.match(text, /^[A-ZÁÉÍÓÖŐÚÜŰ].*[.!?]$/u); }
+    assert.deepEqual([0, 1, 3, 4].map((k) => stepText(4, k)), ['4 LÉPÉS', 'MÉG 3 LÉPÉS', 'MÉG 1 LÉPÉS', 'MEGÉRKEZETT!']);
   });
   test('a teljes meccs során legfeljebb egy aktív telefon van és egy bábu mozog', () => {
     for(let seed=1;seed<6;seed++) match(seed,6,b=>{

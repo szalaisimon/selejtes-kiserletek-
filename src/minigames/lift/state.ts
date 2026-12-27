@@ -13,14 +13,16 @@ export interface LiftState {
   belly: number[];
   /** Milyen erősen ereszt, 0-1. */
   gas: number[];
-  /** Akiket most bámulnak, illetve a végén akik kirepülnek. */
+  /** Akiket most szidnak le, illetve a végén akik kirepülnek. */
   caught: number[];
+  /** Akik a szidás alatt a gombot nyomva nevetnek a lebukotton. Ilyenkor senki sem ereszt. */
+  laugh: number[];
   /** Hajszálon múlt: ő szusszant bele utoljára a csendbe. -1, ha senki. */
   near: number;
 }
 
-/** Dermedt pillanat a lebukás után, aztán az ellenőr üvölt, végül lassan visszafordul: ez az előjele az újabb csendnek. */
-export const SCOLD = { hush: 0.5, shout: 1.2, back: 0.55 };
+/** Dermedt pillanat a lebukás után, aztán az ellenőr üvölt, végül visszafordul, és rögtön zörög tovább a lift. `pumps`: ekkor fújódik vissza egy-egy löketre a lebukó hasa. */
+export const SCOLD = { hush: 0.55, shout: 1.4, back: 0.45, pumps: [0.95, 1.3, 1.65] };
 export const SCOLD_LENGTH = SCOLD.hush + SCOLD.shout + SCOLD.back;
 /** Az ajtó előtt mindenki vár, aztán elindul a lufi, `bump` mp-nél elsodorja az ellenőrt, `out` mp-nél kint van. */
 export const DOOR = { open: 0.3, wait: 1.5, bump: 0.85, out: 1.4, pause: 2.5 };

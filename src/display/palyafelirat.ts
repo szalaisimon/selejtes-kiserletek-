@@ -1,8 +1,8 @@
 import { symbolSvg, upper } from '../shared/characters.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { findMode, MODES } from '../shared/modes.ts';
-import { DRAW, DRAW_TIME, PARTS, togo, type BoardState } from '../shared/palya.ts';
-import { screenText } from '../shared/palyaszoveg.ts';
+import { DRAW, DRAW_TIME, PARTS, togo, walkAt, walkTime, type BoardState } from '../shared/palya.ts';
+import { screenText, stepText, waitText } from '../shared/palyaszoveg.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { ROLL_TIME } from './kockak.ts';
 
@@ -11,6 +11,7 @@ const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
 const make = (className: string, html = '') => { const e = document.createElement('div'); e.className = className; e.innerHTML = html; return e; };
 /** A nevet a játékos írja be: szövegként kerül a lapra. */
 const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const away = (left: number) => (left ? `${left} mező az agyig` : 'Célba ért!');
 /** A sor végig rögzített, a kiemelés balról jobbra halad. */
 export class BoardLabels {
   private head = make('mondo sign', '<div><header></header><h2 class="big"></h2><p></p></div>');
@@ -34,7 +35,7 @@ export class BoardLabels {
   private current = '';
   private message = '';
 
-  constructor(private root: HTMLElement, private at: (slot: number) => { x: number; y: number }, private online: (slot: number) => boolean) {
+  constructor(private root: HTMLElement, private at: (slot: number) => { x: number; y: number }, private who: (slot: number) => { human: boolean; online: boolean }) {
     this.row.append(...this.cards);
     root.append(this.marker, this.head, this.next, this.row, this.flying);
   }
@@ -42,6 +43,8 @@ export class BoardLabels {
   draw(b: BoardState, name: (slot: number) => string): void {
     const before = this.board, turn = b.turn;
     this.board = b;
+    // Az új szakasz ideje a következő állapottal jön meg, addig a régi nem számít.
+    if (before?.phase !== b.phase || before.turn !== turn || before.round !== b.round) this.remaining = null;
     this.root.dataset.phase = b.phase;
     const {title, text} = screenText(b, name);
     const [header,h,p] = this.head.firstElementChild!.children;
@@ -52,7 +55,7 @@ export class BoardLabels {
       const n = b.order.indexOf(turn);
       const html = `<b>${symbolSvg(turn)}${safe(upper(name(turn)))}</b><span>${b.round}. KÖR · ${n+1}/${b.order.length}</span>`;
       if (header.innerHTML !== html) header.innerHTML = html;
-      if (turn !== before?.turn) this.marker.innerHTML = symbolSvg(turn);
+      if (turn !== before?.turn || !this.marker.firstChild) this.marker.innerHTML = `${symbolSvg(turn)}<b></b>`;
       if (b.dice[turn] && !before?.dice[turn]) this.rolledAt = performance.now();
     }
     this.marker.hidden = !isTurn;
@@ -69,8 +72,7 @@ export class BoardLabels {
       card.style.order = String(index);
       top.children[1].textContent = upper(name(i));
       top.lastElementChild!.firstElementChild!.textContent = String(b.lives[i]);
-      const left = togo[b.at[i]];
-      footer.textContent = (left ? `${left} mező az agyig` : 'Célba ért!');
+      if (b.phase !== 'lepes' || i !== turn) footer.textContent = away(togo[b.at[i]]); // A lépőé mezőről mezőre fogy, lásd `tick`.
       PARTS.forEach((part, n) => {
         const box = parts.children[n], on = b.parts[i].includes(part);
         box.classList.toggle('van', on);
@@ -144,17 +146,21 @@ export class BoardLabels {
     }
     if (!b || b.turn === null) return;
     const i = b.turn, d = b.dice[i], bonus = b.bonus[i];
-    let title = this.current, text = this.message;
+    let title = this.current, text = this.message, rest = 0;
     if (d && (b.phase === 'dobas' || b.phase === 'lepes')) {
       const n = d.reduce((a,b) => a+b, 0) + bonus;
       if (b.phase === 'lepes' || performance.now() - this.rolledAt >= ROLL_TIME * 1000) {
-        const actual = b.phase === 'lepes' ? b.paths[i].length - 1 : n;
-        title = `${actual} LÉPÉS`;
+        title = `${n} LÉPÉS`;
+        if (b.phase === 'lepes') {
+          const path = b.paths[i], steps = path.length - 1, done = left === null ? 0 : Math.floor(walkAt(walkTime([path]) - left, steps)), foot = this.cards[i].children[3], far = away(togo[path[done]]);
+          title = stepText(steps, done); rest = steps - done;
+          if (foot.textContent !== far) foot.textContent = far;
+        }
         text = `Dobás · ${d.join(' + ')}${bonus ? ' + ' + bonus + ' ráadás' : ''}`;
       } else title = 'GURUL A KOCKA…';
-    } else if (b.phase === 'dobas') {
-      if (!this.online(i)) { title = 'TELEFONRA VÁRUNK'; text = 'Megszakadt a kapcsolat, ezért nyisd meg újra a játékot a telefonodon.'; }
-    }
+    } else ({ title, text } = waitText(b, this.who(i)) ?? { title, text });
+    const count = this.marker.lastElementChild, value = rest ? String(rest) : '';
+    if (count && count.textContent !== value) count.textContent = value;
     const [,h,p] = this.head.firstElementChild!.children;
     if (h.textContent !== title) h.textContent = title;
     if (p.textContent !== text) p.textContent = text;
@@ -163,8 +169,9 @@ export class BoardLabels {
   follow(): void {
     const i = this.board?.turn;
     if (i == null) return;
-    const {x,y} = this.at(i);
-    this.marker.style.transform = `translate(${x}px,${y}px) translate(-50%,-125%)`;
+    // Ha a bábu a kép szélén túl jár, a jelölő a szélén mutatja, merre van.
+    const { x, y } = this.at(i), edge = innerHeight * 0.05, px = Math.max(edge, Math.min(innerWidth - edge, x)), py = Math.max(edge * 2, Math.min(innerHeight - edge, y));
+    this.marker.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px) translate(-50%,-125%)`;
   }
 
   private flash(e: Element, name: string): void { e.classList.remove('uj', 'ment'); void (e as HTMLElement).offsetWidth; e.classList.add(name); }

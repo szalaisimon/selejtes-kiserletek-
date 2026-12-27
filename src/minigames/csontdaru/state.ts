@@ -8,6 +8,8 @@ export const ESES = 0.36, LOG = 2.7;
 export const PONTOS = 0.24, FENT = 1.05;
 /** Ennyire térhet ki a torony teteje, mielőtt ledől a felső három csont. */
 export const DOL = 1.35;
+/** Ennyi rovás után az egész torony összedől. Minden mellé ejtés egy rovás; egy lerakott csont egyet levesz, a pontos mindet. */
+export const ROVAS = 3;
 /** Két torony közepe közti távolság. */
 export const KOZ = 5.3;
 
@@ -24,5 +26,7 @@ export interface Torony {
   sor: number; leghosszabb: number;
   /** Hányszor vétette el, illetve dőlt le: ebből tudja a kijelző, hogy most történt. */
   melle: number; ledolt: number;
+  /** Rovások száma most, és hányszor dőlt össze miattuk az egész torony. */
+  rovas: number; romba: number;
 }
 export interface CsontdaruState { kind: 'csontdaru'; t: number; vege: boolean; tornyok: (Torony | null)[] }

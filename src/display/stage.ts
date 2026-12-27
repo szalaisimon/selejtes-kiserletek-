@@ -587,6 +587,8 @@ export class Stage {
 
   /** A pálya új állása. Az első hívás előtt a nézet már `board` legyen. */
   setBoard(state: BoardState): void { this.board.set(state); }
+  /** Ennyi van hátra a tábla mostani szakaszából a szerver szerint. */
+  boardClock(left: number | null): void { this.board.sync(left); }
   private table(dt: number): void {
     this.board.update(dt, this.time);
     this.aim();

@@ -70,6 +70,10 @@ export const togo: readonly number[] = Array.from({ length: GOAL + 1 }, (_, id) 
 
 /** Egy ugrás ideje mp-ben a mezők között, és a szünet a lépés végén. */
 export const HOP = 0.42, SETTLE = 1.3;
+/** A bábu ennyi mp-ig még áll a szakasz elején, amíg a kamera odaér. */
+export const WALK_DELAY = 0.45;
+/** Hol tart az úton `t` mp-cel a lépés kezdete után: 0 a kiindulás, `steps` a cél. A kép és a felirat is ebből számol. */
+export const walkAt = (t: number, steps: number): number => Math.max(0, Math.min(steps, (t - WALK_DELAY) / HOP));
 export const walkTime = (paths: readonly (readonly number[])[]) => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + SETTLE : 0; };
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */

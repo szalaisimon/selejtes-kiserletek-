@@ -150,6 +150,9 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #tabla .jelolo{background:var(--active);color:var(--ink);border:.45vh solid var(--ink);border-radius:50%;width:5.8vh;height:5.8vh;display:grid;place-items:center;box-shadow:0 0 0 .28vh white;will-change:transform}
 #tabla .jelolo:after{content:'';position:absolute;top:100%;border:1.3vh solid transparent;border-top:1.6vh solid var(--ink)}
 #tabla .jelolo .sym{font-size:3.1vh}
+/* A hátralévő lépések száma a bábu mellett: távolról is látszik, meddig megy. */
+#tabla .jelolo b{position:absolute;left:74%;top:-22%;min-width:3.6vh;padding:0 .6vh;border-radius:1.8vh;background:var(--ink);color:#fff078;box-shadow:0 0 0 .28vh white;font:900 3vh/3.6vh Tabla,sans-serif;text-align:center}
+#tabla .jelolo b:empty{display:none}
 #tabla .lapok{bottom:2.7vh;gap:1.6vh;align-items:end}
 #tabla .jatekos{border-radius:1.4vh;background:#10201ff5;color:var(--enamel);padding:1vh;box-shadow:0 .5vh 1vh #0004}
 #tabla .jatekos header{font-size:min(3.7vh,2.4vw);color:var(--c);padding:.1vh .3vh .8vh}
@@ -158,6 +161,7 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #tabla .jatekos footer{font-size:min(2.4vh,1.55vw);line-height:1.1;margin:.75vh .25vh 0}
 #tabla .jatekos.most{transform:translateY(-1.1vh);outline:.45vh solid var(--enamel);background:var(--c);color:var(--ink)}
 #tabla .jatekos.most header{color:inherit}
+#tabla .jatekos.most header small svg{fill:var(--ink)}
 #tabla .jatekos.most .reszek i{background:#10201f19;color:#10201f55}
 #tabla .jatekos.most .reszek .van{background:var(--ink);color:var(--c)}
 #tabla .jatekos .lepes{left:1vh;padding:.55vh 1.5vh .75vh;font-size:3.1vh;border-radius:.9vh .9vh 0 0;color:var(--ink);background:var(--c)}

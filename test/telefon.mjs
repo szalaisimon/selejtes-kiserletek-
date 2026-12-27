@@ -110,6 +110,15 @@ try {
     await touch('touchEnd', 1); await wait(100);
     assert.equal(count('press'), 1); assert.equal(count('release'), 1); assert.equal(await down(), false);
   });
+  await check('tartás közben csak a felirat változik: az ujj nyomva marad, másik képernyőn viszont elenged', async () => {
+    const label = (text, more = {}) => push({ ...current, ...more, controls: { stick: false, buttons: [{ action: 'hold', label: text }] } }), text = () => page.locator('.pad').textContent();
+    await touch('touchStart', 1, ...pad); await wait(80); label('LEBUKTÁL!'); await wait(80);
+    assert.equal(await text(), 'LEBUKTÁL!'); assert.equal(await down(), true); assert.equal(count('release'), 0);
+    assert.ok(await page.locator('.pad span').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), 'a hosszú felirat is kifér');
+    label('ERESZD!'); await wait(80); assert.equal(await text(), 'ERESZD!'); assert.equal(await down(), true); assert.equal(count('press'), 1); assert.equal(count('release'), 0);
+    label('FUSS!', { phase: (current.phase ?? 0) + 1 }); await wait(80); assert.equal(count('release'), 1); assert.equal(await down(), false);
+    await touch('touchEnd', 1); push(current); await wait(80);
+  });
   await check('tartás két ujjal: csak az utolsó felengedése számít', async () => {
     await touch('touchStart', 1, ...pad); await touch('touchStart', 2, pad[0], pad[1] + 80); await wait(100);
     await touch('touchEnd', 1); await wait(100);

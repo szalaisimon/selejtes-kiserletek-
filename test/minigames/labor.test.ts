@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
+import { TURELEM } from '../../src/minigames/szkenner/rules.ts';
 import { CELLS, owner, percent } from '../../src/minigames/mutagen/state.ts';
 import type { ExtraState } from '../../src/minigames/index.ts';
 
@@ -24,6 +25,7 @@ test('Szkenner: előjelzés, a megálló megússza, a futó és a gyors koppint�
   const w = setup('szkenner');
   w.press(0, 'hold', 1);
   w.press(1, 'hold', 2);
+  w.press(3, 'hold', 3);
   const state = () => read(w, 'szkenner');
   let warned = false;
   for (let n = 0; n < 180 && state().signal === 'green'; n++) {
@@ -35,13 +37,19 @@ test('Szkenner: előjelzés, a megálló megússza, a futó és a gyors koppint�
   const start = w.actors[0].x;
   advance(w, 44);
   assert.equal(state().signal, 'amber');
-  const events = advance(w, 14);
+  for (let n = 0; n < 60 && state().signal === 'amber'; n++) w.step(dt);
   assert.equal(state().signal, 'red');
+  // A piros első pillanatában még nem baj, ha a gomb le van nyomva, de előbbre sem visz.
+  const line = w.actors[3].x;
+  assert.ok(!advance(w, 3).some(e => e.type === 'hit'));
+  assert.equal(w.actors[3].x, line);
+  w.release(3, 'hold');
+  const events = advance(w, Math.ceil(TURELEM * 60));
   assert.equal(w.actors[0].x, start);
   assert.deepEqual(events.filter(e => e.type === 'hit').map(e => e.slot), [1]);
-  w.press(2, 'hold', 3);
+  w.press(2, 'hold', 4);
   w.release(2, 'hold');
-  assert.deepEqual(state().out.slice(0, 3), [false, true, true]);
+  assert.deepEqual(state().out.slice(0, 4), [false, true, true, false]);
   advance(w, 65);
   assert.ok(w.actors[1].y < -1);
   for (let n = 0; n < 1080 && state().heat === 1; n++) w.step(dt);

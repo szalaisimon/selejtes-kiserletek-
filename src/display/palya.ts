@@ -6,9 +6,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { parts as named } from '../minigames/diszlet.ts';
 import type { Clip, Shot } from '../minigames/view.ts';
-import { after, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, HOP, PARTS, SECTIONS, FIRST, togo, type BoardState, type Part } from '../shared/palya.ts';
+import { after, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, PARTS, SECTIONS, FIRST, togo, walkAt, walkTime, type BoardState, type Part, type Route } from '../shared/palya.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
-import { Dice } from './kockak.ts';
+import { Dice, ROLL_TIME } from './kockak.ts';
 import { Kapuk } from './kapu.ts';
 import { BRAIN, MODEL, REF, SPOTS } from './palyaadat.ts';
 
@@ -17,6 +17,10 @@ const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
 const WHOLE: Shot = { x: -2, y: 5, z: 0, width: 98, height: 67, pitch: 74, fov: 24 };
 /** Ekkora dobásig látszik előre az út, amíg valaki soron van. */
 const AHEAD = 7;
+/** Lépés közben ennyi mező látszik a cél után: a kamera a bábuval tart, és az érkezésre közelít. */
+const BEYOND = 2;
+/** Ennél nagyobb eltérésnél (mp) a kép rögtön a szerver órájához ugrik, alatta észrevétlenül igazodik. */
+const DRIFT = 0.4;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t, clamp01 = (x: number) => Math.max(0, Math.min(1, x)), smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 
 /** Egy figura helye a pályán, ezt rajzolja ki a színpad. */
@@ -74,6 +78,15 @@ export class BoardScene {
   /** A szakasz, illetve az esemény egy részének kezdete óta eltelt idő. */
   private t = 0; private lastFrame = 0; private key = '';
   private hops: number[] = SLOTS.map(() => 0);
+  /** Mennyire áll félre, aki másokkal osztozik egy mezőn. */
+  private readonly aside = SLOTS.map(() => new Vector2());
+  /** Ennyivel jár még a kép a valódi helye mögött, ha egy szakasz váratlanul máshová tette: odacsúszik, nem ugrik. */
+  private readonly lag = SLOTS.map(() => new Vector3());
+  private rebase = false;
+  /** A tábla megnyitásakor mindenki rögtön a helyén van. */
+  private settled = false;
+  /** Ennyi ideje dobott a soron lévő. */
+  private rolled = 0;
   private mixer: AnimationMixer;
   private actions: Record<string, AnimationAction> = {};
   private playing = 'alvas';
@@ -199,7 +212,7 @@ export class BoardScene {
 
   /** Új képernyő: a kamera a teljes testről indul. */
   open(): void {
-    this.board = null; this.key = ''; this.fresh = true;
+    this.board = null; this.key = ''; this.fresh = true; this.settled = false;
     this.wake = 0; this.gaze.set(0, 0, 0);
     this.dips.fill(0); this.pushes.fill(0); this.dice.reset();
   }
@@ -207,7 +220,7 @@ export class BoardScene {
     const key = [b.round, b.phase, b.page, b.turn].join('.');
     if (key !== this.key) {
       this.key = key; this.t = 0; this.lastFrame = performance.now();
-      this.hops.fill(0);
+      this.hops.fill(0); this.rolled = 0; this.rebase = true;
       const id = b.phase === 'agy' ? 'ebredes' : 'alvas';
       this.animate(id);
     }
@@ -223,6 +236,16 @@ export class BoardScene {
     this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : b.turn === null ? { x: 0.55, y: 0.46 } : { x: 0.54, y: 0.52 };
     if (this.fresh) { Object.assign(this.shot, { yaw: 0 }, this.want); Object.assign(this.center, this.wantCenter); this.fresh = false; }
   }
+  /** A szerver órája szerint: aki lépés közben nyitja meg vagy frissíti a kijelzőt, az is ott látja a bábut, ahol tart. */
+  sync(left: number | null): void {
+    const b = this.board;
+    if (!b || b.turn === null || b.phase !== 'lepes' || left === null) return;
+    const path = b.paths[b.turn], t = walkTime([path]) - left, drift = t - this.t;
+    if (Math.abs(drift) <= DRIFT) { this.t += drift * 0.08; return; }
+    this.t = t; this.rebase = true;
+    this.hops[b.turn] = Math.floor(walkAt(t, path.length - 1));
+    this.want = this.frame(b);
+  }
   private animate(name: string): void {
     if (name === this.playing && name === 'alvas') return;
     const from = this.actions[this.playing], to = this.actions[name];
@@ -237,10 +260,10 @@ export class BoardScene {
     if (b.phase === 'agy') return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
     if (b.turn === null) return WHOLE;
     // Ugyanabból a szögből nézünk végig az egész úton, a dobás alatt is.
-    if (b.phase === 'szedes') return this.want;
-    const path = b.paths[b.turn], ids = path.length ? [...path] : [b.at[b.turn]];
-    // Már dobás előtt látszik, meddig juthat el egy nagy dobással, és hol van a következő kapu.
-    for (let id = ids[0], n = 0; n < AHEAD && id < GOAL; n++) { id = after(id, [b.route[b.turn][0] ?? false, b.route[b.turn][1] ?? false])!; ids.push(id); }
+    if (b.phase === 'szedes' && !this.fresh) return this.want;
+    // Lépés közben a hátralévő út látszik. Már dobás előtt látszik, meddig juthat el egy nagy dobással, és hol van a következő kapu.
+    const path = b.paths[b.turn], walks = path.length > 1, ids = walks ? path.slice(Math.min(this.hops[b.turn], path.length - 2)) : [b.at[b.turn]];
+    for (let id = ids[ids.length - 1], n = 0; n < (walks ? BEYOND : AHEAD) && id < GOAL; n++) { id = after(id, [b.route[b.turn][0] ?? false, b.route[b.turn][1] ?? false])!; ids.push(id); }
     if (b.phase === 'ut') {
       const fork = FORKS[b.fork[b.turn]!];
       ids.push(fork.from, fork.short, fork.arm);
@@ -275,9 +298,11 @@ export class BoardScene {
     this.root.updateMatrixWorld(true);
     this.follow();
     this.dress(b, dt, time);
+    if (b.turn !== null && b.dice[b.turn]) this.rolled += elapsed;
     for (const i of SLOTS) this.seat(b, i, dt);
-    this.markPath(b);
-    this.kapuk.update(b, (id) => this.spot(id), this.brain.pos, time, elapsed, Math.max(0.8, Math.min(1.25, this.shot.height / 42)));
+    this.rebase = false; this.settled = true;
+    this.markPath(b, time);
+    this.kapuk.update(b, (id) => this.spot(id), this.brain.pos, time, elapsed, Math.max(0.8, Math.min(1.25, this.shot.height / 42)), b.turn === null ? null : this.seats[b.turn]);
     this.lightning(time);
     this.dice.update(elapsed);
     const k = 1 - Math.exp(-3.8 * elapsed), s = this.shot, w = this.want;
@@ -348,11 +373,23 @@ export class BoardScene {
     const d = v1.copy(c).sub(a), long = d.length();
     mesh.setMatrixAt(n, m1.compose(v2.copy(a).addScaledVector(d, 0.5), q1.setFromUnitVectors(UP, d.normalize()), ONE.set(1, long, 1)));
   }
-  /** Világos gyűrű jelöli a hátralévő lépéseket, színes az aktív bábut. */
-  private markPath(b: BoardState): void {
+  /** Az út, amelyen a soron lévő végigmegy. Amint megállt a kocka, már az indulás előtt látszik, legfeljebb a következő válaszútig. */
+  private route(b: BoardState): readonly number[] {
+    const i = b.turn!, dice = b.dice[i];
+    if (b.phase !== 'dobas' || !dice || this.rolled < ROLL_TIME) return b.paths[i];
+    const path = [b.at[i]], whole = b.parts[i].length === PARTS.length, way: Route = [b.route[i][0] ?? (whole ? false : null), b.route[i][1] ?? (whole ? false : null)]; // Teljes készlettel mindig a rövid út jön.
+    for (let n = dice.reduce((x, y) => x + y, b.bonus[i]); n > 0; n--) {
+      const next = after(path[path.length - 1], way);
+      if (next === null) break;
+      path.push(next);
+    }
+    return path;
+  }
+  /** Világos gyűrű jelöli a hátralévő lépéseket, színes az aktív bábut. A célmező a játékos színében lüktet. */
+  private markPath(b: BoardState, time: number): void {
     this.trail.count = 0;
     if (b.turn === null) return;
-    const i = b.turn, s = this.seats[i], path = b.paths[i];
+    const i = b.turn, s = this.seats[i], path = this.route(b);
     const ring = (x: number, y: number, z: number, size: number, color: string) => {
       const n = this.trail.count++;
       this.trail.setMatrixAt(n, m1.makeScale(size, 1, size).setPosition(x,y,z));
@@ -362,6 +399,7 @@ export class BoardScene {
     for (let k = this.hops[i] + 1; k < path.length; k++) {
       const p = this.spot(path[k]);
       ring(p.x, p.y + 0.5, p.z, k === path.length-1 ? 1.25 : 0.98, '#fff078');
+      if (k === path.length - 1) ring(p.x, p.y + 0.46, p.z, 1.68 + 0.14 * Math.sin(time * 6), COLORS[i]);
     }
     if (b.phase === 'ut') {
       const fork = FORKS[b.fork[i]!];
@@ -384,16 +422,16 @@ export class BoardScene {
   }
 
   private seat(b: BoardState, i: number, dt: number): void {
-    const s = this.seats[i], path = b.paths[i];
-    const active = b.turn;
-    const crowded = active !== null && (b.at[active] === b.at[i] || b.paths[active].includes(b.at[i]));
-    s.shown = b.playing[i] && (!crowded || active === i);
-    if (!s.shown) return;
-    const t = this.t - 0.45, moving = path.length > 1 && b.phase === 'lepes';
-    const at = moving ? Math.max(0, Math.min(path.length - 1, t / HOP)) : 0, k = Math.floor(at);
+    const s = this.seats[i], path = b.paths[i], seen = this.settled && s.shown, active = b.turn;
+    // Aki a soron lévő útjában áll, addig összemegy, hogy a lépések látszódjanak.
+    const crowded = active !== null && active !== i && (b.at[active] === b.at[i] || b.paths[active].includes(b.at[i])), there = b.playing[i] && !crowded;
+    s.shown = there || (seen && s.scale > 0.05);
+    if (!s.shown) { s.scale = 0; return; }
+    const moving = path.length > 1 && b.phase === 'lepes';
+    const at = moving ? walkAt(this.t, path.length - 1) : 0, k = Math.floor(at);
     // Egy gombon többen: kicsit összébb állnak.
     const here = SLOTS.filter((o) => b.playing[o] && b.at[o] === b.at[i] && (b.turn === null || b.at[o] !== b.at[b.turn] || o === b.turn)), n = here.length, side = n > 1 && !(moving && at < path.length - 1) ? here.indexOf(i) - (n - 1) / 2 : 0;
-    const size = b.turn === i ? 1.08 : n > 1 ? 0.62 : 0.82, target = v1;
+    const size = !there ? 0 : b.turn === i ? 1.08 : n > 1 ? 0.62 : 0.82, target = v1;
     let clip: Clip = 'Idle', up = 0;
     if (moving && at < path.length - 1) {
       const f = at - k, a = this.spot(path[k]), c = this.spot(path[k + 1]);
@@ -401,8 +439,8 @@ export class BoardScene {
       up = 1.35 * 4 * f * (1 - f);
       clip = 'Jump';
       const angle = Math.atan2(c.x - a.x, c.z - a.z);
-      if (t > 0) s.angle += Math.atan2(Math.sin(angle - s.angle), Math.cos(angle - s.angle)) * (1 - Math.exp(-18 * dt));
-      if (t <= 0) clip = 'Idle';
+      if (at > 0) s.angle += Math.atan2(Math.sin(angle - s.angle), Math.cos(angle - s.angle)) * (1 - Math.exp(-18 * dt));
+      if (at <= 0) clip = 'Idle';
     } else {
       target.copy(this.spot(moving ? path[path.length - 1] : b.at[i]));
       s.angle += Math.atan2(Math.sin(-s.angle), Math.cos(-s.angle)) * (1 - Math.exp(-8 * dt));
@@ -411,9 +449,19 @@ export class BoardScene {
       else if (b.phase === 'helyezes' && b.place[i] !== null && b.place[i] === Math.max(...b.place.map((p) => p ?? 0))) clip = 'Sad';
       else if (b.phase === 'agy') clip = b.wakers.includes(i) ? 'Win' : 'Fear';
     }
-    if (k > this.hops[i]) { this.hops[i] = k; s.bump = 0.22; const id = path[k]; if (id < FIELD_COUNT) this.pushes[id] = 26; }
-    s.x = target.x + side * 1.05; s.y = target.y + 0.3 + up; s.z = target.z + (side ? 0.3 : 0);
-    s.scale += (size - s.scale) * (1 - Math.exp(-10 * dt));
+    // Akadozó képnél egyszerre több mezőt is átléphet: mindegyik gomb lenyomódik.
+    if (k > this.hops[i]) {
+      while (this.hops[i] < k) { const id = path[++this.hops[i]]; if (id < FIELD_COUNT) this.pushes[id] = 26; }
+      s.bump = 0.22;
+      this.want = this.frame(b);
+    }
+    const ease = seen ? 1 - Math.exp(-10 * dt) : 1, aside = this.aside[i], lag = this.lag[i];
+    if (there) { aside.x += (side * 1.05 - aside.x) * ease; aside.y += ((side ? 0.3 : 0) - aside.y) * ease; }
+    target.x += aside.x; target.y += 0.3 + up; target.z += aside.y;
+    if (!seen) lag.set(0, 0, 0); else if (this.rebase) lag.set(s.x, s.y, s.z).sub(target); else lag.multiplyScalar(1 - ease);
+    s.x = target.x + lag.x; s.y = target.y + lag.y; s.z = target.z + lag.z;
+    // Aki most tűnik fel, a semmiből nő meg; a tábla megnyitásakor mindenki rögtön a méretében áll.
+    s.scale += (size - s.scale) * (this.settled ? 1 - Math.exp(-10 * dt) : 1);
     s.clip = clip; s.tilt = 0;
   }
 }

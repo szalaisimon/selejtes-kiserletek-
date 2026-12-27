@@ -341,12 +341,18 @@ for (const type of ['up', 'cancel'] as const) {
   });
 }
 
-let built = '';
+let built = '', shape = '';
+/** A hosszú felirat kisebb betűvel fér ki. */
+const write = (el: HTMLElement, text: string) => { el.firstElementChild!.textContent = text; el.classList.toggle('hosszu', text.length > 8); };
 function showControls(controls: Controls) {
   // Csak akkor építjük újra, ha tényleg más, különben az ujj alól tűnne el a gomb.
   const key = JSON.stringify(controls, (k, v) => (k === 'on' ? undefined : v));
   if (key === built) return mark(controls);
   built = key;
+  // Tartós gombnál, ha játék közben csak a felirat más, az ujj közben nyomva maradhat: a gomb marad, a szöveg cserélődik.
+  const kind = `${screen?.screen}.${screen?.phase}.${controls.stick}.${controls.buttons.map((b) => b.action)}`, same = kind === shape && controls.buttons.every((b) => b.action === 'hold');
+  shape = kind;
+  if (same) { controls.buttons.forEach((b, i) => write(pads[i].el, b.label)); return mark(controls); }
   release();
   lift();
   stick.hidden = !controls.stick;
@@ -360,8 +366,8 @@ function showControls(controls: Controls) {
     const el = document.createElement('div'), face = document.createElement('span'), pad = { action, el, fingers: new Set<number>() };
     el.className = 'pad big';
     el.dataset.action = action;
-    face.textContent = text;
     el.append(face);
+    write(el, text);
     onContact(el, 'down', (e) => {
       if (e.isPrimary) lift(); // Az első ujjnál semmi más nem lehet lenyomva.
       pad.fingers.add(e.pointerId);

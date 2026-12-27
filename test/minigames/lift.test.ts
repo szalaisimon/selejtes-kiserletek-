@@ -37,7 +37,10 @@ describe('lift: szabályok', () => {
     const events = until(g, (s) => s.phase === 'szidas');
     assert.deepEqual(events.filter((e) => e.type === 'out'), [{ type: 'out', slot: 0, cue: 'puki' }]);
     assert.deepEqual(g.state().caught, [0]);
-    assert.ok(Math.abs(g.state().belly[0] - (1 + flat) / 2) < 0.03);
+    // A büntetés nem egyszerre jön, hanem a szidás alatt, látható löketekben.
+    const steps = new Set<number>(), low = g.state().belly[0];
+    until(g, (s) => { if (s.phase === 'szidas') steps.add(s.belly[0]); return s.phase !== 'szidas'; });
+    assert.equal(steps.size, 1 + SCOLD.pumps.length); assert.ok(low <= flat && Math.abs(g.state().belly[0] - (1 + low) / 2) < 0.03);
   });
   test('a zaj vége után kicsivel elengedni még jó, később lenyomni már nem', () => {
     for (const [late, caught] of [[GRACE - 0.04, 0], [GRACE + 0.04, 1]]) {
@@ -48,15 +51,20 @@ describe('lift: szabályok', () => {
     const g = game(2, 4, 4);
     until(g, (s) => s.phase === 'csend' && s.t > 0.3); g.hold(2); g.w.step(DT); assert.deepEqual(g.state().caught, [2]);
   });
-  test('amíg egyet bámulnak, a többi büntetlenül ereszt, ő viszont nem; utána újra csend van', () => {
-    const g = game(3, 4, 4);
-    g.hold(0); until(g, (s) => s.phase === 'szidas');
-    const before = g.state().belly;
-    g.hold(1); until(g, (s) => s.phase === 'szidas' && s.t > SCOLD.hush + SCOLD.shout);
-    const after = g.state();
-    assert.ok(after.belly[1] < before[1] - 0.1 && after.belly[0] === before[0] && after.gas[0] === 0);
-    // Az 1-es nem veszi észre, hogy vége: ő a következő. A 0-s azóta sem engedte el, de érte nem jár újabb büntetés.
-    until(g, (s) => s.phase === 'csend'); until(g, (s) => s.phase !== 'csend'); assert.deepEqual(g.state().caught, [1]);
+  test('amíg valakit leszidnak, senki sem ereszthet és mást sem kapnak el: a többi nevethet, aztán új csend nélkül indul a lift', () => {
+    const g = game(3, 4, 4), label = (slot: number) => g.w.controls(slot).buttons.map((b) => b.label).join();
+    assert.equal(label(0), 'ERESZD!'); g.hold(0); until(g, (s) => s.phase === 'szidas');
+    const { belly, floor } = g.state(); assert.equal(label(0), 'LEBUKTÁL!'); assert.equal(label(1), 'NEVESS!');
+    g.w.step(DT); g.hold(1); g.w.step(DT); assert.deepEqual(g.state().laugh, [1]);
+    const events = until(g, (s) => { if (s.phase === 'szidas') { assert.deepEqual(s.caught, [0]); assert.ok(s.gas.every((x) => x === 0)); assert.deepEqual(s.belly.slice(1), belly.slice(1)); assert.equal(s.loud, 0); assert.equal(g.r().tension, null); } return s.phase !== 'szidas'; });
+    assert.ok(!events.some((e) => e.type === 'out')); assert.equal(g.state().phase, 'megy'); assert.equal(g.state().floor, floor); assert.equal(label(0), 'ERESZD!'); assert.deepEqual(g.state().laugh, []);
+    // Aki nyomva hagyta a gombot, az a zajban azonnal ereszt tovább, a volt lebukó is.
+    g.w.step(DT); assert.ok(g.state().gas[0] > 0 && g.state().gas[1] > 0 && g.state().gas[2] === 0);
+  });
+  test('ha többen buknak le egyszerre, mindegyik ugyanabban a jelenetben kapja meg, és egy megállásnál csak egyszer lehet lebukni', () => {
+    const g = game(5, 5, 5); for (const i of [0, 2, 4]) g.hold(i);
+    let scenes = 0, stops = 0, was = ''; finish(g, (s) => { if (s.phase === 'szidas' && was !== 'szidas') { scenes++; assert.deepEqual(s.caught, [0, 2, 4]); } if (s.phase === 'csend' && was !== 'csend') { stops++; assert.notEqual(was, 'szidas'); } was = s.phase; });
+    assert.ok(scenes >= 5 && scenes === stops, `${scenes} jelenet, ${stops} megállás`);
   });
   test('a menet végén annyi pont jár, ahány társadnál laposabb vagy, a legnagyobb has repül', () => {
     const g = game(4, 4, 4);
@@ -126,7 +134,7 @@ describe('lift: teljes játék', () => {
       return wins / (N * 2);
     };
     const idle = play(() => false), always = play(() => true);
-    const normal = play((s) => (s.phase === 'szidas' ? !s.caught.includes(0) && (s.t < SCOLD.hush || s.loud > 0.7) : s.phase === 'megy' && s.loud > 0.7));
+    const normal = play((s) => s.phase === 'megy' && s.loud > 0.7);
     assert.equal(idle + always, 0); assert.ok(normal > 0.18 && normal < 0.5, String(normal));
   });
   test('ha mindenki folyton nyomja, akkor is befejeződik, mielőtt az időkorlát elvágná', () => {

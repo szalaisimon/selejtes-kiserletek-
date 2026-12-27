@@ -120,8 +120,8 @@ export const MODES: readonly Mode[] = [
     leiras: 'Nézd a szörny lassan kitisztuló röntgenképét, és nyomd meg a telefonodon annak a tárgynak a nevét, amelyet lenyelt. Minél hamarabb találod ki, annál több pontot kapsz, de körönként csak egy tipped van.', seconds: 90, arena: null, score: 'sajat', items: 0,
     // A gombok felirata körönként más, ezt a szabályok adják.
     rules: 'rontgen', hideClock: true, controls: { stick: false, buttons: (['v1', 'v2', 'v3', 'v4'] as const).map((action) => ({ action, label: '' })) } },
-  { id: 'csontdaru', name: 'Csontdaru', family: 'ugyesseg', verb: 'ÉPÍTS TORNYOT!', hint: 'Ejtsd középre a csontot. A pontos ejtés kiegyenesíti a tornyot, a ferde ledől.',
-    leiras: 'Nyomd meg az EJTSD! gombot, amikor a lengő csont pont a tornyod fölött van, mert ha túl ferde lesz, ledől a teteje. A legmagasabb torony nyer, és plusz pont jár annak, aki egymás után a legtöbbször ejt pontosan.', seconds: 50, arena: null, score: 'sajat', items: 0,
+  { id: 'csontdaru', name: 'Csontdaru', family: 'ugyesseg', verb: 'ÉPÍTS TORNYOT!', hint: 'Ejtsd középre a csontot. Ha többször egymás után mellé ejted, az egész torony összedől!',
+    leiras: 'Nyomd meg az EJTSD! gombot, amikor a lengő csont pont a tornyod fölött van, mert három mellé ejtett csonttól az egész torony összedől. A legmagasabb torony nyer, és plusz pont jár a leghosszabb pontos sorozatért.', seconds: 50, arena: null, score: 'sajat', items: 0,
     rules: 'csontdaru', hideClock: true, controls: { stick: false, buttons: [{ action: 'tap', label: 'EJTSD!' }] } },
 ];
 

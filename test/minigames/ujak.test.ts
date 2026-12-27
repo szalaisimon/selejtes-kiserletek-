@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Csontdaru } from '../../src/minigames/csontdaru/rules.ts';
-import { DOL, ESES, type CsontdaruState } from '../../src/minigames/csontdaru/state.ts';
+import { DOL, ESES, ROVAS, type CsontdaruState } from '../../src/minigames/csontdaru/state.ts';
 import { IDO as R, VALASZ } from '../../src/minigames/rontgen/rules.ts';
 import { CSOPORTOK, ertek, HOSSZ, KOROK, TARGYAK, type RontgenState } from '../../src/minigames/rontgen/state.ts';
-import { IDO, MENETEK } from '../../src/minigames/zuhanas/rules.ts';
+import { ELERHETO, FUT, IDO, MENETEK } from '../../src/minigames/zuhanas/rules.ts';
 import { DARALO, SZEL, SZINTEK, VALL, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
@@ -57,6 +57,27 @@ describe('zuhanórepülés', () => {
       assert.equal(s().menet, MENETEK);
     }
   });
+  test('a rések nem olvadnak össze, és minden résből odaérhetsz a következő sor valamelyik réséhez', () => {
+    interface Sorsolo { t: number; resek: number[]; sor(k: number): Sor }
+    for (let seed = 1; seed <= 40; seed++) {
+      const { w } = game<ZuhanasState>('zuhanas', 2 + (seed % 5), 0, seed), r = w.rules as unknown as Sorsolo;
+      for (let n = 0; n < 60; n++) {
+        const elozo = r.resek, k = (n % 21) / 20; r.sor(k); const uj = r.resek, fel = 1.75 - 0.75 * k;
+        for (const x of elozo) assert.ok(uj.some((y) => Math.abs(x - y) <= ELERHETO), `${x} -> ${uj}`);
+        assert.ok(uj.some((y) => elozo.every((x) => Math.abs(x - y) > 1.8)), 'nem lehet végig egy helyben maradni');
+        uj.forEach((x, i) => { assert.ok(Math.abs(x) + fel <= SZEL + VALL + 1e-9); if (i) assert.ok(x - uj[i - 1] >= 2 * fel + 1.6 - 1e-9, `összeért: ${uj}`); });
+      }
+    }
+  });
+  test('két játékos közé és a falhoz szorulva is ki lehet jutni, de a koccanás a másikat is meglöki', () => {
+    // Középen egy ember, két oldalról teljes erővel ránehezedik a másik kettő.
+    for (const ki of [1, -1]) {
+      const { w, run } = start(3); w.actors.forEach((a, i) => { a.x = [0, -0.9, 0.9][i]; a.vx = 0; }); w.setMove(1, 1, 0); w.setMove(2, -1, 0); run(0.3);
+      const innen = w.actors[0].x; w.setMove(0, ki, 0); run(0.75); assert.ok((w.actors[0].x - innen) * ki > 0.6 * FUT * 0.75, `beragadt: ${innen} -> ${w.actors[0].x}`);
+    }
+    const f = start(2); f.w.actors[0].x = SZEL; f.w.actors[1].x = SZEL - 0.9; f.w.setMove(1, 1, 0); f.run(0.3); f.w.setMove(0, -1, 0); f.run(0.75); assert.ok(f.w.actors[0].x < SZEL - 4, `a falnál ragadt: ${f.w.actors[0].x}`);
+    const l = start(2); l.w.actors[0].x = -2; l.w.actors[1].x = 2; l.w.setMove(0, 1, 0); let lokes = 0; l.run(0.8, () => { lokes = Math.max(lokes, l.w.actors[1].vx); }); assert.ok(lokes > 3, `nem érződik a koccanás: ${lokes}`);
+  });
 });
 
 describe('röntgen', () => {
@@ -99,6 +120,24 @@ describe('csontdaru', () => {
   });
   test('a túl ferde torony felső három csontja ledől, az alap megmarad', () => {
     const g = start(); for (let i = 0; i < 6 && !g.s().tornyok[0]!.ledolt; i++) ejt(g, 0, 0.8); const t = g.s().tornyok[0]!; assert.equal(t.ledolt, 1); assert.ok(t.csont.length >= 1 && Math.abs(t.csont.at(-1)!) < DOL);
+  });
+  test('három mellé ejtés összedönti az egész tornyot; a pontos ejtés minden rovást töröl, a ferde egyet', () => {
+    const melle = (g: G) => { const t = () => g.s().tornyok[0]!; g.until(() => !t().esik && Math.abs(t().daru - t().csont.at(-1)!) > 1.6); g.w.press(0, 'tap', 1); const e = g.run(ESES + 0.03); g.run(0.8); return e; };
+    const g = start(), t = () => g.s().tornyok[0]!; for (let i = 0; i < 4; i++) ejt(g, 0, 0); assert.equal(t().csont.length, 5);
+    melle(g); melle(g); assert.equal(t().rovas, ROVAS - 1); assert.equal(t().csont.length, 5, 'két hiba még csak idő');
+    ejt(g, 0, 0.7); assert.equal(t().rovas, 1); melle(g); assert.equal(t().rovas, 2); ejt(g, 0, 0); assert.equal(t().rovas, 0); assert.equal(t().csont.length, 7);
+    melle(g); melle(g); const e = melle(g); assert.deepEqual(t().csont, [0]); assert.equal(t().romba, 1); assert.equal(t().rovas, 0); assert.ok(e.some((x) => x.type === 'boom' && x.slot === 0));
+    const var_ = t().daru; g.w.press(0, 'tap', 9); g.run(0.1); assert.equal(t().esik, null, 'az omlás után egy ideig nincs új csont'); assert.notEqual(t().daru, var_);
+  });
+  test('a gomb nyomkodása nem fizetődik ki: célzás nélkül a könnyű gép is messze magasabbra épít', () => {
+    for (const gyakran of [5, 12, 40]) {
+      let spam = 0, gep = 0, omlas = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const g = game<CsontdaruState>('csontdaru', 3, 1, seed); g.w.skill.fill(0); let n = 0; g.until(() => g.w.done, () => { if (n++ % gyakran === 0) g.w.press(0, 'tap', n); });
+        const t = g.s().tornyok; spam += t[0]!.csont.length - 1; assert.ok(t[0]!.csont.length < Math.max(t[1]!.csont.length, t[2]!.csont.length), `${gyakran}/${seed}: nyomkodással nyert`); gep += (t[1]!.csont.length + t[2]!.csont.length) / 2 - 1; omlas += t[0]!.romba;
+      }
+      assert.ok(omlas >= 12, `${gyakran}: ${omlas} omlás`); assert.ok(spam < gep / 2, `${gyakran}: ${spam} és ${gep}`);
+    }
   });
   test('a legmagasabb torony nyer, a leghosszabb pontos sorozat egy ráadás pont', () => {
     const g = start(3); ejt(g, 0, 0); ejt(g, 0, 0); ejt(g, 1, 0.5); ejt(g, 1, 0.4); ejt(g, 1, -0.6); g.until(() => g.w.done); assert.deepEqual(g.w.seats.slice(0, 3).map((x) => x.score), [2, 2, 0]);

@@ -106,13 +106,13 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
   // A kiesettek buborékban lebegnek a daráló előtt.
   const buborek = COLORS.map((c) => { const m = new Mesh(new SphereGeometry(1.12, 32, 22), bubble(c)); m.renderOrder = 6; m.visible = false; root.add(m); return m; });
   const veszely = COLORS.map(() => { const h = glow(root, '#ff3b2a', 4.4); h.renderOrder = -1; h.visible = false; return h; });
-  const hold = COLORS.map(() => ({ x: 0, szedul: 0, orul: 0 }));
+  const hold = COLORS.map(() => ({ x: 0, z: 0, szedul: 0, orul: 0 }));
   let fut = 0, dY = DARALO, regi = -1;
   const hide = (o: Object3D[], from: number) => { for (let i = from; i < o.length; i++) o[i].visible = false; };
 
   return {
     root, shot, premium: true, shadows: true, background: '#12222c',
-    reset() { fut = 0; dY = DARALO; regi = -1; for (const h of hold) h.szedul = h.orul = 0; },
+    reset() { fut = 0; dY = DARALO; regi = -1; for (const h of hold) h.szedul = h.orul = h.z = 0; },
     handle(e, { poses, particles }) {
       const p = poses[e.slot];
       if (!p) return;
@@ -168,7 +168,10 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
         p.ring = false; p.floor = null;
         if (!p.shown) return;
         // A magasság a kijelzőn is simán követi a szintet.
-        p.node.position.z = ki ? 2.6 : s.vedett[i] ? 1.1 : 0;
+        // Akik épp átbújnak egymáson, azok közül az egyik elöl, a másik hátul megy el.
+        const masik = ki ? -1 : poses.findIndex((o, j) => j !== i && o.shown && s.szint[j] === s.szint[i] && Math.abs(o.x - p.x) < 1.3);
+        h.z += ((s.vedett[i] ? 1.1 : masik < 0 ? 0 : i < masik ? 0.6 : -0.6) - h.z) * (1 - Math.exp(-14 * dt));
+        p.node.position.z = ki ? 2.6 : h.z;
         h.x += (Math.max(-0.5, Math.min(0.5, -f.vx * 0.045)) - h.x) * (1 - Math.exp(-12 * dt));
         p.node.rotation.z = ki || ny ? 0 : h.x + 0.05 * Math.sin(time * 9 + i * 2);
         const cel: Clip = ny ? 'Win' : ki ? (s.toltes[i] > 1.6 ? 'Laugh' : 'Idle') : s.phase === 'indul' ? 'Wave' : h.szedul > 0 ? 'Hit' : h.orul > 0 ? 'Win' : s.szint[i] === 2 ? 'Fear' : 'Fall';

@@ -6,8 +6,8 @@ import { phoneText } from '../shared/palyaszoveg.ts';
 import { MAX_PLAYERS } from '../shared/protocol.ts';
 import type { Rng } from './rng.ts';
 
-/** A játékos döntéseire nincs időkorlát. A bot csak rövid gondolkodás után lép. */
-export const BOARD = { szabaly: 16, helyezes: 5.2, rolled: 2.8, szedes: 3, agy: 7, lock: 0.5 };
+/** A játékos döntéseire nincs időkorlát. A bot csak rövid gondolkodás után lép. `tavol`: ennyi mp után dönt a gép az helyett, akinek megszakadt a kapcsolata. */
+export const BOARD = { szabaly: 16, helyezes: 5.2, rolled: 2.8, szedes: 3, agy: 7, lock: 0.5, tavol: 8 };
 /** Ráadás lépés a 2. és a 3. helyért. Az első testrészt kap. */
 export const PLACE_STEPS = [0, 2, 1];
 /** Ennyi kör után a Páciens magától felébred, hogy az este akkor is véget érjen, ha mindenki balszerencsés. */
@@ -16,6 +16,7 @@ export const MAX_ROUNDS = 13;
 export const SHORT_ROUNDS = 6;
 
 const each = <T>(make: (slot: number) => T): T[] => Array.from({ length: MAX_PLAYERS }, (_, i) => make(i));
+const nobody = () => false;
 
 /** A teljes kör szerveroldali állapotgépe. Egyszerre egy bábu léphet. */
 export class Board {
@@ -51,6 +52,8 @@ export class Board {
   private eligible: string[] = [];
   private serial = 0;
   private delay = 0;
+  /** Helyenként ennyi mp-e nincs itt a játékos. */
+  private gone: number[] = each(() => 0);
 
   /** `start`: innen indul mindenki. Ami kapu mögötte van, az már senkié. */
   constructor(private readonly rng: Rng, private readonly rounds = MAX_ROUNDS, start = 0) {
@@ -112,17 +115,20 @@ export class Board {
     }
   }
 
-  step(dt: number, human: (slot: number) => boolean): void {
+  /** `away`: embert vár a hely, de épp megszakadt a kapcsolata. */
+  step(dt: number, human: (slot: number) => boolean, away: (slot: number) => boolean = nobody): void {
     if (this.done) return;
     this.left = Math.max(0, this.left - dt);
     this.t += dt;
+    for (const i of this.slots()) this.gone[i] = away(i) ? this.gone[i] + dt : 0;
     const slot = this.turn;
     if (this.phase === 'szabaly') {
-      const people = this.slots().filter(human);
+      const people = this.slots().filter((i) => human(i) && !away(i));
       if (people.length && people.every(i => this.ready[i])) this.left = Math.min(this.left, BOARD.lock);
     } else if (this.waiting) {
-      const player = this.phase === 'valasztas' ? this.chooser : slot;
-      if (player !== null && (human(player) || this.t < this.delay)) return;
+      const player = this.asker;
+      // Aki itt van, azt bármeddig kivárjuk. A leszakadt játékos helyett egy idő után a gép dönt.
+      if (player !== null && ((human(player) && this.gone[player] < BOARD.tavol) || this.t < this.delay)) return;
       if (this.phase === 'dobas') this.roll(slot!);
       else if (this.phase === 'ut') this.chooseRoute(slot!, this.rng.chance(this.parts[slot!].length < 3 ? 0.4 : 0.1));
       else this.draw();
@@ -150,6 +156,9 @@ export class Board {
     return this.turn !== null && (this.phase === 'dobas' ? !this.dice[this.turn] : this.phase === 'ut' && !this.ready[this.turn]);
   }
 
+  /** Akinek a válaszára a pálya most vár. */
+  private get asker(): number | null { return this.phase === 'valasztas' ? this.chooser : this.turn; }
+
   /** Csak az aktuális játékos élő kérdésének érvényes válaszát fogadjuk el. */
   decide(slot: number, of: string, n: number, _late = 0): boolean {
     if (typeof of !== 'string' || of !== this.asked(slot) || !Number.isInteger(n) || n < 0) return false;
@@ -167,9 +176,12 @@ export class Board {
     if (this.phase === 'szabaly' || (slot === this.turn && (this.phase === 'dobas' || this.phase === 'ut'))) return `${this.round}.${this.serial}`;
     return null;
   }
-  /** A házigazda döntést senkitől sem vehet el. */
-  hurry(): void {
-    if (this.phase !== 'szabaly' && this.slots().some(i => this.asked(i) !== null)) return;
+  /** A házigazda döntést senkitől sem vehet el, de akinek megszakadt a kapcsolata, azt nem kell tovább várni. */
+  hurry(away: (slot: number) => boolean = nobody): void {
+    if (this.phase !== 'szabaly' && this.waiting) {
+      if (this.asker !== null && away(this.asker)) this.gone[this.asker] = BOARD.tavol;
+      return;
+    }
     this.left = 0;
   }
 
@@ -272,13 +284,13 @@ export class Board {
     this.paths[i] = path; this.at[i] = end;
     if (path.slice(1).some(id => PALMS.includes(id))) this.palmed = [i];
     this.opened = GATES.flatMap((id, g) => (this.gates[g] === null && path.indexOf(id) > 0 ? [g] : []));
-    if (end === GOAL) this.wakers = [...this.wakers, i];
   }
 
   /** A kék mezőre érkezés és a tenyér érintése automatikus jutalom. */
   private land(i: number, human: (slot: number) => boolean): void {
     const field = FIELDS[this.at[i]], palm = this.palmed.includes(i);
     this.gates = this.gates.map((g, n) => (this.opened.includes(n) ? i : g));
+    if (this.at[i] === GOAL) this.wakers = [...this.wakers, i];
     if (this.at[i] !== GOAL && !this.opened.length && (!(palm || field?.part) || this.parts[i].length === PARTS.length)) {
       this.advance(human);
       return;

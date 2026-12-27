@@ -17,6 +17,10 @@ export const IDO = {
 };
 /** Vízszintes sebesség, és mekkorát lök a szél, illetve a csavar. */
 export const FUT = 10.5, FUJ = 13, LOK = 9;
+/** Két bábu összekoccan: a sebességkülönbségük ekkora részét adják át egymásnak, aztán legalább ennyi ideig átbújhatnak egymáson. */
+export const KOCCAN = 0.55, ATBUJ = 0.8;
+/** Két egymás utáni rés közt legfeljebb ennyit kell oldalra menni. */
+export const ELERHETO = 6.2;
 const KIESETT = 3, SULYT = 0.95;
 const DOBD: Controls = { stick: true, buttons: [{ action: 'tap', label: 'DOBD!' }] };
 const r = (n: number) => Math.round(n * 100) / 100;
@@ -42,13 +46,15 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private readonly tiszta: number[];
   private readonly ki: number[];
   private readonly toltes: number[];
+  /** Páronként ennyi ideig nem ütköznek még egymásnak. */
+  private readonly atbuj: number[][];
   private alap: number[];
   /** A bot melyik sornál milyen x-et választott. */
   private readonly terv: { id: number; x: number }[];
 
   constructor(private readonly arena: Arena) {
     const none = () => arena.actors.map(() => 0);
-    this.szint = none(); this.ved = none(); this.tiszta = none(); this.toltes = none();
+    this.szint = none(); this.ved = none(); this.tiszta = none(); this.toltes = none(); this.atbuj = arena.actors.map(none);
     this.ki = arena.actors.map(() => Infinity);
     this.alap = lineup(arena, 2.6);
     this.terv = arena.actors.map(() => ({ id: -1, x: 0 }));
@@ -156,7 +162,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     this.alap = lineup(this.arena, 2.6);
     this.phase = 'indul'; this.t = 0; this.fizetve = false; this.kovSor = 1.1; this.hanyadik = 0; this.resek = [0];
     this.sorok = []; this.szelek = []; this.sulyok = []; this.csavarok = [];
-    this.szint.fill(0); this.ved.fill(0); this.tiszta.fill(0); this.toltes.fill(0); this.ki.fill(Infinity);
+    this.szint.fill(0); this.ved.fill(0); this.tiszta.fill(0); this.toltes.fill(0); this.ki.fill(Infinity); for (const sor of this.atbuj) sor.fill(0);
     this.arena.actors.forEach((a, i) => { a.x = this.alap[i]; a.z = a.vx = a.vz = a.vy = 0; a.y = SZINTEK[0] - 0.9; a.angle = 0; a.stun = 0; a.grounded = false; });
   }
   private gorget(dt: number): void {
@@ -176,17 +182,19 @@ export class Zuhanas implements Rules<ZuhanasState> {
     if (n % 4 === 3) this.sulyok.push({ id: ++this.id, x: rng.range(-SZEL + 1, SZEL - 1), y: ALUL + 4.2 });
     this.sorok.push(this.sor(k));
   }
-  /** Két-három rés, legalább az egyik elérhető az előző sor réseiből. */
+  /** Két-három különálló rés, és az előző sor bármelyik réséből elérhető legalább az egyik. */
   private sor(k: number): Sor {
     const { rng, actors, playing } = this.arena, letszam = actors.filter((_, i) => playing(i) && this.el(i)).length;
     const db = letszam > 3 ? (k < 0.6 ? 3 : 2) : 2, fel = 1.75 - 0.75 * k, teljes = SZEL + VALL;
-    let kozep: number[] = [];
-    for (let proba = 0; proba < 40; proba++) {
-      kozep = Array.from({ length: db }, () => rng.range(-teljes + fel, teljes - fel)).sort((a, b) => a - b);
-      const messze = kozep.every((x, i) => !i || x - kozep[i - 1] > 2 * fel + 1.6);
-      // Minden előző résből elérhető valamelyik új, de nem ugyanott van mind.
-      const jo = this.resek.every((x) => kozep.some((y) => Math.abs(x - y) < 6.2)) && kozep.some((y) => this.resek.every((x) => Math.abs(x - y) > 1.8));
-      if (messze && jo) break;
+    // Két rés közepe legalább `koz` távol van: a szabad helyen sorsolunk, és utána húzzuk szét őket.
+    const koz = 2 * fel + 1.6, szabad = 2 * (teljes - fel) - (db - 1) * koz;
+    let kozep: number[] = [], legjobb = Infinity;
+    for (let proba = 0; proba < 40 && legjobb > 0; proba++) {
+      const uj = Array.from({ length: db }, () => rng.range(0, szabad)).sort((a, b) => a - b).map((x, i) => x - teljes + fel + i * koz);
+      // Minden előző résből elérhető valamelyik új, de nem ugyanott van mind. Ha egyik sem jó, a legkevésbé messzi marad.
+      const messze = Math.max(...this.resek.map((x) => Math.min(...uj.map((y) => Math.abs(x - y))))), mas = uj.some((y) => this.resek.every((x) => Math.abs(x - y) > 1.8));
+      const baj = Math.max(0, messze - ELERHETO) + (mas ? 0 : 1);
+      if (baj < legjobb) { legjobb = baj; kozep = uj; }
     }
     this.resek = kozep;
     const tomb: [number, number][] = []; let from = -teljes;
@@ -218,15 +226,17 @@ export class Zuhanas implements Rules<ZuhanasState> {
       if (Math.abs(a.x) > SZEL) { a.x = Math.sign(a.x) * SZEL; a.vx = 0; }
       this.helyez(i, dt);
     });
-    // Egymást is arrébb tolják. A védett szabadon átmegy a többieken.
+    // Mindenki egyetlen vonalon mozog, ezért a bábuk nem zárhatják el egymás útját: meglökik a másikat, aztán átbújnak rajta.
+    // Különben két játékos közé szorulva semerre sem lehetne menni. A védett szabadon átmegy a többieken.
     for (let i = 0; i < arena.actors.length; i++) for (let j = i + 1; j < arena.actors.length; j++) {
+      const szabad = this.atbuj[i][j] = Math.max(0, this.atbuj[i][j] - dt);
       if (!this.el(i) || !this.el(j) || this.szint[i] !== this.szint[j] || this.ved[i] > 0 || this.ved[j] > 0) continue;
-      const a = arena.actors[i], b = arena.actors[j], d = b.x - a.x, bele = 2 * VALL - Math.abs(d);
-      if (bele <= 0) continue;
+      const a = arena.actors[i], b = arena.actors[j], d = b.x - a.x;
+      if (Math.abs(d) >= 2 * VALL) continue;
+      if (szabad) { this.atbuj[i][j] = Math.max(szabad, 0.1); continue; } // Amíg fedik egymást, nem koccannak újra.
       const s = Math.sign(d) || (i % 2 ? 1 : -1), v = (a.vx - b.vx) * s;
-      a.x -= s * bele / 2; b.x += s * bele / 2;
-      if (v > 0) { a.vx -= s * v * 0.8; b.vx += s * v * 0.8; }
-      for (const p of [a, b]) p.x = Math.max(-SZEL, Math.min(SZEL, p.x));
+      if (v > 0) { a.vx -= s * v * KOCCAN; b.vx += s * v * KOCCAN; }
+      this.atbuj[i][j] = ATBUJ;
     }
   }
   /** A magasság mindig rugalmasan követi a szintet. A kiesett a daráló előtt lebeg. */

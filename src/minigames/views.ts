@@ -29,8 +29,11 @@ import type { Load, View } from './view.ts';
 
 import { loadBeka } from './beka/view.ts';
 
+import { loadKerek } from './kerek/view.ts';
+
 export const VIEWS: Record<RulesId, (load: Load) => Promise<View<any>>> = {
   beka: loadBeka,
+  kerek: loadKerek,
   gumikar: loadGumikar,
   zuhanas: loadZuhanas, rontgen: loadRontgen, csontdaru: loadCsontdaru,
   szkenner: loadSzkenner,

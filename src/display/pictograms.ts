@@ -51,6 +51,7 @@ const ART: Record<string, string> = {
   rontgen: '<rect x="8" y="8" width="84" height="84" rx="12" stroke-width="8"/><path stroke-width="6" d="M50 80V46M38 22V36C38 44 42 46 50 46S62 44 62 36V22M50 22V46M22 34H28M22 50H30M22 66H28M72 34H78M70 50H78M72 66H78"/>',
   // Horgon lógó csont a ferde torony fölött.
   beka: '<path d="M12 48Q3 10 34 15L43 25H57L66 15Q97 10 88 48C115 94 -15 94 12 48ZM32 57Q50 73 68 57M27 33v1M73 33v1"/>',
+  kerek: '<circle cx="50" cy="50" r="43"/><circle cx="56" cy="31" r="6"/><path stroke-width="8" d="M25 51L42 41 61 51 74 42M48 46L38 64 23 67M38 61L59 67 62 77"/>',
   gumikar: '<path d="M5 44H48L63 27M5 60H48L63 77" stroke-width="10"/><circle cx="78" cy="52" r="13"/>',
   csontdaru: '<path stroke-width="6" d="M8 8H92M54 8V24"/><path stroke-width="11" d="M36 34H72M24 60H64M30 76H70M24 92H64"/>',
   kiomlott: man([72, 14], 'M67 32 61 52', 'M61 52 76 62 74 80', 'M61 52 50 66 36 66', 'M67 34 82 44 92 36', 'M66 34 52 38 48 48') + fill('M0 92V44C4 24 22 16 38 26 28 26 24 34 28 42 32 54 36 76 52 82L96 88V96H0z'),

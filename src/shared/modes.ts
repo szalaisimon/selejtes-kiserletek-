@@ -132,6 +132,9 @@ export const MODES: readonly Mode[] = [
   { id: 'beka', name: 'Hol a béka?', family: 'memoria', verb: 'KÖVESD A BÉKÁT!', hint: 'Figyelj, a végén már át is ugrik!',
     leiras: 'Kövesd a béka álarcát, majd nyomd meg a helyét jelző 1, 2, 3 vagy 4 gombot. A találat két pontot ér, az utolsó négyet, és ha tévedsz, a fejeden landol.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'beka', hideClock: true, controls: { stick: false, buttons: (['v1','v2','v3','v4'] as const).map((action,i) => ({ action, label: String(i+1) })) } },
+  { id: 'kerek', name: 'Hörcsögkerék', family: 'ritmus', verb: 'TAPOSS!', hint: 'Váltogasd a két lábad, különben átfordulsz!',
+    leiras: 'Nyomd felváltva a BAL és JOBB gombot, mert ha kétszer ugyanazt nyomod, megpördülsz. Nyolcvan lépés a cél, és minden megelőzött társadért pontot kapsz, az utolsó futamban kettőt.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    rules: 'kerek', hideClock: true, controls: { stick: false, gesture: 'futas', buttons: [{action:'left',label:'BAL'},{action:'right',label:'JOBB'}] } },
 ];
 
 /** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */

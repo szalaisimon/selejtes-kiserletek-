@@ -8,6 +8,13 @@ const height=100, gold='#cb8740', flesh='#883947', ivory='#ecd69c';
 const glow=(color:string)=>new MeshStandardMaterial({color,emissive:color,toneMapped:false});
 const flame=glow('#ffda72'), spark=glow('#a7faff');
 /** A szoba saját színpad. A bejárat és a kijárat a külső gombokra van kötve. */
+function trail(k:number,n:number,brain:boolean){
+ if(brain){
+   const a=(k/(n-1))*Math.PI*1.65;
+   return k===n-1?[0,1.15]:[-5.8*Math.cos(a),.3+2.35*Math.sin(a)];
+ }
+ return [(k-(n-1)/2)*(n>5?2.54:3.1),1.08*Math.cos(k*Math.PI)];
+}
 function makeRoom(organ:Organ) {
  const root=new Group(), mouth=organ==='szaj', brain=organ==='agy';
  root.position.y=height;
@@ -64,7 +71,7 @@ function makeRoom(organ:Organ) {
   if(brain)m.material=spark;
   motes.push(m);
  }
- const stones=Array.from({length:5},(_,i)=>{
+ const stones=Array.from({length:7},(_,i)=>{
   const tile=put(root,new Group());
   if(mouth)box(tile,ivory,0,.17,0,2.34,1.16,2.2,.48);
   else if(brain){
@@ -98,7 +105,8 @@ function makeRoom(organ:Organ) {
       m.scale.setScalar(Math.sin(Math.PI*u)*(brain?.059:mouth?.089:.14+.08*(i%4)));
     });
     stones.forEach((tile,i)=>{
-     tile.visible=i<n;tile.position.set((i-(n-1)/2)*3.1,.07*Math.sin(t*3+i),.96*Math.cos(i*Math.PI));
+     const [x,z]=trail(i,n,brain);
+     tile.visible=i<n;tile.position.set(x,.07*Math.sin(t*3+i),z);
      tile.rotation.z=Math.sin(i+t*2)*.044;
     });
  }};
@@ -109,6 +117,17 @@ export class Chambers{
  readonly seats:Seat[]=[];
  shot:Shot|null=null;
  private rooms=new Map<Organ,ReturnType<typeof makeRoom>>();
+ private symbols=[put(this.root,new Group()),put(this.root,new Group())];
+ constructor(){
+   const [nose,cross]=this.symbols;
+   oval(nose,'#ec9779',0,.34,0,.47,.8,.42);
+   for(const side of [-1,1]){
+     oval(nose,'#e38667',side*.37,0,.08,.37,.31,.36);
+     oval(nose,'#562d39',side*.29,-.06,.39,.148,.11,.08);
+   }
+   for(const a of [0,Math.PI/2])box(cross,ivory,0,0,0,1.49,.53,.42,.09).rotation.z=a;
+   rim(cross,'#972b33',0,0,0,.96,.15);
+ }
  private doors=Array.from({length:3},()=>{
   const door=put(this.root,new Group());
   oval(door,'#240f1a',0,0,0,1.12,.21,1.12);
@@ -123,6 +142,11 @@ export class Chambers{
    if(room)d.position.copy(spot(room.entry)).y+=.19;
    d.scale.setScalar(1+.048*Math.sin(4*time));
   });
+  this.symbols.forEach((v,n)=>{
+   const id=n?b.plan.surgery:b.plan.sneeze;
+   v.visible=id>=0;
+   if(v.visible){v.position.copy(spot(id)).y+=1.4+.22*Math.sin(time*3);v.rotation.set(-.65,.3*Math.sin(time*2),0)}
+  });
   const i=b.turn;if(i===null)return;
   const p=b.paths[i],a=p.length?walkAt(t,p.length-1):0,k=Math.floor(a),f=a-k;
   const id=p[k]??b.at[i],next=p[k+1]??id;
@@ -136,11 +160,16 @@ export class Chambers{
   const pos=(id:number)=>index(room,id)<0&&room.exit===id?n:index(room,id);
   const x=pos(id),y=pos(next),j=x+(y-x)*f;
   const zoom=x<0||x>=n?1-f:y<0||y>=n?f:0;
+  if(room.steps.includes(b.plan.sneeze)){
+   const [x,z]=trail(index(room,b.plan.sneeze),n,false);
+   this.symbols[0].position.set(x,height+1.6,z-1.24);
+  }
   for(const [slot,s] of seats.entries()){
     const m=slot===i?j:index(room,b.at[slot]);
     const v=this.seats[slot]={...s};
     v.shown=s.shown&&(slot===i||m>=0);
-    v.x=(m-(n-1)/2)*3.1;v.z=.96*Math.cos(m*Math.PI);
+    const [x1,z1]=trail(Math.floor(m),n,room.organ==='agy'),[x2,z2]=trail(Math.ceil(m),n,room.organ==='agy'),u=m-Math.floor(m);
+    v.x=x1+(x2-x1)*u;v.z=z1+(z2-z1)*u;
     v.y=height+.81+.07*Math.sin(time*3+m);
     if(slot===i){v.y+=Math.sin(Math.PI*f)*1.5;v.scale*=1-zoom*1.6;v.angle=Math.sin(f*Math.PI)*Math.sign(y-x)}
     if(b.at[slot]===GOAL&&f===0)v.clip='Win';

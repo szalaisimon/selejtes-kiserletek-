@@ -1,5 +1,5 @@
 import {
-  basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, walkTime,
+  backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, walkTime,
   type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Route,
 } from '../shared/palya.ts';
 import { phoneText } from '../shared/palyaszoveg.ts';
@@ -140,6 +140,8 @@ export class Board {
         if (++this.page < PAGES) this.enter('szabaly', BOARD.szabaly);
         else { this.page = PAGES - 1; this.done = true; }
         break;
+      case 'tusszentes':
+      case 'mutet':
       case 'helyezes':
       case 'szedes': this.advance(human); break;
       case 'dobas':
@@ -302,6 +304,30 @@ export class Board {
   private land(i: number, human: (slot: number) => boolean): void {
     const field = FIELDS[this.at[i]], palm = this.palmed.includes(i);
     this.gates = this.gates.map((g, n) => (this.opened.includes(n) ? i : g));
+    if (this.at[i]===this.plan.sneeze){
+      const path=[this.at[i]];
+      for(let j=0;j<3;j++)path.push(backward(this.plan,path.at(-1)!,this.route[i]));
+      this.enter('tusszentes',walkTime([path]));
+      this.paths[i]=path; this.at[i]=path[3];
+      if(palm)this.give(i);
+      return;
+    }
+    if (this.at[i]===this.plan.surgery){
+      this.enter('mutet',BOARD.szedes);
+      if(palm)this.give(i);
+      const others=this.rng.shuffle(this.slots().filter(n=>n!==i)).sort((a,b)=>this.parts[b].length-this.parts[a].length);
+      if(!others.length)return;
+      const rich=this.parts[i].length>=this.parts[others[0]].length;
+      const from=rich?i:others[0],to=rich?others.at(-1)!:i;
+      const spare=this.parts[from].filter(x=>!this.parts[to].includes(x));
+      if(spare.length){
+        const part=this.rng.pick(spare);
+        this.parts[from]=this.parts[from].filter(x=>x!==part);
+        this.parts[to]=[...this.parts[to],part];
+        this.gains.push({from,to,part});
+      }
+      return;
+    }
     if (this.at[i] === GOAL) this.wakers = [...this.wakers, i];
     if (this.at[i] !== GOAL && !this.opened.length && (!(palm || field?.part) || this.parts[i].length === PARTS.length)) {
       this.advance(human);

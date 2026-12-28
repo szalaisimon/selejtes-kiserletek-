@@ -237,7 +237,8 @@ export class BoardScene {
       this.key = key; this.t = 0; this.lastFrame = performance.now();
       this.hops.fill(0); this.rolled = 0; this.rebase = true; this.csinyelt = false;
       const id = b.phase === 'agy' ? 'ebredes' : 'alvas';
-      this.animate(id);
+      if(b.phase==='tusszentes')this.prusszent=false;
+      this.animate(b.phase==='tusszentes'?'tusszentes':id);
       if(b.phase==='fog')this.ijed=1;
     }
     this.dice.set(b);
@@ -249,13 +250,13 @@ export class BoardScene {
       ids.forEach((id, n) => mesh.setColorAt(n, shade.setScalar(path.length > 1 && !path.includes(id) ? 0.38 : 1)));
       mesh.instanceColor!.needsUpdate = true;
     }
-    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : b.phase === 'lepes' ? { x: 0.52, y: 0.51 } : { x: 0.55, y: 0.46 };
+    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : (b.phase === 'lepes'||b.phase==='tusszentes') ? { x: 0.52, y: 0.51 } : { x: 0.55, y: 0.46 };
     if (this.fresh) { Object.assign(this.shot, { yaw: 0 }, this.want); Object.assign(this.center, this.wantCenter); this.fresh = false; }
   }
   /** A szerver órája szerint: aki lépés közben nyitja meg vagy frissíti a kijelzőt, az is ott látja a bábut, ahol tart. */
   sync(left: number | null): void {
     const b = this.board;
-    if (!b || b.turn === null || b.phase !== 'lepes' || left === null) return;
+    if (!b || b.turn === null || (b.phase !== 'lepes'&&b.phase!=='tusszentes') || left === null) return;
     const path = b.paths[b.turn], t = walkTime([path]) - left, drift = t - this.t;
     if (Math.abs(drift) <= DRIFT) { this.t += drift * 0.08; return; }
     this.t = t; this.rebase = true;
@@ -278,7 +279,7 @@ export class BoardScene {
     }
     if (b.phase === 'szabaly') return b.page === 0 ? { x: 14, y: 4, z: -4, width: 62, height: 42, pitch: 44, fov: 26, yaw: -12 } : b.page === 1 ? { x: -9, y: 4, z: 2, width: 62, height: 40, pitch: 52, fov: 26 } : b.page === 2 ? { x: -28, y: 3, z: 4, width: 50, height: 32, pitch: 46, fov: 26, yaw: 8 } : { x: 8, y: 3, z: 2, width: 50, height: 32, pitch: 50, fov: 26 };
     if (b.phase === 'agy') return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
-    if (b.turn === null || b.phase !== 'lepes') return WHOLE;
+    if (b.turn === null || (b.phase !== 'lepes'&&b.phase!=='tusszentes')) return WHOLE;
     // A bábu vízszintes útját követjük, az ugrás ívétől nem bólogat a kamera.
     const path = b.paths[b.turn], last = path.length - 1;
     if (last < 1) return WHOLE;
@@ -319,7 +320,7 @@ export class BoardScene {
     this.diszlet.villamok.kesz(); this.parazs.kesz();
     this.dice.update(elapsed);
     // A rövid indulási szünet alatt közelítünk, döntéskor mindkét út látszik.
-    const walking = b.phase === 'lepes';
+    const walking = (b.phase === 'lepes'||b.phase==='tusszentes');
     if (walking) this.want = this.frame(b);
     const uszas = b.turn !== null ? 0 : (b.phase === 'agy' ? 7 : 4) * Math.sin(time * 0.32);
     const k = 1 - Math.exp(-(walking ? 10 : 6) * elapsed), s = this.shot, w = this.want;
@@ -526,7 +527,7 @@ export class BoardScene {
   }
   /** Melyik mező fölött jár épp a bábu. */
   private alatta(b: BoardState, i: number): Pin {
-    const path = b.paths[i], id = b.phase === 'lepes' && b.turn === i && path.length > 1 ? path[Math.min(path.length - 1, Math.round(walkAt(this.t, path.length - 1)))] : b.at[i];
+    const path = b.paths[i], id = (b.phase === 'lepes'||b.phase==='tusszentes') && b.turn === i && path.length > 1 ? path[Math.min(path.length - 1, Math.round(walkAt(this.t, path.length - 1)))] : b.at[i];
     return this.pin(id);
   }
 
@@ -536,7 +537,7 @@ export class BoardScene {
     const crowded = active !== null && active !== i && (b.at[active] === b.at[i] || b.paths[active].includes(b.at[i])), there = b.playing[i] && !crowded;
     s.shown = there || (seen && s.scale > 0.05);
     if (!s.shown) { s.scale = 0; return; }
-    const moving = path.length > 1 && b.phase === 'lepes';
+    const moving = path.length > 1 && (b.phase === 'lepes'||b.phase==='tusszentes');
     const at = moving ? walkAt(this.t, path.length - 1) : 0, k = Math.floor(at);
     // Egy gombon többen: kicsit összébb állnak.
     const here = SLOTS.filter((o) => b.playing[o] && b.at[o] === b.at[i] && (b.turn === null || b.at[o] !== b.at[b.turn] || o === b.turn)), n = here.length, side = n > 1 && !(moving && at < path.length - 1) ? here.indexOf(i) - (n - 1) / 2 : 0;
@@ -572,6 +573,8 @@ export class BoardScene {
     // Aki most tűnik fel, a semmiből nő meg; a tábla megnyitásakor mindenki rögtön a méretében áll.
     s.scale += (size - s.scale) * (this.settled ? 1 - Math.exp(-10 * dt) : 1);
     s.clip = clip; s.tilt = 0;
+    if(b.phase==='tusszentes'&&moving){s.clip='Fear';s.tilt=at*Math.PI*2;s.y+=2*Math.sin(Math.PI*at/(path.length-1))}
+    if(b.phase==='mutet'){if(b.gains.some(g=>g.from===i))s.clip='Sad';if(b.gains.some(g=>g.to===i))s.clip='Laugh'}
   }
 }
 

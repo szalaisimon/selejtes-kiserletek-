@@ -233,6 +233,8 @@ export class Sound {
     if (!before) return;
     const fresh = b.phase !== before.phase;
     if (b.gains.length && JSON.stringify(b.gains) !== JSON.stringify(before.gains)) this.play(b.gains.some((g) => g.from !== null) ? 'ki' : 'pont', .7);
+    if(fresh&&b.phase==='tusszentes'){this.play('suhan');this.play('loccs',.47)}
+    if(fresh&&b.phase==='mutet')this.play('csipp');
     if (fresh && b.phase==='fog'){
       this.play('puff');this.play(b.tooth?'suhan':'ajto',.12);
       if(!b.tooth)this.play('pukk',.25);

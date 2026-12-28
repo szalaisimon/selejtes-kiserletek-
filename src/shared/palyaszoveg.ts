@@ -26,6 +26,11 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
   switch (b.phase) {
     case 'szabaly': return RULES[b.page];
     case 'helyezes': return { title: 'DOBÁSI SORREND', text: 'A minijáték helyezése szerint dobtok, a győztes pedig testrészt, a második két, a harmadik egy plusz lépést kap.' };
+    case 'tusszentes':return {title:'HAPCI!',text:who+' három mezőt repül vissza.'};
+    case 'mutet':{
+      const g=b.gains.find(g=>g.from!==null);
+      return {title:'MŰTÉT',text:g?name(g.from!)+' egy '+PART_ACC[g.part]+' ad. Kapja '+name(g.to!)+'!':'Nincs átültethető testrész.'};
+    }
     case 'fog': return b.tooth ? {title:'MÉG TART!',text:'Már csak '+b.tooth+' kell. A következőnek könnyebb lesz.'} : {title:'KINT VAN!',text:who+' kitörte a fogat. Szabad az út!'};
     case 'dobas': if(blocked(b,i)) return {title:'FOGHÚZÁS',text:toothHint(b.tooth)}; return { title: b.dice[i] ? 'DOBÁS' : 'TE JÖSSZ!', text: b.dice[i] ? '' : 'Nyomd meg a DOBJ! gombot a telefonodon, és a bábud magától lép annyit, amennyit dobtál.' };
     case 'ut': return { title: 'VÁLASZÚT', text: b.ready[i] ? (b.route[i][b.fork[i]!] ? 'Irány a tenyér!' : 'Irány az agy!') : `A sárga úton hamarabb érsz az agyhoz, a kék viszont ${extra[b.fork[i]!]} mezővel hosszabb, de a tenyéren testrészt kapsz.` };
@@ -63,7 +68,7 @@ export function phoneText(b: BoardState, slot: number, asked: boolean, name: Nam
     return say(`${b.place[slot]}. HELY`, [reward, index === 0 ? 'Te dobsz először.' : `A dobási sorrendben a ${index+1}. vagy.`].filter(Boolean).join(' '));
   }
   if (b.phase === 'agy') return say(b.wakers.includes(slot) ? 'FELÉBRESZTETTED!' : 'JÖN A DÖNTŐ!', `${b.lives[slot]} élettel indulsz, és az nyer, aki utoljára marad talpon.`);
-  if (b.phase==='fog') {const m=screenText(b,name);return say(m.title,m.text)}
+  if (b.phase==='fog'||b.phase==='tusszentes'||b.phase==='mutet') {const m=screenText(b,name);return say(m.title,m.text)}
   if(asked&&b.phase==='dobas'&&blocked(b,slot))return say('FOGHÚZÁS',toothHint(b.tooth)+' Csak a kocka számít.',[{label:'DOBJ!'}]);
   if (asked && b.phase === 'dobas') return say('TE JÖSSZ!', bonus ? `Dobj a kockával, és a helyezésedért még ${bonus === 2 ? 'két' : 'egy'} lépést kapsz hozzá.` : 'Dobj a kockával, és a bábud magától lép annyit, amennyit dobtál.', [{ label: 'DOBJ!' }]);
   if (asked && b.phase === 'ut') return say('MERRE MÉSZ?', 'Válassz, hogy sietsz az agyhoz, vagy kerülsz egyet egy testrészért.', [

@@ -73,6 +73,7 @@ export type Length = 'rovid' | 'kozepes' | 'hosszu';
 export type Organ = 'gyomor' | 'szaj' | 'agy';
 export interface Room { organ: Organ; entry: number; steps: number[]; exit: number }
 export interface Plan {
+  sneeze:number; surgery:number;
   tooth: number;
   rooms: Room[];
   start: number;
@@ -82,7 +83,7 @@ export interface Plan {
   left: number[];
 }
 export function basePlan(start: number, rounds: number): Plan {
-  return { tooth: -1, rooms: [], start, rounds, next: {}, prev: {}, left: [...togo] };
+  return { sneeze:-1,surgery:-1,tooth: -1, rooms: [], start, rounds, next: {}, prev: {}, left: [...togo] };
 }
 export const forward = (p: Plan, id: number, way: Route) => p.next[id] ?? after(id, way);
 export const backward = (p: Plan, id: number, way: Route) => id === p.start ? id : p.prev[id] ?? before(id, way);
@@ -96,7 +97,7 @@ export const walkAt = (t: number, steps: number): number => Math.max(0, Math.min
 export const walkTime = (paths: readonly (readonly number[])[]) => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + SETTLE : 0; };
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
-export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'agy';
+export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'mutet' | 'tusszentes' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'agy';
 export const PAGES = 4;
 /** Szerver és kijelző ugyanazt az idővonalat használja. */
 export const DRAW = { preview: 1.8, spin: 4.2, result: 2.5 };

@@ -64,3 +64,20 @@ test('A rozoga fog közös. A ráadás nem töri ki, a sikerért jár testrész 
  next();if(b.state().phase==='szedes')next();
  roll(1);assert.equal(b.phase,'lepes');assert.notEqual(b.at[5],p.tooth);
 });
+test('A tüsszentés a szájból visszavisz a választott karra, a műtét a két szélső készlet között mozgat',()=>{
+ const rng=new Rng(44),p=course(rng,'hosszu'),b=new Board(rng,p.rounds,p.start,p);
+ const mouth=p.rooms.find(r=>r.organ==='szaj')!;
+ b.route[0]=[false,true];b.at[0]=mouth.entry;Object.assign(b,{tooth:0});
+ p.sneeze=mouth.steps[0];
+ function play(){
+   b.open([2,3,4], [true,true,true,false,false,false],()=>false,['beka']);
+   rng.int=()=>1;
+   for(let i=0;i<4;i++)b.step(12,()=>false);
+ }
+ b.at[0]=backward(p,backward(p,mouth.entry,b.route[0]),b.route[0]);
+ play();assert.equal(b.phase,'tusszentes');assert.equal(b.at[0],backward(p,backward(p,mouth.entry,b.route[0]),b.route[0]));
+ p.surgery=11;b.at[0]=8;b.parts[1]=['kar','lab'];play();
+ assert.equal(b.state().phase,'mutet');assert.equal(b.parts[1].length,1);assert.equal(b.parts[0].length,1);
+ b.parts[0]=['ful','sziv','lab'];b.at[0]=8;play();
+ assert.equal(b.parts[2].length,1);assert.equal(b.parts[0].length,2);
+});

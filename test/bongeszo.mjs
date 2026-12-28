@@ -62,6 +62,10 @@ try {
   await laptop.waitForSelector('#graphics[aria-pressed=false]');
   await graphics.click();
   await laptop.waitForSelector('#graphics[aria-pressed=true]');
+  if (fast) {
+    await graphics.click();
+    await laptop.waitForSelector('#graphics[aria-pressed=false]');
+  }
   const phones = [];
   for (const [name, w, h] of [['Őrsi', 390, 760], ['', 760, 360]]) {
     const p = await open('/', { width: w, height: h }, true);

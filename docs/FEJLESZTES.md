@@ -42,6 +42,8 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 
 ## Beállítások, útvonal és döntő
 
+- A váróban a Játékválasztó és a Próba nyitása közben a `choosing` üzenet felfüggeszti az automatikus rajtot. A kijelző bontásakor a szerver is törli a zárolást.
+- A külön döntő indítása `{ t: 'pick', id: 'donto', finalId }`. A `FINAL_IDS` elemei választhatók. Ha a mező hiányzik, a Szalag indul. A külön próba és ismétlése a `PRACTICE_LIVES` értéket használja. A táblás döntő pályáját és életeit továbbra is a szerver a játszma alapján határozza meg.
 - A váró a böngésző `selejtes.options` kulcsába ment. Az `excluded` csak a kikapcsolt azonosítókat tárolja. A `Match.setOptions` csak váróban vagy a végeredménynél enged változtatni, és legalább három ismert játéknak bent kell maradnia. A régi `short: true` a rövid, a `short: false` a korábbi teljes, vagyis hosszú pálya. Új mentés nélkül a közepes indul.
 - A `src/game/terv.ts` minden rajtnál új gráfot készít. A `plan.left` a rövid ágakon mért távolság. A szobák saját mezőazonosítót kapnak, ezért a mező száma nem alkalmas a hátralévő út kiszámítására. Lépéshez a `forward`, tüsszentéshez a `backward` kell, az adott bábu útválasztásaival. A külső rögzítési pontok és a `palyaadat.ts` változatlanok.
 - A `src/display/szobak.ts` külön térben rajzolja a belső útvonalat. A figurák és a feliratok ugyanazt a `walkAt` órát használják. A `kijarat` után az `agy` indítja a külső ébredést. A `finalDraw` fennmarad a döntő sorsolása alatt, így a Páciens nem alszik vissza.
@@ -79,6 +81,8 @@ A `Windows-próba` munkafolyamat kézzel indítható. A kiadott csomagot próbá
 Kézzel így készül csomag: `./package.sh linux <mappa>` vagy `./package.sh windows <mappa>`. A mappa a [nodejs.org](https://nodejs.org) oldalról letöltött, kicsomagolt Node.js.
 
 ## Grafika
+
+A kijelző célzott képeihez fordítás után futtasd a `KEPEK=/tmp/proba node --import tsx test/probakepek.mjs` parancsot. A végén opcionálisan felsorolhatod a játékazonosítókat. A Playwright rögzített magú World állapotokat küld a kijelzőnek. Ez a próba az elrendezést mutatja, a hálózati ellenőrzésre a `test:ui` és a `test:telefon` szolgál.
 
 Az új hat hátteret játékonként külön Blender-folyamattal lehet újrasütni a gyökérből, például `blender -b -t 6 -P art/labor/probak.py -- beka`. A többi azonosító `kerek`, `karate`, `csirke`, `mosoda` és `vagas`. A kamera párja a `src/minigames/asztal.ts` fájlban van. A háttereket a `backdrop()` tölti be. A szörnyek, a feliratok és a mozgó tárgyak a Three.js jelenet részei.
 

@@ -242,6 +242,7 @@ try {
   });
   await check('az ütés helyi időpont, két érintésből csak egy beküldés', async () => {
     await pick('karate');
+    await shot('se-karate');
     await page.tap('.pad'); await page.tap('.pad'); await wait(120);
     const hits = sent.filter(m => m.t === 'submit');
     assert.equal(hits.length,1); assert.ok(hits[0].v[0]>0 && hits[0].v[0]<=3000);
@@ -249,6 +250,7 @@ try {
   await check('a szög és a mosás követhető, a vágás titkos',async()=>{
     for (const id of ['csirke','mosoda','vagas']) {
       await pick(id);
+      await shot('se-' + id);
       const canvas = await page.locator('#surface').boundingBox();
       assert.ok(canvas.width > 190 && canvas.height === canvas.width);
       const [x,y] = await center('#surface');

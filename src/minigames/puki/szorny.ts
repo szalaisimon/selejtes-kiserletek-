@@ -1,12 +1,13 @@
 import { Group, Mesh, Vector3, type Material, type Object3D } from 'three';
 import { perem } from '../../display/elet.ts';
+import { PRUTY } from '../../display/pukik.ts';
 import type { Etel, Sztar } from '../../shared/etelek.ts';
 import { pulse, put } from '../asztal.ts';
 import { clamp01, smooth } from '../kozos.ts';
 
 const TAU = Math.PI * 2;
 /** Milyen hosszú a puki: a test pontosan a hangra mozog. A párja: src/display/pukik.ts. */
-const HOSSZ: Record<Etel, number> = { pizza: 1.06, hus: 0.72, leves: 1.06, krumpli: 0.72, hal: 0.26 };
+const HOSSZ: Record<Etel, number> = { pizza: 1.12, hus: 0.74, leves: 1.02, krumpli: 0.92, hal: 0.32 };
 
 interface Alkat {
   /** Hányszorosára nő a mintázott modell. */ meret: number;
@@ -103,12 +104,12 @@ export function szorny(root: Object3D, ki: Sztar, modell: Object3D) {
           raz = 0.055 * veletlen(n) * megy; nyul.cel = -0.07 + 0.09 * veletlen(n + 7); magas.cel = 0.05 * Math.max(0, veletlen(n + 3)); huny = 1; alul = 1; szel = 1.16; tatva = 0.62 + 0.2 * veletlen(n + 1); billeg = 0.05 * veletlen(n + 5);
         } else if (j.etel === 'leves') {
           // Bugyog: hullámzik a hasa, a végén hosszan beszippantja a tésztát.
-          const sz = smooth((u - 0.6) / 0.14), b = Math.sin((j.t / hang) * TAU * 6.4);
+          const sz = smooth((u - 0.58) / 0.12), b = Math.sin((j.t / hang) * TAU * 4.3);
           nyul.cel = megy * (0.13 * b * (1 - sz) + 0.2 * sz); biccZ.cel += 0.16 * b * (1 - sz) * megy; dolZ.cel += 0.07 * b * (1 - sz) * megy; huny = 0.5 * (1 - sz) - 0.4 * sz; szel = 1 - 0.55 * sz; tatva = 0.7 + 0.22 * b * (1 - sz) + 0.05 * sz; biccX.cel = 0.12 * (1 - sz) - 0.22 * sz;
           duzzad = megy * ((0.75 + 0.5 * b) * (1 - sz) - 0.45 * sz);
         } else if (j.etel === 'krumpli') {
-          // Pattog: minden pukkanásra ugrik egyet, felváltva a két lábán.
-          const p = u * 9, n = Math.floor(p), h = Math.sin(Math.PI * (p - n)), f = n % 2 ? 1 : -1;
+          // Pattog: minden kis prütyre ugrik egyet, felváltva a két lábán, az utolsó hosszúra nagyot.
+          const p = j.t / hang, n = Math.max(0, PRUTY.filter((k) => p >= k).length - 1), veg = PRUTY[n + 1] ?? HOSSZ.krumpli, h = (veg === HOSSZ.krumpli ? 1.5 : 1) * Math.sin(Math.PI * clamp01((p - PRUTY[n]) / (veg - PRUTY[n]))), f = n % 2 ? 1 : -1;
           magas.x = magas.cel = 0.2 * h * megy; magas.v = 0; nyul.cel = 0.12 * h - 0.08; dolZ.cel = f * 0.13 * megy; biccZ.cel = -f * 0.16 * megy; lab = [Math.max(0, f) * 0.5 * h, Math.max(0, -f) * 0.5 * h];
           huny = nagy ? 0.45 : -0.2; tatva = 0.7 + 0.5 * h; mindketto((k, s) => { k.ki.cel = 0.5 + 0.5 * h * (s === f ? 1 : 0.4); });
         } else {

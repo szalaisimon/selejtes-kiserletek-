@@ -31,11 +31,11 @@ Az **S** billentyűvel próbálható ki. Konor és Kolen, a két sztár egyre ho
 
 | Étel | Hang | Felhő |
 | --- | --- | --- |
-| Pizza | hosszú, nyúlós trombitaszó | nagy, kerek |
-| Rántott hús | ropogós recsegés | szögletes kockák |
-| Húsleves | bugyborékolás, a végén szürcsölés | spirál |
-| Krumpli | gyors pukkanássorozat | sok apró pamacs |
-| Halrudacska | rövid, sípoló cuppanás | buborékok |
+| Pizza | hosszú, nyúlós trombitálás, a végén rotyogva elfogy | nagy, kerek |
+| Rántott hús | száraz, szakadozott recsegés | szögletes kockák |
+| Húsleves | nedves bugyborékolás, a végén szürcsölés | spirál |
+| Krumpli | egyre sűrűbb kis prütyök, a végén egy nagy | sok apró pamacs |
+| Halrudacska | rövid, sípoló nyikk és egy cuppanás | buborékok |
 
 - **Étlap:** az elején mind az öt étel bemutatkozik, felváltva Konorral és Kolennel, hogy mindkettőjük hangját megszokd. A próbakör szabad kóstoló. Magától is végigmegy az étlapon, utána a gombok szólaltatják meg a hangokat, sorban, egymásba vágás nélkül.
 - **Menetek:** 1, 2, 3, 4, majd 5 puki. Az első kettő Konoré, a következő kettő Kolené, az ötödikben felváltva jönnek. Ugyanaz az étel sosem jön kétszer egymás után.

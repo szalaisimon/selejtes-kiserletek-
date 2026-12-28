@@ -83,6 +83,15 @@ describe('hangok', () => {
     // A következő puki sosem vág bele az előzőbe.
     for (const p of PUKIK) assert.ok(sample(p).length / RATE < UTEM[p.startsWith('konor') ? 'konor' : 'kolen'], p);
   });
+  test('a pukik szétváló, csattanva záruló légcsomagokból állnak, nem sima zümmögésből', () => {
+    for (const p of PUKIK) {
+      const d = sample(p);
+      let ero = 0, csucs = 0, el = 0;
+      d.forEach((x, i) => { ero += x * x; csucs += x ** 4; el += (x - (d[i - 1] ?? 0)) ** 2; });
+      // Valódi felvételeken a csúcsosság 6 fölött van, a színkép pedig 1 kHz fölé is felér.
+      assert.ok((csucs * d.length) / ero ** 2 > 6 && el / ero > 0.06, `${p}: ${((csucs * d.length) / ero ** 2).toFixed(1)}, ${(el / ero).toFixed(3)}`);
+    }
+  });
   test('a legtöbb esemény néma, és ugyanaz a hang nem szól sűrűn', () => {
     for (const e of ['land', 'dash', 'grab', 'throw'] as const) assert.equal(EVENT_SOUNDS[e], undefined);
     for (const key of Object.keys(FX_SOUNDS)) assert.ok(!key.endsWith('-warn'));

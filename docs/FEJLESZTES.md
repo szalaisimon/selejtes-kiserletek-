@@ -95,7 +95,7 @@ A Pukivacsora két sztárja ugyanabból a szobrászműhelyből való, mint a hat
 
 Egy-egy darabot névvel is kérhetsz, például `sztarok.py konor`. A `SZTAR_KEP=<mappa>` ellenőrző képet is ment. A modellekben nincs mozdulat: a csontokat a `src/minigames/puki/szorny.ts` mozgatja rugókkal, hogy minden puki a hangjával egy ütemben legyen. A felhőket és a tányérokat a `kellek.ts` kezeli.
 
-A tíz hang receptje a `src/display/pukik.ts` fájlban van. Ezek a `FELADVANY` halmaz tagjai a `sound.ts`-ben, ezért a hangkeverő sosem ritkítja és nem hangolja el őket. Az ételek neve és a telefonon is látható rajza a `src/shared/etelek.ts` fájlban van.
+A tíz hang receptje a `src/display/pukik.ts` fájlban van. Úgy születnek, mint az igaziak: a `pfr()` apró légcsomagokat présel ki, amelyek lassan nyílnak és csattanva zárulnak, a `hasa()` pedig a test zengését adja hozzá. Az ütem, a dallam és a szín ételenként más, a magasság és a tempó szörnyenként. A `PRUTY` ütemlistára a szörny is ugrál. Ezek a `FELADVANY` halmaz tagjai a `sound.ts`-ben, ezért a hangkeverő sosem ritkítja és nem hangolja el őket. Az ételek neve és a telefonon is látható rajza a `src/shared/etelek.ts` fájlban van.
 
 A Gumikar saját tenyésztőgépe az `art/labor/gumikar.py` szkripttel készül. A Blender és a játék kamerájának azonos beállításokkal kell futnia. A képre a `src/minigames/gumikar/view.ts` illeszti rá a kijelzőket és a karokat. Az animált lényeket a `creatures.ts` testrészenként, négy közös rajzolási hívással jeleníti meg.
 

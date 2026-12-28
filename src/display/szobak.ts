@@ -209,7 +209,7 @@ export class Chambers {
       }
     });
     const i = b.turn;
-    if (i === null) return;
+    if (i === null || b.phase==='ut') return;
     const p = b.paths[i],
       a = p.length ? walkAt(t, p.length - 1) : 0,
       k = Math.floor(a),

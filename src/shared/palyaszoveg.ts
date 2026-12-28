@@ -70,6 +70,7 @@ export function phoneText(b: BoardState, slot: number, asked: boolean, name: Nam
   }
   if (b.phase === 'agy') return say(b.wakers.includes(slot) ? 'FELÉBRESZTETTED!' : 'JÖN A DÖNTŐ!', `${b.lives[slot]} élettel indulsz, és az nyer, aki utoljára marad talpon.`);
   if (b.phase==='fog'||b.phase==='tusszentes'||b.phase==='mutet') {const m=screenText(b,name);return say(m.title,m.text)}
+  if(i===slot&&b.phase==='lepes'&&blocked(b,slot))return say('MEGFOGOTT!', 'Itt meg kell állnod. A következő körben '+toothHint(b.tooth).toLocaleLowerCase('hu'));
   if(asked&&b.phase==='dobas'&&blocked(b,slot))return say('FOGHÚZÁS',toothHint(b.tooth)+' Csak a kocka számít.',[{label:'DOBJ!'}]);
   if (asked && b.phase === 'dobas') return say('TE JÖSSZ!', bonus ? `Dobj a kockával, és a helyezésedért még ${bonus === 2 ? 'két' : 'egy'} lépést kapsz hozzá.` : 'Dobj a kockával, és a bábud magától lép annyit, amennyit dobtál.', [{ label: 'DOBJ!' }]);
   if (asked && b.phase === 'ut') return say('MERRE MÉSZ?', 'Válassz, hogy sietsz az agyhoz, vagy kerülsz egyet egy testrészért.', [

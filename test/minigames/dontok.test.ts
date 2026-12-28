@@ -82,6 +82,27 @@ for (const id of Object.keys(LAYOUTS) as LayoutId[]) {
     }
     assert.ok(duration / 5 > 45 && duration / 5 < 120);
   });
+  test(id + ' · a hajrá sem írja felül a szavazategyenlőséget', () => {
+    const w = game(id, 6, 891),
+      r = w.rules as Variant;
+    r.state().lives.splice(0, 6, 12, 12, 12, 12, 0, 0);
+    let wave = r.state().wave!,
+      ties = 0;
+    for (let i = 0; i < 60 * 82 && !w.done; i++) {
+      const { choices, serial } = wave;
+      if (serial >= 2) {
+        r.press(4, 'left');
+        r.press(5, 'right');
+      }
+      w.step(dt);
+      wave = r.state().wave!;
+      if (serial >= 2 && wave.serial !== serial) {
+        assert.ok(choices.includes(wave.trap));
+        if (r.state().rush) ties++;
+      }
+    }
+    assert.ok(ties >= 5);
+  });
   test(id + ' · a kieső szavazata a következő veszélyt választja ki, kilépéskor törlődik', () => {
     const w = game(id, 4, 91),
       r = w.rules as Variant;

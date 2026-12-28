@@ -102,9 +102,15 @@ export class Variant implements Rules<DontoState> {
     const w = this.wave,
       { traps, tiles } = this.layout,
       { rng } = this.arena;
-    const diff = this.votes.reduce((s, n, i) => s + (this.parked(i) && n >= 0 ? n * 2 - 1 : 0), 0);
-    w.trap = diff ? w.choices[Number(diff > 0)] : w.serial < traps.length ? traps[w.serial] : rng.pick(w.choices);
-    if (this.rush && !diff && w.serial % 2 === 0) w.trap = traps[0];
+    const ballots = this.votes.filter((choice, i) => this.parked(i) && choice >= 0);
+    if (ballots.length) {
+      // Szavazategyenlőségnél a sorsolás is csak a felkínált két gép közül választhat.
+      const diff = ballots.reduce((sum, choice) => sum + choice * 2 - 1, 0);
+      w.trap = diff ? w.choices[Number(diff > 0)] : rng.pick(w.choices);
+    } else {
+      w.trap = w.serial < traps.length ? traps[w.serial] : rng.pick(w.choices);
+      if (this.rush && w.serial % 2 === 0) w.trap = traps[0];
+    }
     w.choices = rng.shuffle(traps.filter((t) => t !== w.trap)).slice(0, 2);
     this.votes.fill(-1);
     w.serial++;

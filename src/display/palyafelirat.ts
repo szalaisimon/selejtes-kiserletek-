@@ -159,7 +159,10 @@ export class BoardLabels {
           title = room ? ({agy:'AGYSZOBA',szaj:'SZÁJÜREG',gyomor:'GYOMORSZOBA'})[room.organ] : stepText(steps, done); rest = steps - done;
           if (foot.textContent !== far) foot.textContent = far;
         }
-        if(b.phase==='dobas'&&b.tooth&&b.at[i]===b.plan.tooth){
+        if(b.phase==='lepes'&&b.tooth&&b.at[i]===b.plan.tooth&&rest===0){
+          title='MEGFOGOTT!';
+          text='A következő dobásnál '+b.tooth+' kell. A ráadás nem számít.';
+        }else if(b.phase==='dobas'&&b.tooth&&b.at[i]===b.plan.tooth){
           title=d[0]>=b.tooth?'SIKERÜLT!':'KEVÉS!';
           text='Dobás · '+d[0]+'   /   Fog · '+b.tooth+'+';
         }else text = `Dobás · ${d.join(' + ')}${bonus ? ' + ' + bonus + ' ráadás' : ''}`;

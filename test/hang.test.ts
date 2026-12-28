@@ -3,7 +3,34 @@ import { describe, test } from 'node:test';
 import { EVENT_SOUNDS, FX_SOUNDS, pair, PAIRS, sample, Sound, SOUNDS, Voices } from '../src/display/sound.ts';
 import { loudness, RATE } from '../src/display/synth.ts';
 import { TRACKS } from '../src/display/zene.ts';
-import { EFFECTS } from '../src/shared/protocol.ts';
+import { ETELEK } from '../src/shared/etelek.ts';
+import { EFFECTS, PUKIK, type PukiHang } from '../src/shared/protocol.ts';
+import { UTEM } from '../src/minigames/puki/state.ts';
+
+/** Hangkép: 30 sáv negyedoktávonként, 24 egyforma hosszú szeletben. A tempót így kiejti. */
+function hangkep(d: Float32Array): number[][] {
+  return Array.from({ length: 30 }, (_, b) => {
+    const g = Math.tan(Math.PI * 110 * 2 ** (b / 5) / RATE), a1 = 1 / (1 + g * (g + 1 / 5)), sums = new Array<number>(24).fill(0);
+    let s1 = 0, s2 = 0;
+    d.forEach((x, i) => {
+      const band = a1 * (s1 + g * (x - s2)), low = s2 + g * band;
+      s1 = 2 * band - s1; s2 = 2 * low - s2;
+      sums[Math.floor(i * 24 / d.length)] += band * band;
+    });
+    return sums.map((e) => Math.max(-6.5, Math.log10(e / d.length * 24 + 1e-12)));
+  });
+}
+/** Két hangkép hasonlósága (-1..1), legfeljebb `tol` sávval eltolt magasság mellett a legjobb. */
+function hasonlo(a: number[][], b: number[][], tol: number): number {
+  let best = -1;
+  for (let s = 0; s <= tol; s++) {
+    const x = a.slice(0, 30 - s).flat(), y = b.slice(s).flat(), mx = x.reduce((p, v) => p + v, 0) / x.length, my = y.reduce((p, v) => p + v, 0) / y.length;
+    let xy = 0, xx = 0, yy = 0;
+    x.forEach((v, i) => { xy += (v - mx) * (y[i] - my); xx += (v - mx) ** 2; yy += (y[i] - my) ** 2; });
+    best = Math.max(best, xy / Math.sqrt(xx * yy));
+  }
+  return best;
+}
 
 const peak = (d: Float32Array) => d.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
 
@@ -43,6 +70,19 @@ describe('hangok', () => {
       }
     }
   });
+  test('az öt puki messziről is más, Konor és Kolen pedig ugyanazt más hangon mondja', () => {
+    const kep = Object.fromEntries(PUKIK.map((p) => [p, hangkep(sample(p))]));
+    for (const s of ['konor', 'kolen'] as const) for (const a of ETELEK) for (const b of ETELEK) {
+      if (a < b) assert.ok(hasonlo(kep[`${s}-${a}`], kep[`${s}-${b}`], 0) < 0.72, `${s}: ${a} és ${b} összetéveszthető`);
+    }
+    for (const a of ETELEK) {
+      const jo = ETELEK.map((b) => hasonlo(kep[`konor-${a}`], kep[`kolen-${b}`], 8));
+      assert.equal(ETELEK[jo.indexOf(Math.max(...jo))], a, `${a}: ${jo.map((x) => x.toFixed(2))}`);
+      assert.ok(sample(`kolen-${a}`).length < sample(`konor-${a}`).length, 'Kolen a gyorsabb');
+    }
+    // A következő puki sosem vág bele az előzőbe.
+    for (const p of PUKIK) assert.ok(sample(p).length / RATE < UTEM[p.startsWith('konor') ? 'konor' : 'kolen'], p);
+  });
   test('a legtöbb esemény néma, és ugyanaz a hang nem szól sűrűn', () => {
     for (const e of ['land', 'dash', 'grab', 'throw'] as const) assert.equal(EVENT_SOUNDS[e], undefined);
     for (const key of Object.keys(FX_SOUNDS)) assert.ok(!key.endsWith('-warn'));
@@ -56,13 +96,13 @@ describe('hangok', () => {
 describe('lejátszás', () => {
   /** Hangkártya helyett: feljegyzi, mi indult el és mi állt le. */
   async function fake(state = 'running') {
-    const started: { at: number; offset: number; loop: boolean; length: number; stopped?: number }[] = [];
+    const started: { at: number; offset: number; loop: boolean; length: number; rate: number; stopped?: number }[] = [];
     const params: { value: number }[] = [];
     const param = () => ({ value: 1, setTargetAtTime(value: number) { this.value = value; } });
     const node = () => ({ gain: param(), pan: param(), connect: (o: unknown) => o });
     const source = () => {
       const s = { ...node(), playbackRate: param(), buffer: null as unknown as { length: number }, loop: false, me: null as null | (typeof started)[number],
-        start(at: number, offset = 0) { started.push(s.me = { at, offset, loop: s.loop, length: s.buffer.length }); }, stop(at: number) { s.me!.stopped = at; } };
+        start(at: number, offset = 0) { started.push(s.me = { at, offset, loop: s.loop, length: s.buffer.length, rate: s.playbackRate.value }); }, stop(at: number) { s.me!.stopped = at; } };
       return s;
     };
     const ctx = {
@@ -106,6 +146,19 @@ describe('lejátszás', () => {
     sound.world([{ type: 'land', slot: 0 }], []); assert.equal(cues(), 1);
     sound.toggle(); land(); assert.ok(sound.muted); assert.equal(cues(), 1);
     sound.toggle(); land(); assert.equal(cues(), 2);
+  });
+  test('a pukik a sűrű próbakörben is hiánytalanul, mindig ugyanúgy szólnak, és a pontjelzést sem nyelik el', async () => {
+    const { sound, ctx, started, cues } = await fake(), fart = (cue: PukiHang) => ({ type: 'cue' as const, slot: -1, cue });
+    for (const screen of ['practice', 'play']) {
+      sound.screen({ screen, mode: 'puki' } as never);
+      const had = started.length;
+      for (const p of PUKIK) { ctx.currentTime += 0.02; sound.world([fart(p)], []); sound.world([fart(p)], []); }
+      sound.world([fart('konor-hal'), fart('kolen-hal'), { type: 'score', slot: 2, points: 3, cue: 'pont' }], []);
+      const mine = started.slice(had);
+      assert.equal(mine.length, 2 * PUKIK.length + 3, 'egy sem maradt ki');
+      PUKIK.forEach((p, i) => { for (const s of mine.slice(2 * i, 2 * i + 2)) assert.ok(s.rate === 1 && s.length === sample(p).length && s.offset === 0, p); });
+    }
+    sound.toggle(); const n = cues(); sound.world([fart('konor-pizza')], []); assert.equal(cues(), n, 'némítva csend');
   });
   test('Gumikarban hat játékos fogásai is csendesek, csak a bomba és az arany szól', async () => {
     const { sound, cues, ctx } = await fake();

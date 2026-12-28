@@ -1,6 +1,6 @@
 # Hat új kísérlet az 1.4.0-ban
 
-A váróban a **Játékválasztó** gombbal összeállíthatod a 28 minijátékból a sorsolást. A **Próba** gombbal bármelyik játék azonnal kipróbálható. A hat döntő külön sorban van, a táblát kihagyva mindenki három élettel rajtol.
+A váróban a **Játékválasztó** gombbal összeállíthatod a 29 minijátékból a sorsolást. A **Próba** gombbal bármelyik játék azonnal kipróbálható. A hat döntő külön sorban van, a táblát kihagyva mindenki három élettel rajtol.
 
 ![Próba a hat külön indítható döntővel](kepek/donto-proba.jpg)
 
@@ -22,6 +22,28 @@ A váróban a **Játékválasztó** gombbal összeállíthatod a 28 minijátékb
 | V | Vágd ketté! | Ötször 8 mp. Az első négy tárgyat tizenegyből keveri a gép ismétlés nélkül, mindenkinek ugyanúgy. A végén mindig a pióca jön. A pont 10-ből indul, ebből az 50%-tól mért eltérés jön le százalékpontban, legfeljebb 10. Fél százalékponton belül +3 és SEBÉSZ! A piócát két, a rajzfelületen nem kereszteződő vonallal kell harmadolni. A legnagyobb eltérés számít, a bónusszal együtt duplázva. |
 
 A futásban, a csirkereptetésben és a mosásban minden megelőzött ellenfél egy pontot ér, a harmadik menetben kettőt. A holtversenyben állók egymásért nem kapnak pontot. A kilépő helyét nem számoljuk bele. A látványos balszerencse önmagában nem változtat az eredményen.
+
+## Pukivacsora
+
+![Kolen előadja a harmadik menet első fogását, Konor legyez](../kepek/jatek-puki.jpg)
+
+Az **S** billentyűvel próbálható ki. Konor és Kolen, a két sztár egyre hosszabb vacsorát ad elő, a szobának pedig ki kell találnia, mit ettek. Olvasni sem kell hozzá tudni, mert a telefon gombjain az ételek rajza is ott van.
+
+| Étel | Hang | Felhő |
+| --- | --- | --- |
+| Pizza | hosszú, nyúlós trombitaszó | nagy, kerek |
+| Rántott hús | ropogós recsegés | szögletes kockák |
+| Húsleves | bugyborékolás, a végén szürcsölés | spirál |
+| Krumpli | gyors pukkanássorozat | sok apró pamacs |
+| Halrudacska | rövid, sípoló cuppanás | buborékok |
+
+- **Étlap:** az elején mind az öt étel bemutatkozik, felváltva Konorral és Kolennel, hogy mindkettőjük hangját megszokd. A próbakör szabad kóstoló. Magától is végigmegy az étlapon, utána a gombok szólaltatják meg a hangokat, sorban, egymásba vágás nélkül.
+- **Menetek:** 1, 2, 3, 4, majd 5 puki. Az első kettő Konoré, a következő kettő Kolené, az ötödikben felváltva jönnek. Ugyanaz az étel sosem jön kétszer egymás után.
+- **Tippelés:** 7 mp, a gyorsaság nem számít. A VISSZA gomb az utolsó ételt törli. Ha mindenki kész, 0,9 mp múlva zárunk, de egy visszavonás újra megnyitja a teljes időt.
+- **Pont:** jó helyen lévő ételenként 1, hibátlan sorért +2, az utolsó menetben minden dupla. A legtöbb elérhető pont 32.
+- **Késés:** a szerver a valódi nyomás ideje szerint dönt, és a zárás után 0,7 mp-ig várja az úton lévő tippeket. A fedők csak ezután kerülnek le.
+- **Titok:** a megoldást és mások tippjeit a szerver csak a felfedéskor küldi el. Addig a kijelző annyit mutat, ki hány ételt adott már be.
+- **Hang nélkül:** a felhő alakja, körvonala és mozgása egyedül is elég a tipphez. Tálaláskor és a pukik alatt elhallgat a zene.
 
 ## Mit kellett hangolni?
 
@@ -48,6 +70,9 @@ A `test/minigames/egyensuly.test.ts` játékonként 100 azonos erősségű és 1
 | Klóncsirke | 5,99 | 82,5% | 37,55 mp |
 | Sugármosoda | 10,89 | 89,5% | 50,95 mp |
 | Vágd ketté! | 3,44 | 84% | 61,38 mp |
+| Pukivacsora | 7,04 | 89,83% | 73,23 mp |
+
+A Pukivacsora válasz nélkül, hat játékossal 86,73 mp alatt ér véget.
 
 ## Telefonos nézetek
 

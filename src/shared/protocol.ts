@@ -3,6 +3,7 @@ import type { Phase } from '../game/phases.ts';
 import type { ExtraState } from '../minigames/index.ts';
 import { CHARACTERS } from './characters.ts';
 import type { FinalId } from './dontok.ts';
+import { ETELEK, SZTAROK, type Etel, type Sztar } from './etelek.ts';
 import type { Controls } from './modes.ts';
 import type { BoardState, PhoneBoard } from './palya.ts';
 
@@ -13,7 +14,7 @@ export const MAX_INPUT_DELAY = 0.25;
 export const ARENA_RADIUS = 10;
 export const COLORS: readonly string[] = CHARACTERS.map((c) => c.color);
 
-export const ACTIONS = ['jump', 'dash', 'grab', 'hold', 'tap', 'left', 'right', 'v1', 'v2', 'v3', 'v4'] as const;
+export const ACTIONS = ['jump', 'dash', 'grab', 'hold', 'tap', 'left', 'right', 'v1', 'v2', 'v3', 'v4', 'v5', 'undo'] as const;
 export type Action = (typeof ACTIONS)[number];
 
 /** Amit éppen mindenki lát. `board`: a Páciens, a közös pálya két minijáték között. A `final` a játszma végeredménye. */
@@ -101,8 +102,12 @@ export type DisplayMsg =
 /** Az összes játék közös, halk hangkészlete. `pont`: pontot ért, `pukk`: kipukkad, `puff`: tompa érkezés vagy ütés, `suhan`: suhanás,
  *  `ki`: valaki kiesett, `tikk`: feszültség, `ding`: gong, csengő, `puki`: trombitaszó hátulról, `ajto`: nehéz ajtó vagy gép mozdul, `hopp`: ugrás,
  *  `dobb`: szívdobbanás, `csipp`: műszer rövid sípja, `loccs`: kifut vagy átcsap a folyadék. */
-export const EFFECTS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'ajto', 'hopp', 'dobb', 'csipp', 'loccs'] as const;
-export type Effect = (typeof EFFECTS)[number];
+const KOZOS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'ajto', 'hopp', 'dobb', 'csipp', 'loccs'] as const;
+/** A Pukivacsora hangjai: itt a hang maga a feladvány, ezért egyik sem maradhat ki, és mind mindig ugyanúgy szól. */
+export type PukiHang = `${Sztar}-${Etel}`;
+export const PUKIK: readonly PukiHang[] = SZTAROK.flatMap((s) => ETELEK.map((e): PukiHang => `${s}-${e}`));
+export type Effect = (typeof KOZOS)[number] | PukiHang;
+export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK];
 
 /** `boom`, `safe`, `drop`, `deliver`: a minijátékok saját eseményei (robbanás, megúszta, elejtette, leadta). `out`: kiesett. `cue`: csak hang. `slot` -1, ha senkié. */
 export type WorldEvent = {

@@ -17,7 +17,7 @@ export function put<T extends Object3D>(parent: Object3D, node: T, x = 0, y = 0,
 const sphere = new SphereGeometry(1, 24, 16);
 const barrel = new CylinderGeometry(1, 1, 1, 32);
 const materials = new Map<string, MeshStandardMaterial>();
-function enamel(color: string) {
+export function enamel(color: string) {
   if (!materials.has(color)) materials.set(color, new MeshStandardMaterial({ color, roughness: 0.27, metalness: 0.09 }));
   return materials.get(color)!;
 }
@@ -52,10 +52,10 @@ export function gauge(parent: Object3D, x: number, y: number, z: number, w: numb
   return (value: string, color = '#e6fcff') => panel.draw(value + color, (c, a, b) => lit(c, value, a / 2, b * 0.55, b * 0.9, color, a * 0.92));
 }
 /** A kamera párja az art/labor/probak.py-ban. */
-export async function bench(id: string, width: number, y: number, pitch: number) {
+export async function bench(id: string, width: number, y: number, pitch: number, arnyek = shadowCatcher(width, width)) {
   const shot: Shot = { x: 0, y, z: 0, width, height: width * 0.5, pitch, fov: 21, tavol: 1 };
   const root = new Group();
-  root.add(await backdrop(id, shot), shadowCatcher(width, width));
+  root.add(await backdrop(id, shot), arnyek);
   const labels: Record<string, [string, number, number, number, number]> = {
     vagas: ['EGYBEN OLCSÓBB', 7.24, 7.22, -1.65, 5.42],
     beka: ['NEM KIRÁLYFI', 7.4, 5.25, -5, 3.54],

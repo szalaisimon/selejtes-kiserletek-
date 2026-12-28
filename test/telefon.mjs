@@ -268,6 +268,36 @@ try {
     }
   });
 
+  const FOODS = ['pizza', 'hus', 'leves', 'krumpli', 'hal'];
+  /** A tippelés képernyője, ahogy a szerver küldené: `sor` van beadva az ötből. */
+  const dinner = (sor, more = {}) => push({ ...current, screen: 'play', controls: { stick: false,
+    buttons: [...current.controls.buttons.filter((b) => b.action !== 'undo'), ...(sor.length ? [{ action: 'undo', label: 'VISSZA' }] : [])],
+    talca: { sor, hely: 5, nyitva: true, jo: [], ...more } } });
+  await check('Pukivacsora: öt rajzos gomb, látszik a beadott sor, és az utolsó visszavonható', async () => {
+    await pick('puki');
+    assert.deepEqual(await page.locator('.pad').evaluateAll((l) => l.map((e) => [e.dataset.action, e.textContent, !!e.querySelector('svg')])),
+      [['v1', 'PIZZA', true], ['v2', 'RÁNTOTT HÚS', true], ['v3', 'HÚSLEVES', true], ['v4', 'KRUMPLI', true], ['v5', 'HALRUDACSKA', true]]);
+    assert.match(await page.locator('#sor').innerText(), /KÓSTOLJ/);
+    await page.tap('[data-action="v5"]'); await wait(60);
+    assert.deepEqual(sent.filter((m) => m.t === 'press').map((m) => m.action), ['v5']);
+    dinner([]); await wait(80);
+    assert.equal(await page.locator('#sor i').count(), 5); assert.equal(await page.locator('#sor .van').count(), 0);
+    assert.equal(await page.locator('#vissza.ki').count(), 1, 'üres sorból nincs mit visszavonni');
+    // Az ujj közben nyomva marad: a sor frissülése nem cserélheti ki alatta a gombot.
+    const [x, y] = await center('[data-action="v2"]');
+    await page.evaluate(() => { document.querySelector('[data-action="v2"]').regi = true; });
+    await touch('touchStart', 1, x, y); await wait(40); dinner(['hus']); await wait(80);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-action="v2"]').regi), true);
+    assert.equal(await page.locator('[data-action="v2"].down').count(), 1);
+    await touch('touchEnd', 1); await wait(50);
+    assert.equal(await page.locator('#sor .van').count(), 1);
+    sent = []; await page.tap('#vissza'); await wait(60);
+    assert.deepEqual(sent.filter((m) => m.t === 'press').map((m) => m.action), ['undo']);
+    dinner(['hus', 'hal'], { nyitva: false, jo: [true, false] }); await wait(80);
+    assert.equal(await page.locator('#sor .jo').count(), 1); assert.equal(await page.locator('#sor .rossz').count(), 1);
+    assert.equal(await page.locator('#buttons.var').count(), 1, 'felfedéskor a kijelző a főszereplő');
+  });
+
   // Nagy telefon és fekvő elrendezés: minden gomb a képernyőn van, és eltalálható.
   await page.evaluate(() => document.exitFullscreen?.().catch(() => {}));
   for (const [name, width, height] of [['se', 320, 568], ['nagy', 430, 932], ['fekvo', 844, 390], ['se-fekvo', 568, 320]]) {
@@ -282,6 +312,11 @@ try {
       host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' }); await wait(200);
       await shot(`${name}-varo`); for (const s of ['#faces button', '#ready-big', '#name-big', '#line']) await fits(s);
       for (const id of ['lift', 'korong', 'csik', 'kiomlott', 'szkenner', 'kabel', 'kapszula', 'mutagen']) { await pick(id); await shot(`${name}-${id}`); await fits('.pad'); await fits('.pad span'); await fits('#strip'); }
+      await pick('puki'); await shot(`${name}-puki-proba`); await fits('#sor b');
+      dinner(FOODS); await wait(120); await shot(`${name}-puki`);
+      for (const s of ['.pad', '.pad span', '.pad svg', '#sor i', '#vissza', '#strip']) await fits(s);
+      const tidy = await page.locator('.pad').evaluateAll((list) => list.every((el) => { const b = el.getBoundingClientRect(), p = el.querySelector('svg').getBoundingClientRect(), t = el.querySelector('span').getBoundingClientRect(); return p.width >= 44 && p.top >= b.top && p.bottom <= t.top + 1 && t.bottom <= b.bottom + 1; }));
+      assert.ok(tidy, 'a rajz és a név egymás alatt, a gombon belül');
       host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' }); await wait(200);
       for (const [id, ask] of Object.entries(BOARDS)) {
         board(...ask); await wait(120); await shot(`${name}-palya-${id}`);

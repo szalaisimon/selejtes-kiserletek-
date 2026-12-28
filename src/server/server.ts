@@ -51,6 +51,8 @@ interface Player {
   screen: string; rev: number;
 }
 
+/** Itt nem a gyorsaság dönt: a tippelés végén 0,7 mp türelmi idő van a lassú wifinek. */
+const SLOW_OK: readonly string[] = ['beka', 'puki'];
 /** Ennyi mp-cel ezelőtt nyomott a leggyorsabb úthoz képest. Így a wifi akadozása a ritmusjátékban sem számít. */
 const lateness = (p: Player, at: unknown, limit = MAX_INPUT_DELAY) => (Number.isFinite(at) && p.skews.length ? Math.min(limit, Math.max(0, performance.now() - (at as number) - Math.min(...p.skews)) / 1000) : 0);
 
@@ -250,7 +252,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       else if ((msg.t === 'submit' || msg.t === 'progress') && match.live && !world.seats[slot].out)
         world.rules?.submit?.(slot, msg.of, msg.v, msg.t === 'progress');
       else if (msg.t === 'press' && Number.isInteger(msg.seq) && ACTIONS.includes(msg.action)) {
-        if ((match.live || match.screen === 'countdown') && world.controls(slot).buttons.some((b) => b.action === msg.action)) match.press(slot, msg.action, msg.seq, lateness(player, msg.at, world.mode.id === 'beka' ? 0.7 : MAX_INPUT_DELAY));
+        if ((match.live || match.screen === 'countdown') && world.controls(slot).buttons.some((b) => b.action === msg.action)) match.press(slot, msg.action, msg.seq, lateness(player, msg.at, SLOW_OK.includes(world.mode.id) ? 0.7 : MAX_INPUT_DELAY));
       }
       else if (msg.t === 'release' && ACTIONS.includes(msg.action)) world.release(slot, msg.action);
       else if (msg.t === 'choose') {

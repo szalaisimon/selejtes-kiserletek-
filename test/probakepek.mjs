@@ -96,6 +96,15 @@ try {
       ['active', 1, 1],
       ['reveal', 4.45, 4],
     ],
+    puki: [
+      ['etlap', 0.6],
+      ['etlap', 3.3],
+      ['puki', 2.0, 4],
+      ['tipp', 3.1, 4],
+      ['leleplezes', 1.7, 4],
+      ['leleplezes', 1.8, 1],
+      ['meghajlas', 1.2, 4],
+    ],
   };
   for (const [id, list] of Object.entries(shots)) {
     if (filter.length && !filter.includes(id)) continue;

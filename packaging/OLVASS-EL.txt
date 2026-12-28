@@ -88,6 +88,9 @@ C   Sugármosoda. Súrold le az öt hullámban érkező foltokat. A zöldeket
     háromszor húzd át, a kijelzett szám a hátralévő rétegeket mutatja.
 V   Vágd ketté! Felezd el a négy kisorsolt tárgyat, majd vágd három
     egyenlő részre a piócát. A mérlegeken összevethetitek a vágásokat.
+S   Pukivacsora. Minden ételnek más a pukija és a felhője. Hallgasd végig
+    a sort, aztán 7 másodperc alatt add be az ételeket. A VISSZA gomb az
+    utolsó tippet törli. Némítva is megy, a felhő alakja elárulja az ételt.
 
 BEÁLLÍTÁSOK
 A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. Alul a hat döntő

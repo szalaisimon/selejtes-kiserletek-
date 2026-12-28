@@ -311,7 +311,7 @@ function next() {
   send({ t: 'next' });
 }
 /** Melyik billentyű melyik játékot nyitja. A listán is ez áll. */
-const KEYS = '1234567890QWERTYUIPADGJKLXCV';
+const KEYS = '1234567890QWERTYUIPADGJKLXCVS';
 let editing = false;
 let off = new Set<string>();
 const gameButtons = MODES.map((m, i) => {

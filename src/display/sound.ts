@@ -1,8 +1,9 @@
 import type { ElementEvent, ElementKind } from '../game/elements.ts';
 import { Rng } from '../game/rng.ts';
-import { EFFECTS, type Effect, type MatchInfo, type WorldEvent } from '../shared/protocol.ts';
+import { EFFECTS, PUKIK, type Effect, type MatchInfo, type WorldEvent } from '../shared/protocol.ts';
 import { DRAW,type BoardState } from '../shared/palya.ts';
 import { breath, bump, clip, close, loudness, marimba, midi, modes, RATE, squeeze, tone, type Clip } from './synth.ts';
+import { PUKI_SOUNDS } from './pukik.ts';
 import { LOOT } from '../minigames/gumikar/state.ts';
 import { Zene } from './zene.ts';
 
@@ -54,6 +55,7 @@ export const SOUNDS: Record<Effect, Recipe> = {
   dobb: { level: -24, gap: 0.12, make: (rng) => thud(thud(clip(0.5), rng, 0, 1), rng, 0.17, 0.6) },
   csipp: { level: -28, gap: 0.32, make: () => modes(clip(0.14), [[C5 * 1.5, 0.8, 0.03], [C5 * 3, 0.12, 0.012]], 0.003) },
   loccs: { level: -27, gap: 0.86, make: (rng) => breath(breath(clip(0.9), rng, 0.8, (t) => 300 + 500 * Math.exp(-t / 0.18), 0.8, (t) => Math.min(1, t / 0.04) * Math.exp(-t / 0.22)), rng, 0.8, (t) => 700 + 160 * Math.sin(TAU * 7 * t), 3, (t) => 0.35 * Math.min(1, t / 0.12) * Math.exp(-t / 0.25)) },
+  ...PUKI_SOUNDS,
 };
 /** Ugyanaz a mag mindig ugyanazt adja, így amit lemértünk, az szól a gépen is. */
 export function sample(effect: Effect): Clip {
@@ -70,6 +72,8 @@ export const FX_SOUNDS: { [K in `${ElementKind}-${ElementEvent['type']}`]?: Effe
 const PRIORITY: readonly Effect[] = ['dobb', 'ki', 'ding', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
 /** Két egyforma hosszúságú felvétel fájlonként. Lásd art/hang.py. */
 export const PAIRS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'ajto', 'hopp', 'csipp'] as const;
+/** Ezek a feladvány részei, nem kísérőhangok: megkerülik a ritkítást. */
+const FELADVANY: ReadonlySet<Effect> = new Set(PUKIK);
 type Take = { buffer: AudioBuffer; offset: number; duration: number; gain: number };
 
 /** A két felvétel hangereje külön igazodik a rövid jelekhez. */
@@ -205,7 +209,7 @@ export class Sound {
   private play(effect: Effect, delay = 0, signal = false): void {
     const { ctx, effects } = this, takes = this.clips.get(effect);
     if (!ctx || !effects || this.muted || !this.fxLevel || !takes || ctx.state !== 'running') return;
-    const loud = this.voices.allow(effect, ctx.currentTime, signal);
+    const loud = FELADVANY.has(effect) ? 1 : this.voices.allow(effect, ctx.currentTime, signal);
     if (!loud) return;
     const index = this.next.get(effect) ?? 0, take = takes[index];
     this.next.set(effect, (index + 1) % takes.length);
@@ -271,8 +275,11 @@ export class Sound {
       }
       return;
     }
+    // Egy elakadt képkocka után több is jöhet egyszerre, ezért mind szól, mielőtt a többi esemény közül választanánk.
+    for (const e of events) if (e.cue && FELADVANY.has(e.cue)) this.play(e.cue, 0, true);
     const wanted = new Set<Effect>();
     for (const e of events) {
+      if (e.cue && FELADVANY.has(e.cue)) continue;
       if (e.slot < 0 && e.type === 'cue' && e.cue) {
         this.play(e.cue, 0, true);
         return;

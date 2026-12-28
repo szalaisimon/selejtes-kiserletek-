@@ -105,7 +105,7 @@ try {
   // Minden játéknál a megfelelő gombok jelennek meg, mindkét telefonon.
   const expected = MODES.map((m) => [m.controls.stick, m.controls.buttons.map((b) => b.label).join(''), m.verb]);
   for (const [i, [stick, label, verb]] of expected.entries()) {
-    await laptop.keyboard.press('1234567890QWERTYUIPADGJKLXCV'[i]);
+    await laptop.keyboard.press('1234567890QWERTYUIPADGJKLXCVS'[i]);
     // A Röntgen gombjainak felirata körönként más.
     if (MODES[i].id === 'rontgen') { for (const p of phones) await p.waitForFunction(() => [...document.querySelectorAll('#buttons.negy .pad')].filter((b) => b.textContent.length > 2).length === 4); await shot(laptop, 'rontgen-proba'); await shot(phones[0], 'tel-rontgen'); continue; }
     for (const p of phones) {

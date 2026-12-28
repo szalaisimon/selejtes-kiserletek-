@@ -158,6 +158,36 @@ input::placeholder{color:#8d9996}
 #kerdes.palyak b{font-size:min(6.6vw,4.2vh);white-space:nowrap}
 #kerdes.palyak button img{width:100%;max-width:100%;min-height:0;object-fit:cover;flex:1}
 @media (orientation:landscape){#kerdes.palyak{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr}}
+/* Öt étel: rajz és név. Fölöttük a beadott sor, a jobb szélén a visszavonás. */
+#talca{flex:none;height:78px;height:clamp(56px,12vh,96px);display:flex;background:var(--ink);color:var(--c);border-bottom:4px solid var(--c)}
+#sor{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:6px 4px}
+#sor b{font-size:28px;font-size:min(9vw,5.4vh)}
+#sor i{position:relative;flex:1;min-width:0;max-width:78px;height:100%;margin:0 2px;border:3px solid var(--c);opacity:.4;display:flex;align-items:center;justify-content:center}
+#sor .jon{opacity:1;border-style:dashed}
+#sor .van{opacity:1;background:var(--enamel)}
+#sor i>svg{width:100%;height:100%;padding:3px}
+#sor em{position:absolute;right:-3px;bottom:-3px;width:26px;height:26px;border-radius:50%;background:var(--ink)}
+#sor em svg{display:block;width:100%;height:100%;padding:4px;fill:none;stroke:#fff;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+#sor .rossz{border-radius:4px;background:#8d9996}
+#vissza{flex:none;width:84px;width:max(64px,20vw);max-width:120px;border-left:4px solid var(--c);display:flex;align-items:center;justify-content:center;touch-action:none}
+#vissza svg{width:46%;height:60%;fill:none;stroke:currentColor;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#vissza.ki{opacity:.22}
+#vissza.down:not(.ki){background:var(--enamel);color:var(--ink)}
+#buttons.etlap{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:4px;background:var(--c)}
+#buttons.etlap .pad:not(:only-child){min-width:0;min-height:0;border:0;flex-direction:column-reverse;font-size:22px;font-size:min(6.6vw,3.9vh);line-height:1.05;overflow:hidden}
+#buttons.etlap .pad:last-child{grid-column:1/-1}
+#buttons.etlap .etel{flex:none;width:14vh;height:14vh;width:min(36vw,16.5vh);height:min(36vw,16.5vh);margin-bottom:5px;padding:5px;border-radius:22%;background:var(--enamel);pointer-events:none}
+#buttons.etlap.var .pad>*{opacity:.38}
+@media (orientation:landscape){
+  #talca{height:52px;height:clamp(48px,16vh,72px)}
+  #sor b{font-size:24px;font-size:min(5vw,7vh)}
+  #sor i{max-width:52px}
+  #vissza{width:92px}
+  #buttons.etlap{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+  #buttons.etlap .pad:last-child{grid-column:auto}
+  #buttons.etlap .pad:not(:only-child){font-size:15px;font-size:min(3.3vw,7vh)}
+  #buttons.etlap .etel{width:15vw;height:15vw;width:min(15.5vw,34vh);height:min(15.5vw,34vh)}
+}
 #buttons.solo.trio .pad:not(:only-child),#buttons.solo.vote .pad:not(:only-child){font-size:min(10.5vw,36vh);min-width:0}
 </style>
 </head>
@@ -185,6 +215,10 @@ input::placeholder{color:#8d9996}
 </div>
 <div id="game" hidden>
   <div id="strip" class="big"><div class="fill"></div><span></span></div>
+  <div id="talca" hidden>
+    <div id="sor" class="big"></div>
+    <div id="vissza" class="ki" data-action="undo" role="button" aria-label="Utolsó visszavonása"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M27 9 9 26l18 17M11 26h27c23 0 23 30 0 30H24"/></svg></div>
+  </div>
   <div id="pads">
     <div class="big" id="spectator" hidden>NÉZD A KIJELZŐT!</div>
     <div id="touch" hidden><div id="reading" class="big"></div><canvas id="surface"></canvas></div>

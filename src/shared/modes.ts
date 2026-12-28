@@ -3,15 +3,18 @@ import type { Modifiers } from '../game/actor.ts';
 import type { ArenaId } from '../game/arenas.ts';
 import type { ElementKind } from '../game/elements.ts';
 import type { RulesId } from '../minigames/index.ts';
+import { ETELEK, ETEL_NEV, type Etel } from './etelek.ts';
 import type { Action } from './protocol.ts';
 
 /** Amit egy játék a telefontól kér. Csak ez jelenik meg rajta. */
 export type Gesture = 'futas' | 'sav' | 'szog' | 'sikalas' | 'vagas';
-export interface Controls { gesture?: Gesture; stick: boolean; arrows?: boolean; vote?: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean }[] }
+export interface Controls { gesture?: Gesture; stick: boolean; arrows?: boolean; vote?: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean; /** Az étel rajza a felirat fölött. */ etel?: Etel }[]; talca?: Talca }
+/** Amit sorban beadott, a gombok fölött. A `hely` ennyi ételt kér, a `jo` a már felfedettekről mondja meg, eltalálta-e. Csak `nyitva` fogad választ. */
+export interface Talca { sor: Etel[]; hely: number; nyitva: boolean; jo: boolean[] }
 
 /** Kemény felső határ. Alapból legfeljebb 2 legyen: a játékos a kijelzőt nézi, nem a telefont. */
 export const MAX_MECHANICS = 3;
-/** A négy válaszgomb együtt egyetlen kérdés, ezért egynek számít. */
+/** A négy vagy öt válaszgomb együtt egyetlen kérdés, ezért egynek számít. */
 export const mechanics = (c: Controls) => c.gesture ? 1 : (c.stick ? 1 : 0) + (c.buttons.some((b) => b.action === 'v1') ? 1 : c.buttons.length);
 
 export interface ElementSpec {
@@ -147,6 +150,9 @@ export const MODES: readonly Mode[] = [
   { id: 'vagas', name: 'Vágd ketté!', family: 'szemmertek', verb: 'FELEZZ!', hint: 'A piócát két vonallal harmadold, a vágások ne keresztezzék egymást!',
     leiras: 'Húzz egy vonalat a telefonon, hogy két egyenlő részt kapj. Minél pontosabb vagy, annál több pont jár, a piócát pedig dupla pontért két vágással harmadold.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'vagas', hideClock: true, controls: { stick: false, gesture: 'vagas', buttons: [] } },
+  { id: 'puki', name: 'Pukivacsora', family: 'memoria', verb: 'MIT EVETT?', hint: 'Minden étel a maga módján pukizik. Hibátlan sorért plusz két pont jár!',
+    leiras: 'Jegyezd meg, melyik étel hogyan pukizik, mert utána csak a hangot hallod. A PIZZA, RÁNTOTT HÚS, HÚSLEVES, KRUMPLI és HALRUDACSKA gombbal tippelj sorban, és minden jó tipp egy pont.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    rules: 'puki', hideClock: true, controls: { stick: false, buttons: ETELEK.map((etel, i) => ({ action: (['v1', 'v2', 'v3', 'v4', 'v5'] as const)[i], label: ETEL_NEV[etel], etel })) } },
 ];
 
 /** A hat pálya közös irányítása. Külön is kipróbálhatók a döntők, a minijátékok sorsolásában nem szerepelnek. */

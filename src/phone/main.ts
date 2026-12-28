@@ -2,6 +2,7 @@ import { controller } from './gesture.ts';
 import NoSleep from 'nosleep.js';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
+import { etelSvg } from '../shared/etelek.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import type { Controls } from '../shared/modes.ts';
 import { PARTS, type PhoneBoard } from '../shared/palya.ts';
@@ -362,7 +363,8 @@ let built = '', shape = '';
 const write = (el: HTMLElement, text: string) => { el.firstElementChild!.textContent = text; el.classList.toggle('hosszu', text.length > 8); };
 function showControls(controls: Controls) {
   // Csak akkor építjük újra, ha tényleg más, különben az ujj alól tűnne el a gomb.
-  const key = JSON.stringify(controls, (k, v) => (k === 'on' ? undefined : v));
+  // A beadott sor és a visszavonás a gombok fölötti sávban él, attól sem cserélődhet ki semmi.
+  const key = JSON.stringify(controls, (k, v) => (k === 'on' || k === 'talca' ? undefined : k === 'buttons' ? (v as Controls['buttons']).filter((b) => b.action !== 'undo') : v));
   if (key === built) return mark(controls);
   built = key;
   // Tartós gombnál, ha játék közben csak a felirat más, az ujj közben nyomva maradhat: a gomb marad, a szöveg cserélődik.
@@ -378,21 +380,21 @@ function showControls(controls: Controls) {
   box.classList.toggle('szam', controls.buttons[0]?.label === '1');
   box.classList.toggle('trio', !!controls.arrows && controls.buttons.length === 3);
   box.classList.toggle('vote', !!controls.vote);
+  const etlap = !!controls.buttons[0]?.etel;
+  box.classList.toggle('etlap', etlap);
+  $('talca').hidden = !etlap;
   box.hidden = !controls.buttons.length;
   box.textContent = '';
   pads.length = 0;
-  for (const { action, label: text } of controls.buttons) {
-    const el = document.createElement('div'), face = document.createElement('span'), pad = { action, el, fingers: new Set<number>() };
-    el.className = 'pad big';
-    el.dataset.action = action;
-    el.append(face);
-    write(el, text);
+  const wire = (action: Action, el: HTMLElement) => {
+    const pad = { action, el, fingers: new Set<number>() };
     onContact(el, 'down', (e) => {
       if (e.isPrimary) lift(); // Az első ujjnál semmi más nem lehet lenyomva.
       pad.fingers.add(e.pointerId);
       el.classList.add('down');
       if (action === 'hold' && pad.fingers.size > 1) return; // Tartásnál a második ujj nem új nyomás.
       if (controls.gesture) { touch.tap(action); return; }
+      if (action === 'undo') buzz(20);
       seq++;
       pressed.set(seq, performance.now());
       if (pressed.size > 20) pressed.delete(pressed.keys().next().value!);
@@ -400,13 +402,44 @@ function showControls(controls: Controls) {
       send({ t: 'press', action, seq, at: pressed.get(seq), phase: screen?.phase });
     });
     pads.push(pad);
+  };
+  for (const { action, label: text, etel } of controls.buttons) {
+    if (action === 'undo') continue;
+    const el = document.createElement('div'), face = document.createElement('span');
+    el.className = 'pad big';
+    el.dataset.action = action;
+    el.append(face);
+    if (etel) face.insertAdjacentHTML('afterend', etelSvg(etel));
+    write(el, text);
+    wire(action, el);
     box.append(el);
+  }
+  if (etlap) {
+    // Mindig új elem, hogy a régi figyelők ne halmozódjanak.
+    const old = $('vissza'), el = old.cloneNode(true) as HTMLElement;
+    old.parentNode!.replaceChild(el, old);
+    wire('undo', el);
   }
   mark(controls);
 }
 /** Amit választott, az kijelölve marad. */
 function mark(controls: Controls) {
   controls.buttons.forEach((b, i) => pads[i]?.el.classList.toggle('on', !!b.on));
+  if (controls.buttons[0]?.etel) showTray(controls);
+}
+/** A beadott ételek sorban, felfedéskor pipával vagy kereszttel. Amíg a kijelző a főszereplő, a gombok halványak. */
+let tray = '';
+function showTray({ talca, buttons }: Controls) {
+  const proba = screen?.screen === 'practice', box = $('sor'), key = JSON.stringify([proba, talca]);
+  $('buttons').classList.toggle('var', !proba && !talca?.nyitva);
+  $('vissza').classList.toggle('ki', !buttons.some((b) => b.action === 'undo'));
+  if (key === tray) return;
+  tray = key;
+  if (!talca) { box.innerHTML = `<b>${proba ? 'KÓSTOLJ BELE!' : 'FIGYELJ!'}</b>`; return; }
+  box.innerHTML = Array.from({ length: talca.hely }, (_, n) => {
+    const etel = talca.sor[n], jo = talca.jo[n];
+    return `<i class="${etel ? 'van' : n === talca.sor.length && talca.nyitva ? 'jon' : ''}">${etel ? etelSvg(etel) : ''}${jo === undefined ? '' : `<em class="${jo ? 'jo' : 'rossz'}"><svg viewBox="0 0 20 20"><path d="${jo ? 'M4 11l4 4 8-10' : 'M5 5l10 10M15 5L5 15'}"/></svg></em>`}</i>`;
+  }).join('');
 }
 // iPhone-on ez akadályozza meg a görgetést és a dupla koppintásos nagyítást. A gyors nyomkodásnál a pályán is kell.
 // Csak a gyors nyomkodásnál, mert ez a kattintást is elnyeli: a DOBJ! és az ÉRTEM! arra vár.

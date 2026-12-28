@@ -56,8 +56,10 @@ import { Karate, type KarateState } from './karate/rules.ts';
 import { Csirke, type CsirkeState } from './csirke/rules.ts';
 import { Mosoda, type MosodaState } from './mosoda/rules.ts';
 import { Vagas, type VagasState } from './vagas/rules.ts';
+import { Puki } from './puki/rules.ts';
+import type { PukiState } from './puki/state.ts';
 
-export type ExtraState = VagasState | MosodaState | CsirkeState | KarateState | KerekState | BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
+export type ExtraState = PukiState | VagasState | MosodaState | CsirkeState | KarateState | KerekState | BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
   | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
 export type RulesId = ExtraState['kind'];
 
@@ -68,6 +70,7 @@ export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
   csirke: (a) => new Csirke(a),
   mosoda: (a) => new Mosoda(a),
   vagas: (a) => new Vagas(a),
+  puki: (a) => new Puki(a),
   gumikar: (a) => new Gumikar(a),
   zuhanas: (a) => new Zuhanas(a),
   rontgen: (a) => new Rontgen(a),

@@ -13,7 +13,7 @@
 
 </div>
 
-Félresikerült laborkísérletek vagytok. 28 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
+Félresikerült laborkísérletek vagytok. 29 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
 
 - **Semmit sem kell telepíteni.** A telefonra sem kell alkalmazás, elég beolvasni a QR-kódot.
 - **Internet nélkül is megy.** Letöltés után csak közös wifi kell.
@@ -96,7 +96,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 </table>
 
 <details>
-<summary><b>Mind a 28 minijáték</b></summary>
+<summary><b>Mind a 29 minijáték</b></summary>
 
 | Játék | Feladat |
 |---|---|
@@ -128,6 +128,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Klóncsirke | A szélhez igazítsd az ütést, a csirke úgyis visszajön reklamálni |
 | Sugármosoda | Mosd le a világító koszt, aztán nézz fel az égre |
 | Vágd ketté! | Felezz szemre, a piócát pedig harmadold |
+| Pukivacsora | Hallgasd meg Konort és Kolent, aztán tippeld meg sorban, mit ettek |
 
 [Az új játékok képernyői és telefonjai](docs/kepek/uj-jatekok.jpg) · [Szabályok és gyorsbillentyűk](docs/UJ-JATEKOK.md)
 
@@ -141,7 +142,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | <kbd>Szóköz</kbd> | Indítás, tovább |
 | <kbd>Esc</kbd> | Vissza a váróba, az aktuális játszma elvész |
 | <kbd>B</kbd> | Beállítások a váróban |
-| <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>P</kbd> <kbd>A</kbd> <kbd>D</kbd> | Egyetlen minijáték kipróbálása |
+| <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>P</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>G</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>S</kbd> | Egyetlen minijáték kipróbálása |
 | <kbd>Z</kbd> | Zene hangereje |
 | <kbd>H</kbd> | Effektek hangereje |
 | <kbd>M</kbd> | Némítás |

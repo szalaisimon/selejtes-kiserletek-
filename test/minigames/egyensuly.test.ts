@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
-for (const id of ['beka', 'kerek', 'karate', 'csirke', 'mosoda', 'vagas']) {
+for (const id of ['beka', 'kerek', 'karate', 'csirke', 'mosoda', 'vagas', 'puki']) {
   test(id + ' – 100 azonos és 100 váltakozó erősségű botjátszma', () => {
     const wins = [0, 0, 0, 0, 0, 0],
       skill = [0, 0, 0];

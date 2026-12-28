@@ -64,7 +64,7 @@ A `ROVID=1` böngészőpróba a régi formában mentett rövid beállítást tö
 
 ## Szabályok, amiket tartunk
 - Egy játék legfeljebb 2 mechanikát kér a telefonon (kemény határ: 3). Teszt őrzi.
-- A 28 játékban a szerver pontoz. Az öt gesztusos játéknál a telefon helyben méri a mozdulatokat. A közös menetkezelő a `src/minigames/menet.ts`, a telefon órája és a beküldés a `src/phone/gesture.ts` fájlban van. [Üzenetek, időzítés, tesztek](UJ-JATEKOK.md)
+- A 29 játékban a szerver pontoz. Az öt gesztusos játéknál a telefon helyben méri a mozdulatokat. A közös menetkezelő a `src/minigames/menet.ts`, a telefon órája és a beküldés a `src/phone/gesture.ts` fájlban van. [Üzenetek, időzítés, tesztek](UJ-JATEKOK.md)
 - A játékosok saját színük és jelük alapján is azonosíthatók. A sorsoló színesen mutatja az esélyeseket.
 - Nincs kamerarázás, és játék közben nincs név a fejek fölött.
 
@@ -84,7 +84,9 @@ Kézzel így készül csomag: `./package.sh linux <mappa>` vagy `./package.sh wi
 
 A kijelző célzott képeihez fordítás után futtasd a `KEPEK=/tmp/proba node --import tsx test/probakepek.mjs` parancsot. A végén opcionálisan felsorolhatod a játékazonosítókat. A Playwright rögzített magú World állapotokat küld a kijelzőnek. Ez a próba az elrendezést mutatja, a hálózati ellenőrzésre a `test:ui` és a `test:telefon` szolgál.
 
-Az új hat hátteret játékonként külön Blender-folyamattal lehet újrasütni a gyökérből, például `blender -b -t 6 -P art/labor/probak.py -- beka`. A többi azonosító `kerek`, `karate`, `csirke`, `mosoda` és `vagas`. A kamera párja a `src/minigames/asztal.ts` fájlban van. A háttereket a `backdrop()` tölti be. A szörnyek, a feliratok és a mozgó tárgyak a Three.js jelenet részei.
+Az új hét hátteret játékonként külön Blender-folyamattal lehet újrasütni a gyökérből, például `blender -b -t 6 -P art/labor/probak.py -- beka`. A többi azonosító `kerek`, `karate`, `csirke`, `mosoda`, `vagas` és `puki`. A kamera párja a `src/minigames/asztal.ts` fájlban van. A háttereket a `backdrop()` tölti be. A szörnyek, a feliratok és a mozgó tárgyak a Three.js jelenet részei.
+
+A Pukivacsora két szörnye, felhői és ételei kódból épülnek (`src/minigames/puki/szorny.ts` és `kellek.ts`). A tíz hang receptje a `src/display/pukik.ts` fájlban van. Ezek a `FELADVANY` halmaz tagjai a `sound.ts`-ben, ezért a hangkeverő sosem ritkítja és nem hangolja el őket. Az ételek neve és a telefonon is látható rajza a `src/shared/etelek.ts` fájlban van.
 
 A Gumikar saját tenyésztőgépe az `art/labor/gumikar.py` szkripttel készül. A Blender és a játék kamerájának azonos beállításokkal kell futnia. A képre a `src/minigames/gumikar/view.ts` illeszti rá a kijelzőket és a karokat. Az animált lényeket a `creatures.ts` testrészenként, négy közös rajzolási hívással jeleníti meg.
 

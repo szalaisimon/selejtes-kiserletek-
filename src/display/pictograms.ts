@@ -56,6 +56,8 @@ const ART: Record<string, string> = {
   csirke: '<path d="M17 51L9 29 32 41Q54 41 54 28C54 6 81 8 81 28L94 36 79 42Q79 75 54 75H35Q11 75 10 46ZM38 75V90M57 75V90M34 52L49 57M69 27v1" stroke-width="8"/>',
   mosoda: '<path d="M12 72V53L25 29H75L88 53V72ZM12 51H88M26 61h5M69 61h5M22 75V84M78 75V84M50 4V14M20 6L27 15M80 6L73 15" stroke-width="8"/>',
   vagas: '<path d="M37 15Q3 25 9 67L24 85ZM62 85Q98 75 91 33L76 15ZM43 90L59 10" stroke-width="8"/>',
+  // Fedeles tál, alóla pukifelhő szökik.
+  puki: '<path d="M8 74H70M15 66Q15 36 39 36T63 66ZM39 36V28" stroke-width="8"/><path d="M20 90H58" stroke-width="6"/>' + fill('M66 34a9 9 0 0 1 5-16 12 12 0 0 1 22 2 8 8 0 0 1-1 16H73a8 8 0 0 1-7-2z') + '<path stroke-width="5" d="M74 58C80 56 82 52 81 46M84 66C91 63 94 57 93 48"/>',
   gumikar: '<path d="M5 44H48L63 27M5 60H48L63 77" stroke-width="10"/><circle cx="78" cy="52" r="13"/>',
   csontdaru: '<path stroke-width="6" d="M8 8H92M54 8V24"/><path stroke-width="11" d="M36 34H72M24 60H64M30 76H70M24 92H64"/>',
   kiomlott: man([72, 14], 'M67 32 61 52', 'M61 52 76 62 74 80', 'M61 52 50 66 36 66', 'M67 34 82 44 92 36', 'M66 34 52 38 48 48') + fill('M0 92V44C4 24 22 16 38 26 28 26 24 34 28 42 32 54 36 76 52 82L96 88V96H0z'),

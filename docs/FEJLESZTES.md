@@ -86,7 +86,16 @@ A kijelző célzott képeihez fordítás után futtasd a `KEPEK=/tmp/proba node 
 
 Az új hét hátteret játékonként külön Blender-folyamattal lehet újrasütni a gyökérből, például `blender -b -t 6 -P art/labor/probak.py -- beka`. A többi azonosító `kerek`, `karate`, `csirke`, `mosoda`, `vagas` és `puki`. A kamera párja a `src/minigames/asztal.ts` fájlban van. A háttereket a `backdrop()` tölti be. A szörnyek, a feliratok és a mozgó tárgyak a Three.js jelenet részei.
 
-A Pukivacsora két szörnye, felhői és ételei kódból épülnek (`src/minigames/puki/szorny.ts` és `kellek.ts`). A tíz hang receptje a `src/display/pukik.ts` fájlban van. Ezek a `FELADVANY` halmaz tagjai a `sound.ts`-ben, ezért a hangkeverő sosem ritkítja és nem hangolja el őket. Az ételek neve és a telefonon is látható rajza a `src/shared/etelek.ts` fájlban van.
+A Pukivacsora két sztárja ugyanabból a szobrászműhelyből való, mint a hat játékos (`art/labor/alanyok.py`): tojástest, egy óriási szem, kidomborodó bordák, élesen kivágott minta, csontváz. Újrasütésük a gyökérből:
+
+| Parancs | Mit készít |
+| --- | --- |
+| `.venv-blender/bin/python art/labor/sztarok.py` | `labor/konor.glb` és `labor/kolen.glb` |
+| `.venv-blender/bin/python art/labor/vacsora.py` | `labor/puki.glb`: a felhők, az ételek, a talpas tál és a bura |
+
+Egy-egy darabot névvel is kérhetsz, például `sztarok.py konor`. A `SZTAR_KEP=<mappa>` ellenőrző képet is ment. A modellekben nincs mozdulat: a csontokat a `src/minigames/puki/szorny.ts` mozgatja rugókkal, hogy minden puki a hangjával egy ütemben legyen. A felhőket és a tányérokat a `kellek.ts` kezeli.
+
+A tíz hang receptje a `src/display/pukik.ts` fájlban van. Ezek a `FELADVANY` halmaz tagjai a `sound.ts`-ben, ezért a hangkeverő sosem ritkítja és nem hangolja el őket. Az ételek neve és a telefonon is látható rajza a `src/shared/etelek.ts` fájlban van.
 
 A Gumikar saját tenyésztőgépe az `art/labor/gumikar.py` szkripttel készül. A Blender és a játék kamerájának azonos beállításokkal kell futnia. A képre a `src/minigames/gumikar/view.ts` illeszti rá a kijelzőket és a karokat. Az animált lényeket a `creatures.ts` testrészenként, négy közös rajzolási hívással jeleníti meg.
 

@@ -4,15 +4,17 @@ import { ETELEK, ETEL_NEV, etelSvg, SZTAROK, type Etel, type Sztar } from '../..
 import { bench, box, gauge, ink, mint, pulse, put, splash, white } from '../asztal.ts';
 import { lettering, shadowCatcher } from '../diszlet.ts';
 import { smooth } from '../kozos.ts';
-import { lcd, occluder } from '../premium.ts';
-import type { View } from '../view.ts';
+import { lcd } from '../premium.ts';
+import type { Load, View } from '../view.ts';
 import { etel, felhok, TALP, tanyer } from './kellek.ts';
 import { eloado, felfedes, IDO, UTEM, type PukiState } from './state.ts';
 import { szorny, type Jatek } from './szorny.ts';
 
-/** A két szék. A párjuk az art/labor/probak.py-ban van. */
-const SZEK: Record<Sztar, { x: number; z: number }> = { konor: { x: -6.3, z: -6.1 }, kolen: { x: 6.5, z: -5.9 } };
-const TANYER = { z: -1.55, koz: 2.05 };
+/** A két sztár az asztal hátsó sarkaiban áll, a saját széke előtt. A székek az art/labor/probak.py-ban vannak. */
+const HELYE: Record<Sztar, { x: number; z: number }> = { konor: { x: -6.75, z: -3.5 }, kolen: { x: 6.6, z: -3.3 } };
+/** A névtábláké is: a székek közepe. */
+const SZEK: Record<Sztar, number> = { konor: -7.6, kolen: 7.5 };
+const TANYER = { z: -1.55, koz: 1.98 };
 const hely = (k: number, db: number) => (k - (db - 1) / 2) * TANYER.koz;
 const nyugi = (): Jatek => ({ etel: null, t: 0, eszik: 0, nez: 0, fel: 0, kuncog: 0, hajol: 0, orul: 0, pir: 0 });
 
@@ -59,32 +61,30 @@ function talca(root: Group, szin: string, kep: Record<Etel, HTMLImageElement>) {
   };
 }
 
-export async function loadPuki(): Promise<View<PukiState>> {
-  const lab = await bench('puki', 22, 2.9, 14, shadowCatcher(17.2, 10, 0, 0, 1.1)), { root } = lab, kep = await rajzok();
-  // A terített asztal a háttérképen van: ez takarja el mögötte a sztárok alját.
-  occluder(root, 17.8, 3, 10.6, 0, -1.5, 1.1);
-  const sztar = Object.fromEntries(SZTAROK.map((k) => [k, szorny(root, k)])) as Record<Sztar, ReturnType<typeof szorny>>;
+export async function loadPuki(load: Load): Promise<View<PukiState>> {
+  const [lab, kep, kellek, ...modellek] = await Promise.all([bench('puki', 22, 2.9, 14, shadowCatcher(17.2, 10, 0, 0, 1.1)), rajzok(), load('labor/puki'), ...SZTAROK.map((k) => load('labor/' + k))]), { root } = lab;
+  const sztar = Object.fromEntries(SZTAROK.map((k, i) => [k, szorny(root, k, modellek[i])])) as Record<Sztar, ReturnType<typeof szorny>>;
   for (const k of SZTAROK) {
     // A névtábla a szék tetején áll, ahol semmi sem takarja el.
-    const tabla = put(root, new Group(), SZEK[k].x, k === 'konor' ? 6.62 : 5.2, -6.7);
+    const tabla = put(root, new Group(), SZEK[k], k === 'konor' ? 6.85 : 5.4, -6.7);
     tabla.rotation.x = -0.2;
     box(tabla, k === 'konor' ? '#a5e3cb' : '#ffc6a4', 0, 0, -0.08, 2.9, 0.98, 0.2, 0.14);
     box(tabla, white, 0, 0, 0.02, 2.66, 0.74, 0.12, 0.08);
     put(tabla, await lettering(k.toUpperCase(), 0.74, ink), 0, -0.01, 0.1);
   }
   const kiiras = gauge(root, 0, 6.55, -6, 5.6, 1.0, 14);
-  const tanyerok = Array.from({ length: 5 }, () => tanyer(root)), szamok = tanyerok.map((_, i) => ({ g: gauge(root, 0, 0.62, TANYER.z + 0.62, 0.62, 0.54, 14), i }));
+  const tanyerok = Array.from({ length: 5 }, () => tanyer(root, kellek)), szamok = tanyerok.map((_, i) => ({ g: gauge(root, 0, 0.62, TANYER.z + 0.62, 0.62, 0.54, 14), i }));
   // A számtáblák helye menetenként más: a csoportjukat a gyökér gyerekei közül vesszük elő.
   const szamHely = root.children.slice(-5);
-  const mintak = Object.fromEntries(ETELEK.map((e) => { const g = etel(root, e); g.scale.setScalar(1.7); return [e, g]; })) as Record<Etel, Group>;
-  const felho = felhok(root), talcak = COLORS.map((c) => talca(root, c, kep)), pottyok = COLORS.map(() => splash(root, '#d5e4ff', 9));
+  const mintak = Object.fromEntries(ETELEK.map((e) => { const g = etel(root, kellek, e); g.scale.setScalar(1.7); return [e, g]; })) as Record<Etel, Group>;
+  const felho = felhok(root, kellek), talcak = COLORS.map((c) => talca(root, c, kep)), pottyok = COLORS.map(() => splash(root, '#d5e4ff', 9));
 
   return {
     ...lab,
     update(s, { poses, time, dt }) {
       const { phase, round, t, ki, n, mult, db } = s, szol = s.etel, bemutat = phase === 'etlap' || phase === 'kostolo';
       const felfed = phase === 'leleplezes', itelet = felfed ? t - felfedes(db) : -1, vege = phase === 'meghajlas', masik: Sztar = ki === 'konor' ? 'kolen' : 'konor';
-      felho.kezd();
+      felho.kezd(time);
 
       // --- Kiírás ---
       kiiras(
@@ -110,13 +110,15 @@ export async function loadPuki(): Promise<View<PukiState>> {
         for (const k of SZTAROK) { jatek[k].nez = Math.sin(time * (k === 'konor' ? 0.9 : 1.7)); jatek[k].fel = -0.6; }
       } else if (felfed) {
         const most = Math.min(db - 1, Math.max(0, Math.floor((t - 0.35) / IDO.fedo))), x = hely(most, db);
-        for (const k of SZTAROK) { jatek[k].nez = Math.tanh((x - SZEK[k].x) / 6); jatek[k].orul = itelet > 0 ? smooth(itelet / 0.25) * (1 - smooth((itelet - 1.3) / 0.35)) : 0; }
+        for (const k of SZTAROK) { jatek[k].nez = Math.tanh((x - HELYE[k].x) / 6); jatek[k].orul = itelet > 0 ? smooth(itelet / 0.25) * (1 - smooth((itelet - 1.3) / 0.35)) : 0; }
       }
       for (const k of SZTAROK) {
-        const { g } = sztar[k], szek = SZEK[k];
+        const { g } = sztar[k], itt = HELYE[k];
         // A végén átugranak az asztalon, és elöl hajolnak meg.
         const u = vege ? smooth(t / 0.62) : 0, cel = k === 'konor' ? -2.7 : 2.5;
-        g.position.set(szek.x + (cel - szek.x) * u, -0.35 + (0.35 + 0.02) * u + 2.9 * Math.sin(Math.PI * u), szek.z + (-0.4 - szek.z) * u);
+        g.position.set(itt.x + (cel - itt.x) * u, 0.02 + 1.7 * Math.sin(Math.PI * u), itt.z + (-0.4 - itt.z) * u);
+        // Kicsit a középső tálak felé fordulnak, a végén a közönség felé.
+        g.rotation.y = kozepre(k) * 0.2 * (1 - u);
         if (vege) {
           const j = jatek[k];
           j.nez = 0; j.fel = -0.2;
@@ -131,8 +133,12 @@ export async function loadPuki(): Promise<View<PukiState>> {
       // --- A felhő: a hang képe. Kijön, a saját tányérja fölé száll, és mire a következő jön, eloszlik. ---
       if (szol) {
         const hossz = bemutat ? IDO.etlap : UTEM[ki], be = smooth(mult / 0.42), el = 1 - smooth((mult - hossz + 0.2) / 0.17), { g, farol } = sztar[ki];
-        const x0 = g.position.x + farol.x, z0 = g.position.z + 0.6, x1 = bemutat ? 0 : vege ? 0 : hely(n, db), y1 = vege ? 3.9 : 4.25;
-        felho.kell(szol, x0 + (x1 - x0) * be, farol.y + (y1 - farol.y) * be + 0.5 * Math.sin(Math.PI * be) + 0.12 * Math.sin(mult * 5), z0 + (TANYER.z - z0) * be, (vege ? 0.55 : 1.08) * smooth(mult / 0.3) * (vege ? 1 - smooth((mult - 0.6) / 0.3) : el), mult);
+        const x0 = g.position.x + farol.x, z0 = g.position.z - 0.7, x1 = bemutat ? 0 : vege ? 0 : hely(n, db), y1 = vege ? 3.9 : 4.25;
+        const ut = (be: number) => [x0 + (x1 - x0) * be, farol.y + (y1 - farol.y) * be + 0.5 * Math.sin(Math.PI * be) + 0.12 * Math.sin(mult * 5), z0 + (TANYER.z - z0) * be] as const;
+        const eltunik = vege ? 1 - smooth((mult - 0.6) / 0.3) : el, meret = (vege ? 0.55 : 1.0) * smooth(mult / 0.3) * eltunik;
+        felho.kell(szol, ...ut(be), meret * (1 + 0.16 * pulse(mult, 0.36, 0.3)), mult, 0.2 * pulse(mult, 0.02, 0.4) - 0.1 * pulse(mult, 0.4, 0.22));
+        // Csóva: kis foszlányok maradnak le mögötte.
+        if (szol !== 'krumpli') for (const k of [1, 2, 3]) { const kes = mult - 0.11 * k, b = smooth(kes / 0.42); if (kes > 0) felho.kell(szol, ...ut(b * (0.94 - 0.2 * k)), meret * (0.36 - 0.07 * k) * (1 - smooth((kes - 0.25) / 0.4)), mult + k * 2); }
       }
 
       // --- Étlap: középen az étel, fölötte a felhője ---
@@ -141,9 +147,10 @@ export async function loadPuki(): Promise<View<PukiState>> {
         g.visible = on;
         if (!on) continue;
         const nott = smooth(mult / 0.2);
-        g.position.set(0, 0.75 + 0.25 * pulse(mult, 0, 0.35), TANYER.z + 0.4);
-        g.scale.setScalar(1.7 * (0.4 + 0.6 * nott));
-        g.rotation.set(0.42, 0.25 * Math.sin(mult * 2.4), 0);
+        g.position.set(0, 0.35 + 0.3 * pulse(mult, 0, 0.35), TANYER.z + 0.6);
+        // Rugalmasan pattan elő, és körbemutatja magát.
+        g.scale.setScalar(1.75 * nott * (1 + 0.22 * Math.exp(-mult * 7) * Math.sin(mult * 24)));
+        g.rotation.set(0.5, 0.35 * Math.sin(mult * 2.6), 0);
       }
 
       // --- Tányérok ---
@@ -155,10 +162,11 @@ export async function loadPuki(): Promise<View<PukiState>> {
         g.position.set(x, TALP + 1.6 * Math.sin(Math.PI * jon) * (1 - jon), TANYER.z - 5 * (1 - jon));
         g.scale.setScalar(0.4 + 0.6 * jon);
         fedo.visible = nyilik < 0.98;
-        fedo.position.set(0.5 * nyilik, 0.14 + 1.9 * nyilik + (most ? 0.1 * Math.abs(Math.sin(mult * 20)) * (1 - smooth(mult / 0.8)) : 0), -1.1 * nyilik);
+        fedo.position.set(0.5 * nyilik, 0.17 + 1.9 * nyilik + (most ? 0.1 * Math.abs(Math.sin(mult * 20)) * (1 - smooth(mult / 0.8)) : 0), -1.1 * nyilik);
         fedo.rotation.set(-0.9 * nyilik, 0, most ? 0.09 * Math.sin(mult * 26) * (1 - smooth(mult / 0.8)) : 0);
         fedo.scale.setScalar(1 - 0.7 * smooth((nyilik - 0.6) / 0.4));
-        mutat(i < s.sor.length ? s.sor[i] : null);
+        const elo = t - 0.35 - i * IDO.fedo;
+        mutat(i < s.sor.length ? s.sor[i] : null, 1 + 0.28 * Math.exp(-Math.max(0, elo - 0.1) * 8) * Math.sin(Math.max(0, elo - 0.1) * 26));
         szamHely[i].position.x = x;
         szamok[i].g(String(i + 1), most || (felfed && i < s.sor.length) ? mint : white);
         // Felfedéskor a felhő is visszajön a tányérja fölé, hogy összekösse a hangot az étellel.
@@ -176,7 +184,7 @@ export async function loadPuki(): Promise<View<PukiState>> {
         p.clip = null;
         pottyok[i](-1, 0, 0, 0);
         if (!p.shown) return;
-        const figyel = szol ? sztar[ki].g.position.x : phase === 'talalas' ? SZEK[ki].x : 0;
+        const figyel = szol ? sztar[ki].g.position.x : phase === 'talalas' ? HELYE[ki].x : 0;
         if (szol || phase === 'talalas') p.node.rotation.y = 0.5 * Math.tanh((figyel - p.x) / 6);
         if (szol) p.clip = (i + n) % 3 === 0 && mult > 0.3 ? 'Laugh' : null;
         if (vege) { p.clip = 'Win'; return; }

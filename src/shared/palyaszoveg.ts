@@ -29,7 +29,7 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
     case 'tusszentes':return {title:'HAPCI!',text:who+' három mezőt repül vissza.'};
     case 'mutet':{
       const g=b.gains.find(g=>g.from!==null);
-      return {title:'MŰTÉT',text:g?name(g.from!)+' egy '+PART_ACC[g.part]+' ad. Kapja '+name(g.to!)+'!':'Nincs átültethető testrész.'};
+      return {title:'MŰTÉT',text:g?name(g.from!)+' elveszít egy '+PART_ACC[g.part]+'. Megkapja '+name(g.to!)+'!':'Nincs átültethető testrész.'};
     }
     case 'fog': return b.tooth ? {title:'MÉG TART!',text:'Már csak '+b.tooth+' kell. A következőnek könnyebb lesz.'} : {title:'KINT VAN!',text:who+' kitörte a fogat. Szabad az út!'};
     case 'dobas': if(blocked(b,i)) return {title:'FOGHÚZÁS',text:toothHint(b.tooth)}; return { title: b.dice[i] ? 'DOBÁS' : 'TE JÖSSZ!', text: b.dice[i] ? '' : 'Nyomd meg a DOBJ! gombot a telefonodon, és a bábud magától lép annyit, amennyit dobtál.' };
@@ -40,7 +40,8 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
       if (b.opened.length) return { title: 'ELSŐ A KAPUNÁL!', text: `${who} ért ide elsőként, ezért ${b.opened.length > 1 ? 'két' : 'egy'} plusz életet kap a döntőre.${b.gains.length ? ' ' + award(b,i,name) : ''}` };
       return { title: b.palmed.length ? 'TENYÉR' : 'TESTRÉSZ', text: award(b,i,name) };
     case 'valasztas': return { title: 'FELZÁRKÓZÁS', text: `${name(b.chooser!)} lemaradt a többiektől, ezért most választhat játékot.` };
-    case 'sorsolas': return { title: b.chooser === null ? 'SORSOLÁS' : 'KIVÁLASZTVA', text: 'Nézd a kijelzőt!' };
+    case 'sorsolas': return { title: b.finalDraw?'DÖNTŐPÁLYA':b.chooser === null ? 'SORSOLÁS' : 'KIVÁLASZTVA', text: 'Nézd a kijelzőt!' };
+    case 'kijarat':return {title:'MEGMOZDULT!',text:'Ezt most ki nyomta meg?'};
     case 'agy': return { title: 'JÖN A DÖNTŐ!', text: b.wakers.length ? `${name(b.wakers[0])} ért elsőként az agyhoz, ezért két plusz élettel indul.${b.wakers.length > 1 ? ` ${list(b.wakers.slice(1).map(name))} később ért oda, ezért ${b.wakers.length > 2 ? 'egy-egy' : 'egy'} plusz életet kap.` : ''}` : 'Lejátszottátok az utolsó kört, ezért a döntő akkor is elindul, ha senki sem érte el az agyat.' };
   }
 }

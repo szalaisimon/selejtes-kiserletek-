@@ -1,3 +1,4 @@
+import {FINALS,HINTS,type FinalId} from '../shared/dontok.ts';
 import { graphics } from './graphics.ts';
 import { percent } from '../minigames/mutagen/state.ts';
 import QRCode from 'qrcode';
@@ -128,9 +129,10 @@ function showMatch(next: MatchInfo) {
     if (!screens.practice.hidden) {
       $('picto').innerHTML = pictogram(mode.id);
       text($('verb'), mode.verb);
-      text($('hint'), mode.leiras);
+      const finalId=next.finale&&next.board?.finalDraw?next.board.chosen as FinalId:null;
+      text($('hint'), finalId&&finalId!=='szalag'?HINTS[finalId]:mode.leiras);
       const [tag, count] = $('note').children;
-      text(tag, next.finale ? 'DÖNTŐ' : mode.name.toLocaleUpperCase('hu'));
+      text(tag, finalId?FINALS[finalId]:next.finale ? 'DÖNTŐ' : mode.name.toLocaleUpperCase('hu'));
       text($('training').children[1], next.finale ? 'Most senki sem esik ki, és a rajtnál mindenki visszakapja az életeit.' : 'Próbáld ki nyugodtan, mert most még nem számít az eredmény.');
       text(count, next.finale || !next.rounds ? '' : `${next.round}. játék`);
 
@@ -173,6 +175,7 @@ function count(show: string) {
 function tick() {
   if (!match) return;
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
+  sound.lottery(s==='board'&&match?.board?.phase==='sorsolas'?left:null);
   if (s === 'board') { table.tick(left); stage.boardClock(left); }
   else if (s === 'practice') {
     hide(wait, left === null);
@@ -361,6 +364,7 @@ function picker(edit: boolean) {
 $('edit-games').onclick = () => picker(!editing);
 $('games-close').onclick = () => {
   if (editing && MODES.length - off.size >= 3) setOption({excluded:[...off]});
+  picker(false);
   hide($('games'),true);
 };
 $('pick').onclick = () => { $('pick').blur(); picker(false); hide($('games'), false); };

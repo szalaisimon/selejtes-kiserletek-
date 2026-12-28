@@ -55,6 +55,7 @@ export class World {
   items: Item[] = [];
   readonly sweeper = new Sweeper();
   /** Helyenként az életek a döntőben. A játszma állítja be a `setMode` előtt. */
+  finalId:import('../shared/dontok.ts').FinalId='szalag';
   lives: number[] = Array(MAX_PLAYERS).fill(4);
   /** A gépi játékosok ügyessége helyenként: 0 könnyű, 1 közepes, 2 nehéz. */
   readonly skill: (0 | 1 | 2)[] = Array(MAX_PLAYERS).fill(1);
@@ -87,7 +88,7 @@ export class World {
     this.items.forEach((_, i) => this.spawnItem(i));
     this.sweeper.reset(0, this.rng.range(0, Math.PI * 2));
     this.rules = mode.rules ? RULES[mode.rules]({
-      practice, actors: this.actors, rng: this.rng, inPlay: this.inPlay,
+      finalId:this.finalId, practice, actors: this.actors, rng: this.rng, inPlay: this.inPlay,
       playing: (i) => !this.seats[i].out, isBot: (i) => this.seats[i].bot, holding: (i) => this.seats[i].held, hold: (i, on) => { this.seats[i].held = on; },
       stick: (i) => ({ x: this.actors[i].wishX, z: this.actors[i].wishZ }), steer: (i, x, z) => this.actors[i].move(x, z),
       ground: (r) => { const b = this.level.blocks[0]; if (b?.shape === 'disc') b.r = r; }, revive: (i) => this.spawn(i),

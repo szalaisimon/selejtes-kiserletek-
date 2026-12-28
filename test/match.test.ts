@@ -116,6 +116,7 @@ describe('játszma', () => {
   });
   test('az utolsó ember mellett a gépek is versenyben maradnak, az utolsó túlélő nyer', () => {
     const { m, who } = joined(2); begin(m, who); m.board!.at[1] = GOAL-1; finish(m); board(m, who);
+    m.world.finalId='szalag'; // Ez a próba kifejezetten a szalag darálójával ejti ki a játékosokat.
     m.next(); until(m, 'play', who);
     const rule = m.world.rules as unknown as { lives: number[]; pres: unknown; win: number[] };
     run(m, 2.65, who); rule.pres = null;

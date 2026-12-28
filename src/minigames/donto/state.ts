@@ -4,9 +4,9 @@ export type Gep = (typeof GEPEK)[number];
 export const FELIRAT: Record<Gep, string> = { pres: 'PRÉS', kar: 'KAR', trutyi: 'TRUTYI' };
 
 /** A szalag fele hossza és szélessége. A daráló a bal végén van, a szalag -x felé visz. */
-export const HALF_X = 8.5, HALF_Z = 3.4;
+export const HALF_X = 9, HALF_Z = 3.6;
 /** A prés mezői: 5 oszlop, 2 sor, egy mező oldala. */
-export const OSZLOP = 5, SOR = 2, MEZO = 3.4;
+export const OSZLOP = 5, SOR = 2, MEZO = 3.6;
 export const mezoX = (n: number) => (n % OSZLOP - (OSZLOP - 1) / 2) * MEZO;
 export const mezoZ = (n: number) => (Math.floor(n / OSZLOP) - 0.5) * MEZO;
 /**
@@ -41,6 +41,7 @@ export const DARABFAJTA = 6, DARAB_Y = 0.42;
 export interface Darab { id: number; slot: number; mi: number; x: number; y: number; z: number }
 export interface Csik { x: number; w: number; /** A rés közepe, z. */ res: number }
 export interface DontoState {
+  wave?:import('./layouts.ts').Wave;
   kind: 'donto';
   /** `be`: a szalag elindul, `megy`, `vege`: eldőlt a győzelem. */
   phase: 'be' | 'megy' | 'vege'; t: number;

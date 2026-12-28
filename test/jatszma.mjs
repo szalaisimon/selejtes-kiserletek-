@@ -22,6 +22,8 @@ const open = async (path, viewport, phone) => {
   // Képernyő nélküli böngészőben nincs mit ébren tartani, ez nem a játék hibája.
   page.on('pageerror', (e) => { if (!/Wake Lock/.test(e.message)) errors.push(`${path}: ${e.message}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !/Wake Lock/.test(m.text())) errors.push(`${path}: ${m.text()} ${m.location().url}`); });
+  // A régi mentés beolvasása és az új, rövid pálya végigjátszása.
+  if (!phone && process.env.ROVID === '1') await page.addInitScript(() => localStorage.setItem('selejtes.options',JSON.stringify({short:true,bots:null,skill:1})));
   await page.goto(`http://localhost:${PORT}${path}`);
   return page;
 };
@@ -112,7 +114,7 @@ try {
     }
   };
 
-  const full = process.argv.includes('--vegig'), ROUNDS = full ? 13 : 2;
+  const full = process.argv.includes('--vegig'), ROUNDS = full ? 16 : 2;
   /** Ha a telefon a pályán kérdez, megnyom egy gombot. */
   const answer = async (page, nth) => {
     const buttons = page.locator('#kerdes button:enabled'), n = await page.evaluate(() => (document.getElementById('tabla').hidden ? 0 : document.querySelectorAll('#kerdes button:enabled').length));
@@ -123,6 +125,7 @@ try {
   const parts = (m) => m.board.parts.slice(0, 6).map((p) => p.length);
   let m, before = '';
   m = await until('board', 8000);
+  if(process.env.ROVID==='1') assert.equal(m.options.length,'rovid');
   for (let page = 0; page < 4 && m.screen === 'board' && m.board.phase === 'szabaly'; page = m.board.page) {
     assert.equal(m.board.phase, 'szabaly'); await laptop.waitForTimeout(1500); await shot(laptop, `szabaly-${page}`); if (phone) { await shot(phone, `tel-szabaly-${page}`); await answer(phone, 0); }
     m = await waitFor('továbblép a szabály', (x) => x.screen !== 'board' || x.board.phase !== 'szabaly' || x.board.page > page, 20000);
@@ -167,6 +170,8 @@ try {
   }
   if (full) {
     assert.ok(m.finale, 'eljut a döntőig');
+    assert.ok(m.board.finalDraw&&m.board.offer.includes(m.board.chosen));
+    note('Döntőpálya · '+m.board.chosen);
     await laptop.waitForTimeout(1500); // Képernyőváltás után 0,7 mp-ig a szerver szándékosan nem lép tovább.
     await laptop.keyboard.press('Space'); await until('play', 10000); note(`döntő, életek ${JSON.stringify(m.board.lives)}`);
     for (let i = 0; i < 4; i++) { await laptop.waitForTimeout(6000); await shot(laptop, `donto-${i}`); }

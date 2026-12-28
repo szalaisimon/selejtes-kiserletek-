@@ -21,4 +21,4 @@ for (const set of ['latin', 'latin-ext']) {
 }
 
 // A képes sorsoló a minijátékok eredeti, helyi előnézeteit használja.
-await cp('kepek', `${out}/public/palyak`, { recursive: true, filter: from => from === 'kepek' || /jatek-[a-z]+\.jpg$/.test(from) });
+await cp('kepek', `${out}/public/palyak`, { recursive: true, filter: from => from === 'kepek' || /(?:jatek|donto)-[a-z]+\.jpg$/.test(from) });

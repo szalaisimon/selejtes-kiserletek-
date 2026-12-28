@@ -5,6 +5,7 @@ import type { Action, Turn, WorldEvent } from '../shared/protocol.ts';
 
 /** Amit a világból egy minijáték szabályai láthatnak. */
 export interface Arena {
+  readonly finalId?:import('../shared/dontok.ts').FinalId;
   readonly practice?: boolean;
   readonly actors: readonly Actor[];
   readonly rng: Rng;

@@ -1,3 +1,5 @@
+import {Rng} from '../../game/rng.ts';
+import {lab} from './labor.ts';
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace,
 } from 'three';
@@ -93,9 +95,11 @@ class Hullam {
   }
 }
 
-export async function loadDonto(load: Load): Promise<View<DontoState>> {
-  const shot: Shot = { x: -0.6, y: 0.9, z: -0.2, width: 21.5, height: 12.1, pitch: 42, fov: 22, tavol: 1.12 };
+export async function conveyor(load: Load): Promise<View<DontoState>> {
+  const rng=new Rng(1642);
+  const shot: Shot = { x: -0.6, y: 0.9, z: -0.2, width: 22.76, height: 12.81, pitch: 42, fov: 22, tavol: 1.12 };
   const root = new Group(), [back, model] = await Promise.all([backdrop('donto', shot), load('labor/donto')]);
+  model.scale.multiplyScalar(MEZO / 3.4);
   const { sopro: kar, karlampa, karlampa2, dob1, dob2, prestalp, ...darab } = parts(model, 'sopro', 'karlampa', 'karlampa2', 'dob1', 'dob2', 'prestalp', ...DARABOK);
 
   const varrat = minta(), szalag = fekvo(new PlaneGeometry(2 * HALF_X + 1, 2 * HALF_Z - 0.35), new MeshBasicMaterial({ map: varrat, transparent: true, depthWrite: false, toneMapped: false }), 0.008);
@@ -225,7 +229,7 @@ export async function loadDonto(load: Load): Promise<View<DontoState>> {
       // A hullám taraja csöpög, az aknában bugyog.
       if (goo && (habzik -= dt) <= 0) {
         habzik = 0.09;
-        for (const c of goo.csik) { const z = (Math.random() * 2 - 1) * HALF_Z; if (Math.abs(z - c.res) > RES + 0.2 && c.x > -HALF_X && c.x < 10) loccs.burst(goo.k > 0 ? 9.4 : c.x + 0.3, 0.6, z, 1, TRUTYI, goo.k > 0 ? 2.6 : 1.6, 0.13, 0, 1.7); }
+        for (const c of goo.csik) { const z = (rng.next() * 2 - 1) * HALF_Z; if (Math.abs(z - c.res) > RES + 0.2 && c.x > -HALF_X && c.x < 10) loccs.burst(goo.k > 0 ? 9.4 : c.x + 0.3, 0.6, z, 1, TRUTYI, goo.k > 0 ? 2.6 : 1.6, 0.13, 0, 1.7); }
       }
       const elso = goo?.csik.find((c) => c.x > -HALF_X + 1);
       savM.opacity += ((goo && elso ? (goo.k > 0 ? 0.32 + 0.08 * Math.sin(time * 6) : 0.2) : 0) - savM.opacity) * Math.min(1, dt * 14);
@@ -326,9 +330,31 @@ export async function loadDonto(load: Load): Promise<View<DontoState>> {
 
       if (s.phase === 'vege' && (konfetti -= dt) <= 0) {
         konfetti = 0.28;
-        poses.forEach((p, i) => { if (s.win.includes(i)) particles.burst(p.x + (Math.random() - 0.5) * 5, 3 + Math.random() * 2, p.z - 0.5, 7, COLORS[i], 7); });
+        poses.forEach((p, i) => { if (s.win.includes(i)) particles.burst(p.x + (rng.next() - 0.5) * 5, 3 + rng.next() * 2, p.z - 0.5, 7, COLORS[i], 7); });
       }
     },
   };
 }
 const FEHER = new Color('#ffffff');
+
+/** Egy sorsolás alatt csak a kiválasztott színpad látszik. */
+export async function loadDonto(load:Load):Promise<View<DontoState>>{
+ const belt=await conveyor(load),root=new Group(),cache=new Map<string,View<DontoState>>();
+ root.add(belt.root);
+ let current=belt;
+ return {
+  root,shadows:true,background:belt.background,
+  get shot(){return current.shot},
+  reset(){current.reset?.()},
+  handle(e,ctx){current.handle?.(e,ctx)},
+  update(s,ctx){
+   const id=s.wave?.id;
+   if(id&&!cache.has(id)){
+     const view=lab(id);cache.set(id,view);root.add(view.root);
+   }
+   current.root.visible=false;
+   current=id?cache.get(id)!:belt;
+   current.root.visible=true;current.update(s,ctx);
+  }
+ };
+}

@@ -236,7 +236,7 @@ export class BoardScene {
     if (key !== this.key) {
       this.key = key; this.t = 0; this.lastFrame = performance.now();
       this.hops.fill(0); this.rolled = 0; this.rebase = true; this.csinyelt = false;
-      const id = b.phase === 'agy' ? 'ebredes' : 'alvas';
+      const id = b.phase === 'agy'||b.finalDraw ? 'ebredes' : 'alvas';
       if(b.phase==='tusszentes')this.prusszent=false;
       this.animate(b.phase==='tusszentes'?'tusszentes':id);
       if(b.phase==='fog')this.ijed=1;
@@ -250,7 +250,7 @@ export class BoardScene {
       ids.forEach((id, n) => mesh.setColorAt(n, shade.setScalar(path.length > 1 && !path.includes(id) ? 0.38 : 1)));
       mesh.instanceColor!.needsUpdate = true;
     }
-    this.wantCenter = b.phase === 'agy' ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : (b.phase === 'lepes'||b.phase==='tusszentes') ? { x: 0.52, y: 0.51 } : { x: 0.55, y: 0.46 };
+    this.wantCenter = b.phase === 'agy'||b.phase==='kijarat'||b.finalDraw ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : (b.phase === 'lepes'||b.phase==='tusszentes') ? { x: 0.52, y: 0.51 } : { x: 0.55, y: 0.46 };
     if (this.fresh) { Object.assign(this.shot, { yaw: 0 }, this.want); Object.assign(this.center, this.wantCenter); this.fresh = false; }
   }
   /** A szerver órája szerint: aki lépés közben nyitja meg vagy frissíti a kijelzőt, az is ott látja a bábut, ahol tart. */
@@ -264,7 +264,7 @@ export class BoardScene {
     this.want = this.frame(b);
   }
   private animate(name: string): void {
-    if (name === this.playing && name === 'alvas') return;
+    if (name === this.playing && (name === 'alvas'||name==='ebredes'&&this.board?.phase==='agy')) return;
     const from = this.actions[this.playing], to = this.actions[name];
     to.reset().setEffectiveWeight(1).play();
     if (from !== to) from.crossFadeTo(to, 0.25, false);
@@ -273,12 +273,16 @@ export class BoardScene {
 
   /** Mit mutasson a kamera: közeli kép csak ott, ahol épp történik valami. */
   private frame(b: BoardState): Shot {
+    if(b.phase==='mutet'&&b.turn!==null){
+      const p=this.spot(b.at[b.turn]);
+      return {x:p.x,y:p.y+1.6,z:p.z,width:18,height:13,pitch:44,fov:25};
+    }
     if(b.turn!==null&&b.at[b.turn]===b.plan.tooth&&(b.phase==='fog'||b.phase==='dobas'&&b.tooth)){
       const p=this.spot(b.plan.tooth);
       return {x:p.x+1.3,y:p.y+2,z:p.z,width:18,height:13,pitch:36,fov:25};
     }
     if (b.phase === 'szabaly') return b.page === 0 ? { x: 14, y: 4, z: -4, width: 62, height: 42, pitch: 44, fov: 26, yaw: -12 } : b.page === 1 ? { x: -9, y: 4, z: 2, width: 62, height: 40, pitch: 52, fov: 26 } : b.page === 2 ? { x: -28, y: 3, z: 4, width: 50, height: 32, pitch: 46, fov: 26, yaw: 8 } : { x: 8, y: 3, z: 2, width: 50, height: 32, pitch: 50, fov: 26 };
-    if (b.phase === 'agy') return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
+    if (b.phase === 'agy'||b.phase==='kijarat'||b.finalDraw) return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
     if (b.turn === null || (b.phase !== 'lepes'&&b.phase!=='tusszentes')) return WHOLE;
     // A bábu vízszintes útját követjük, az ugrás ívétől nem bólogat a kamera.
     const path = b.paths[b.turn], last = path.length - 1;
@@ -321,7 +325,7 @@ export class BoardScene {
     this.dice.update(elapsed);
     // A rövid indulási szünet alatt közelítünk, döntéskor mindkét út látszik.
     const walking = (b.phase === 'lepes'||b.phase==='tusszentes');
-    if (walking) this.want = this.frame(b);
+    if (walking||b.phase==='mutet'||b.phase==='fog'||b.phase==='dobas'&&b.turn!==null&&b.at[b.turn]===b.plan.tooth) this.want = this.frame(b);
     const uszas = b.turn !== null ? 0 : (b.phase === 'agy' ? 7 : 4) * Math.sin(time * 0.32);
     const k = 1 - Math.exp(-(walking ? 10 : 6) * elapsed), s = this.shot, w = this.want;
     s.x = lerp(s.x, w.x, k); s.y = lerp(s.y, w.y, k); s.z = lerp(s.z, w.z, k); s.width = lerp(s.width, w.width, k); s.height = lerp(s.height, w.height, k); s.pitch = lerp(s.pitch, w.pitch, k); s.fov = lerp(s.fov, w.fov, k); s.yaw = lerp(s.yaw ?? 0, (w.yaw ?? 0) + uszas, k);
@@ -332,7 +336,7 @@ export class BoardScene {
 
   /** A fél szeme az éllovast követi, és minél közelebb jár valaki az agyhoz, annál éberebb. A szája kinyílik, amikor fogat húznak benne, és rácsapódik a rossz fognál. */
   private face(b: BoardState, dt: number, time: number): void {
-    if (b.phase === 'agy') { this.rancigal(time); return; }
+    if (b.phase === 'agy'||b.finalDraw) { this.rancigal(time); return; }
     if (this.playing === 'ebredes') return;
     const lead = SLOTS.filter((i) => b.playing[i]).sort((x, y) => b.plan.left[b.at[x]] - b.plan.left[b.at[y]])[0], { bones } = this;
     if (lead === undefined || !bones.szem_j) return;
@@ -484,14 +488,14 @@ export class BoardScene {
   private reszletgazdag = true;
   /** A test és a terem élete: szívverés, erek, lámpa, villám, a helyi fények és a díszlet. */
   private el(b: BoardState, time: number, dt: number): void {
-    const { hangulat: h, bones } = this, ebred = b.phase === 'agy', i = b.turn;
+    const { hangulat: h, bones } = this, ebred = b.phase === 'agy'||b.finalDraw, i = b.turn;
     this.rohan += ((ebred ? 1 : 0) - this.rohan) * (1 - Math.exp(-2.2 * dt));
     const tempo = 1 + 0.75 * this.wake + 1.1 * this.rohan;
     this.actions.alvas.timeScale = 1 + 0.45 * this.wake;
     this.ver += dt * tempo;
     h.ido.value = time; h.leptet(dt); this.nyom.t += dt;
     // Ébredéskor a lámpa pislogva kialszik, és a vihar meg az izzó erek világítanak.
-    const huny = ebred ? smooth((this.t - 0.25) / 1.1) : 0, pislog = ebred && this.t < 1.6 && Math.sin(this.t * 16) > 0.2 ? 0.35 : 0;
+    const huny = b.finalDraw?1:ebred ? smooth((this.t - 0.25) / 1.1) : 0, pislog = ebred && !b.finalDraw && this.t < 1.6 && Math.sin(this.t * 16) > 0.2 ? 0.35 : 0;
     h.lampa.value = 1 - 0.62 * clamp01(huny + pislog);
     // Előbb a lámpa hal meg, a sötétben csap le az első villám: a kettő együtt túl sűrűn villogna.
     if (!ebred) this.vihar = 'nincs';

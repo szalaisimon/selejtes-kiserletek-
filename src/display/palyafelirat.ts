@@ -1,3 +1,4 @@
+import {FINAL_IDS,FINALS,type FinalId} from '../shared/dontok.ts';
 import { symbolSvg, upper } from '../shared/characters.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { findMode, MODES } from '../shared/modes.ts';
@@ -97,27 +98,28 @@ export class BoardLabels {
     this.next.hidden = !choosing && b.phase !== 'sorsolas';
     if (this.next.hidden) { this.drawKey = ''; this.spin?.cancel(); return; }
     const ids = b.offer;
+    const label=(id:string)=>b.finalDraw?FINALS[id as FinalId]:findMode(id)!.name;
     const key = [b.round,b.phase,b.chooser,b.chosen,...ids].join('.');
     if (key === this.drawKey) return;
     this.drawKey = key;
     this.remaining = DRAW_TIME;
     this.spin?.cancel();
     const card = (id: string) => {
-      const mode = findMode(id)!;
-      return `<article class="${ids.includes(id) ? 'eszelyes' : 'kimarad'}"><img src="/palyak/jatek-${mode.id}.jpg" alt=""><b class="big">${safe(upper(mode.name))}</b></article>`;
+      const prefix=b.finalDraw?'donto':'jatek';
+      return `<article class="${ids.includes(id) ? 'eszelyes' : 'kimarad'}"><img src="/palyak/${prefix}-${id}.jpg" alt=""><b class="big">${safe(upper(label(id)))}</b></article>`;
     };
     const manual = b.chooser !== null;
-    const source = manual ? `${safe(name(b.chooser!))} ${choosing ? 'választhat a színes játékok közül' : 'választása'}` : `${b.round === 0 ? 'Első minijáték' : 'Következő minijáték'} · ${b.round + 1}. kör, legfeljebb ${b.rounds} · ${ids.length} esélyes`;
-    this.next.className = 'sorsolo' + (choosing ? ' dontes' : '');
+    const source = b.finalDraw?'DÖNTŐ · '+ids.length+' esélyes pálya':manual ? `${safe(name(b.chooser!))} ${choosing ? 'választhat a színes játékok közül' : 'választása'}` : `${b.round === 0 ? 'Első minijáték' : 'Következő minijáték'} · ${b.round + 1}. kör, legfeljebb ${b.rounds} · ${ids.length} esélyes`;
+    this.next.className = (b.finalDraw?'sorsolo dontopalyak':'sorsolo') + (choosing ? ' dontes' : '');
     this.next.innerHTML = `<div class="forras">${source}</div><h2 class="big"></h2>
-      <div class="kinalat">${MODES.map(m => card(m.id)).join('')}</div>`;
+      <div class="kinalat">${(b.finalDraw?FINAL_IDS:MODES.map(m=>m.id)).map(card).join('')}</div>`;
     this.drawTitle = this.next.querySelector('h2')!;
     if (choosing) {
       this.drawTitle.textContent = 'VÁLASSZ A TELEFONODON!';
       return;
     }
     const selected = b.chosen!;
-    this.drawWinner = upper(findMode(selected)!.name);
+    this.drawWinner = upper(label(selected));
     this.drawTitle.textContent = manual ? 'KIVÁLASZTVA' : 'SORSOLÁS';
     const reel = make('dob'), strip = make('szalag');
     const stop = 18, start = 2, win = ids.indexOf(selected);

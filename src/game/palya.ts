@@ -2,6 +2,7 @@ import {
   backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, walkTime,
   type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Route,
 } from '../shared/palya.ts';
+import {FINAL_IDS,type FinalId} from '../shared/dontok.ts';
 import { phoneText } from '../shared/palyaszoveg.ts';
 import { MAX_PLAYERS } from '../shared/protocol.ts';
 import type { Rng } from './rng.ts';
@@ -29,6 +30,7 @@ export class Board {
   at: number[] = each(() => 0);
   route: Route[] = each(() => [null, null]);
   wakers: number[] = [];
+  previousFinal?:FinalId;
   over = false;
   chosen: string | null = null;
   readonly stats: BoardStats[] = each(noStats);
@@ -159,7 +161,14 @@ export class Board {
       case 'lepes': this.land(slot!, human); break;
       case 'valasztas': break;
       case 'sorsolas': this.done = true; break;
-      case 'agy': this.done = true; break;
+      case 'kijarat':this.enter('agy',BOARD.agy);break;
+      case 'agy':
+        if(!this.plan.rooms.length)this.done=true;
+        else{
+          this.offer=this.rng.shuffle(FINAL_IDS.filter(id=>id!==this.previousFinal));
+          this.draw();
+        }
+        break;
     }
   }
 
@@ -218,7 +227,7 @@ export class Board {
 
   state(): BoardState {
     return {
-      plan: this.plan, tooth:this.tooth, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
+      finalDraw:this.over&&this.phase==='sorsolas', plan: this.plan, tooth:this.tooth, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
       dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed, gates: this.gates, opened: this.opened,
       chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
     };
@@ -251,7 +260,8 @@ export class Board {
     this.palmed = []; this.opened = []; this.fork.fill(null);
     if (this.turn !== null) this.enter('dobas', 0);
     else if (this.lastRoll) {
-      this.chooser = null; this.over = true; this.enter('agy', BOARD.agy);
+      this.chooser = null; this.over = true;
+      if(this.plan.rooms.length)this.enter('kijarat',1.25);else this.enter('agy',BOARD.agy);
     } else {
       this.chooser = this.eligible.length >= 2 ? this.trailing(human) : null;
       if (this.chooser === null) this.draw();

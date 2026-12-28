@@ -28,6 +28,7 @@ export class Match {
   /** Hányszor volt már terítéken egy játék ezen az estén. */
   private readonly played = new Map<string, number>();
   private lastFamily?: Family;
+  private lastFinal?:import('../shared/dontok.ts').FinalId;
   private lastGame?: string;
   private round = 0;
   private flow = new RoundFlow(1);
@@ -169,6 +170,7 @@ export class Match {
     this.waiting = null;
     const plan = course(this.rng, this.options.length ?? 'kozepes');
     this.board = new Board(this.rng,plan.rounds,plan.start,plan);
+    this.board.previousFinal=this.lastFinal;
     this.round = 0;
     this.result = null;
     this.lobbyReady.clear();
@@ -200,6 +202,7 @@ export class Match {
     this.board = null;
     this.waiting = null;
     this.round = 0;
+    this.world.finalId='szalag';
     this.world.lives.fill(4);
     this.begin(id);
     return true;
@@ -234,6 +237,7 @@ export class Match {
     this.result = null;
     this.lobbyReady.clear();
     this.seatFigures();
+    if(this.board&&finale)this.world.finalId=this.lastFinal=this.board.chosen as import('../shared/dontok.ts').FinalId;
     if (this.board && finale) this.world.lives = this.world.seats.map((_, i) => this.board!.lives(i));
     this.world.setMode(id, true);
     // A döntőben kizárólag az utolsó túlélő állítja meg a játékot.

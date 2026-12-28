@@ -1,7 +1,7 @@
 import type { ElementEvent, ElementKind } from '../game/elements.ts';
 import { Rng } from '../game/rng.ts';
 import { EFFECTS, type Effect, type MatchInfo, type WorldEvent } from '../shared/protocol.ts';
-import type { BoardState } from '../shared/palya.ts';
+import { DRAW,type BoardState } from '../shared/palya.ts';
 import { breath, bump, clip, close, loudness, marimba, midi, modes, RATE, squeeze, tone, type Clip } from './synth.ts';
 import { LOOT } from '../minigames/gumikar/state.ts';
 import { Zene } from './zene.ts';
@@ -229,6 +229,15 @@ export class Sound {
   /** Új alany pottyan a polcra. A `delay` az esés ideje. */
   join(_slot: number, delay: number): void { this.play('puff', delay); }
   /** A pálya változásai. Ami már az első képen így volt, az néma. */
+  private reel=-1;
+  /** A dob óráját követi. Átugráskor és késői csatlakozáskor sem marad ütemezett hang. */
+  lottery(left:number|null){
+    if(left===null){this.reel=-1;return}
+    const u=1-Math.max(0,Math.min(1,(left-DRAW.result)/DRAW.spin));
+    const at=Math.floor(16*(1-(1-u)**2));
+    if(at!==this.reel&&at>0)this.play(at===16?'ding':'tikk');
+    this.reel=at;
+  }
   board(before: BoardState | null, b: BoardState): void {
     if (!before) return;
     const fresh = b.phase !== before.phase;

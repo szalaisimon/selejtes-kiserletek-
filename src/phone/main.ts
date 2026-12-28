@@ -444,7 +444,7 @@ function showTray({ talca, buttons }: Controls) {
 // iPhone-on ez akadályozza meg a görgetést és a dupla koppintásos nagyítást. A gyors nyomkodásnál a pályán is kell.
 // Csak a gyors nyomkodásnál, mert ez a kattintást is elnyeli: a DOBJ! és az ÉRTEM! arra vár.
 $('kerdes').addEventListener('touchstart', (e) => { if (e.cancelable && $('kerdes').dataset.fast) e.preventDefault(); }, { passive: false });
-$('game').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+$('game').addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 $('join').addEventListener('submit', (e) => {

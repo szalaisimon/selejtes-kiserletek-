@@ -4,7 +4,14 @@ export const futas: Factory = ({ saved, duration }, submit) => {
   const sample = () => [steps, at, last, until];
   return {
     sample,
-    read: (ms) => (ms < until ? 'PÖRGÉS!' : steps + ' / 80   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp'),
+    read: (ms) =>
+      ms < until
+        ? 'PÖRGÉS!  ·  ' + (last === 1 ? 'BAL' : 'JOBB')
+        : steps +
+          ' / 80   ·   ' +
+          Math.ceil((duration - ms) / 1000) +
+          ' mp' +
+          (last === 1 ? '  ◀ BAL' : last === -1 ? '  JOBB ▶' : ''),
     tap(a, ms) {
       if (ms < until) return;
       const side = a === 'left' ? -1 : 1;

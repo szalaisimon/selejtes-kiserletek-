@@ -23,7 +23,7 @@ export class Vagas extends Rounds<VagasState> {
   private angle = 0;
   private object: Polygon = [];
   private order: Result[] = [];
-  private targets: number[] = [];
+  private targets: number[][] = [];
   private paid = 0;
   constructor(arena: Arena) {
     super(arena);
@@ -39,16 +39,28 @@ export class Vagas extends Rounds<VagasState> {
     this.object = shape(this.deck[this.round], this.angle);
     this.order = [];
     this.paid = 0;
-    // A botok ugyanazt a függőleges célt becsülik meg eltérő hibával.
-    this.targets = (this.last ? [1 / 3, 2 / 3] : [0.5]).map((f) => {
-      let lo = 0,
-        hi = 100;
-      for (let j = 0; j < 16; j++) {
-        const x = (lo + hi) / 2;
-        if (area(clip(this.object, [x, 0, x, 100], -1)) < area(this.object) * f) lo = x;
-        else hi = x;
-      }
-      return lo;
+    // A szike iránya játékosonként eltérő. A pióca két vágása párhuzamos.
+    const directions = this.arena.rng.shuffle([-66, -41, -15, 8, 39, 68]);
+    this.targets = this.arena.actors.map((_, i) => {
+      const angle = (directions[i] * Math.PI) / 180;
+      const dx = Math.cos(angle),
+        dy = Math.sin(angle);
+      const cut = (offset: number) => {
+        const x = 50 + dx * offset,
+          y = 50 + dy * offset;
+        return [x + 7 * dy, y - 7 * dx, x - 7 * dy, y + 7 * dx];
+      };
+      return (this.last ? [1 / 3, 2 / 3] : [0.5]).flatMap((f) => {
+        let lo = -43,
+          hi = 43;
+        for (let j = 0; j < 16; j++) {
+          const mid = (lo + hi) / 2;
+          if (area(clip(this.object, cut(mid), -1)) < area(this.object) * f) lo = mid;
+          else hi = mid;
+        }
+        const deviation = szint(this.arena, i, 7, 4, 2.45);
+        return cut(lo + this.arena.rng.range(-deviation, deviation));
+      });
     });
   }
   phoneTurn(i: number) {
@@ -62,15 +74,7 @@ export class Vagas extends Rounds<VagasState> {
   }
   protected think(i: number) {
     if (this.t < 3.6) return;
-    const deviation = szint(this.arena, i, 7, 4, 2.45);
-    this.submit(
-      i,
-      this.of,
-      this.targets.flatMap((x) => {
-        const u = x + this.arena.rng.range(-deviation, deviation);
-        return [u, 1, u, 99];
-      })
-    );
+    this.submit(i, this.of, this.targets[i]);
   }
   protected settle() {
     this.order = this.answers

@@ -102,7 +102,7 @@ export function resultPanel(root: Group, i: number) {
       r = s.revealed[index];
     const age = r ? s.t - index * s.interval : 0;
     g.position.x = x;
-    g.position.y = 4.34 + 0.42 * (1 - smooth(s.t / 0.18));
+    g.position.y = 4.57 + 0.32 * (1 - smooth(s.t / 0.18));
     g.scale.x = players > 4 ? 1 : 1.22;
     const key = [name, !r && s.t > 2.82, s.angle, s.objectId, r?.v, r?.points, Math.min(32, Math.floor(age * 36))].join('/');
     panel.draw(key, (c, w, h) => {

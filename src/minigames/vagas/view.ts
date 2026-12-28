@@ -28,7 +28,7 @@ export async function loadVagas(): Promise<View<VagasState>> {
     ...lab,
     update(s, { poses, nameOf }) {
       const review = s.phase === 'reveal';
-      machine.visible = !review;
+      lab.tag.visible = machine.visible = !review;
       if (!review) {
         sign(labels[s.objectId]);
         light(s.round === 4 ? '3 RÉSZ · DUPLA' : s.round + 1 + '/5   ·   2 RÉSZ', mint);
@@ -55,6 +55,7 @@ export async function loadVagas(): Promise<View<VagasState>> {
         const offset = x * 0.907 - p.x;
         const slide = review ? smooth(s.t / 0.32) : s.phase === 'count' ? 1 - smooth((s.t + 3) / 0.45) : 0;
         p.node.position.x += slide * offset;
+        p.node.scale.multiplyScalar(1 - slide * 0.1);
         const j = s.revealed.findIndex((r) => r.i === i),
           r = s.revealed[j];
         const age = s.t - j * s.interval;

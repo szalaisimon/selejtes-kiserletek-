@@ -64,9 +64,10 @@ export async function bench(id: string, width: number, y: number, pitch: number)
     csirke: ['SZABADTARTÁS', 11.7, 4.45, -7, 4.1],
     mosoda: ['IVÓVÍZ VOLT', 7.8, 3.36, -6.8, 4.24],
   };
+  const tag = put(root, new Group());
   if (labels[id]) {
     const [label, x, h, z, w] = labels[id];
-    const tag = put(root, new Group(), x, h, z);
+    tag.position.set(x, h, z);
     box(tag, ink, 0, 0, -0.14, w + 0.1, w * 0.26 + 0.1, 0.16, 0.08);
     box(tag, white, 0, 0, -0.05, w, w * 0.26, 0.12, 0.06);
     const word = await lettering(label, w * 0.16, ink);
@@ -75,7 +76,7 @@ export async function bench(id: string, width: number, y: number, pitch: number)
     tag.rotation.x = (-pitch * Math.PI) / 180;
     tag.rotation.z = -0.035;
   }
-  return { root, shot, shadows: true, premium: true };
+  return { root, shot, tag, shadows: true, premium: true };
 }
 
 /** Egy ütközés rövid visszarúgása. A szakasz két végén nulla. */

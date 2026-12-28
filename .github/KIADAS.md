@@ -1,11 +1,8 @@
-## Újdonságok az 1.4.1-ben
+## Újdonságok az 1.4.2-ben
 
-- **Képes játékválasztó** - A váróban a **Játékválasztó** gombbal állíthatod össze az estét. A témagombok egy egész családot kapcsolnak át, és a nyitott választó alatt nem indul el magától a játszma.
-- **Próba** - Bármelyik játék azonnal kipróbálható, akkor is, ha kivetted a sorsolásból. Mind a hat döntőpálya külön is elindítható, három élettel.
-- **Sugármosoda** - 25 folt érkezik öt hullámban, és tényleg súrolni kell: koppintgatással már nem jönnek le.
-- **Klóncsirke** - A célív mutatja a szélcsendes és az aktuális röppályát is, a végén pedig kiderül az ideális szög.
-- **Hol a béka? és Vágd ketté!** - Gyorsabb keverés rögtöni visszacserélés nélkül, illetve bővebb tárgykészlet és névre szóló mérlegek.
-- **Szebb animációk** - Átdolgozott mozgás a hat új játékban, a Páciensben és a döntőkben, olvashatóbb veszélyjelzésekkel.
+- **Új játék: Pukivacsora** - Konor és Kolen, a két küklopszszemű szörny egyre hosszabb vacsorát ad elő, a szoba pedig kitalálja, mit ettek. Mind az öt ételnek saját pukihangja és felhője van: pizza, rántott hús, húsleves, krumpli és halrudacska.
+- **Olvasni sem kell hozzá** - A telefonon öt nagy, rajzos gombbal lehet tippelni, és az utolsó tipp visszavonható. A felhők alakja miatt hang nélkül is játszható.
+- **Kóstoló** - A próbakörben a gombok megszólaltatják a pukikat, így a menet előtt mindet meg lehet tanulni.
 
 Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
 

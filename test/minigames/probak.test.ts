@@ -124,22 +124,31 @@ test('a trutyihoz három külön áthúzás kell, és nyolc másodpercnél jön 
   const w = game('mosoda'),
     pad = sikalas(turn(w), () => {}, 'red');
   const hit = (ms: number, x = 19, y = 56) => {
-    pad.point!('down', x, y, ms);
-    pad.point!('move', x + 1, y, ms);
-    pad.point!('up', x, y, ms);
+    pad.point!('down', x-7, y, ms);
+    pad.point!('move', x+7, y, ms);
+    pad.point!('up', x+7, y, ms);
   };
+  pad.point!('down',19,56,0);
+  pad.point!('up',19,56,0);
+  assert.equal(pad.sample!(0)[3],3,'a kopogtatás nem súrolás');
   hit(1);
   assert.equal(pad.sample!(1)[3], 2);
   hit(2);
-  hit(3);
-  assert.equal(pad.sample!(3)[3], 0);
+  assert.equal(pad.sample!(2)[3],2);
+  hit(201);
+  hit(401);
+  assert.equal(pad.sample!(401)[3],0);
+  hit(2000,13,43);
+  assert.equal(pad.sample!(2000)[16], initial(0)[13]);
   hit(7999, 49, 48);
   assert.equal(pad.sample!(7999)[15], 1);
   hit(8000, 49, 48);
   assert.equal(pad.sample!(8000)[15], 0);
   advance(w, 12);
-  send(w, 0, [8600, 20, 40, ...initial(0).fill(0)]);
-  send(w, 1, [9200, 20, 40, ...initial(0).fill(0)]);
+  send(w,0,[8600,20,40,...initial(0).fill(0)]);
+  assert.equal(turn(w).status,'go','az utolsó hullám még hátravan');
+  send(w, 0, [9800, 20, 40, ...initial(0).fill(0)]);
+  send(w, 1, [10000, 20, 40, ...initial(0).fill(0)]);
   advance(w, 0.1);
   assert.equal(w.seats[0].score, 1);
 });
@@ -206,7 +215,7 @@ const samples: Record<string, number[][]> = {
   karate: [[470], [0]],
   csirke: [[45], [12]],
   mosoda: [
-    [9200, 0, 0, ...initial(0).fill(0)],
+    [9800, 0, 0, ...initial(0).fill(0)],
     [10900, 0, 0, ...initial(0).fill(0)],
   ],
   vagas: [

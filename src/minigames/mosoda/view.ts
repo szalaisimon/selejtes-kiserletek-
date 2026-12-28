@@ -5,7 +5,7 @@ import { smooth } from '../kozos.ts';
 import { glow } from '../premium.ts';
 import type { View } from '../view.ts';
 import type { MosodaState } from './rules.ts';
-import { initial, percent, stains, vehicles } from './state.ts';
+import { initial, percent, stains, vehicles, wave } from './state.ts';
 
 function basin(root: Group, color: string) {
   const g = put(root, new Group());
@@ -112,7 +112,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
       const ms = s.phase === 'reveal' ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)),
         start = initial(s.round);
       const reveal = s.phase === 'reveal';
-      const results = s.wash.map((v, i) => (poses[i].shown ? percent(v.slice(3), ms) : 101));
+      const results = s.wash.map((v, i) => (poses[i].shown ? percent(v.slice(3), s.round) : 101));
       const worst = Math.min(...results);
       const allClean = worst === 100;
       title(
@@ -120,9 +120,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
           ? allClean
             ? 'PATYOLAT!'
             : 'ÖBLÍTÉS'
-          : ms >= 7600 && ms < 8800
-            ? 'LÉGIPOSTA!'
-            : vehicles[s.round] + '   ·   ' + Math.ceil((12000 - ms) / 1000) + ' mp'
+          : wave(ms) || vehicles[s.round] + '   ·   ' + Math.ceil((12000 - ms) / 1000) + ' mp'
       );
       pigeon.visible = ms > 7100 && ms < 9100;
       pigeon.position.set((ms - 8000) * 0.014, 5 + 0.16 * Math.sin(time * 16), 1.35);
@@ -151,7 +149,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
         p.node.scale.multiplyScalar(0.81);
         p.node.position.set(p.x - 2.44, 0.75, p.z + 0.1);
         bodies.forEach((v, j) => (v.visible = j === s.round));
-        const clean = percent(dirt, ms);
+        const clean = percent(dirt, s.round);
         const rinse = reveal && !allClean && clean === worst;
         const a = smooth((ms - 7630) / 370);
         splat.visible = a > 0 && a < 1;
@@ -178,13 +176,14 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
           if (spot.left > dirt[j]) spot.changed = time;
           spot.left = dirt[j];
           const age = time - spot.changed;
-          stain.visible = (dirt[j] > 0 || age < 0.23) && (j !== 12 || ms >= 8000);
+          stain.visible = (dirt[j] > 0 || age < 0.23) && ms >= stains[j][2];
           stain.position.y = (53 - stains[j][1]) * 0.051 + (dirt[j] ? 0 : 1.65 * age);
           stain.rotation.z = dirt[j] ? 0 : age * 6;
           mud.visible = start[j] === 1;
           goo.visible = halo.visible = !mud.visible;
           stain.scale.setScalar(
-            (0.54 + (0.46 * dirt[j]) / start[j]) *
+            (0.8 + 0.24 * pulse(ms, stains[j][2], 230)) *
+              (0.54 + (0.46 * dirt[j]) / start[j]) *
               (1 + 0.07 * Math.sin(6 * time + j) + pulse(age, 0, 0.18) * 0.37) *
               (dirt[j] ? 1 : 1 - smooth(age / 0.23))
           );

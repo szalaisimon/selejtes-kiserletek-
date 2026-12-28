@@ -1,10 +1,10 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { initial, percent, stains, vehicles } from './state.ts';
-/** Minden belépés egy mosás. A köztes minták miatt gyors húzással sem lehet átugrani a sarat. */
+import { initial, percent, stains, vehicles, wave } from './state.ts';
+/** Csak az áthúzás mos. Álló ujjal, kopogtatással vagy a folt szélét súrolva nem fogy a kosz. */
 export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
   const start = initial(round),
     dirt = saved.length ? saved.slice(3) : start.slice();
-  const inside = stains.map(() => false);
+  const travel = stains.map(() => 0);
   const hitAt = stains.map(() => -1000);
   let spraying = false;
   let [last = 0, x = 50, y = 88] = saved;
@@ -14,27 +14,34 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
     finish() {
       submit(sample());
     },
-    read: (ms) => percent(dirt, ms) + '%   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
+    read: (ms) => percent(dirt, round) + '%   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
     point(kind, a, b, ms) {
       spraying = kind === 'down' || kind === 'move';
       if (kind === 'cancel') {
-        inside.fill(false);
+        travel.fill(0);
         return;
       }
-      const n = kind === 'down' ? 1 : Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / 3));
+      const dist = kind === 'down' ? 0 : Math.hypot(a - x, b - y);
+      const n = Math.max(1, Math.ceil(dist / 1.5));
       for (let k = 1; k <= n; k++) {
-        stains.forEach(([u, v], j) => {
-          if (j === 12 && ms < 8000) return;
-          const hit = Math.hypot(x + ((a - x) * k) / n - u, y + ((b - y) * k) / n - v) < 9;
-          if (hit && !inside[j] && dirt[j]) {
+        stains.forEach(([u, v, at], j) => {
+          if (!dirt[j] || ms < at) return;
+          const hit = Math.hypot(x + ((a - x) * k) / n - u, y + ((b - y) * k) / n - v) < 5.7;
+          if (!hit) {
+            travel[j] = 0;
+            return;
+          }
+          if (travel[j] < 0) return;
+          travel[j] += dist / n;
+          if (travel[j] >= 4.6 && ms - hitAt[j] >= 180) {
+            travel[j] = -1;
             dirt[j]--;
             hitAt[j] = ms;
             last = ms;
           }
-          inside[j] = hit;
         });
       }
-      if (kind === 'up') inside.fill(false);
+      if (kind === 'up') travel.fill(0);
       x = a;
       y = b;
     },
@@ -50,7 +57,7 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
       c.fillStyle = white;
       c.font = '900 7px Tabla';
       c.textAlign = 'center';
-      c.fillText(ms >= 8000 && ms < 9100 ? 'POTYOG AZ ÉGBŐL!' : vehicles[round], 50, 15);
+      c.fillText(wave(ms) || vehicles[round], 50, 15);
       const car = round === 1 ? '#ffc2ac' : round === 2 ? '#bbdaef' : white;
       c.fillStyle = car;
       c.beginPath();
@@ -99,7 +106,23 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
               k % 2 ? white : '#86dcef'
             );
           }
-        if (!dirt[j] || (j === 12 && ms < 8000)) return;
+        if (!dirt[j]) return;
+        const wait = stains[j][2] - ms;
+        if (wait > 0) {
+          if (wait < 510) {
+            c.strokeStyle = ink;
+            c.lineWidth = 0.68;
+            c.beginPath();
+            c.arc(u, v, 4 + wait * 0.005, 0, Math.PI * 2);
+            c.stroke();
+          }
+          return;
+        }
+        c.save();
+        c.translate(u, v);
+        const scale = 0.75 + 0.2 * Math.max(0, 1 + wait / 200);
+        c.scale(scale, scale);
+        c.translate(-u, -v);
         const glow = start[j] === 3,
           fill = j === 12 ? '#fffbd9' : glow ? '#b4ed85' : '#966b52';
         if (glow) {
@@ -113,16 +136,17 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
           c.fillStyle = ink;
           c.fillText(String(dirt[j]), u, v + 2.35);
         }
+        c.restore();
       });
       if (!spraying) {
         c.fillStyle = white;
         c.font = '900 5px Tabla';
         c.fillText(
-          ms < 8000 && percent(dirt, ms) === 100
-            ? 'VIGYÁZZ, GALAMB!'
-            : percent(dirt, ms) === 100
-              ? 'PATYOLAT!'
-              : 'HÚZD ÁT A FOLTOKAT!',
+          percent(dirt, round) === 100
+            ? 'PATYOLAT!'
+            : dirt.some((q, i) => q && stains[i][2] <= ms)
+              ? 'SÚROLD ÁT A FOLTOKAT!'
+              : 'JÖN A KÖVETKEZŐ ADAG!',
           50,
           92
         );

@@ -142,7 +142,7 @@ export const MODES: readonly Mode[] = [
     leiras: 'Húzd az ujjad a telefonon, és nézd a színes ívet a lövésig. Szélcsendben 45° a legjobb, hátszélben célozz magasabbra, ellenszélben laposabban.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'csirke', hideClock: true, controls: { stick: false, gesture: 'szog', buttons: [] } },
   { id: 'mosoda', name: 'Sugármosoda', family: 'ugyesseg', verb: 'MOSD LE!', hint: 'Ami világít, azt háromszor súrold át! Vigyázz a galambbal!',
-    leiras: 'Húzd az ujjad a telefonon, a sarat egyszer, a világító foltot háromszor mosd át. Minden koszosabb autóért pontot kapsz, egálnál az idő dönt, a főorvos kocsija dupláz.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    leiras: 'Súrold át a sarat egyszer, a zöld foltokat háromszor, és figyelj a sárzáporokra. Minden koszosabb autóért pontot kapsz, egálnál az idő dönt, a főorvos kocsija dupláz.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'mosoda', hideClock: true, controls: { stick: false, gesture: 'sikalas', buttons: [] } },
   { id: 'vagas', name: 'Vágd ketté!', family: 'szemmertek', verb: 'FELEZZ!', hint: 'A piócát két vonallal harmadold, a vágások ne keresztezzék egymást!',
     leiras: 'Húzz egy vonalat a telefonon, hogy két egyenlő részt kapj. Minél pontosabb vagy, annál több pont jár, a piócát pedig dupla pontért két vágással harmadold.', seconds: 89, arena: null, score: 'sajat', items: 0,

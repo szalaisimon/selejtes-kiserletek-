@@ -11,6 +11,7 @@ export class Mosoda extends Rounds<MosodaState> {
   protected rounds = 3;
   protected showFor = 2.7;
   protected live = true;
+  private rubbed: number[][] = [];
   private next: number[] = [];
   private plan: number[][] = [];
   private dirt: number[] = [];
@@ -21,6 +22,7 @@ export class Mosoda extends Rounds<MosodaState> {
   protected prepare() {
     this.dirt = initial(this.round);
     this.next = this.arena.actors.map(() => 0);
+    this.rubbed = this.next.map(() => stains.map(() => -1));
     this.plan = this.next.map(() => [0, 50, 80, ...this.dirt]);
   }
   spawn(i: number) {
@@ -34,7 +36,7 @@ export class Mosoda extends Rounds<MosodaState> {
   protected valid(v: number[], i: number, partial: boolean) {
     const [ms, x, y, ...dirt] = v;
     return (
-      v.length === 16 &&
+      v.length === stains.length + 3 &&
       v.every(Number.isInteger) &&
       x >= 0 &&
       x <= 100 &&
@@ -42,8 +44,10 @@ export class Mosoda extends Rounds<MosodaState> {
       y <= 100 &&
       ms >= 0 &&
       ms <= Math.min(12000, this.t * 1000 + 120) &&
-      dirt.every((q, j) => q >= 0 && q <= this.dirt[j]) &&
-      (dirt[12] === 1 || ms >= 8000) &&
+      dirt.every((q, j) => {
+        const removed = this.dirt[j] - q;
+        return q >= 0 && removed >= 0 && (!removed || ms >= stains[j][2] + (removed - 1) * 180);
+      }) &&
       (partial || this.t >= 11.87)
     );
   }
@@ -51,24 +55,30 @@ export class Mosoda extends Rounds<MosodaState> {
     if (this.t < this.next[i] && this.t < 11.98) return;
     const a = this.plan[i],
       rng = this.arena.rng;
-    const left = a.flatMap((n, j) => (j >= 3 && n > 0 && (j !== 15 || this.t >= 8) ? [j] : []));
+    const left = a.flatMap((n, j) =>
+      j >= 3 && n > 0 && this.t * 1000 >= stains[j - 3][2] && this.t - this.rubbed[i][j - 3] >= 0.18 ? [j] : []
+    );
     if (left.length) {
       const j = rng.pick(left);
+      this.rubbed[i][j - 3] = this.t;
       a[j]--;
       a[0] = Math.round(this.t * 1000);
       a[1] = stains[j - 3][0] + rng.int(-3, 3);
       a[2] = stains[j - 3][1] + rng.int(-3, 3);
     }
-    this.next[i] = this.t + rng.range(0.55, 1.45) * szint(this.arena, i, 0.61, 0.52, 0.48);
+    this.next[i] = this.t + rng.range(0.55, 1.45) * szint(this.arena, i, 0.266, 0.225, 0.197);
     this.submit(i, this.of, a, this.t < 11.98);
   }
   protected settle() {
     this.cue('loccs');
-    this.pay(beaten(this.answers.map((v, i) => (!this.active(i) ? null : !v ? -1 : 21 - sum(v.slice(3)) - v[0] / 13000))));
+    this.pay(
+      beaten(this.answers.map((v, i) => (!this.active(i) ? null : !v ? -1 : sum(this.dirt) - sum(v.slice(3)) - v[0] / 13000)))
+    );
   }
   step(dt: number) {
     const before = this.t;
     super.step(dt);
+    if (this.phase === 'active' && [2.6, 5.2, 9.2].some((at) => before < at && this.t >= at)) this.cue('loccs');
     if (this.phase === 'active' && before < 8 && this.t >= 8) this.cue('puki');
   }
   state(): MosodaState {

@@ -74,6 +74,7 @@ export type ToPhone =
 export interface GameOptions {
   /** Legfeljebb 6 kör a 13 helyett. */
   short: boolean;
+  excluded?: string[];
   /** Ennyi gépi játékos. `null`: négy főig töltik fel a létszámot. */
   bots: number | null;
   /** 0 könnyű, 1 közepes, 2 nehéz. */

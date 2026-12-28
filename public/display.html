@@ -185,7 +185,18 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #games{background:#10201fcc;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #games .sign{width:min(154vh,94vw)}
 #games .sign>div{padding:2.5vh 3vh}
-#games h2{font-size:8vh;margin-bottom:1.5vh}
+#games h2{font-size:6vh;margin:0 auto 0 0}
+.gamebar,#filters{display:flex;align-items:center;gap:.65vh;margin:1vh 0}
+#filters{flex-wrap:wrap;justify-content:center}
+#filters button,.gamebar button{font-size:min(3vh,1.7vw);padding:.7vh 1.3vh}
+#filters button{color:var(--ink);background:#d9e7ea}
+#filters button:hover,#filters button[aria-pressed=true],#list button[aria-pressed=true]{background:var(--ink);color:var(--enamel)}
+#list button[aria-pressed=false]{opacity:.64}
+#list button:focus-visible{outline:.4vh solid #5397bf}
+#selection{justify-content:center;font:700 2.45vh Szoveg,sans-serif}
+#games-close:disabled{opacity:.42}
+#games .sign>div{padding:1vh 2vh}
+#games .gamebar:last-child{margin:1.4vh 0 .5vh}
 #list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vh}
 #list button{display:flex;align-items:center;gap:.8vh;text-align:left;font-size:min(3vh,1.66vw);padding:.9vh 1vh;color:var(--ink);background:none;box-shadow:inset 0 0 0 .4vh var(--ink)}
 #list button:hover,#list button:focus-visible{background:var(--ink);color:var(--enamel)}
@@ -322,7 +333,7 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
   <div id="won"><div id="won-sym"></div><div id="won-name" class="big"></div><div id="stamp" class="big"></div><div id="won-line"></div></div>
   <div id="board"><div id="rows" style="display:contents"></div><button id="more" class="main"></button></div>
 </section>
-<section id="games" hidden><div class="sign"><div><h2>MELYIK LEGYEN?</h2><div id="list"></div></div></div></section>
+<section id="games" hidden><div class="sign"><div><div class="gamebar"><h2>JÁTÉKOK</h2><button class="side" id="edit-games">VÁLOGATÁS</button><button class="main" id="games-close">BEZÁRÁS</button></div><div id="filters" hidden></div><div id="list"></div><div id="selection" class="gamebar"></div></div></div></section>
 <section id="options" hidden><div class="sign"><div><h2>BEÁLLÍTÁSOK</h2><div id="option-rows"></div><button id="options-close" class="main">RENDBEN</button></div></div></section>
 <div id="help" class="sign" hidden><div></div></div>
 <div id="hang" hidden><svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M4 22h13L34 8v48L17 42H4z"/><path d="M42 24 58 40M58 24 42 40" stroke="currentColor" stroke-width="7"/></svg><span></span></div>

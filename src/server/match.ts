@@ -28,6 +28,7 @@ export class Match {
   /** Hányszor volt már terítéken egy játék ezen az estén. */
   private readonly played = new Map<string, number>();
   private lastFamily?: Family;
+  private lastGame?: string;
   private round = 0;
   private flow = new RoundFlow(1);
   private lobbyReady = new Set<number>();
@@ -155,7 +156,10 @@ export class Match {
   setOptions(o: GameOptions): boolean {
     if (this.screen !== 'lobby' && this.screen !== 'final') return false;
     if (!o || typeof o.short !== 'boolean' || ![0, 1, 2].includes(o.skill) || !(o.bots === null || (Number.isInteger(o.bots) && o.bots >= 0 && o.bots < MAX_PLAYERS))) return false;
-    this.options = { short: o.short, bots: o.bots, skill: o.skill };
+    if (o.excluded !== undefined && (!Array.isArray(o.excluded) || !o.excluded.every(id => typeof id === 'string'))) return false;
+    const excluded = MODES.filter(m => o.excluded?.includes(m.id)).map(m => m.id);
+    if (MODES.length - excluded.length < 3) return false;
+    this.options = { short: o.short, bots: o.bots, skill: o.skill, excluded };
     return true;
   }
 
@@ -175,7 +179,9 @@ export class Match {
   /** A legkevesebbszer játszott pályák azonos eséllyel indulnak. A legutóbbi műfaj kimarad. */
   private offer(): { pool: string[]; eligible: string[] } {
     const times = (id: string) => this.played.get(id) ?? 0;
-    const options = this.rng.shuffle(MODES.filter(m => m.family !== this.lastFamily).map(m => m.id))
+    const enabled = MODES.filter(m => !this.options.excluded?.includes(m.id));
+    const fresh = enabled.filter(m => m.family !== this.lastFamily);
+    const options = this.rng.shuffle((fresh.length ? fresh : enabled.filter(m => m.id !== this.lastGame)).map(m => m.id))
       .sort((a,b) => times(a) - times(b));
     const pool = options.filter(id => times(id) === times(options[0]));
     return { pool, eligible: options.slice(0, 5) };
@@ -215,6 +221,7 @@ export class Match {
     if (this.board && !finale) {
       this.played.set(id, (this.played.get(id) ?? 0) + 1);
       this.lastFamily = mode.family;
+      this.lastGame = id;
     }
     this.round++;
     this.result = null;

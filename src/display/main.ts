@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { Vector3 } from 'three';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
-import { FINALE, MODES } from '../shared/modes.ts';
+import { FAMILIES, FINALE, MODES } from '../shared/modes.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { PARTS } from '../shared/palya.ts';
 import { awards } from '../shared/palyaszoveg.ts';
@@ -307,14 +307,63 @@ function next() {
 }
 /** Melyik billentyű melyik játékot nyitja. A listán is ez áll. */
 const KEYS = '1234567890QWERTYUIPADGJKLXCV';
-MODES.forEach((m, i) => {
+let editing = false;
+let off = new Set<string>();
+const gameButtons = MODES.map((m, i) => {
   const b = document.createElement('button');
   b.innerHTML = `${pictogram(m.id)}<span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;
-  b.onclick = () => { b.blur(); send({ t: 'pick', id: m.id }); };
+  b.onclick = () => {
+    b.blur();
+    if (!editing) return send({ t: 'pick', id: m.id });
+    if (off.has(m.id)) off.delete(m.id); else off.add(m.id);
+    updatePicker();
+  };
   $('list').append(b);
+  return b;
 });
 $('start').onclick = $('more').onclick = (e) => { (e.currentTarget as HTMLElement).blur(); next(); };
-$('pick').onclick = () => { $('pick').blur(); hide($('games'), false); };
+const themes = ['IDEGEK','ÜGYESSÉG','MENEKÜLÉS','BLÖFF','LÖKÉS','MEMÓRIA','RITMUS','SZEMMÉRTÉK'];
+const presets = ['MIND','EGYIK SEM','JOYSTICK NÉLKÜL', ...themes].map((title,i) => {
+  const b = document.createElement('button');
+  b.textContent = title;
+  const ids = MODES.filter(m => i === 0 || (i === 2 ? !m.controls.stick : i >= 3 && m.family === FAMILIES[i-3])).map(m => m.id);
+  const on = () => ids.every(id => !off.has(id)) && (i >= 3 || ids.length === MODES.length - off.size);
+  b.onclick = () => {
+    if (i < 3) off = new Set(MODES.map(m => m.id).filter(id => !ids.includes(id)));
+    else {
+      const remove = on();
+      for (const id of ids) if (remove) off.add(id); else off.delete(id);
+    }
+    updatePicker();
+  };
+  $('filters').append(b);
+  return { b, on };
+});
+function updatePicker() {
+  const n = MODES.length - off.size;
+  hide($('filters'), !editing);
+  text($('edit-games'), editing ? 'MÉGSEM' : 'VÁLOGATÁS');
+  text($('games-close'), editing ? 'MENTÉS' : 'BEZÁRÁS');
+  ($('games-close') as HTMLButtonElement).disabled = editing && n < 3;
+  text($('selection'), editing ? n + ' / ' + MODES.length + ' játék · ' + (n<3?'Legalább három játék kell.':'Kattintással be- és kikapcsolhatod a játékokat.') : 'Kattints egy játékra a próbához. A játszmában ' + n + ' játék szerepel.');
+  for (const p of presets) p.b.setAttribute('aria-pressed',String(p.on()));
+  gameButtons.forEach((b,i)=>{
+    const on = !off.has(MODES[i].id);
+    if (editing) b.setAttribute('aria-pressed',String(on)); else b.removeAttribute('aria-pressed');
+    text(b.lastElementChild!,editing ? (on?'✓':'–') : KEYS[i]);
+  });
+}
+function picker(edit: boolean) {
+  editing=edit;
+  off = new Set(options.excluded);
+  updatePicker();
+}
+$('edit-games').onclick = () => picker(!editing);
+$('games-close').onclick = () => {
+  if (editing && MODES.length - off.size >= 3) setOption({excluded:[...off]});
+  hide($('games'),true);
+};
+$('pick').onclick = () => { $('pick').blur(); picker(false); hide($('games'), false); };
 
 // --- Beállítások a váróban ---
 let options: GameOptions = DEFAULT_OPTIONS;
@@ -361,6 +410,7 @@ $('games').onclick = (e) => { if (e.target === $('games')) hide($('games'), true
 for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => sound.unlock());
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!$('games').hidden && (e.key === ' ' || e.key === 'Enter' || (editing && e.key.length === 1))) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
   else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { hide($('games'), true); hide($('options'), !$('options').hidden); }
   else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) hide($('games'), true); else send({ t: 'lobby' }); }

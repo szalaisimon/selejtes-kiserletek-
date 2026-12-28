@@ -73,6 +73,7 @@ export type Length = 'rovid' | 'kozepes' | 'hosszu';
 export type Organ = 'gyomor' | 'szaj' | 'agy';
 export interface Room { organ: Organ; entry: number; steps: number[]; exit: number }
 export interface Plan {
+  tooth: number;
   rooms: Room[];
   start: number;
   rounds: number;
@@ -81,7 +82,7 @@ export interface Plan {
   left: number[];
 }
 export function basePlan(start: number, rounds: number): Plan {
-  return { rooms: [], start, rounds, next: {}, prev: {}, left: [...togo] };
+  return { tooth: -1, rooms: [], start, rounds, next: {}, prev: {}, left: [...togo] };
 }
 export const forward = (p: Plan, id: number, way: Route) => p.next[id] ?? after(id, way);
 export const backward = (p: Plan, id: number, way: Route) => id === p.start ? id : p.prev[id] ?? before(id, way);
@@ -95,7 +96,7 @@ export const walkAt = (t: number, steps: number): number => Math.max(0, Math.min
 export const walkTime = (paths: readonly (readonly number[])[]) => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + SETTLE : 0; };
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
-export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'agy';
+export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'agy';
 export const PAGES = 4;
 /** Szerver és kijelző ugyanazt az idővonalat használja. */
 export const DRAW = { preview: 1.8, spin: 4.2, result: 2.5 };
@@ -106,6 +107,7 @@ export interface Gain { part: Part; to: number | null; from: number | null }
 /** Minden tömb hely (0-5) szerint indexelt, kivéve ahol más van írva. Csak eseménykor változik, nem képkockánként. */
 export interface BoardState {
   plan: Plan;
+  tooth:number;
   phase: BoardPhase; round: number; /** Legfeljebb ennyi kör. */ rounds: number;
   /** Dobási sorrend és az éppen soron lévő hely. */
   order: number[]; turn: number | null;

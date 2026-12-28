@@ -6,6 +6,7 @@ import type { Rng } from './rng.ts';
 export function course(rng: Rng, length: Length): Plan {
   const short = length === 'rovid', long = length === 'hosszu';
   const p = basePlan(short ? 20 : long ? 0 : 4, short ? SHORT_ROUNDS : long ? 16 : 12);
+  p.tooth=FIRST.fej;
   let id = GOAL + 1;
   function insert(organ: Organ, entry: number, n: number) {
     const steps = Array.from({length:n}, () => id++);

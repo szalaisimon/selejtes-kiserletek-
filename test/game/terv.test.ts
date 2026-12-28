@@ -40,3 +40,27 @@ test('Minden út átvezet a szobákon, visszafelé is pontos a távolság',()=>{
   }
  }
 });
+
+import {Board} from '../../src/game/palya.ts';
+test('A rozoga fog közös. A ráadás nem töri ki, a sikerért jár testrész és továbblépés.',()=>{
+ const rng=new Rng(8),p=course(rng,'kozepes'),b=new Board(rng,p.rounds,p.start,p);
+ const active=[true,true,true,true,true,true];
+ const next=()=>b.step(12,()=>false);
+ b.at.fill(p.tooth);
+ b.at[0]=p.tooth-1;
+ b.open([1,2,3,4,5,6],active,()=>false,['beka']);
+ next();
+ const roll=(n:number)=>{
+   assert.equal(b.phase,'dobas');
+   rng.int=()=>n; next();next();
+ };
+ roll(6);assert.equal(b.at[0],p.tooth);next();
+ assert.match(b.phone(1,String).text,/Dobj legalább 5-öt/);
+ for(const [die,need] of [[4,4],[3,3],[2,3],[3,0]]){
+   roll(die);assert.equal(b.phase,'fog');assert.equal(b.state().tooth,need);next();
+ }
+ assert.equal(b.parts[4].length,1);assert.equal(b.phase,'lepes');
+ assert.equal(p.left[b.at[4]],p.left[p.tooth]-3);
+ next();if(b.state().phase==='szedes')next();
+ roll(1);assert.equal(b.phase,'lepes');assert.notEqual(b.at[5],p.tooth);
+});

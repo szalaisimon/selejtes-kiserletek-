@@ -18,12 +18,16 @@ const award = (b: BoardState, i: number, name: Name) => {
   return parts.length ? `${name(i)} ${list(parts)} kapott.` : 'Már minden testrésze megvan, ezért most nem kap újat.';
 };
 
+export const blocked = (b:BoardState,i:number) => b.at[i]===b.plan.tooth&&b.tooth>0;
+const toothHint=(n:number)=>'Dobj legalább '+n+({3:'-at!',4:'-et!',5:'-öt!'}[n]??'!');
+
 export function screenText(b: BoardState, name: Name): { title: string; text: string } {
   const i = b.turn!, who = b.turn === null ? '' : name(i);
   switch (b.phase) {
     case 'szabaly': return RULES[b.page];
     case 'helyezes': return { title: 'DOBÁSI SORREND', text: 'A minijáték helyezése szerint dobtok, a győztes pedig testrészt, a második két, a harmadik egy plusz lépést kap.' };
-    case 'dobas': return { title: b.dice[i] ? 'DOBÁS' : 'TE JÖSSZ!', text: b.dice[i] ? '' : 'Nyomd meg a DOBJ! gombot a telefonodon, és a bábud magától lép annyit, amennyit dobtál.' };
+    case 'fog': return b.tooth ? {title:'MÉG TART!',text:'Már csak '+b.tooth+' kell. A következőnek könnyebb lesz.'} : {title:'KINT VAN!',text:who+' kitörte a fogat. Szabad az út!'};
+    case 'dobas': if(blocked(b,i)) return {title:'FOGHÚZÁS',text:toothHint(b.tooth)}; return { title: b.dice[i] ? 'DOBÁS' : 'TE JÖSSZ!', text: b.dice[i] ? '' : 'Nyomd meg a DOBJ! gombot a telefonodon, és a bábud magától lép annyit, amennyit dobtál.' };
     case 'ut': return { title: 'VÁLASZÚT', text: b.ready[i] ? (b.route[i][b.fork[i]!] ? 'Irány a tenyér!' : 'Irány az agy!') : `A sárga úton hamarabb érsz az agyhoz, a kék viszont ${extra[b.fork[i]!]} mezővel hosszabb, de a tenyéren testrészt kapsz.` };
     case 'lepes': return { title: 'LÉPÉS', text: '' };
     case 'szedes':
@@ -40,6 +44,7 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
 export function waitText(b: BoardState, who: { human: boolean; online: boolean }): { title: string; text: string } | null {
   const i = b.turn;
   if (i === null || (b.phase === 'dobas' ? b.dice[i] : b.phase !== 'ut' || b.ready[i])) return null;
+  if (b.phase==='dobas'&&blocked(b,i))return null;
   if (!who.human) return b.phase === 'dobas' ? { title: 'GÉP DOB', text: 'Magától dob és lép, nektek most nincs dolgotok.' } : { title: 'VÁLASZÚT', text: 'A gép most dönti el, melyik úton megy tovább.' };
   return who.online ? null : { title: 'TELEFONRA VÁRUNK', text: 'Megszakadt a kapcsolat, ezért nyisd meg újra a játékot a telefonodon, különben hamarosan a gép dönt helyetted.' };
 }
@@ -58,6 +63,8 @@ export function phoneText(b: BoardState, slot: number, asked: boolean, name: Nam
     return say(`${b.place[slot]}. HELY`, [reward, index === 0 ? 'Te dobsz először.' : `A dobási sorrendben a ${index+1}. vagy.`].filter(Boolean).join(' '));
   }
   if (b.phase === 'agy') return say(b.wakers.includes(slot) ? 'FELÉBRESZTETTED!' : 'JÖN A DÖNTŐ!', `${b.lives[slot]} élettel indulsz, és az nyer, aki utoljára marad talpon.`);
+  if (b.phase==='fog') {const m=screenText(b,name);return say(m.title,m.text)}
+  if(asked&&b.phase==='dobas'&&blocked(b,slot))return say('FOGHÚZÁS',toothHint(b.tooth)+' Csak a kocka számít.',[{label:'DOBJ!'}]);
   if (asked && b.phase === 'dobas') return say('TE JÖSSZ!', bonus ? `Dobj a kockával, és a helyezésedért még ${bonus === 2 ? 'két' : 'egy'} lépést kapsz hozzá.` : 'Dobj a kockával, és a bábud magától lép annyit, amennyit dobtál.', [{ label: 'DOBJ!' }]);
   if (asked && b.phase === 'ut') return say('MERRE MÉSZ?', 'Válassz, hogy sietsz az agyhoz, vagy kerülsz egyet egy testrészért.', [
     { label: 'KÉK · HOSSZÚ ÚT', sub: `${extra[b.fork[slot]!]} mezővel hosszabb, de ${b.parts[slot].length === PARTS.length ? 'már minden testrészed megvan' : 'testrészt kapsz a tenyéren'}.` },

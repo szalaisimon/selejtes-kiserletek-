@@ -33,6 +33,7 @@ export class Board {
   chosen: string | null = null;
   readonly stats: BoardStats[] = each(noStats);
   round = 0;
+  private tooth = 5;
   private page = 0;
   private playing: boolean[] = each(() => false);
   private place: (number | null)[] = each(() => null);
@@ -142,6 +143,16 @@ export class Board {
       case 'helyezes':
       case 'szedes': this.advance(human); break;
       case 'dobas':
+        if (this.tooth && this.at[slot!]===this.plan.tooth) {
+          this.enter('fog',2.45);
+          if(this.dice[slot!]![0]>=this.tooth){this.tooth=0;this.give(slot!)}
+          else this.tooth=Math.max(3,this.tooth-1);
+        } else this.travel(slot!);
+        break;
+      case 'fog':
+        if(this.tooth)this.advance(human);
+        else this.travel(slot!);
+        break;
       case 'ut': this.travel(slot!); break;
       case 'lepes': this.land(slot!, human); break;
       case 'valasztas': break;
@@ -205,7 +216,7 @@ export class Board {
 
   state(): BoardState {
     return {
-      plan: this.plan, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
+      plan: this.plan, tooth:this.tooth, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
       dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed, gates: this.gates, opened: this.opened,
       chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
     };
@@ -274,6 +285,7 @@ export class Board {
       const next = forward(this.plan,from, this.route[i]);
       if (next === null) break;
       path.push(next);
+      if(this.tooth && next===this.plan.tooth)break;
     }
     const end = path.at(-1)!, fork = FORKS.findIndex(f => f.from === end);
     if (fork >= 0 && path.length <= total && this.route[i][fork] === null) {

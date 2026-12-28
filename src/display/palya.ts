@@ -10,6 +10,7 @@ import { forward, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, PARTS, SECTIONS, FIRS
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { Hangulat } from './elobor.ts';
 import { Dice, ROLL_TIME } from './kockak.ts';
+import { Tooth } from './fog.ts';
 import { Chambers } from './szobak.ts';
 import { Kapuk } from './kapu.ts';
 import { BRAIN, CSOVEK, LANCOK, MODEL, REF, SPOTS } from './palyaadat.ts';
@@ -65,6 +66,7 @@ export const BOARD_SKY = '#050d12';
 /** A Páciens a műtőasztalon, rajta a pálya és a bábuk. Minden kép az állapotból és a szakasz kezdete óta eltelt időből áll elő. */
 export class BoardScene {
   readonly root = new Object3D();
+  readonly tooth=new Tooth();
   readonly chambers=new Chambers();
   get visibleSeats(){return this.chambers.shot?this.chambers.seats:this.seats}
   private pin(id:number){
@@ -211,7 +213,7 @@ export class BoardScene {
     this.trail.frustumCulled = this.arnyek.frustumCulled = false;
     this.trail.setColorAt(0, shade.set('#ffffff'));
     this.trail.renderOrder = 2; this.arnyek.renderOrder = 1;
-    this.root.add(this.chambers.root,this.thread, this.dice.root, this.arnyek, this.trail, this.kapuk.root, this.diszlet.root, this.parazs.mesh);
+    this.root.add(this.tooth.root,this.chambers.root,this.thread, this.dice.root, this.arnyek, this.trail, this.kapuk.root, this.diszlet.root, this.parazs.mesh);
     this.follow();
   }
 
@@ -236,6 +238,7 @@ export class BoardScene {
       this.hops.fill(0); this.rolled = 0; this.rebase = true; this.csinyelt = false;
       const id = b.phase === 'agy' ? 'ebredes' : 'alvas';
       this.animate(id);
+      if(b.phase==='fog')this.ijed=1;
     }
     this.dice.set(b);
     this.board = b;
@@ -269,6 +272,10 @@ export class BoardScene {
 
   /** Mit mutasson a kamera: közeli kép csak ott, ahol épp történik valami. */
   private frame(b: BoardState): Shot {
+    if(b.turn!==null&&b.at[b.turn]===b.plan.tooth&&(b.phase==='fog'||b.phase==='dobas'&&b.tooth)){
+      const p=this.spot(b.plan.tooth);
+      return {x:p.x+1.3,y:p.y+2,z:p.z,width:18,height:13,pitch:36,fov:25};
+    }
     if (b.phase === 'szabaly') return b.page === 0 ? { x: 14, y: 4, z: -4, width: 62, height: 42, pitch: 44, fov: 26, yaw: -12 } : b.page === 1 ? { x: -9, y: 4, z: 2, width: 62, height: 40, pitch: 52, fov: 26 } : b.page === 2 ? { x: -28, y: 3, z: 4, width: 50, height: 32, pitch: 46, fov: 26, yaw: 8 } : { x: 8, y: 3, z: 2, width: 50, height: 32, pitch: 50, fov: 26 };
     if (b.phase === 'agy') return { x: 9, y: 11, z: -5, width: 58, height: 40, pitch: 20, fov: 28, yaw: -40 };
     if (b.turn === null || b.phase !== 'lepes') return WHOLE;
@@ -318,6 +325,7 @@ export class BoardScene {
     const k = 1 - Math.exp(-(walking ? 10 : 6) * elapsed), s = this.shot, w = this.want;
     s.x = lerp(s.x, w.x, k); s.y = lerp(s.y, w.y, k); s.z = lerp(s.z, w.z, k); s.width = lerp(s.width, w.width, k); s.height = lerp(s.height, w.height, k); s.pitch = lerp(s.pitch, w.pitch, k); s.fov = lerp(s.fov, w.fov, k); s.yaw = lerp(s.yaw ?? 0, (w.yaw ?? 0) + uszas, k);
     this.center.x = lerp(this.center.x, this.wantCenter.x, k); this.center.y = lerp(this.center.y, this.wantCenter.y, k);
+    if(b.plan.tooth>=0)this.tooth.update(b,this.t,time,this.spot(b.plan.tooth));else this.tooth.root.visible=false;
     this.chambers.update(b,this.t,time,this.seats,id=>this.spot(id));
   }
 
@@ -433,7 +441,7 @@ export class BoardScene {
     const path = [b.at[i]], whole = b.parts[i].length === PARTS.length, way: Route = [b.route[i][0] ?? (whole ? false : null), b.route[i][1] ?? (whole ? false : null)]; // Teljes készlettel mindig a rövid út jön.
     for (let n = dice.reduce((x, y) => x + y, b.bonus[i]); n > 0; n--) {
       const next = forward(b.plan,path[path.length - 1], way);
-      if (next === null) break;
+      if (next === null||b.tooth&&path.at(-1)===b.plan.tooth) break;
       path.push(next);
     }
     return path;
@@ -545,7 +553,8 @@ export class BoardScene {
     } else {
       target.copy(this.spot(moving ? path[path.length - 1] : b.at[i]));
       s.angle += Math.atan2(Math.sin(-s.angle), Math.cos(-s.angle)) * (1 - Math.exp(-8 * dt));
-      if (b.phase === 'szedes' && b.gains.some((g) => g.to === i)) clip = 'Win';
+      if(b.phase==='fog'&&i===b.turn)clip=b.tooth?'Dizzy':'Laugh';
+      else if (b.phase === 'szedes' && b.gains.some((g) => g.to === i)) clip = 'Win';
       else if (b.phase === 'helyezes' && b.place[i] === 1) clip = 'Win';
       else if (b.phase === 'helyezes' && b.place[i] !== null && b.place[i] === Math.max(...b.place.map((p) => p ?? 0))) clip = 'Sad';
       else if (b.phase === 'agy') clip = b.wakers.includes(i) ? 'Win' : 'Fear';

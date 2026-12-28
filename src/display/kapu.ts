@@ -10,7 +10,7 @@ const FERDE = 0.75;
 const COVERS = 3.4;
 
 /** Lebegő tábla: szív és hogy hány életet ér. */
-function sign(): { sprite: Sprite; draw: (lives: number, color: string) => void } {
+export function sign(tooth=false): { sprite: Sprite; draw: (lives: number, color: string) => void } {
   // Böngésző nélkül, a tesztben nincs mire rajzolni.
   if (typeof document === 'undefined') return { sprite: new Sprite(), draw() {} };
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!, map = new CanvasTexture(canvas);
@@ -29,6 +29,7 @@ function sign(): { sprite: Sprite; draw: (lives: number, color: string) => void 
       c.fillStyle = color; c.beginPath(); c.roundRect(14, 14, 228, 116, 32); c.fill();
       c.fillStyle = INK;
       c.font = '900 104px Tabla, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      if(tooth){c.fillText(lives+'+',128,77);return}
       c.fillText(`+${lives}`, 82, 77);
       c.fillStyle = '#e0243f'; c.beginPath();
       c.moveTo(182, 112); c.bezierCurveTo(120, 72, 142, 32, 168, 36); c.bezierCurveTo(177, 37, 182, 47, 182, 52); c.bezierCurveTo(182, 47, 187, 37, 196, 36); c.bezierCurveTo(222, 32, 244, 72, 182, 112);

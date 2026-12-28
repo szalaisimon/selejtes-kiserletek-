@@ -31,6 +31,19 @@ export const szog: Factory = ({ duration, param, saved }, submit, color) => {
       c.font = '900 7px Tabla';
       c.fillText('SZÉL  ' + (param > 0 ? '+' : '') + param, 46, -78);
       c.fillText('HÚZD!', 0, 9);
+      c.font = '900 5.5px Tabla';
+      c.textAlign = 'center';
+      for (let deg = 10; deg <= 80; deg += 10) {
+        const rad = (deg * Math.PI) / 180;
+        c.fillText(deg + '°', Math.cos(rad) * 61, 1.8 - Math.sin(rad) * 61);
+      }
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, 55, 0, (-angle * Math.PI) / 180, true);
+      c.fillStyle = color;
+      c.globalAlpha = 0.16;
+      c.fill();
+      c.globalAlpha = 1;
       c.rotate((-angle * Math.PI) / 180);
       c.fillStyle = color;
       c.strokeStyle = color;

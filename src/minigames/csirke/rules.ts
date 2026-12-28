@@ -30,7 +30,11 @@ export class Csirke extends Rounds<CsirkeState> {
     this.prepare();
   }
   spawn(i: number) {
-    return { x: -11.3, z: lineup(this.arena, this.arena.actors.filter((_, j) => this.active(j)).length > 4 ? 2.4 : 3.52)[i], angle: 1.28 };
+    return {
+      x: -11.3,
+      z: lineup(this.arena, this.arena.actors.filter((_, j) => this.active(j)).length > 4 ? 2.4 : 3.52)[i],
+      angle: 1.28,
+    };
   }
   protected prepare() {
     let w: number;
@@ -52,12 +56,13 @@ export class Csirke extends Rounds<CsirkeState> {
     this.submit(i, this.of, [Math.max(10, Math.min(80, Math.round(this.target + deviation)))]);
   }
   protected settle() {
-    this.cue('puff');
+    this.cue('suhan');
     this.distances = this.answers.map((v) => (v ? flight(v[0], this.wind).meters : -1));
   }
   step(dt: number) {
     const before = this.t;
     super.step(dt);
+    if (this.phase === 'reveal' && before < 0.34 && this.t >= 0.34) this.cue('puff');
     if (this.phase === 'reveal' && before < 5.4 && this.t >= 5.4 && new Set(this.distances.filter((d) => d >= 0)).size > 1)
       this.cue('pukk');
     if (this.phase === 'reveal' && before < 3.36 && this.t >= 3.36) {

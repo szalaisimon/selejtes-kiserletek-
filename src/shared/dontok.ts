@@ -1,3 +1,4 @@
+export const PRACTICE_LIVES = 3;
 export const FINALS = {
   szalag: 'SZALAG',
   centrifuga: 'CENTRIFUGA',

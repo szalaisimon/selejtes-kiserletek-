@@ -6,6 +6,7 @@ import { placings } from '../src/game/scoring.ts';
 import { CELEBRATE, Match, MIN_FIGURES } from '../src/server/match.ts';
 import { World } from '../src/server/world.ts';
 import { DEFAULT_OPTIONS, type GameOptions } from '../src/shared/protocol.ts';
+import { FINAL_IDS } from '../src/shared/dontok.ts';
 import { FINALE, MODES } from '../src/shared/modes.ts';
 import { PARTS, GOAL } from '../src/shared/palya.ts';
 
@@ -135,6 +136,36 @@ describe('játszma', () => {
   test('visszaszámlálás alatt senki sem mozdul, a gomb hatástalan', () => {
     const { m, who } = joined(2); m.pick('korong'); m.next(); m.step(DT, who); const at = JSON.stringify(m.world.snapshot());
     m.world.setMove(0, 1, 0); m.press(0, 'dash', 5); run(m, 1, who); assert.equal(JSON.stringify(m.world.snapshot()), at);
+  });
+  test('a hat külön döntő próba, rajt és ismétlés után is ugyanaz a pálya, fejenként három élettel', () => {
+    for (const id of FINAL_IDS) for (let n = 2; n <= 6; n++) {
+      const { m, who } = joined(n);
+      m.setOptions({ ...DEFAULT_OPTIONS, bots: 0 });
+      m.step(DT, who);
+      assert.equal(m.pick('donto', id), true);
+      const verify = () => {
+        assert.equal(m.info().board, null);
+        assert.equal(m.info().finalId, id);
+        const state = m.world.extra();
+        assert.ok(state?.kind === 'donto');
+        assert.equal(state.wave?.id ?? 'szalag', id);
+        assert.deepEqual(state.lives.filter(x => x >= 0), who.map(() => 3));
+      };
+      verify();
+      run(m, 4, who);
+      m.next();
+      until(m, 'play', who);
+      verify();
+      end(m);
+      m.next();
+      verify();
+      m.toLobby();
+      assert.equal(m.info().finalId, undefined);
+    }
+    const { m } = joined(2);
+    assert.equal(m.pick('donto', 'nincs' as never), false);
+    assert.equal(m.pick('beka', 'polcok'), false);
+    assert.equal(m.screen, 'lobby');
   });
   test('egy játék kipróbálása ismétlődik, és nem ér véget a játszma', () => {
     const { m, who } = joined(2); assert.equal(m.pick('nincs'), false); assert.equal(m.screen, 'lobby'); assert.equal(m.pick('pres'), true);

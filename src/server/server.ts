@@ -209,7 +209,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
           else choosing.delete(socket);
         }
         else if (msg?.t === 'options') match.setOptions(msg.options);
-        else if (msg?.t === 'pick' && match.pick(msg.id)) phase++; // Ugyanaz a próba is újraindítható.
+        else if (msg?.t === 'pick' && match.pick(msg.id, msg.finalId)) phase++; // Ugyanaz a próba is újraindítható.
       }));
       return;
     }

@@ -233,6 +233,13 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #list button[aria-pressed=true] kbd{color:#aff4d9}
 #games-close:disabled{cursor:default}
 #selection{min-height:3.5vh}
+#games:has(#final-list:not([hidden])) #list button{height:7.45vh}
+#games:has(#final-list:not([hidden])) #selection{font:900 3.45vh/1 Tabla,sans-serif;gap:1.6vh;margin:1.5vh 0 1vh}
+#selection::before,#selection::after{content:"";flex:1;background:currentColor;height:.28vh;opacity:.38}
+#final-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.9vh;margin-bottom:.6vh}
+#final-list button{background:var(--ink);color:var(--enamel);font-size:min(3.2vh,1.8vw);padding:.38vh .38vh .55vh}
+#final-list img{display:block;width:100%;height:8.6vh;object-fit:cover;margin-bottom:.5vh}
+#final-list button:hover,#final-list button:focus-visible{background:#d7e9ef;color:var(--ink);outline:.36vh solid #5397bf}
 @media (prefers-reduced-motion:no-preference){#games .sign{animation:open-picker .17s ease-out}}
 @keyframes open-picker{from{transform:translateY(2vh);opacity:.3}}
 #lobby h1+div button{font-size:min(4.6vh,2.5vw);white-space:nowrap}
@@ -356,7 +363,7 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
   <div id="won"><div id="won-sym"></div><div id="won-name" class="big"></div><div id="stamp" class="big"></div><div id="won-line"></div></div>
   <div id="board"><div id="rows" style="display:contents"></div><button id="more" class="main"></button></div>
 </section>
-<section id="games" hidden><div class="sign"><div><div class="gamebar"><h2 id="games-title">KIPRÓBÁLÁS</h2><button class="side" id="edit-games">VÁLOGATÁS</button><button class="main" id="games-close">BEZÁRÁS</button></div><div id="filters" hidden></div><div id="list"></div><div id="selection" class="gamebar"></div></div></div></section>
+<section id="games" hidden><div class="sign"><div><div class="gamebar"><h2 id="games-title">KIPRÓBÁLÁS</h2><button class="side" id="edit-games">VÁLOGATÁS</button><button class="main" id="games-close">BEZÁRÁS</button></div><div id="filters" hidden></div><div id="list"></div><div id="selection" class="gamebar"></div><div id="final-list" role="group" aria-labelledby="selection" hidden></div></div></div></section>
 <section id="options" hidden><div class="sign"><div><h2>BEÁLLÍTÁSOK</h2><div id="option-rows"></div><div class="gamebar"><button id="options-games" class="side">JÁTÉKVÁLASZTÓ</button><button id="options-close" class="main">RENDBEN</button></div></div></div></section>
 <div id="help" class="sign" hidden><div></div></div>
 <div id="hang" hidden><svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M4 22h13L34 8v48L17 42H4z"/><path d="M42 24 58 40M58 24 42 40" stroke="currentColor" stroke-width="7"/></svg><span></span></div>

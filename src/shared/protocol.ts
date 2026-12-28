@@ -2,6 +2,7 @@ import type { ElementEvent, ElementState } from '../game/elements.ts';
 import type { Phase } from '../game/phases.ts';
 import type { ExtraState } from '../minigames/index.ts';
 import { CHARACTERS } from './characters.ts';
+import type { FinalId } from './dontok.ts';
 import type { Controls } from './modes.ts';
 import type { BoardState, PhoneBoard } from './palya.ts';
 
@@ -95,7 +96,7 @@ export type DisplayMsg =
   | { t: 'choosing'; on: boolean }
   | { t: 'options'; options: GameOptions }
   /** Egyetlen játék kipróbálása. */
-  | { t: 'pick'; id: string };
+  | { t: 'pick'; id: string; finalId?: FinalId };
 
 /** Az összes játék közös, halk hangkészlete. `pont`: pontot ért, `pukk`: kipukkad, `puff`: tompa érkezés vagy ütés, `suhan`: suhanás,
  *  `ki`: valaki kiesett, `tikk`: feszültség, `ding`: gong, csengő, `puki`: trombitaszó hátulról, `ajto`: nehéz ajtó vagy gép mozdul, `hopp`: ugrás,
@@ -142,6 +143,7 @@ export interface MatchInfo {
   result: RoundResult | null;
   /** Ez a döntő (Selejtező). */
   finale: boolean;
+  finalId?: FinalId;
   /** A pálya állása. A `board` képernyőn él, de a játszma alatt végig megvan. */
   board: BoardState | null;
   options: GameOptions;

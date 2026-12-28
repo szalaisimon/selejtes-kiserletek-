@@ -149,7 +149,7 @@ export const MODES: readonly Mode[] = [
     rules: 'vagas', hideClock: true, controls: { stick: false, gesture: 'vagas', buttons: [] } },
 ];
 
-/** A döntő. Nem választható a listából: akkor jön, amikor valaki felébresztette a Pácienst. Annyi életed van, ahány testrészt a pályán gyűjtöttél, meg egy. */
+/** A hat pálya közös irányítása. Külön is kipróbálhatók a döntők, a minijátékok sorsolásában nem szerepelnek. */
 export const FINALE: Mode = { id: 'donto', name: 'Selejtező', verb: 'MARADJ EGYBEN!', hint: 'Fuss ki a prés alól, ugord át a kart és a trutyit!',
     leiras: 'Húzd az ujjad a telefonon, fuss ki a prés alól, és az UGRÁS gombbal ugord át a rudat és a trutyit. A lehulló testrész egy életet ad, kiesés után szavazhatsz a gépekre, és az utolsó túlélő nyer.', seconds: 150, arena: null, score: 'sajat', items: 0,
   rules: 'donto', hideClock: true, controls: { stick: true, buttons: [JUMP] } };

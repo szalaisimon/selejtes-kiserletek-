@@ -81,7 +81,9 @@ G   Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
     más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
 
 BEÁLLÍTÁSOK
-A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. A JÁTÉKVÁLASZTÓBAN
+A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. Alul a hat döntő
+közül is választhatsz. A külön döntőben mindenki 3 élettel rajtol.
+Az Esc visszavisz a váróba. A JÁTÉKVÁLASZTÓBAN
 egyenként vagy témánként kapcsolhatod őket ki-be. A JOYSTICK NÉLKÜL csak
 azokat hagyja bent, amelyekhez nem kell botkormány. Legalább három maradjon.
 

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { FINALS } from '../src/shared/dontok.ts';
 import { MODES } from '../src/shared/modes.ts';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -29,6 +30,7 @@ try {
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 60000 });
   await laptop.click('#choose');
   await laptop.waitForSelector('#filters');
+  assert.ok(await laptop.locator('#final-list').isHidden());
   await laptop.locator('#list img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   await shot(laptop, 'jatekvalaszto');
   await laptop.getByText('EGYIK SEM',{exact:true}).click();
@@ -69,6 +71,11 @@ try {
     phones.push(p);
   }
   await laptop.click('#pick');
+  const finals = laptop.locator('#final-list button');
+  assert.deepEqual(await finals.allTextContents(), Object.values(FINALS));
+  await laptop.locator('#final-list img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+  assert.ok(await finals.evaluateAll(bs => bs.every(b => b.getBoundingClientRect().bottom <= innerHeight)));
+  await shot(laptop, 'proba');
   // Az összes gyorsbillentyű különbözik, a választót nem kell görgetni.
   assert.equal(await laptop.locator('#list button').count(), MODES.length);
   assert.equal(new Set(await laptop.locator('#list kbd').allTextContents()).size, MODES.length);
@@ -76,7 +83,14 @@ try {
     const r = b.getBoundingClientRect();
     return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
   })));
+  await finals.last().click();
+  await laptop.waitForFunction(() => document.querySelector('#note b').textContent === 'PETRICSÉSZÉK');
+  assert.match(await laptop.locator('#training').innerText(), /3 életet/);
+  await phones[0].waitForSelector('#stick');
+  await shot(laptop, 'petri-proba');
   await laptop.keyboard.press('Escape');
+  await laptop.waitForSelector('#pick');
+  await phones[0].waitForSelector('#card');
   // Karakterválasztás
   await phones[0].locator('#faces button').nth(5).click();
   await phones[0].waitForSelector('#faces button:nth-child(6).mine');

@@ -4,6 +4,7 @@ import { placePoints, placings } from '../game/scoring.ts';
 import { Board } from '../game/palya.ts';
 import { course } from '../game/terv.ts';
 import { CHARACTERS } from '../shared/characters.ts';
+import { FINAL_IDS, PRACTICE_LIVES, type FinalId } from '../shared/dontok.ts';
 import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
 import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
 import { count } from './statisztika.ts';
@@ -28,7 +29,7 @@ export class Match {
   /** Hányszor volt már terítéken egy játék ezen az estén. */
   private readonly played = new Map<string, number>();
   private lastFamily?: Family;
-  private lastFinal?:import('../shared/dontok.ts').FinalId;
+  private lastFinal?: FinalId;
   private lastGame?: string;
   private round = 0;
   private flow = new RoundFlow(1);
@@ -197,13 +198,14 @@ export class Match {
   }
 
   /** Egyetlen játék kipróbálása: ugyanaz ismétlődik, pálya nélkül. A döntő is kipróbálható. */
-  pick(id: string): boolean {
+  pick(id: string, finalId?: FinalId): boolean {
+    if (finalId !== undefined && (id !== FINALE.id || !FINAL_IDS.includes(finalId))) return false;
     if (id !== FINALE.id && !MODES.some((m) => m.id === id)) return false;
     this.board = null;
     this.waiting = null;
     this.round = 0;
-    this.world.finalId='szalag';
-    this.world.lives.fill(4);
+    this.world.finalId = finalId ?? 'szalag';
+    this.world.lives.fill(PRACTICE_LIVES);
     this.begin(id);
     return true;
   }
@@ -237,7 +239,7 @@ export class Match {
     this.result = null;
     this.lobbyReady.clear();
     this.seatFigures();
-    if(this.board&&finale)this.world.finalId=this.lastFinal=this.board.chosen as import('../shared/dontok.ts').FinalId;
+    if (this.board && finale) this.world.finalId = this.lastFinal = this.board.chosen as FinalId;
     if (this.board && finale) this.world.lives = this.world.seats.map((_, i) => this.board!.lives(i));
     this.world.setMode(id, true);
     // A döntőben kizárólag az utolsó túlélő állítja meg a játékot.
@@ -289,7 +291,8 @@ export class Match {
 
   info(): MatchInfo {
     return {
-      screen: this.screen, mode: this.world.mode.id, round: this.round, rounds: this.board ? -1 : 0, finale: this.finale, board: this.board ? this.board.state() : null,
+      screen: this.screen, mode: this.world.mode.id, round: this.round, rounds: this.board ? -1 : 0, finale: this.finale,
+      finalId: this.finale ? this.world.finalId : undefined, board: this.board ? this.board.state() : null,
       ready: Array.from({ length: MAX_PLAYERS }, (_, i) => this.isReady(i)), result: this.result, options: this.options,
     };
   }

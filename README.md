@@ -64,6 +64,8 @@ npm start
 
 A váróban a **Játékválasztó** gombbal állíthatod össze az estét. Legalább három játék maradjon. A témagombok egy egész családot kapcsolnak át, a **Joystick nélkül** az összes botkormány nélkül játszható játékot kiválasztja. A külön **Próba** gomb akkor is elérhető, ha az adott játékot kivetted a sorsolásból. A böngésző megjegyzi a választást.
 
+A **Próba → Döntők** sorból mind a hat pályát elindíthatod a tábla nélkül. Az éles rajtnál mindenki 3 élettel indul. Az eredmény után ugyanazt a döntőt játszhatjátok újra, az Esc visszavisz a váróba.
+
 A **Beállítások** alatt választhatsz pályahosszt.
 
 | Játszma | Várható körök | Legfeljebb | Szobák |

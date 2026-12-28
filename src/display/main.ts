@@ -1,4 +1,4 @@
-import {FINALS,HINTS,type FinalId} from '../shared/dontok.ts';
+import { FINAL_IDS, FINALS, HINTS, PRACTICE_LIVES } from '../shared/dontok.ts';
 import { graphics } from './graphics.ts';
 import { percent } from '../minigames/mutagen/state.ts';
 import QRCode from 'qrcode';
@@ -123,17 +123,19 @@ function showMatch(next: MatchInfo) {
   cls(screens.count, 'kicsi', s === 'practice');
   hide(screens.hud, s !== 'play');
   hide(screens.results, !results);
-  if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode) {
+  if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode || before.finalId !== next.finalId) {
     sound.screen(next);
     if (s !== 'lobby') { closePicker(); hide($('options'), true); }
     if (!screens.practice.hidden) {
       $('picto').innerHTML = pictogram(mode.id);
       text($('verb'), mode.verb);
-      const finalId=next.finale&&next.board?.finalDraw?next.board.chosen as FinalId:null;
+      const finalId = next.finalId;
       text($('hint'), finalId&&finalId!=='szalag'?HINTS[finalId]:mode.leiras);
       const [tag, count] = $('note').children;
       text(tag, finalId?FINALS[finalId]:next.finale ? 'DÖNTŐ' : mode.name.toLocaleUpperCase('hu'));
-      text($('training').children[1], next.finale ? 'Most senki sem esik ki, és a rajtnál mindenki visszakapja az életeit.' : 'Próbáld ki nyugodtan, mert most még nem számít az eredmény.');
+      const training = next.board ? 'Most senki sem esik ki, és a rajtnál mindenki visszakapja az életeit.'
+        : `Most senki sem esik ki. A rajtnál mindenki ${PRACTICE_LIVES} életet kap. Az utolsó túlélő nyer!`;
+      text($('training').children[1], next.finale ? training : 'Próbáld ki nyugodtan, mert most még nem számít az eredmény.');
       text(count, next.finale || !next.rounds ? '' : `${next.round}. játék`);
 
     }
@@ -325,6 +327,16 @@ const gameButtons = MODES.map((m, i) => {
   return b;
 });
 $('start').onclick = $('more').onclick = (e) => { (e.currentTarget as HTMLElement).blur(); next(); };
+// A döntő külön próbálható, így sosem kerül a minijátékok sorsolásába.
+for (const finalId of FINAL_IDS) {
+  const b = document.createElement('button');
+  b.innerHTML = `<img loading="lazy" alt="" src="/palyak/donto-${finalId}.jpg"><span>${FINALS[finalId]}</span>`;
+  b.onclick = () => {
+    b.blur();
+    send({ t: 'pick', id: FINALE.id, finalId });
+  };
+  $('final-list').append(b);
+}
 const themes = ['IDEGEK','ÜGYESSÉG','MENEKÜLÉS','BLÖFF','LÖKÉS','MEMÓRIA','RITMUS','SZEMMÉRTÉK'];
 const presets = ['MIND','EGYIK SEM','JOYSTICK NÉLKÜL', ...themes].map((title,i) => {
   const b = document.createElement('button');
@@ -345,11 +357,12 @@ const presets = ['MIND','EGYIK SEM','JOYSTICK NÉLKÜL', ...themes].map((title,i
 function updatePicker() {
   const n = MODES.length - off.size;
   hide($('filters'), !editing);
+  hide($('final-list'), editing);
   text($('games-title'), editing ? 'JÁTÉKVÁLASZTÓ' : 'KIPRÓBÁLÁS');
   text($('edit-games'), editing ? 'MÉGSEM' : 'JÁTÉKVÁLASZTÓ');
   text($('games-close'), editing ? 'MENTÉS' : 'BEZÁRÁS');
   ($('games-close') as HTMLButtonElement).disabled = editing && n < 3;
-  text($('selection'), editing ? n + ' / ' + MODES.length + ' játék · ' + (n<3?'Legalább három játék kell.':'Kattintással be- és kikapcsolhatod a játékokat.') : 'Kattints egy játékra a próbához. A játszmában ' + n + ' játék szerepel.');
+  text($('selection'), editing ? n + ' / ' + MODES.length + ' játék · ' + (n<3?'Legalább három játék kell.':'Kattintással be- és kikapcsolhatod a játékokat.') : `DÖNTŐK  ·  FEJENKÉNT ${PRACTICE_LIVES} ÉLET`);
   for (const p of presets) p.b.setAttribute('aria-pressed',String(p.on()));
   gameButtons.forEach((b,i)=>{
     const on = !off.has(MODES[i].id);

@@ -1,7 +1,7 @@
 import { symbolSvg, upper } from '../shared/characters.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { findMode, MODES } from '../shared/modes.ts';
-import { DRAW, DRAW_TIME, PARTS, togo, walkAt, walkTime, type BoardState } from '../shared/palya.ts';
+import { DRAW, DRAW_TIME, PARTS, walkAt, walkTime, type BoardState } from '../shared/palya.ts';
 import { screenText, stepText, waitText } from '../shared/palyaszoveg.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { ROLL_TIME } from './kockak.ts';
@@ -72,7 +72,7 @@ export class BoardLabels {
       card.style.order = String(index);
       top.children[1].textContent = upper(name(i));
       top.lastElementChild!.firstElementChild!.textContent = String(b.lives[i]);
-      if (b.phase !== 'lepes' || i !== turn) footer.textContent = away(togo[b.at[i]]); // A lépőé mezőről mezőre fogy, lásd `tick`.
+      if (b.phase !== 'lepes' || i !== turn) footer.textContent = away(b.plan.left[b.at[i]]); // A lépőé mezőről mezőre fogy, lásd `tick`.
       PARTS.forEach((part, n) => {
         const box = parts.children[n], on = b.parts[i].includes(part);
         box.classList.toggle('van', on);
@@ -152,7 +152,7 @@ export class BoardLabels {
       if (b.phase === 'lepes' || performance.now() - this.rolledAt >= ROLL_TIME * 1000) {
         title = `${n} LÉPÉS`;
         if (b.phase === 'lepes') {
-          const path = b.paths[i], steps = path.length - 1, done = left === null ? 0 : Math.floor(walkAt(walkTime([path]) - left, steps)), foot = this.cards[i].children[3], far = away(togo[path[done]]);
+          const path = b.paths[i], steps = path.length - 1, done = left === null ? 0 : Math.floor(walkAt(walkTime([path]) - left, steps)), foot = this.cards[i].children[3], far = away(b.plan.left[path[done]]);
           title = stepText(steps, done); rest = steps - done;
           if (foot.textContent !== far) foot.textContent = far;
         }

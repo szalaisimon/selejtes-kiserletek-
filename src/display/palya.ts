@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { parts as named } from '../minigames/diszlet.ts';
 import type { Clip, Shot } from '../minigames/view.ts';
-import { after, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, PARTS, SECTIONS, FIRST, LEG, sectionOf, togo, walkAt, walkTime, type BoardState, type Part, type Route } from '../shared/palya.ts';
+import { forward, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, PARTS, SECTIONS, FIRST, LEG, sectionOf, walkAt, walkTime, type BoardState, type Part, type Route } from '../shared/palya.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { Hangulat } from './elobor.ts';
 import { Dice, ROLL_TIME } from './kockak.ts';
@@ -317,9 +317,9 @@ export class BoardScene {
   private face(b: BoardState, dt: number, time: number): void {
     if (b.phase === 'agy') { this.rancigal(time); return; }
     if (this.playing === 'ebredes') return;
-    const lead = SLOTS.filter((i) => b.playing[i]).sort((x, y) => togo[b.at[x]] - togo[b.at[y]])[0], { bones } = this;
+    const lead = SLOTS.filter((i) => b.playing[i]).sort((x, y) => b.plan.left[b.at[x]] - b.plan.left[b.at[y]])[0], { bones } = this;
     if (lead === undefined || !bones.szem_j) return;
-    const slow = 1 - Math.exp(-5 * dt), near = clamp01(1 - togo[b.at[lead]] / 30);
+    const slow = 1 - Math.exp(-5 * dt), near = clamp01(1 - b.plan.left[b.at[lead]] / 30);
     this.wake += (near - this.wake) * slow;
     const slot = b.turn ?? lead;
     const target = this.gaze.lengthSq() === 0 ? this.spot(b.at[slot]) : this.head(slot);
@@ -422,7 +422,7 @@ export class BoardScene {
     if (b.phase !== 'dobas' || !dice || this.rolled < ROLL_TIME) return b.paths[i];
     const path = [b.at[i]], whole = b.parts[i].length === PARTS.length, way: Route = [b.route[i][0] ?? (whole ? false : null), b.route[i][1] ?? (whole ? false : null)]; // Teljes készlettel mindig a rövid út jön.
     for (let n = dice.reduce((x, y) => x + y, b.bonus[i]); n > 0; n--) {
-      const next = after(path[path.length - 1], way);
+      const next = forward(b.plan,path[path.length - 1], way);
       if (next === null) break;
       path.push(next);
     }

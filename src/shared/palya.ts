@@ -68,6 +68,21 @@ export function before(id: number, route: Route): number {
 /** Ennyi lépés az agy, ha innen már a rövid úton megy. */
 export const togo: readonly number[] = Array.from({ length: GOAL + 1 }, (_, id) => { let n = 0; for (let at = id; at !== GOAL; at = after(at, [false, false])!) n++; return n; });
 
+export type Length = 'rovid' | 'kozepes' | 'hosszu';
+/** A mezőazonosítók stabilak. Az út hossza a terv éleiből adódik, nem a sorszámokból. */
+export interface Plan {
+  start: number;
+  rounds: number;
+  next: Record<number, number>;
+  prev: Record<number, number>;
+  left: number[];
+}
+export function basePlan(start: number, rounds: number): Plan {
+  return { start, rounds, next: {}, prev: {}, left: [...togo] };
+}
+export const forward = (p: Plan, id: number, way: Route) => p.next[id] ?? after(id, way);
+export const backward = (p: Plan, id: number, way: Route) => id === p.start ? id : p.prev[id] ?? before(id, way);
+
 /** Egy ugrás ideje mp-ben a mezők között, és a szünet a lépés végén. */
 export const HOP = 0.42, SETTLE = 1.3;
 /** A bábu ennyi mp-ig még áll a szakasz elején, amíg a kamera odaér. */
@@ -87,6 +102,7 @@ export interface Gain { part: Part; to: number | null; from: number | null }
 
 /** Minden tömb hely (0-5) szerint indexelt, kivéve ahol más van írva. Csak eseménykor változik, nem képkockánként. */
 export interface BoardState {
+  plan: Plan;
   phase: BoardPhase; round: number; /** Legfeljebb ennyi kör. */ rounds: number;
   /** Dobási sorrend és az éppen soron lévő hely. */
   order: number[]; turn: number | null;

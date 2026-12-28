@@ -1,5 +1,5 @@
 import {
-  after, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, togo, walkTime,
+  basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, walkTime,
   type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Route,
 } from '../shared/palya.ts';
 import { phoneText } from '../shared/palyaszoveg.ts';
@@ -56,7 +56,7 @@ export class Board {
   private gone: number[] = each(() => 0);
 
   /** `start`: innen indul mindenki. Ami kapu mögötte van, az már senkié. */
-  constructor(private readonly rng: Rng, private readonly rounds = MAX_ROUNDS, start = 0) {
+  constructor(private readonly rng: Rng, private readonly rounds = MAX_ROUNDS, start = 0, readonly plan: Plan = basePlan(start,rounds)) {
     this.at.fill(start);
     this.gates = GATES.map((id) => (id < start ? -1 : null));
   }
@@ -78,7 +78,7 @@ export class Board {
   private trailing(human: (slot: number) => boolean): number | null {
     const people = this.slots().filter(human);
     if (!people.length) return null;
-    const distance = (i: number) => togo[this.at[i]];
+    const distance = (i: number) => this.plan.left[this.at[i]];
     const last = this.rng.shuffle(people).sort((a,b) => distance(b) - distance(a))[0];
     const rest = this.slots().filter(i => i !== last).map(distance).sort((a,b) => a-b);
     if (!rest.length) return null;
@@ -189,8 +189,8 @@ export class Board {
   seat(slot: number, others: readonly number[]): void {
     // A dobási sorrend a kör elején rögzül. A botot átvevő játékos örökli az állást.
     if (this.playing[slot] && !this.done && this.phase !== 'szabaly') return;
-    const last = [...others].sort((a, b) => togo[this.at[b]] - togo[this.at[a]])[0], want = others.length ? Math.min(...others.map((i) => this.parts[i].length)) : 0;
-    this.at[slot] = last === undefined ? 0 : this.at[last];
+    const last = [...others].sort((a, b) => this.plan.left[this.at[b]] - this.plan.left[this.at[a]])[0], want = others.length ? Math.min(...others.map((i) => this.parts[i].length)) : 0;
+    this.at[slot] = last === undefined ? this.plan.start : this.at[last];
     this.route[slot] = last === undefined ? [null, null] : [...this.route[last]];
     this.parts[slot] = this.rng.shuffle([...PARTS]).slice(0, want);
     this.paths[slot] = [];
@@ -205,19 +205,19 @@ export class Board {
 
   state(): BoardState {
     return {
-      phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
+      plan: this.plan, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
       dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed, gates: this.gates, opened: this.opened,
       chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
     };
   }
   phone(slot: number, name: (slot: number) => string): PhoneBoard {
     const id = this.asked(slot), { title, text, buttons, fast } = phoneText(this.state(), slot, id !== null, name);
-    return { parts: this.parts[slot], left: togo[this.at[slot]], lives: this.lives(slot), title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
+    return { parts: this.parts[slot], left: this.plan.left[this.at[slot]], lives: this.lives(slot), title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
   }
   /** Mennyire feszült a helyzet, 0-1. Az agyhoz közeledve egyre jobban. */
   get tension(): number {
     if (this.phase === 'agy') return 1;
-    const near = this.slots().length ? Math.max(0, 1 - Math.min(...this.slots().map((i) => togo[this.at[i]])) / 24) : 0;
+    const near = this.slots().length ? Math.max(0, 1 - Math.min(...this.slots().map((i) => this.plan.left[this.at[i]])) / 24) : 0;
     return Math.min(1, 0.15 + 0.45 * near);
   }
 
@@ -271,7 +271,7 @@ export class Board {
         const fork = FORKS.findIndex(f => f.from === from);
         if (fork >= 0 && this.route[i][fork] === null) this.route[i][fork] = false;
       }
-      const next = after(from, this.route[i]);
+      const next = forward(this.plan,from, this.route[i]);
       if (next === null) break;
       path.push(next);
     }

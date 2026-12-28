@@ -1,4 +1,4 @@
-import { FORKS, GOAL, PART_ACC, PARTS, togo, type BoardState, type PhoneButton, type Stat } from './palya.ts';
+import { FORKS, GOAL, PART_ACC, PARTS, type BoardState, type PhoneButton, type Stat } from './palya.ts';
 import { findMode } from './modes.ts';
 
 /** Minden mondat a pályán, egy helyen. A nevek mindig ragozatlanul állnak, mert bármi lehet a név. */
@@ -111,6 +111,6 @@ export function awards(b: BoardState): { slot: number; title: string; text: stri
   let rest = 0;
   return who.map((slot) => {
     const n = got.get(slot);
-    return n === undefined ? { slot, title: REST[rest++ % REST.length], text: `${togo[0] - togo[b.at[slot]]} mezőt tett meg` } : { slot, title: AWARDS[n].title, text: AWARDS[n].text(value(slot, n)) };
+    return n === undefined ? { slot, title: REST[rest++ % REST.length], text: `${b.plan.left[b.plan.start] - b.plan.left[b.at[slot]]} mezőt tett meg` } : { slot, title: AWARDS[n].title, text: AWARDS[n].text(value(slot, n)) };
   });
 }

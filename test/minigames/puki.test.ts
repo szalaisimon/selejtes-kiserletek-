@@ -31,8 +31,7 @@ const mas = (e: Etel): Etel => ETELEK[(ETELEK.indexOf(e) + 1) % ETELEK.length];
 describe('pukivacsora', () => {
   test('az étlapon mind az öt étel egyszer szól, aztán 1, 2, 3, 4 és 5 puki jön, a megfelelő szörnytől', () => {
     const g = game(2), etlap = g.until((x) => x.phase === 'talalas').filter((e) => e.type === 'cue' && e.cue?.includes('-')).map((e) => (e as { cue: string }).cue.split('-')[1]);
-    // Az elsőt már a rajt pillanata megszólaltatja.
-    assert.deepEqual(['pizza', ...etlap].slice(-5), [...ETELEK]);
+    assert.deepEqual(etlap, [...ETELEK]);
     const kik = ['konor', 'konor konor', 'kolen kolen kolen', 'kolen kolen kolen kolen', 'konor kolen konor kolen konor'];
     for (let r = 0; r < MENETEK; r++) {
       const { sor, kik: most } = g.menet(r);
@@ -199,7 +198,7 @@ describe('pukivacsora', () => {
   test('a próbakör magától bemutatkozik, a gombok pedig sorban megszólaltatják a hangokat', () => {
     const g = game(2, { proba: true }), szol = (e: WorldEvent[]) => e.flatMap((x) => (x.type === 'cue' && x.cue?.includes('-') ? [x.cue.split('-')[1]] : []));
     assert.equal(g.s().phase, 'kostolo');
-    assert.deepEqual(['pizza', ...szol(g.run(5 * IDO.etlap - 0.1))].slice(-5), [...ETELEK]);
+    assert.deepEqual(szol(g.run(5 * IDO.etlap - 0.1)), [...ETELEK], 'az első sem veszik el');
     g.run(0.3);
     g.press(0, 'v5'); g.press(1, 'v2');
     assert.deepEqual(szol(g.run(2 * IDO.etlap)), ['hal', 'hus'], 'egyik sem vág a másikba, és egyik sem vész el');

@@ -25,6 +25,7 @@ export class Puki implements Rules<PukiState> {
   /** Eddig lehet tippelni. Ha mindenki kész, előbb zár, de egy visszavonás újra kinyitja. */
   private zar = IDO.tipp;
   private osztva = false;
+  private indult = false;
   /** A próbakör kóstolói sorban várnak, hogy egyik se vágjon a másikba. */
   private readonly sorban: Etel[] = [];
   private readonly terv: { at: number; mit: Etel }[];
@@ -35,7 +36,6 @@ export class Puki implements Rules<PukiState> {
     this.terv = arena.actors.map(() => ({ at: 0, mit: 'pizza' as Etel }));
     this.hely = lineup(arena, 2.7);
     if (arena.practice) this.phase = 'kostolo';
-    this.szol(ETELEK[0], 'konor');
   }
 
   get done(): boolean { return this.phase === 'meghajlas' && this.t >= IDO.meghajlas; }
@@ -112,6 +112,8 @@ export class Puki implements Rules<PukiState> {
 
   step(dt: number): void {
     if (this.done) return;
+    // Az első fogás a rajttal együtt jön, a visszaszámlálás alatt még csak az étlap látszik.
+    if (!this.indult) { this.indult = true; this.szol(ETELEK[0], 'konor'); }
     this.t += dt;
     this.mult += dt;
     const { arena } = this;

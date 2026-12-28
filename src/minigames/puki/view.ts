@@ -89,7 +89,7 @@ export async function loadPuki(): Promise<View<PukiState>> {
       // --- Kiírás ---
       kiiras(
         phase === 'kostolo' ? (szol && mult < IDO.etlap ? ETEL_NEV[szol] : 'KÓSTOLD MEG!')
-          : phase === 'etlap' ? ETEL_NEV[szol ?? 'pizza']
+          : phase === 'etlap' ? (szol ? ETEL_NEV[szol] : 'ÉTLAP')
             : vege ? 'KÖSZÖNJÜK!'
               : `${round + 1}/5   ${phase === 'tipp' ? (t < IDO.tipp ? `TIPP!   ${Math.max(1, Math.ceil(IDO.tipp - t))}` : 'STOP') : felfed ? 'MI VOLT AZ?' : phase === 'talalas' ? 'TÁLALVA!' : 'FIGYELJ!'}`,
         phase === 'tipp' ? '#ffe9a8' : felfed || vege ? mint : undefined,

@@ -3,7 +3,7 @@ import { award, lineup, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 
 export const swaps = [4, 6, 8, 10, 12];
-export const pace = (r: number) => 0.7 - r * 0.0875;
+export const pace = (r: number) => 0.63 - r * 0.08;
 export interface BekaState {
   kind: 'beka';
   round: number;
@@ -21,6 +21,7 @@ export class Beka implements Rules<BekaState> {
   private t = 0;
   private round = 0;
   private n = 0;
+  private lastPair = -1;
   private from = 0;
   private to = 0;
   private frog: number;
@@ -47,7 +48,11 @@ export class Beka implements Rules<BekaState> {
     if (this.picks[i] < 0) return null;
     return {
       stick: false,
-      buttons: (['v1', 'v2', 'v3', 'v4'] as const).map((action, j) => ({ action, label: String(j + 1), on: j === this.picks[i] })),
+      buttons: (['v1', 'v2', 'v3', 'v4'] as const).map((action, j) => ({
+        action,
+        label: String(j + 1),
+        on: j === this.picks[i],
+      })),
     };
   }
   press(i: number, a: Action, late = 0) {
@@ -57,7 +62,9 @@ export class Beka implements Rules<BekaState> {
   bot(i: number, dt: number) {
     if (this.phase !== 'pick' || this.picks[i] >= 0 || (this.wait[i] -= dt) > 0) return;
     const rng = this.arena.rng;
-    this.picks[i] = rng.chance(szint(this.arena, i, 0.48, 0.8, 0.99) - this.round * 0.055) ? this.frog : (this.frog + rng.int(1, 3)) % 4;
+    this.picks[i] = rng.chance(szint(this.arena, i, 0.48, 0.8, 0.99) - this.round * 0.055)
+      ? this.frog
+      : (this.frog + rng.int(1, 3)) % 4;
   }
   private enter(phase: BekaState['phase']) {
     this.t = 0;
@@ -70,8 +77,20 @@ export class Beka implements Rules<BekaState> {
   }
   private shuffle() {
     const rng = this.arena.rng;
-    this.from = rng.chance(0.38) ? this.frog : rng.int(0, 3);
-    this.to = (this.from + rng.int(1, 3)) % 4;
+    // Ne forduljon vissza azonnal ugyanaz a két maszk. A béka mindkét íven utazhat.
+    const pairs = [
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [1, 2],
+      [1, 3],
+      [2, 3],
+    ];
+    const choices = pairs.filter(([a, b]) => a * 4 + b !== this.lastPair);
+    const follow = rng.chance(0.46) ? choices.filter((pair) => pair.includes(this.frog)) : choices;
+    const [a, b] = rng.pick(follow);
+    this.lastPair = a * 4 + b;
+    [this.from, this.to] = rng.chance(0.5) ? [a, b] : [b, a];
     this.enter('swap');
   }
   step(dt: number) {
@@ -115,6 +134,7 @@ export class Beka implements Rules<BekaState> {
         if (this.t >= 2.1 && ++this.round < 5) {
           this.picks.fill(-1);
           this.n = 0;
+          this.lastPair = -1;
           this.enter('count');
         }
         break;

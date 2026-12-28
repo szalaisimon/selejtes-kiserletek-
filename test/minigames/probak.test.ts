@@ -31,12 +31,16 @@ test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pil
     jumps = 0,
     prev = '',
     n = 0;
+  let lastPair = '';
   const swaps = [0, 0, 0, 0, 0];
   while (!w.done && n++ < 5400) {
     const s = w.extra()!;
     assert.ok(s.kind === 'beka');
     if (s.phase === 'show') pos = s.frog;
     if (s.phase === 'swap' && s.t === 0) {
+      const pair = [s.from,s.to].sort().join();
+      if (swaps[s.round]) assert.notEqual(pair,lastPair);
+      lastPair=pair;
       swaps[s.round]++;
       if (pos === s.from) pos = s.to;
       else if (pos === s.to) pos = s.from;

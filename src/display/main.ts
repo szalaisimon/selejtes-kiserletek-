@@ -310,13 +310,11 @@ function next() {
   if (match?.screen === 'lobby' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { /* ablakban is jó */ });
   send({ t: 'next' });
 }
-/** Melyik billentyű melyik játékot nyitja. A listán is ez áll. */
-const KEYS = '1234567890QWERTYUIPADGJKLXCVS';
 let editing = false;
 let off = new Set<string>();
-const gameButtons = MODES.map((m, i) => {
+const gameButtons = MODES.map((m) => {
   const b = document.createElement('button');
-  b.innerHTML = `<img loading="lazy" alt="" src="/palyak/jatek-${m.id}.jpg"><span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;
+  b.innerHTML = `<img loading="lazy" alt="" src="/palyak/jatek-${m.id}.jpg"><span>${upper(m.name)}</span><kbd hidden></kbd>`;
   b.onclick = () => {
     b.blur();
     if (!editing) return send({ t: 'pick', id: m.id });
@@ -367,7 +365,8 @@ function updatePicker() {
   gameButtons.forEach((b,i)=>{
     const on = !off.has(MODES[i].id);
     if (editing) b.setAttribute('aria-pressed',String(on)); else b.removeAttribute('aria-pressed');
-    text(b.lastElementChild!,editing ? (on?'✓':'–') : KEYS[i]);
+    hide(b.lastElementChild as HTMLElement, !editing);
+    text(b.lastElementChild!, on ? '✓' : '–');
   });
 }
 function picker(edit: boolean) {
@@ -438,6 +437,7 @@ $('options-close').onclick = () => hide($('options'), true);
 $('options').onclick = (e) => { if (e.target === $('options')) hide($('options'), true); };
 $('games').onclick = (e) => { if (e.target === $('games') && !editing) closePicker(); };
 for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => sound.unlock());
+// Játékot betű nem indít, mert egy véletlen gomb elvinné a játszmát. Kipróbálni csak a Próba menüből lehet.
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if ((!$('options').hidden || (match?.screen === 'lobby' && e.target instanceof HTMLButtonElement)) && (e.key === ' ' || e.key === 'Enter')) return;
@@ -449,7 +449,6 @@ addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'z') cycleVolume('music');
   else if (e.key.toLowerCase() === 'h') cycleVolume('effects');
   else if (e.key.toLowerCase() === 'f') hide($('perf'), !$('perf').hidden);
-  else if (e.key.length === 1) { const m = MODES[KEYS.indexOf(e.key.toUpperCase())]; if (m) send({ t: 'pick', id: m.id }); }
 });
 
 // --- Csatlakozási tábla és hibakereső segítség ---

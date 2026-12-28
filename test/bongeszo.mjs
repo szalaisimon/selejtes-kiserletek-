@@ -80,9 +80,9 @@ try {
   await laptop.locator('#final-list img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   assert.ok(await finals.evaluateAll(bs => bs.every(b => b.getBoundingClientRect().bottom <= innerHeight)));
   await shot(laptop, 'proba');
-  // Az összes gyorsbillentyű különbözik, a választót nem kell görgetni.
+  // Játékot betű nem indít, ezért a listán sincs betű. A választót nem kell görgetni.
   assert.equal(await laptop.locator('#list button').count(), MODES.length);
-  assert.equal(new Set(await laptop.locator('#list kbd').allTextContents()).size, MODES.length);
+  assert.equal(await laptop.locator('#list kbd:visible').count(), 0);
   assert.ok(await laptop.locator('#list button').evaluateAll(bs => bs.every(b => {
     const r = b.getBoundingClientRect();
     return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
@@ -102,10 +102,27 @@ try {
   await laptop.waitForTimeout(1200);
   await shot(laptop, 'varo'); await shot(phones[0], 'tel-varo');
 
+  /** Minden betű és szám, ami nem hang-, beállítás- vagy teljesítménygomb. Egyik sem indíthat játékot. */
+  const letters = async (where) => {
+    const seen = () => laptop.evaluate(() => [document.body.dataset.phase, document.body.dataset.mode, document.getElementById('verb').textContent].join());
+    const before = await seen();
+    for (const key of '1234567890qwertyuiopasdgjklxcvn') await laptop.keyboard.press(key);
+    await laptop.waitForTimeout(300);
+    assert.equal(await seen(), before, `betű: ${where}`);
+  };
+  await letters('váró');
+  /** Játékot csak a Próba menü indít. */
+  const start = async (i) => {
+    if (await laptop.locator('#lobby').isHidden()) await laptop.keyboard.press('Escape');
+    await laptop.waitForSelector('#pick', { state: 'visible' });
+    await laptop.click('#pick');
+    await laptop.locator('#list button').nth(i).click();
+  };
+
   // Minden játéknál a megfelelő gombok jelennek meg, mindkét telefonon.
   const expected = MODES.map((m) => [m.controls.stick, m.controls.buttons.map((b) => b.label).join(''), m.verb]);
   for (const [i, [stick, label, verb]] of expected.entries()) {
-    await laptop.keyboard.press('1234567890QWERTYUIPADGJKLXCVS'[i]);
+    await start(i);
     // A Röntgen gombjainak felirata körönként más.
     if (MODES[i].id === 'rontgen') { for (const p of phones) await p.waitForFunction(() => [...document.querySelectorAll('#buttons.negy .pad')].filter((b) => b.textContent.length > 2).length === 4); await shot(laptop, 'rontgen-proba'); await shot(phones[0], 'tel-rontgen'); continue; }
     for (const p of phones) {
@@ -125,8 +142,9 @@ try {
     await shot(laptop, `jatek-${i + 1}-proba`); await shot(phones[0], `tel-${i + 1}`);
   }
   // KÉSZ mindkét telefonon -> 3-2-1 -> játék, óra és cédulák.
-  await laptop.keyboard.press('1');
-  await laptop.waitForTimeout(300);
+  await start(0);
+  await laptop.waitForSelector('#practice', { state: 'visible' });
+  await letters('próba');
   await hold(phones[0], '#strip');
   await phones[0].waitForFunction(() => document.getElementById('strip').classList.contains('on'));
   assert.ok(await laptop.locator('#practice').isVisible(), 'amíg a másik nem kész, nem indul');
@@ -137,10 +155,11 @@ try {
   assert.equal(await laptop.locator('.score:visible').count(), 4, 'két ember mellé két bot jár');
   assert.equal(await laptop.locator('#clock').isVisible(), !MODES[0].hideClock, 'óra csak ott, ahol számít');
   await shot(laptop, 'jatek');
+  await letters('játék');
   await laptop.keyboard.press('Escape');
   await phones[0].waitForSelector('#card', { state: 'visible' });
   assert.deepEqual(errors, []);
-  console.log('OK: karakterválasztás, minden játék kiosztása, KÉSZ, visszaszámlálás, óra, pontok');
+  console.log('OK: karakterválasztás, minden játék kiosztása, KÉSZ, visszaszámlálás, óra, pontok, betűre semmi sem indul');
 } finally {
   await browser.close();
   server.kill();

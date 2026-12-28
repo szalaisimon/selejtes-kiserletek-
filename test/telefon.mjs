@@ -47,7 +47,8 @@ const center = async (selector) => { const r = await page.locator(selector).boun
 const count = (t) => sent.filter((m) => m.t === t).length;
 const down = () => page.locator('.pad').evaluate((e) => e.classList.contains('down'));
 const shot = (name) => (dir ? page.screenshot({ path: `${dir}/${name}.png` }) : null);
-const pick = async (id) => { host({ t: 'pick', id }); await page.waitForSelector('#game', { state: 'visible' }); await wait(200); sent = []; };
+// Futó játék helyett a szerver nem indít próbát, ezért előbb vissza a váróba.
+const pick = async (id) => { host({ t: 'lobby' }); host({ t: 'pick', id }); await page.waitForSelector('#game', { state: 'visible' }); await wait(200); sent = []; };
 const failed = [];
 const check = async (name, run) => {
   try { await run(); console.log(`ok  ${name}`); } catch (e) { failed.push(name); console.log(`HIBA ${name}: ${e.message.replace(/\s+/g, ' ').slice(0, 160)}`); }

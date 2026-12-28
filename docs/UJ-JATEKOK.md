@@ -12,14 +12,14 @@ A váróban a **Játékválasztó** gombbal összeállíthatod a 29 minijátékb
 
 [Az eredeti 1.4 összehasonlító lapja, hat új és négy korábbi játék a kijelzőn és a telefonon](kepek/uj-jatekok.jpg)
 
-| Gomb | Játék | Mit érdemes figyelni? |
-| --- | --- | --- |
-| J | Hol a béka? | Öt menetben 4, 6, 8, 10 és 12 csere jön. Egy csere ideje 0,63-ról 0,31 mp-re rövidül. Ugyanaz a pár nem fordul rögtön vissza. A negyediktől a béka egyszer átugrik. Öt másodpercig módosíthatod a tippedet. A végén a színes korongok elárulják, ki mire fogadott. A jó tipp 2 pont, az utolsó 4. |
-| K | Hörcsögkerék | Három futam, egyenként 80 lépés vagy 20 mp. Ha kétszer ugyanazt a lábad használod, 0,6 mp-ig átfordulsz. A célfotó a győztes idejét és a lemaradást mutatja. Aki nem ért célba, annál a lépésszám számít. |
-| L | Kriokarate | Tíz ütésre egyenként 3 mp van. A zöld sáv 1, a közepe 2 tömböt ér. Három rontás után a kéz jégbe fagy. A kiszabaduló gumikacsa a szomszéd fejére is érkezhet. Minden tömb 1 pontot ér, az utolsó ütésnél is. |
-| X | Klóncsirke | Háromszor 7 mp alatt állítsd be a szöget 10 és 80 fok között. A szaggatott ív szélcsendet mutat, a színes az aktuális röppályát. Hátszélben célozz 45° fölé, ellenszélben alá. A végén a kijelző megadja az ideális szöget. A kezdősebesség 30, a gravitáció 20. A szél −15 és +15 közötti vízszintes gyorsulás, a gép mögött 0 métert mérünk. A legrövidebbet repülő csirke visszajön reklamálni. |
-| C | Sugármosoda | Háromszor 12 mp. A 25 folt öt hullámban érkezik a rajtnál, majd 2,6, 5,2, 8 és 9,2 mp-nél. A sárhoz egy, a világító folthoz három áthúzás kell. Két dörzsölés között hagyd el a foltot. Koppintgatással nem jön le. A galamb 8 mp-nél minden autóra ugyanoda pottyant. Azonos tisztaságnál az utolsó sikeres törlés ideje dönt. A legkoszosabb autó gazdája is kap egy öblítést. |
-| V | Vágd ketté! | Ötször 8 mp. Az első négy tárgyat tizenegyből keveri a gép ismétlés nélkül, mindenkinek ugyanúgy. A végén mindig a pióca jön. A pont 10-ből indul, ebből az 50%-tól mért eltérés jön le százalékpontban, legfeljebb 10. Fél százalékponton belül +3 és SEBÉSZ! A piócát két, a rajzfelületen nem kereszteződő vonallal kell harmadolni. A legnagyobb eltérés számít, a bónusszal együtt duplázva. |
+| Játék | Mit érdemes figyelni? |
+| --- | --- |
+| Hol a béka? | Öt menetben 4, 6, 8, 10 és 12 csere jön. Egy csere ideje 0,63-ról 0,31 mp-re rövidül. Ugyanaz a pár nem fordul rögtön vissza. A negyediktől a béka egyszer átugrik. Öt másodpercig módosíthatod a tippedet. A végén a színes korongok elárulják, ki mire fogadott. A jó tipp 2 pont, az utolsó 4. |
+| Hörcsögkerék | Három futam, egyenként 80 lépés vagy 20 mp. Ha kétszer ugyanazt a lábad használod, 0,6 mp-ig átfordulsz. A célfotó a győztes idejét és a lemaradást mutatja. Aki nem ért célba, annál a lépésszám számít. |
+| Kriokarate | Tíz ütésre egyenként 3 mp van. A zöld sáv 1, a közepe 2 tömböt ér. Három rontás után a kéz jégbe fagy. A kiszabaduló gumikacsa a szomszéd fejére is érkezhet. Minden tömb 1 pontot ér, az utolsó ütésnél is. |
+| Klóncsirke | Háromszor 7 mp alatt állítsd be a szöget 10 és 80 fok között. A szaggatott ív szélcsendet mutat, a színes az aktuális röppályát. Hátszélben célozz 45° fölé, ellenszélben alá. A végén a kijelző megadja az ideális szöget. A kezdősebesség 30, a gravitáció 20. A szél −15 és +15 közötti vízszintes gyorsulás, a gép mögött 0 métert mérünk. A legrövidebbet repülő csirke visszajön reklamálni. |
+| Sugármosoda | Háromszor 12 mp. A 25 folt öt hullámban érkezik a rajtnál, majd 2,6, 5,2, 8 és 9,2 mp-nél. A sárhoz egy, a világító folthoz három áthúzás kell. Két dörzsölés között hagyd el a foltot. Koppintgatással nem jön le. A galamb 8 mp-nél minden autóra ugyanoda pottyant. Azonos tisztaságnál az utolsó sikeres törlés ideje dönt. A legkoszosabb autó gazdája is kap egy öblítést. |
+| Vágd ketté! | Ötször 8 mp. Az első négy tárgyat tizenegyből keveri a gép ismétlés nélkül, mindenkinek ugyanúgy. A végén mindig a pióca jön. A pont 10-ből indul, ebből az 50%-tól mért eltérés jön le százalékpontban, legfeljebb 10. Fél százalékponton belül +3 és SEBÉSZ! A piócát két, a rajzfelületen nem kereszteződő vonallal kell harmadolni. A legnagyobb eltérés számít, a bónusszal együtt duplázva. |
 
 A futásban, a csirkereptetésben és a mosásban minden megelőzött ellenfél egy pontot ér, a harmadik menetben kettőt. A holtversenyben állók egymásért nem kapnak pontot. A kilépő helyét nem számoljuk bele. A látványos balszerencse önmagában nem változtat az eredményen.
 
@@ -27,7 +27,7 @@ A futásban, a csirkereptetésben és a mosásban minden megelőzött ellenfél 
 
 ![Kolen előadja a harmadik menet első fogását, Konor legyez](../kepek/jatek-puki.jpg)
 
-Az **S** billentyűvel próbálható ki. Konor és Kolen, a két sztár egyre hosszabb vacsorát ad elő, a szobának pedig ki kell találnia, mit ettek. Olvasni sem kell hozzá tudni, mert a telefon gombjain az ételek rajza is ott van.
+A **Próba** menüből indítható. Konor és Kolen, a két sztár egyre hosszabb vacsorát ad elő, a szobának pedig ki kell találnia, mit ettek. Olvasni sem kell hozzá tudni, mert a telefon gombjain az ételek rajza is ott van.
 
 | Étel | Hang | Felhő |
 | --- | --- | --- |

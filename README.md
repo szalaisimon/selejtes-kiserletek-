@@ -130,7 +130,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Vágd ketté! | Felezz szemre, a piócát pedig harmadold |
 | Pukivacsora | Hallgasd meg Konort és Kolent, aztán tippeld meg sorban, mit ettek |
 
-[Az új játékok képernyői és telefonjai](docs/kepek/uj-jatekok.jpg) · [Szabályok és gyorsbillentyűk](docs/UJ-JATEKOK.md)
+[Az új játékok képernyői és telefonjai](docs/kepek/uj-jatekok.jpg) · [Szabályok](docs/UJ-JATEKOK.md)
 
 </details>
 
@@ -142,7 +142,6 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | <kbd>Szóköz</kbd> | Indítás, tovább |
 | <kbd>Esc</kbd> | Vissza a váróba, az aktuális játszma elvész |
 | <kbd>B</kbd> | Beállítások a váróban |
-| <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>P</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>G</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>S</kbd> | Egyetlen minijáték kipróbálása |
 | <kbd>Z</kbd> | Zene hangereje |
 | <kbd>H</kbd> | Effektek hangereje |
 | <kbd>M</kbd> | Némítás |

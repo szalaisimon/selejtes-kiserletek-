@@ -197,8 +197,12 @@ export class Match {
     return { pool, eligible: options.slice(0, 5) };
   }
 
+  /** Próba a váróból indulhat, vagy egy másik próba helyett. Futó játékot, visszaszámlálást és játszmát nem szakíthat félbe. */
+  private get pickable(): boolean { return this.screen === 'lobby' || (!this.board && (this.screen === 'practice' || this.screen === 'results')); }
+
   /** Egyetlen játék kipróbálása: ugyanaz ismétlődik, pálya nélkül. A döntő is kipróbálható. */
   pick(id: string, finalId?: FinalId): boolean {
+    if (!this.pickable) return false;
     if (finalId !== undefined && (id !== FINALE.id || !FINAL_IDS.includes(finalId))) return false;
     if (id !== FINALE.id && !MODES.some((m) => m.id === id)) return false;
     this.board = null;

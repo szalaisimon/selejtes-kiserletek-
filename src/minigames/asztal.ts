@@ -77,3 +77,27 @@ export async function bench(id: string, width: number, y: number, pitch: number)
   }
   return { root, shot, shadows: true, premium: true };
 }
+
+/** Egy ütközés rövid visszarúgása. A szakasz két végén nulla. */
+export function pulse(t: number, start: number, duration: number) {
+  const u = (t - start) / duration;
+  return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u);
+}
+
+/** Sugarasan kipattanó, majd lehulló cseppek vagy szilánkok, előre elkészített geometriával. */
+export function splash(parent: Object3D, color: string, count = 9) {
+  const drops = Array.from({length: count}, (_, i) =>
+    oval(parent, i % 3 ? color : white, 0, 0, 0, 0.1));
+  return (age: number, x: number, y: number, z: number, size = 1) => {
+    drops.forEach((v, i) => {
+      const t = age / (0.32 + (i % 5) * 0.045);
+      v.visible = t > 0 && t < 1;
+      if (!v.visible) return;
+      const a = i * 2.4, d = (0.2 + t * 1.14) * size;
+      v.position.set(x + Math.cos(a) * d, y + size * (t * (2.9 + (i % 3) * .63) - 4.1 * t * t), z + Math.sin(a) * d * .7);
+      const r = (1 - t * t) * size * .1;
+      v.scale.set(r, r * 1.88, r);
+      v.rotation.z = Math.cos(a) * (t * 3 - 1.6);
+    });
+  };
+}

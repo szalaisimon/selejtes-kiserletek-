@@ -1,3 +1,4 @@
+import { displayTime } from '../minigames/ora.ts';
 import { playerScale } from '../shared/modes.ts';
 import {
   AnimationMixer, BoxGeometry, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight,
@@ -394,7 +395,7 @@ export class Stage {
     this.props.setMode(mode);
     for (const a of this.actors) (a.blob.material as MeshBasicMaterial).opacity = this.own ? 0.2 : 0.38;
     for (const p of this.ctx.poses) { p.clip = null; p.ring = !this.own; p.floor = 0; }
-    for (const a of this.actors) a.root.rotation.x = a.root.rotation.z = 0;
+    for (const a of this.actors) a.root.rotation.set(0, a.root.rotation.y, 0, 'XYZ');
     if (mode.rules) this.games[mode.rules]?.reset?.();
     this.show(this.view);
   }
@@ -672,7 +673,7 @@ export class Stage {
       if (a.air && !s.air && p.floor !== null && !falling) { a.squash = Math.max(a.squash, 0.2); if (!s.out) this.particles.dust(a.lastX, p.floor, a.lastZ, 5, 2.4); }
       a.air = s.air;
       if (!s.air && speed > 4 && p.floor !== null && !falling && this.time > a.dust) { a.dust = this.time + 0.16; this.particles.dust(a.lastX - s.vx * 0.07, p.floor, a.lastZ - s.vz * 0.07, 1, 0.7); }
-      a.actions.Run.timeScale = Math.min(1.8, Math.max(0.6, speed / 6));
+      a.actions.Run.timeScale = this.mode.id === 'kerek' ? 1.52 : Math.min(1.8, Math.max(0.6, speed / 6));
       a.actions.Carry.timeScale = Math.min(1.8, speed / 5);
       this.pose(a, dt);
       a.ring.scale.setScalar(size); a.blob.scale.setScalar(size); a.shield.scale.setScalar(size);
@@ -711,7 +712,7 @@ export class Stage {
       this.ctx.figures = figures; this.ctx.time = this.time; this.ctx.dt = dt;
       const g = this.games[extra.kind];
       if (!g) return;
-      g.update(extra, this.ctx);
+      g.update(displayTime(extra, ahead), this.ctx);
       if (size !== 1) for (const a of this.actors) a.root.scale.multiplyScalar(size);
       this.ctx.poses.forEach((p, i) => { if (p.hold && p.node.visible) this.actors[i]?.grip.hold(p.hold.points, p.hold.lean, p.hold.away); });
       if (g.shot && this.view.kind === 'game') this.frameShot(g.shot, this.view.sign);

@@ -9,6 +9,7 @@ export interface VagasState extends Clock {
   angle: number;
   result?: Result;
   progress: number;
+  interval: number;
 }
 export class Vagas extends Rounds<VagasState> {
   protected seconds = 8;
@@ -94,6 +95,7 @@ export class Vagas extends Rounds<VagasState> {
       ...this.clock(),
       kind: 'vagas',
       angle: this.angle,
+      interval: this.interval,
       progress: position - Math.floor(position),
       ...(this.phase === 'reveal' ? { result: this.order[Math.floor(position)] } : {}),
     };

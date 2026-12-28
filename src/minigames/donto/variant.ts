@@ -92,7 +92,7 @@ export class Variant implements Rules<DontoState> {
     const { tiles, size } = this.layout;
     const q = rotate(p, -this.wave.angle);
     return tiles.findIndex((v) =>
-      this.id === 'petri' ? distance(q, v) <= size / 2 : Math.max(Math.abs(q.x - v.x), Math.abs(q.z - v.z)) <= size / 2 + 0.085,
+      Math.max(Math.abs(q.x - v.x), Math.abs(q.z - v.z)) <= size / 2 + 0.085,
     );
   }
   private point(i: number) {
@@ -117,10 +117,10 @@ export class Variant implements Rules<DontoState> {
     w.left = w.warn = Math.max(1.24, 2.1 - this.t * 0.012);
     const target = this.tile(this.arena.actors[rng.pick(this.active())]);
     const order = rng.shuffle(tiles.map((_, i) => i));
-    // Külön hajrák. A bárdok soronként, a jég és a sav szomszédos táblákon terjed.
+    // Külön hajrák. A bárdok soronként, a jég szomszédos táblákon terjed.
     const origin = tiles[target] ?? rng.pick(tiles);
     if (w.trap === 'blade') order.sort((a, b) => Math.abs(tiles[a].z - origin.z) - Math.abs(tiles[b].z - origin.z));
-    if (w.trap === 'ice' || w.trap === 'acid') order.sort((a, b) => distance(tiles[a], origin) - distance(tiles[b], origin));
+    if (w.trap === 'ice') order.sort((a, b) => distance(tiles[a], origin) - distance(tiles[b], origin));
     if (this.rush && this.id === 'mutoasztal')
       order.sort((a, b) => Math.abs(tiles[a].x - origin.x) - Math.abs(tiles[b].x - origin.x));
     const marked = new Set<number>();
@@ -175,7 +175,7 @@ export class Variant implements Rules<DontoState> {
       m.leap = false;
     }
     if (d > 0.07) {
-      if (a.grounded && ((this.id === 'petri' && this.tile(a) !== m.target) || dest.y > a.y + 0.6)) this.press(i, 'jump');
+      if (a.grounded && dest.y > a.y + 0.6) this.press(i, 'jump');
       const scale = Math.min(1, 5 * d) / d;
       arena.steer(i, (dest.x - a.x) * scale, (dest.z - a.z) * scale);
     }
@@ -204,7 +204,7 @@ export class Variant implements Rules<DontoState> {
     w.left -= dt;
     if (this.t > 2.3 && (!w.serial || w.left < -(this.rush ? 0.8 : 1.04))) this.issue();
     const impact = w.left <= 0 && w.left + dt > 0 && w.serial > 0;
-    if (impact) arena.emit({ type: 'cue', slot: -1, cue: jumpable(w) ? 'suhan' : w.trap === 'acid' ? 'loccs' : 'puff' });
+    if (impact) arena.emit({ type: 'cue', slot: -1, cue: jumpable(w) ? 'suhan' : 'puff' });
     const hits: number[] = [];
     for (const [i, a] of arena.actors.entries()) {
       if (this.lives[i] < 0) continue;

@@ -1,9 +1,9 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, CanvasTexture, SRGBColorSpace, CircleGeometry } from 'three';
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, CanvasTexture, SRGBColorSpace } from 'three';
 import { box, cap, gauge, oval, put, rim, white, ink } from '../asztal.ts';
 import { smooth } from '../kozos.ts';
-import { lcd } from '../premium.ts';
 import { COLORS } from '../../shared/protocol.ts';
-import { FINALS, type LayoutId } from '../../shared/dontok.ts';
+import { FINAL_IDS, FINALS, type LayoutId } from '../../shared/dontok.ts';
+import { eletCimkek } from './cimke.ts';
 import { LAYOUTS, TRAPS, rotate } from './layouts.ts';
 import type { DontoState } from './state.ts';
 import type { View, Shot } from '../view.ts';
@@ -74,8 +74,7 @@ export function lab(id: LayoutId): View<DontoState> {
   const root = new Group(),
     stage = put(root, new Group()),
     { tiles, size, traps, tint, rush } = LAYOUTS[id];
-  const dish = id === 'petri',
-    ice = id === 'melyhuto',
+  const ice = id === 'melyhuto',
     spin = id === 'centrifuga',
     high = id === 'polcok';
   const shot: Shot = { x: 0, y: 0.6, z: -0.25, width: 31, height: 17.8, pitch: high ? 39 : 49, fov: 23 };
@@ -84,17 +83,7 @@ export function lab(id: LayoutId): View<DontoState> {
   for (const side of [-1, 1]) {
     const g = put(root, new Group(), side * (high ? 9.25 : 9.78), -1.6, high ? -4.1 : 0);
     toys.push(g);
-    if (dish) {
-      for (let n = 0; n < 3; n++) {
-        const bug = put(g, new Group(), Math.cos(n * 4) * 0.83, 0.16 + n * 0.11, (n - 1) * 4.08);
-        oval(bug, '#88bd97', 0, 0, 0, 0.91, 0.64, 1.08);
-        for (const a of [-1, 1]) {
-          oval(bug, white, a * 0.36, 0.5, 0.5, 0.325);
-          oval(bug, ink, a * 0.36, 0.66, 0.72, 0.125);
-          for (let j = 0; j < 3; j++) oval(bug, '#649d84', a * 0.88, 0, 0.64 * (j - 1), 0.29, 0.13, 0.12);
-        }
-      }
-    } else if (ice) {
+    if (ice) {
       for (let n = 0; n < 6; n++) {
         const cube = box(
           g,
@@ -148,7 +137,7 @@ export function lab(id: LayoutId): View<DontoState> {
       }
     }
   }
-  const color = dish ? '#addfb2' : ice ? '#83bacc' : tint;
+  const color = ice ? '#83bacc' : tint;
   box(root, tint, 0, -4, 0, 75, 1, 55);
   for (let i = -5; i <= 5; i++) box(root, white, i * 5.5, -3.45, 0, 0.065, 0.04, 44);
   box(root, white, 0, -3, 0, 25.9, 1.52, 20, 1.12);
@@ -201,30 +190,18 @@ export function lab(id: LayoutId): View<DontoState> {
   const warn = warning(),
     pads = tiles.map(({ x, y, z }, i) => {
       const tile = put(stage, new Group(), x, y, z);
-      if (dish) {
-        for (const [h, r, c] of [
-          [-0.94, 1.7, metal],
-          [-0.49, 1.93, white],
-          [-0.23, 1.8, tint],
-        ] as const)
-          cap(tile, c, 0, h, 0, r, 0.46).rotation.x = 0;
-        rim(tile, white, 0, 0, 0, 1.88, 0.119).rotation.x = -Math.PI / 2;
-        for (let k = 0; k < 4; k++)
-          oval(tile, metal, 1.42 * Math.sin(k * 1.6 + i), 0, 1.42 * Math.cos(k * 1.6 + i), 0.14, 0.032, 0.14);
-      } else {
-        box(tile, ice ? '#6cadd4' : metal, 0, -0.76, 0, size - 0.04, 0.94, size - 0.04, 0.24);
-        box(tile, ice ? '#c5edfa' : white, 0, -0.28, 0, size - 0.04, 0.57, size - 0.04, 0.19);
-        box(tile, tint, 0, 0, 0, size - 0.28, 0.045, size - 0.28, 0.07);
-        for (const k of [-1, 1]) box(tile, dark, 0, 0.034, k * (size / 2 - 0.28), 0.75, 0.035, 0.086, 0.02);
-        if (id === 'mutoasztal')
-          for (const a of [0, Math.PI / 2]) box(tile, white, 0, 0.038, 0, 1.11, 0.04, 0.32, 0.02).rotation.y = a;
-        if (ice)
-          for (let j = 0; j < 3; j++)
-            box(tile, white, -0.79 + j * 0.29, 0.04, -0.76, 0.089, 0.02, 0.52 + j * 0.27, 0.01).rotation.y = 0.54;
-      }
+      box(tile, ice ? '#6cadd4' : metal, 0, -0.76, 0, size - 0.04, 0.94, size - 0.04, 0.24);
+      box(tile, ice ? '#c5edfa' : white, 0, -0.28, 0, size - 0.04, 0.57, size - 0.04, 0.19);
+      box(tile, tint, 0, 0, 0, size - 0.28, 0.045, size - 0.28, 0.07);
+      for (const k of [-1, 1]) box(tile, dark, 0, 0.034, k * (size / 2 - 0.28), 0.75, 0.035, 0.086, 0.02);
+      if (id === 'mutoasztal')
+        for (const a of [0, Math.PI / 2]) box(tile, white, 0, 0.038, 0, 1.11, 0.04, 0.32, 0.02).rotation.y = a;
+      if (ice)
+        for (let j = 0; j < 3; j++)
+          box(tile, white, -0.79 + j * 0.29, 0.04, -0.76, 0.089, 0.02, 0.52 + j * 0.27, 0.01).rotation.y = 0.54;
       const mark = put(
         tile,
-        new Mesh(dish ? new CircleGeometry(1.79, 40) : new PlaneGeometry(size - 0.21, size - 0.21), warn.material),
+        new Mesh(new PlaneGeometry(size - 0.21, size - 0.21), warn.material),
         0,
         0.072,
         0
@@ -241,7 +218,7 @@ export function lab(id: LayoutId): View<DontoState> {
       }
       const jet = put(tile, new Group());
       for (let k = 0; k < 4; k++)
-        oval(jet, dish ? '#86bc89' : white, Math.sin(k * 2) * 0.79, k * 0.21, Math.cos(k * 2) * 0.79, 0.32, 0.59, 0.32);
+        oval(jet, white, Math.sin(k * 2) * 0.79, k * 0.21, Math.cos(k * 2) * 0.79, 0.32, 0.59, 0.32);
       const cutter = put(tile, new Group());
       cap(cutter, dark, 0, 0, 0, 0.79, 0.19);
       cap(cutter, white, 0, 0, 0.14, 0.56, 0.14);
@@ -257,11 +234,10 @@ export function lab(id: LayoutId): View<DontoState> {
       }
       return { tile, mark, crack, spring, jet, cutter, blade };
     });
-  const tags = COLORS.map((color, i) => {
-    const panel = lcd(root, 1.36, 1.36, 0, 0, 0, shot.pitch);
-    const ring = rim(root, color, 0, 0, 0, 0.76, 0.074);
+  const tags = eletCimkek(root, shot.pitch).map((panel, i) => {
+    const ring = rim(root, panel.color, 0, 0, 0, 0.76, 0.074);
     ring.rotation.x = -Math.PI / 2;
-    return { panel, ring, color, i };
+    return { panel, ring, i };
   });
   let serial = -1;
   return {
@@ -282,11 +258,6 @@ export function lab(id: LayoutId): View<DontoState> {
       stage.rotation.y = w.angle;
       toys.forEach((g, i) => {
         if (spin) g.rotation.y = w.angle * 6;
-        if (dish)
-          g.children.forEach((v, n) => {
-            v.position.y = 0.23 + 0.17 * Math.sin(time * 3 + n * 3 + i);
-            v.rotation.y = Math.sin(time * 2 + n) * 0.37;
-          });
         if (ice) g.position.y = -1.52 + 0.08 * Math.sin(time * 2 + i);
       });
       const k = w.left,
@@ -307,7 +278,7 @@ export function lab(id: LayoutId): View<DontoState> {
       votes(
         s.voting && s.lives.includes(0)
           ? w.choices.map((t, i) => TRAPS[t] + ' ' + s.szavazat.filter((x) => x === i).length).join(' · ')
-          : 'KÍSÉRLET 0' + (Object.keys(LAYOUTS).indexOf(id) + 2)
+          : 'KÍSÉRLET 0' + (FINAL_IDS.indexOf(id) + 1)
       );
       bubbles.forEach((v, i) => {
         v.scale.setScalar(0.16 * Math.abs(Math.sin(i + time * 2)));
@@ -324,7 +295,7 @@ export function lab(id: LayoutId): View<DontoState> {
         tile.rotation.z = fall * (i % 2 ? 0.54 : -0.54);
         crack.visible = hot && w.trap === 'ice' && k < 0.79 && k > -0.34;
         if (crack.visible) crack.children.forEach((v, j) => (v.visible = k < 0.79 - j * 0.14));
-        jet.visible = hit && (w.trap === 'steam' || w.trap === 'acid');
+        jet.visible = hit && w.trap === 'steam';
         if (jet.visible)
           jet.children.forEach((v, j) => {
             const u = Math.min(1, -k / 0.56);
@@ -343,7 +314,7 @@ export function lab(id: LayoutId): View<DontoState> {
         blade.scale.setScalar(smooth((0.32 - Math.abs(k)) / 0.1));
         if (hit && serial !== w.serial) {
           const p = rotate(tiles[i], w.angle);
-          particles.burst(p.x, p.y + 0.22, p.z, 9, dish ? '#caffc9' : '#f6fcff', 4);
+          particles.burst(p.x, p.y + 0.22, p.z, 9, '#f6fcff', 4);
         }
       });
       if (crash) serial = w.serial;
@@ -358,7 +329,7 @@ export function lab(id: LayoutId): View<DontoState> {
             offsets[i] += apart;
             offsets[j] -= apart;
           }
-      tags.forEach(({ panel, ring, color, i }) => {
+      tags.forEach(({ panel, ring, i }) => {
         const p = poses[i],
           l = s.lives[i],
           out = l === 0,
@@ -400,23 +371,7 @@ export function lab(id: LayoutId): View<DontoState> {
         ring.visible = ring.visible && p.floor !== null;
         ring.scale.setScalar(s.ved[i] ? 1 + 0.2 * Math.sin(time * 18) : 1);
         panel.mesh.position.set(p.x + offsets[i], 0.39 + Math.max(p.floor ?? 0, 0), p.z + 1.09);
-        panel.draw(String(l), (c, width, height) => {
-          for (const [r, col] of [
-            [0.49, ink],
-            [0.447, white],
-            [0.395, color],
-          ] as const) {
-            c.fillStyle = col;
-            c.beginPath();
-            c.arc(width / 2, height / 2, width * r, 0, Math.PI * 2);
-            c.fill();
-          }
-          c.fillStyle = ink;
-          c.font = '900 ' + height * 0.77 + 'px Tabla, sans-serif';
-          c.textAlign = 'center';
-          c.textBaseline = 'middle';
-          c.fillText(String(l), width * 0.5, height * 0.54);
-        });
+        panel.mutat(l);
       });
     },
   };

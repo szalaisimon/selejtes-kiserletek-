@@ -88,10 +88,10 @@ try {
     return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
   })));
   await finals.last().click();
-  await laptop.waitForFunction(() => document.querySelector('#note b').textContent === 'PETRICSÉSZÉK');
+  await laptop.waitForFunction(() => document.querySelector('#note b').textContent === 'BILLENŐ TÁLCA');
   assert.match(await laptop.locator('#training').innerText(), /3 életet/);
   await phones[0].waitForSelector('#stick');
-  await shot(laptop, 'petri-proba');
+  await shot(laptop, 'talca-proba');
   await laptop.keyboard.press('Escape');
   await laptop.waitForSelector('#pick');
   await phones[0].waitForSelector('#card');

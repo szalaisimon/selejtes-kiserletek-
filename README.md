@@ -76,13 +76,13 @@ A **Beállítások** alatt választhatsz pályahosszt.
 
 1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
 2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, testrészeket gyűjtötök, és versenyeztek a kapukért: aki egy kapuhoz elsőként ér, egy plusz életet kap.
-3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukon szavazhatnak a következő csapdáról.
+3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukon szavazhatnak a következő csapdáról, a Billenő tálcán pedig golyót guríthatnak a többiek közé.
 
 A **fognál** elfogynak a lépéseid. A következő körben legalább ötöst kell dobnod, a helyezésedért kapott lépés nem számít bele. Ha nem sikerül, legközelebb bárkinek elég a négyes, majd a hármas. Aki kitöri, testrészt kap, és rögtön továbblép. A többiek előtt is szabad az út.
 
 Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kapsz egy testrészt attól, akinek a legtöbb van. Ha te állsz az élen, te adsz a legkevesebbet gyűjtőnek.
 
-A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. A **Szalag** a darálóba húz, a **Centrifuga** forgásirányt vált, a **Polcokon** fel kell ugrani a következő szintre. A **Mélyhűtőben** beszakad a jég, a **Műtőasztalon** oldalról érkezik a bárd, a **Petricsészék** között sav fortyog. [Képek és mérések](docs/PACIENS.md)
+A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. A **Szalag** a darálóba húz, a **Centrifuga** forgásirányt vált, a **Polcokon** fel kell ugrani a következő szintre. A **Mélyhűtőben** beszakad a jég, a **Műtőasztalon** oldalról érkezik a bárd, a **Billenő tálca** pedig arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
 
 <table>
 <tr>

@@ -54,7 +54,7 @@ describe('sorsolás', () => {
   });
 
   test('próba után is sorsolás jön, bárhonnan léptek ki belőle', () => {
-    for (const [id, finalId] of [['korong', undefined], ['beka', undefined], [FINALE.id, 'petri'], [FINALE.id, undefined]] as const) for (const from of ['practice', 'countdown', 'play', 'results']) {
+    for (const [id, finalId] of [['korong', undefined], ['beka', undefined], [FINALE.id, 'talca'], [FINALE.id, undefined]] as const) for (const from of ['practice', 'countdown', 'play', 'results']) {
       const m = new Match(5);
       assert.ok(m.pick(id, finalId));
       for (let i = 0; i < 60 * 400 && m.screen !== from; i++) m.step(DT, []);
@@ -74,7 +74,7 @@ describe('sorsolás', () => {
     const m = narrowed(3, ids.slice(0, 3));
     let last: string | undefined;
     for (let night = 0; night < 12; night++) {
-      if (night % 2) { assert.ok(m.pick(FINALE.id, 'petri')); m.toLobby(); }
+      if (night % 2) { assert.ok(m.pick(FINALE.id, 'talca')); m.toLobby(); }
       m.start();
       toDraw(m); toGame(m);
       m.board!.at[m.world.seats.findIndex((s) => !s.out)] = GOAL - 1;
@@ -96,7 +96,7 @@ describe('próba indítása', () => {
     const m = new Match(2), frozen = (where: string) => {
       const before = JSON.stringify(m.info());
       assert.equal(m.pick('korong'), false, where);
-      assert.equal(m.pick(FINALE.id, 'petri'), false, where);
+      assert.equal(m.pick(FINALE.id, 'talca'), false, where);
       assert.equal(JSON.stringify(m.info()), before, where);
     };
     const until = (screen: string) => { for (let i = 0; i < 60 * 400 && m.screen !== screen; i++) m.step(DT, []); assert.equal(m.screen, screen); frozen(screen); };

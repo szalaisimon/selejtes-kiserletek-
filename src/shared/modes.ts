@@ -8,7 +8,7 @@ import type { Action } from './protocol.ts';
 
 /** Amit egy játék a telefontól kér. Csak ez jelenik meg rajta. */
 export type Gesture = 'futas' | 'sav' | 'szog' | 'sikalas' | 'vagas';
-export interface Controls { gesture?: Gesture; stick: boolean; arrows?: boolean; vote?: boolean; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean; /** Az étel rajza a felirat fölött. */ etel?: Etel }[]; talca?: Talca }
+export interface Controls { gesture?: Gesture; stick: boolean; arrows?: boolean; /** A kieső szavaz, vagy ha szöveg, akkor ezt a feladatot látja a gombjai fölött. */ vote?: boolean | string; buttons: { action: Action; label: string; /** Ezt választotta: a gomb a saját telefonján kijelölve marad. */ on?: boolean; /** Az étel rajza a felirat fölött. */ etel?: Etel }[]; talca?: Talca }
 /** Amit sorban beadott, a gombok fölött. A `hely` ennyi ételt kér, a `jo` a már felfedettekről mondja meg, eltalálta-e. Csak `nyitva` fogad választ. */
 export interface Talca { sor: Etel[]; hely: number; nyitva: boolean; jo: boolean[] }
 

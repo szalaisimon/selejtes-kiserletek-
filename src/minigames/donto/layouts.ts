@@ -1,6 +1,6 @@
 import type { LayoutId } from '../../shared/dontok.ts';
 
-export const TRAPS = { blade: 'BÁRD', steam: 'GŐZ', saw: 'FŰRÉSZ', ice: 'JÉG', spring: 'RUGÓ', acid: 'SAV' };
+export const TRAPS = { blade: 'BÁRD', steam: 'GŐZ', saw: 'FŰRÉSZ', ice: 'JÉG', spring: 'RUGÓ' };
 export type Trap = keyof typeof TRAPS;
 export interface Tile {
   x: number;
@@ -105,24 +105,6 @@ export const LAYOUTS: Record<LayoutId, Layout> = {
       cell(8, 1.6),
       cell(-1.6, 4.8),
       cell(1.6, 4.8),
-    ],
-  },
-  petri: {
-    size: 3.92,
-    tint: '#d6caeb',
-    traps: ['acid', 'spring', 'saw'],
-    rush: 'TÚLTENYÉSZTÉS',
-    tiles: [
-      cell(-4.5, -3.9),
-      cell(0, -3.9),
-      cell(4.5, -3.9),
-      cell(-6.75, 0),
-      cell(-2.25, 0),
-      cell(2.25, 0),
-      cell(6.75, 0),
-      cell(-4.5, 3.9),
-      cell(0, 3.9),
-      cell(4.5, 3.9),
     ],
   },
 };

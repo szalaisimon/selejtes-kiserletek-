@@ -163,7 +163,7 @@ function show(next: PhoneScreen) {
     strip.classList.toggle('on', practice && ready);
     if (practice) label(strip, ready ? 'PRÓBA · KÉSZ VAGY. MÉGSEM?' : 'PRÓBA · KÉSZ? TARTSD NYOMVA!');
     else if (next.screen === 'countdown') label(strip, 'ÉLES KÖR INDUL!');
-    else if (controls.vote) label(strip, 'MELYIK GÉP JÖJJÖN?');
+    else if (controls.vote) label(strip, controls.vote === true ? 'MELYIK GÉP JÖJJÖN?' : controls.vote);
     else strip.lastElementChild!.innerHTML = symbolSvg(slot) + ' ÉLES JÁTÉK';
     return;
   }

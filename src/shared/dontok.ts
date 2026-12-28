@@ -5,15 +5,16 @@ export const FINALS = {
   polcok: 'POLCOK',
   melyhuto: 'MÉLYHŰTŐ',
   mutoasztal: 'MŰTŐASZTAL',
-  petri: 'PETRICSÉSZÉK',
+  talca: 'BILLENŐ TÁLCA',
 };
 export type FinalId = keyof typeof FINALS;
-export type LayoutId = Exclude<FinalId, 'szalag'>;
+/** A közös, lapokból álló pályák. A Szalagnak és a Billenő tálcának saját szabálya van. */
+export type LayoutId = Exclude<FinalId, 'szalag' | 'talca'>;
 export const FINAL_IDS = Object.keys(FINALS) as FinalId[];
-export const HINTS: Record<LayoutId, string> = {
+export const HINTS: Record<Exclude<FinalId, 'szalag'>, string> = {
   centrifuga: 'A tárcsa magával visz. Fuss a világos lapokra, a fűrészt át is ugorhatod!',
   polcok: 'A felső polcra ugorj fel, a villogó lapról fuss le! A bárd a lábadat célozza.',
   melyhuto: 'Menekülj a repedésekről, mielőtt beszakadnak! A fűrészt át is ugorhatod.',
   mutoasztal: 'Fuss le a csíkos mezőkről! A bárdot át is ugorhatod, a gőzt kerüld el.',
-  petri: 'Ugorj át a sav felett a szomszédos csészébe! A villogó csésze veszélyes.',
+  talca: 'A tálca arra dől, ahol többen álltok, alatta sav van. Lökd be a többieket! A bombát és a golyót is ellökheted.',
 };

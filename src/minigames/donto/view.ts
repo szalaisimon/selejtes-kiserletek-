@@ -1,5 +1,6 @@
 import {Rng} from '../../game/rng.ts';
 import {lab} from './labor.ts';
+import {talca} from './talca/view.ts';
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace,
 } from 'three';
@@ -348,9 +349,9 @@ export async function loadDonto(load:Load):Promise<View<DontoState>>{
   reset(){current.reset?.()},
   handle(e,ctx){current.handle?.(e,ctx)},
   update(s,ctx){
-   const id=s.wave?.id;
+   const id=s.talca?'talca':s.wave?.id;
    if(id&&!cache.has(id)){
-     const view=lab(id);cache.set(id,view);root.add(view.root);
+     const view=id==='talca'?talca():lab(id);cache.set(id,view);root.add(view.root);
    }
    current.root.visible=false;
    current=id?cache.get(id)!:belt;

@@ -148,7 +148,7 @@ describe('játszma', () => {
         assert.equal(m.info().finalId, id);
         const state = m.world.extra();
         assert.ok(state?.kind === 'donto');
-        assert.equal(state.wave?.id ?? 'szalag', id);
+        assert.equal(state.talca ? 'talca' : state.wave?.id ?? 'szalag', id);
         assert.deepEqual(state.lives.filter(x => x >= 0), who.map(() => 3));
       };
       verify();

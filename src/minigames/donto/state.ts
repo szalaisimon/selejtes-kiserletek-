@@ -42,6 +42,8 @@ export interface Darab { id: number; slot: number; mi: number; x: number; y: num
 export interface Csik { x: number; w: number; /** A rés közepe, z. */ res: number }
 export interface DontoState {
   wave?:import('./layouts.ts').Wave;
+  /** A Billenő tálca saját állapota. */
+  talca?: import('./talca/state.ts').TalcaState;
   kind: 'donto';
   /** `be`: a szalag elindul, `megy`, `vege`: eldőlt a győzelem. */
   phase: 'be' | 'megy' | 'vege'; t: number;

@@ -1,4 +1,5 @@
-import {Variant} from './donto/variant.ts';
+import { Talca } from './donto/talca/rules.ts';
+import { Variant } from './donto/variant.ts';
 import { Gumikar } from './gumikar/rules.ts';
 import type { GumikarState } from './gumikar/state.ts';
 import { Zuhanas } from './zuhanas/rules.ts';
@@ -79,7 +80,7 @@ export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
   mutagen: (a) => new Mutagen(a),
   kabel: (a) => new Kabel(a),
   kapszula: (a) => new Kapszula(a),
-  donto: (a) => a.finalId&&a.finalId!=='szalag'?new Variant(a,a.finalId):new Donto(a),
+  donto: (a) => a.finalId === 'talca' ? new Talca(a) : a.finalId && a.finalId !== 'szalag' ? new Variant(a, a.finalId) : new Donto(a),
   defib: (a) => new Defib(a),
   csurig: (a) => new Csurig(a),
   csempe: (a) => new Csempe(a),

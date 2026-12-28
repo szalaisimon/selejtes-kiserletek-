@@ -66,7 +66,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
     const distance = gauge(flag, 0, 0.42, 0, 3.8, 1.13, 32);
     const mark = box(g, color, 0, 0.1, 0, 0.18, 0.1, 1.92);
     const line = box(g, color, 0, 0.084, 0, 1, 0.04, 0.14);
-    const dots = Array.from({ length: 6 }, () => oval(g, color, 0, 0, 0, 0.085));
+    const dots = Array.from({ length: 15 }, () => oval(g, color, 0, 0, 0, 0.085));
     const trail = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.14));
     return { g, hammer, flag, distance, mark, line, dots, trail, angle: 45, puff: splash(g, '#ffe5ac'), ...chicken(g, color) };
   });
@@ -172,10 +172,14 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
                 : flying
                   ? 'Wave'
                   : null;
+        // A színes célpont a telefonon látható, széllel számolt ív végéig ér.
+        const preview = flight(lane.angle, s.wind);
         dots.forEach((v, j) => {
-          const rad = (lane.angle * Math.PI) / 180;
-          v.visible = eject === 1 && !reveal;
-          v.position.set(-9.5 + Math.cos(rad) * (1.2 + j * 0.45), 0.8 + Math.sin(rad) * (1.2 + j * 0.45), 0);
+          const at = ((j + 1) / dots.length) * preview.duration;
+          const target = j === dots.length - 1;
+          v.visible = eject === 1 && !reveal && (target || preview.x(at) > 1.6);
+          v.position.set(-9.5 + Math.max(0, preview.x(at)) * 0.21, 0.15 + preview.y(at) * 0.21, 0);
+          v.scale.setScalar(target ? 0.22 + 0.04 * Math.sin(time * 8) : 0.079);
         });
         trail.forEach((v, j) => {
           const at = t - 0.045 * (j + 1);

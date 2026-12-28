@@ -1,5 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, CanvasTexture, SRGBColorSpace, CircleGeometry } from 'three';
 import { box, cap, gauge, oval, put, rim, white, ink } from '../asztal.ts';
+import { smooth } from '../kozos.ts';
 import { lcd } from '../premium.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { FINALS, type LayoutId } from '../../shared/dontok.ts';
@@ -28,12 +29,45 @@ function warning() {
   c.fillStyle = '#ffdeaa';
   c.fillRect(19, 19, 218, 218);
   c.fillStyle = ink;
-  c.font = '900 179px Tabla, sans-serif';
-  c.textAlign = 'center';
-  c.fillText('!', 128, 193);
+
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
-  return new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+  const material = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+  let key = '';
+  return {
+    material,
+    draw(jump: boolean, progress: number) {
+      // Minden veszélyes lap ugyanazt az órát használja, egyetlen textúrát frissítünk.
+      const step = Math.floor(progress * 40);
+      const next = String(jump) + step;
+      if (next === key) return;
+      key = next;
+      c.fillStyle = '#ffdeaa';
+      c.fillRect(19, 19, 218, 218);
+      c.strokeStyle = dark;
+      c.fillStyle = ink;
+      c.lineWidth = 12;
+      c.beginPath();
+      c.arc(128, 128, 88, -Math.PI / 2, Math.PI * (step / 20 - 0.5));
+      c.stroke();
+      if (jump) {
+        c.lineWidth = 19;
+        c.lineJoin = 'round';
+        c.beginPath();
+        c.moveTo(81, 128);
+        c.lineTo(128, 82);
+        c.lineTo(175, 128);
+        c.moveTo(128, 84);
+        c.lineTo(128, 180);
+        c.stroke();
+      } else {
+        c.font = '900 154px Tabla, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('!', 128, 181);
+      }
+      map.needsUpdate = true;
+    },
+  };
 }
 /** A tálca peremére épített műszerek és a nézőtér minden döntőben ugyanazt jelentik. */
 export function lab(id: LayoutId): View<DontoState> {
@@ -71,7 +105,7 @@ export function lab(id: LayoutId): View<DontoState> {
           1.42,
           1.29,
           1.35,
-          0.27,
+          0.27
         );
         cube.rotation.set(n * 0.59, 0.37, n * 0.82);
       }
@@ -144,7 +178,7 @@ export function lab(id: LayoutId): View<DontoState> {
   const sign = gauge(root, -9.51, 1.08, -7.72, 5.2, 1.28, 45);
   const votes = gauge(root, 9.51, 1.08, -7.72, 5.2, 1.28, 45);
   const bubbles = Array.from({ length: 34 }, (_, n) =>
-    oval(root, white, Math.sin(n * 12.2) * 10.7, -1.72, 7.2 * Math.cos(n * 4.5), 0.09),
+    oval(root, white, Math.sin(n * 12.2) * 10.7, -1.72, 7.2 * Math.cos(n * 4.5), 0.09)
   );
   if (spin) {
     cap(stage, metal, 0, -1.16, 0, 7.98, 1.2).rotation.x = 0;
@@ -159,7 +193,7 @@ export function lab(id: LayoutId): View<DontoState> {
         0.14,
         0.12,
         0.46,
-        0.05,
+        0.05
       ).rotation.y = (i * Math.PI) / 16;
   }
   if (high)
@@ -190,10 +224,10 @@ export function lab(id: LayoutId): View<DontoState> {
       }
       const mark = put(
         tile,
-        new Mesh(dish ? new CircleGeometry(1.79, 40) : new PlaneGeometry(size - 0.21, size - 0.21), warn),
+        new Mesh(dish ? new CircleGeometry(1.79, 40) : new PlaneGeometry(size - 0.21, size - 0.21), warn.material),
         0,
         0.072,
-        0,
+        0
       );
       mark.rotation.x = -Math.PI / 2;
       const crack = put(tile, new Group());
@@ -258,20 +292,22 @@ export function lab(id: LayoutId): View<DontoState> {
       const k = w.left,
         crash = k <= 0 && k > -0.56,
         pulse = Math.max(0, Math.min(1, 1 - k / w.warn || 0));
-      warn.opacity = 0.64 + 0.18 * pulse + 0.13 * Math.cos(k * 17);
+      const leap = w.trap === 'saw' || w.trap === 'blade';
+      warn.material.opacity = 0.83 + 0.11 * Math.cos(k * 11);
+      if (k > 0) warn.draw(leap, pulse);
       sign(s.rush ? rush : FINALS[id]);
       label(
         s.win.length
           ? 'TÚLÉLTE!'
           : !w.serial
             ? 'VIGYÁZAT!'
-            : TRAPS[w.trap] + (k > 0 ? '   ' + k.toFixed(1).replace('.', ',') : '!'),
-        k > 0 ? '#ffe0ab' : '#bdfced',
+            : TRAPS[w.trap] + (k > 0 ? (leap ? ' · UGORJ!  ' : ' · FUSS!  ') + k.toFixed(1).replace('.', ',') : '!'),
+        k > 0 ? '#ffe0ab' : '#bdfced'
       );
       votes(
         s.voting && s.lives.includes(0)
           ? w.choices.map((t, i) => TRAPS[t] + ' ' + s.szavazat.filter((x) => x === i).length).join(' · ')
-          : 'KÍSÉRLET 0' + (Object.keys(LAYOUTS).indexOf(id) + 2),
+          : 'KÍSÉRLET 0' + (Object.keys(LAYOUTS).indexOf(id) + 2)
       );
       bubbles.forEach((v, i) => {
         v.scale.setScalar(0.16 * Math.abs(Math.sin(i + time * 2)));
@@ -283,19 +319,28 @@ export function lab(id: LayoutId): View<DontoState> {
           low = hot && k < 0.32 && k > -0.32;
         mark.visible = hot && k > 0;
         const broken = hit && w.trap === 'ice';
-        tile.position.y = tiles[i].y - (broken ? 3 * Math.sin((-k * Math.PI) / 0.56) : 0);
-        tile.rotation.z = broken ? k * 1.75 : 0;
-        crack.visible = hot && w.trap === 'ice' && k < 0.79;
+        const fall = broken ? smooth(-k / 0.21) * (1 - smooth((-k - 0.34) / 0.22)) : 0;
+        tile.position.y = tiles[i].y - fall * 3;
+        tile.rotation.z = fall * (i % 2 ? 0.54 : -0.54);
+        crack.visible = hot && w.trap === 'ice' && k < 0.79 && k > -0.34;
+        if (crack.visible) crack.children.forEach((v, j) => (v.visible = k < 0.79 - j * 0.14));
         jet.visible = hit && (w.trap === 'steam' || w.trap === 'acid');
-        jet.scale.y = Math.sin((-k * Math.PI) / 0.56) * 1.25;
+        if (jet.visible)
+          jet.children.forEach((v, j) => {
+            const u = Math.min(1, -k / 0.56);
+            const radius = 0.16 + 0.96 * u;
+            v.position.set(Math.sin(j * 2) * radius, 0.14 + 4 * u * (1 - u) * (1 + j * 0.35), Math.cos(j * 2) * radius);
+            v.scale.setScalar(Math.sin(Math.PI * u) * (0.29 + j * 0.046));
+          });
         spring.visible = hit && w.trap === 'spring';
-        spring.scale.y = Math.sin((-k * Math.PI) / 0.56);
+        spring.scale.y = smooth(-k / 0.105) * (1 - smooth((-k - 0.105) / 0.43)) * (1 + 0.14 * Math.sin(k * 26));
         cutter.visible = low && w.trap === 'saw';
-        cutter.position.set(-k * 5, 0.08, 0);
+        cutter.position.set(-k * 5, -0.84 + 1.12 * smooth((0.32 - Math.abs(k)) / 0.16), -0.42);
         cutter.rotation.z = time * 13;
         blade.visible = low && w.trap === 'blade';
-        blade.position.set(0, 1.65, 0);
-        blade.rotation.z = k * (i % 2 ? -4 : 4);
+        blade.position.set(0, 1.81, -0.55);
+        blade.rotation.z = Math.sin(k * 4.91) * (i % 2 ? -1.35 : 1.35);
+        blade.scale.setScalar(smooth((0.32 - Math.abs(k)) / 0.1));
         if (hit && serial !== w.serial) {
           const p = rotate(tiles[i], w.angle);
           particles.burst(p.x, p.y + 0.22, p.z, 9, dish ? '#caffc9' : '#f6fcff', 4);

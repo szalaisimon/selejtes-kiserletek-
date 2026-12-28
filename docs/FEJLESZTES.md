@@ -37,7 +37,7 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 - Próbaképek szerver nélkül: `/kijelzo?palya=dobas&fo=6` (a szakasz neve, lásd `src/display/palyaproba.ts`).
 - `src/server/bots.ts` a gépi játékosok.
 - `src/minigames/` a saját szabályú játékok (prés, két kosár, a `donto` a Selejtező): mindegyik külön mappa, benne szabály, állapot, kirajzolás.
-- `src/shared/modes.ts` a játékok leírása: pálya, gombok, elemek, pontozás, idő, család. Új játék ide kerül. A sorsoló kihagyja az előző családot, ha van másik. Egyetlen családnál elég az előző játékot kihagyni.
+- `src/shared/modes.ts` a játékok leírása: pálya, gombok, elemek, pontozás, idő, család. Új játék ide kerül. A sorsoló kihagyja az előző családot, ha van másik. Egyetlen családnál elég az előző játékot kihagyni. Szűkített listán mindig legalább két játék esélyes, hogy legyen miből sorsolni.
 - `src/phone/`, `src/display/`, `public/` a két felület. `art/` a Blender-szkriptek, kimenetük a `public/models/`.
 
 ## Beállítások, útvonal és döntő
@@ -48,7 +48,7 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 - A `src/game/terv.ts` minden rajtnál új gráfot készít. A `plan.left` a rövid ágakon mért távolság. A szobák saját mezőazonosítót kapnak, ezért a mező száma nem alkalmas a hátralévő út kiszámítására. Lépéshez a `forward`, tüsszentéshez a `backward` kell, az adott bábu útválasztásaival. A külső rögzítési pontok és a `palyaadat.ts` változatlanok.
 - A `src/display/szobak.ts` külön térben rajzolja a belső útvonalat. A figurák és a feliratok ugyanazt a `walkAt` órát használják. A `kijarat` után az `agy` indítja a külső ébredést. A `finalDraw` fennmarad a döntő sorsolása alatt, így a Páciens nem alszik vissza.
 - Pályapróbához használd például a `/kijelzo?palya=gyomor&mp=1.5`, `/kijelzo?palya=szaj&mp=1.5` vagy `/kijelzo?palya=fog&fo=6` címet. A `mag` paraméterrel ismételhető egy adott próba.
-- A szerver a `src/shared/dontok.ts` listájából sorsol. A legutóbbi döntőt a `Match` tárolja a szerver következő újraindításáig. A minijátékok és a döntők ugyanazt a kártyadobot és hangidőzítést használják. Az előnézetek a `kepek/donto-<id>.jpg` fájlokból kerülnek a buildbe.
+- A szerver a `src/shared/dontok.ts` listájából sorsol. A legutóbbi döntőt a `Match` tárolja a szerver következő újraindításáig. A minijátékok és a döntők ugyanazt a kártyadobot és hangidőzítést használják. A dob magától pörög, a kijelző csak akkor igazítja a szerver órájához, ha elcsúszott. Csökkentett mozgásnál (Windowson a kikapcsolt animációs effektusok) csúszás helyett kártyáról kártyára vált. A sorsoló alatt a 3D-s tábla nem rajzolódik. Az előnézetek a `kepek/donto-<id>.jpg` fájlokból kerülnek a buildbe.
 - A Szalag külön szabálya a `src/minigames/donto/rules.ts`. A többi öt pálya kézzel felvett koordinátái és csapdái a `layouts.ts` fájlban vannak, a szerveroldali mozgás és a botok a `variant.ts` fájlban, a megjelenítés a `labor.ts` fájlban. Az új hullám minden veszélyes mező mellett legalább egyetlen lépéssel vagy ugrással elérhető menedéket hagy. A figyelmeztetés legalább 1,24 mp, a Szalagon legalább 0,95 mp.
 - A telefon ugyanazt a kart, ugrást és két szavazógombot használja. Az egyidejű utolsó találat esetén a még bent lévők kapnak egy új esélyt. A győzelmet a szerver állapítja meg.
 

@@ -515,7 +515,8 @@ function frame(now: number) {
 
   const dt = Math.min(0.1, (now - previous) / 1000);
   previous = now;
-  stage.render(frameState, Math.min(0.034, Math.max(0, (performance.now() - stateAt) / 1000)), fresh, dt);
+  // A sorsoló lapja eltakarja a táblát. Gyenge gépen a felesleges 3D-kép a pörgéstől venné el az időt.
+  if (match?.screen !== 'board' || !table.covering) stage.render(frameState, Math.min(0.034, Math.max(0, (performance.now() - stateAt) / 1000)), fresh, dt);
   const iris = $('iris');
   hide(iris, !stage.aperture);
   if (stage.aperture) iris.style.setProperty('--hole', (84-96*stage.aperture).toFixed(2)+'vmax');

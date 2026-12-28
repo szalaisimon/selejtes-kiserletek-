@@ -182,15 +182,16 @@ export class Match {
     this.go('board');
   }
 
-  /** A legkevesebbszer játszott pályák azonos eséllyel indulnak. A legutóbbi műfaj kimarad. */
+  /** A legkevesebbszer játszott pályák azonos eséllyel indulnak. A legutóbbi műfaj kimarad.
+   *  Szűkített listán gyakran egyetlen ilyen maradna, és a dobon csak az az egy kép pörögne. Ott ezért mindig legalább két játék esélyes: előbb a műfaj, aztán a játszások száma enged. */
   private offer(): { pool: string[]; eligible: string[] } {
     const times = (id: string) => this.played.get(id) ?? 0;
-    const enabled = MODES.filter(m => !this.options.excluded?.includes(m.id));
+    const enabled = MODES.filter(m => !this.options.excluded?.includes(m.id)), enough = enabled.length < MODES.length ? 2 : 1;
     const fresh = enabled.filter(m => m.family !== this.lastFamily);
-    const options = this.rng.shuffle((fresh.length ? fresh : enabled.filter(m => m.id !== this.lastGame)).map(m => m.id))
+    const options = this.rng.shuffle((fresh.length >= enough ? fresh : enabled.filter(m => m.id !== this.lastGame)).map(m => m.id))
       .sort((a,b) => times(a) - times(b));
     // A kevés hátralévő játék ne mind ugyanabból a családból maradjon a végére.
-    const candidates = options.filter(id => times(id) === times(options[0]));
+    const least = options.filter(id => times(id) === times(options[0])), candidates = least.length >= enough ? least : options.slice(0, enough);
     const count = (id: string) => candidates.filter(x => findMode(x)!.family === findMode(id)!.family).length;
     const largest = Math.max(...candidates.map(count));
     const pool = largest*2 <= candidates.length ? candidates : candidates.filter(id => count(id) === largest);

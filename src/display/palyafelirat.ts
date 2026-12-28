@@ -122,16 +122,17 @@ export class BoardLabels {
     this.drawWinner = upper(label(selected));
     this.drawTitle.textContent = manual ? 'KIVÁLASZTVA' : 'SORSOLÁS';
     const reel = make('dob'), strip = make('szalag');
-    const stop = 18, start = 2, win = ids.indexOf(selected);
+    // Csökkentett mozgásnál nem csúszik a dob, hanem másodpercenként háromszor vált kártyát. A sorsolás így is látszik.
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, steps = 12;
+    const stop = 18, start = reduced ? stop - steps : 2, win = ids.indexOf(selected);
     strip.innerHTML = Array.from({length: stop+3}, (_,i) => card(ids[(win+i-stop+ids.length*stop)%ids.length])).join('');
     strip.children[stop].className = 'nyertes';
     reel.append(strip, make('mutato'));
     this.next.append(reel);
     const shift = (n: number) => `translate3d(${-100*n}%,0,0)`;
     this.spin = strip.animate([{ transform: shift(start) }, { transform: shift(stop) }], {
-      duration: DRAW.spin*1000, delay: DRAW.preview*1000, easing: 'cubic-bezier(.12,.48,.15,1)', fill: 'both'
+      duration: DRAW.spin*1000, delay: DRAW.preview*1000, easing: reduced ? `steps(${steps})` : 'cubic-bezier(.12,.48,.15,1)', fill: 'both'
     });
-    this.spin.pause();
   }
 
   /** Kocka és ráadás külön látszik, a végösszeg a lépés alatt is olvasható. */
@@ -140,8 +141,10 @@ export class BoardLabels {
     const b = this.board;
     if (b?.phase === 'sorsolas' && this.spin && this.drawTitle && left !== null) {
       const reveal = left <= DRAW.result;
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.spin.currentTime = reduced ? (reveal ? DRAW_TIME*1000 : 0) : Math.max(0, (DRAW_TIME - left) * 1000);
+      // A dob magától pörög, így egy megakadt képkocka nem állítja meg. A szerver órájához csak akkor igazítjuk, ha elcsúszott.
+      const at = Math.max(0, (DRAW_TIME - left) * 1000);
+      const now = Number(this.spin.currentTime ?? -1e9), stopped = (DRAW.preview + DRAW.spin) * 1000;
+      if (Math.abs(now - at) > 150 || (reveal && now < stopped)) this.spin.currentTime = at;
       this.next.classList.toggle('megvan', reveal);
       const label = reveal ? this.drawWinner : b.chooser !== null ? 'KIVÁLASZTVA' : 'SORSOLÁS';
       if (this.drawTitle.textContent !== label) this.drawTitle.textContent = label;
@@ -174,6 +177,9 @@ export class BoardLabels {
     if (h.textContent !== title) h.textContent = title;
     if (p.textContent !== text) p.textContent = text;
   }
+
+  /** A sorsoló vagy a választó lapja teljesen eltakarja a táblát. */
+  get covering(): boolean { return !this.next.hidden; }
 
   follow(): void {
     const i = this.board?.turn;

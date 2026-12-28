@@ -158,8 +158,34 @@ try {
   await letters('játék');
   await laptop.keyboard.press('Escape');
   await phones[0].waitForSelector('#card', { state: 'visible' });
+
+  // Sorsolás próba után, szűkített listával. A dob csökkentett mozgásnál is látszik, betű nem viszi el a játszmát.
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await laptop.emulateMedia({ reducedMotion });
+    for (let i = 0; i < 12 && !(await laptop.locator('.sorsolo .szalag').isVisible()); i++) { await laptop.keyboard.press('Space'); await laptop.waitForTimeout(800); }
+    await laptop.waitForSelector('.sorsolo .szalag', { state: 'visible' });
+    const at = new Set(), names = await laptop.locator('.sorsolo .szalag b').allTextContents();
+    assert.ok(new Set(names).size > 1, 'a dobon többféle játék pörög');
+    for (const end = Date.now() + 20000 * slow; Date.now() < end && !(await laptop.locator('.sorsolo.megvan').count()); await laptop.waitForTimeout(60)) {
+      at.add(await laptop.evaluate(() => { const e = document.querySelector('.sorsolo .szalag'); return Math.round(new DOMMatrix(getComputedStyle(e).transform).m41 / e.getBoundingClientRect().width * 100) / 100; }));
+      if (at.size === 4) await letters('sorsolás');
+    }
+    assert.ok(at.size >= 5, `${reducedMotion}: a dob forog, helyzetek: ${[...at]}`);
+    if (reducedMotion === 'reduce') assert.ok([...at].every(Number.isInteger), `lépésenként vált, nem csúszik: ${[...at]}`);
+    assert.ok(await laptop.evaluate(() => document.querySelector('.sorsolo .forras').getBoundingClientRect().top >= 0 && document.querySelector('.sorsolo .dob').getBoundingClientRect().bottom <= innerHeight), 'a sorsoló kifér a képre');
+    const off = await laptop.evaluate(() => { const mid = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.x + r.width / 2; }; return Math.abs(mid('.sorsolo .nyertes') - mid('.sorsolo .dob')) / innerWidth; });
+    assert.ok(off < 0.02, `${reducedMotion}: a nyertes a mutató alatt áll meg, eltérés: ${off}`);
+    const winner = await laptop.locator('.sorsolo .nyertes b').textContent();
+    assert.equal(await laptop.locator('.sorsolo h2').textContent(), winner);
+    await shot(laptop, `sorsolas-${reducedMotion}`);
+    await laptop.waitForSelector('#practice', { state: 'visible', timeout: 10000 * slow });
+    assert.equal((await laptop.locator('#note b').textContent()).trim(), winner, 'a kisorsolt játék indul');
+    await laptop.keyboard.press('Escape');
+    await phones[0].waitForSelector('#card', { state: 'visible' });
+    await laptop.waitForTimeout(800);
+  }
   assert.deepEqual(errors, []);
-  console.log('OK: karakterválasztás, minden játék kiosztása, KÉSZ, visszaszámlálás, óra, pontok, betűre semmi sem indul');
+  console.log('OK: karakterválasztás, minden játék kiosztása, KÉSZ, visszaszámlálás, óra, pontok, sorsolás, betűre semmi sem indul');
 } finally {
   await browser.close();
   server.kill();

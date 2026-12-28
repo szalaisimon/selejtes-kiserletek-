@@ -70,7 +70,10 @@ export const togo: readonly number[] = Array.from({ length: GOAL + 1 }, (_, id) 
 
 export type Length = 'rovid' | 'kozepes' | 'hosszu';
 /** A mezőazonosítók stabilak. Az út hossza a terv éleiből adódik, nem a sorszámokból. */
+export type Organ = 'gyomor' | 'szaj' | 'agy';
+export interface Room { organ: Organ; entry: number; steps: number[]; exit: number }
 export interface Plan {
+  rooms: Room[];
   start: number;
   rounds: number;
   next: Record<number, number>;
@@ -78,7 +81,7 @@ export interface Plan {
   left: number[];
 }
 export function basePlan(start: number, rounds: number): Plan {
-  return { start, rounds, next: {}, prev: {}, left: [...togo] };
+  return { rooms: [], start, rounds, next: {}, prev: {}, left: [...togo] };
 }
 export const forward = (p: Plan, id: number, way: Route) => p.next[id] ?? after(id, way);
 export const backward = (p: Plan, id: number, way: Route) => id === p.start ? id : p.prev[id] ?? before(id, way);

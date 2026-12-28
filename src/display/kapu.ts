@@ -64,7 +64,7 @@ export class Kapuk {
     const ease = 1 - Math.exp(-7 * dt), covers = (p: Vector3) => (mover && Math.hypot(mover.x - p.x, mover.z - p.z) < COVERS ? 1 : 0);
     this.gates.forEach((g, n) => {
       const id = GATES[n], p = spot(id), owner = b.gates[n], fresh = b.opened.includes(n) && b.phase === 'szedes';
-      g.node.position.copy(p);
+      g.node.visible=id>=b.plan.start; g.node.position.copy(p);
       if (Number.isNaN(g.turn)) {
         // Az útra merőlegesen áll, de élével sosem fordul a kamera felé: úgy csak egy vonalnak látszana. Egyszer dől el, hogy a légzéstől ne billegjen.
         dir.copy(spot(id + 1)).sub(spot(id - 1)); if (dir.z < 0) dir.negate();

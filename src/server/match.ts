@@ -1,8 +1,8 @@
 import { RoundFlow } from '../game/phases.ts';
 import { Rng } from '../game/rng.ts';
 import { placePoints, placings } from '../game/scoring.ts';
-import { Board, MAX_ROUNDS, SHORT_ROUNDS } from '../game/palya.ts';
-import { SHORT_START } from '../shared/palya.ts';
+import { Board } from '../game/palya.ts';
+import { course } from '../game/terv.ts';
 import { CHARACTERS } from '../shared/characters.ts';
 import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
 import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
@@ -159,13 +159,16 @@ export class Match {
     if (o.excluded !== undefined && (!Array.isArray(o.excluded) || !o.excluded.every(id => typeof id === 'string'))) return false;
     const excluded = MODES.filter(m => o.excluded?.includes(m.id)).map(m => m.id);
     if (MODES.length - excluded.length < 3) return false;
-    this.options = { short: o.short, bots: o.bots, skill: o.skill, excluded };
+    if (o.length !== undefined && !['rovid','kozepes','hosszu'].includes(o.length)) return false;
+    const length = o.short ? 'rovid' : o.length ?? 'hosszu';
+    this.options = { length, short: length === 'rovid', bots: o.bots, skill: o.skill, excluded };
     return true;
   }
 
   start(): void {
     this.waiting = null;
-    this.board = new Board(this.rng, ...(this.options.short ? [SHORT_ROUNDS, SHORT_START] as const : [MAX_ROUNDS] as const));
+    const plan = course(this.rng, this.options.length ?? 'kozepes');
+    this.board = new Board(this.rng,plan.rounds,plan.start,plan);
     this.round = 0;
     this.result = null;
     this.lobbyReady.clear();
@@ -183,7 +186,11 @@ export class Match {
     const fresh = enabled.filter(m => m.family !== this.lastFamily);
     const options = this.rng.shuffle((fresh.length ? fresh : enabled.filter(m => m.id !== this.lastGame)).map(m => m.id))
       .sort((a,b) => times(a) - times(b));
-    const pool = options.filter(id => times(id) === times(options[0]));
+    // A kevés hátralévő játék ne mind ugyanabból a családból maradjon a végére.
+    const candidates = options.filter(id => times(id) === times(options[0]));
+    const count = (id: string) => candidates.filter(x => findMode(x)!.family === findMode(id)!.family).length;
+    const largest = Math.max(...candidates.map(count));
+    const pool = largest*2 <= candidates.length ? candidates : candidates.filter(id => count(id) === largest);
     return { pool, eligible: options.slice(0, 5) };
   }
 

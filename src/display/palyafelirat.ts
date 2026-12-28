@@ -153,7 +153,8 @@ export class BoardLabels {
         title = `${n} LÉPÉS`;
         if (b.phase === 'lepes') {
           const path = b.paths[i], steps = path.length - 1, done = left === null ? 0 : Math.floor(walkAt(walkTime([path]) - left, steps)), foot = this.cards[i].children[3], far = away(b.plan.left[path[done]]);
-          title = stepText(steps, done); rest = steps - done;
+          const room=b.plan.rooms.find(r=>r.steps.includes(path[done])||r.organ==='agy'&&r.exit===path[done]);
+          title = room ? ({agy:'AGYSZOBA',szaj:'SZÁJÜREG',gyomor:'GYOMORSZOBA'})[room.organ] : stepText(steps, done); rest = steps - done;
           if (foot.textContent !== far) foot.textContent = far;
         }
         text = `Dobás · ${d.join(' + ')}${bonus ? ' + ' + bonus + ' ráadás' : ''}`;

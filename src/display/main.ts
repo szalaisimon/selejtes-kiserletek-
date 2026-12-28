@@ -383,7 +383,7 @@ function setOption(change: Partial<GameOptions>) {
   send({ t: 'options', options: saved });
 }
 const ROWS: { title: string; help: string; choices: { label: string; is: (o: GameOptions) => boolean; set: Partial<GameOptions> }[] }[] = [
-  { title: 'JÁTSZMA', help: 'A rövid legfeljebb 6 kör, a teljes legfeljebb 13.', choices: [{ label: 'RÖVID', is: (o) => o.short, set: { short: true } }, { label: 'TELJES', is: (o) => !o.short, set: { short: false } }] },
+  { title: 'JÁTSZMA', help: 'Kb. 6, 10 vagy 13 kör. Az agyszobáig vezető út hossza is változik.', choices: (['rovid','kozepes','hosszu'] as const).map((length,i)=>({label:['RÖVID','KÖZEPES','HOSSZÚ'][i],is:o=>o.length===length,set:{length,short:length==='rovid'}})) },
   { title: 'GÉPI JÁTÉKOSOK', help: 'Az AUTO négy főre egészíti ki a csapatot, összesen hatan játszhattok.', choices: [null, 0, 1, 2, 3, 4, 5].map((bots) => ({ label: bots === null ? 'AUTO' : String(bots), is: (o) => o.bots === bots, set: { bots } })) },
   { title: 'A GÉPEK ÜGYESSÉGE', help: 'Gyerekekkel a könnyű, rutinos társaságban a nehéz ad szoros játékot.', choices: SKILLS.map((label, n) => ({ label, is: (o) => o.skill === n, set: { skill: n as GameOptions['skill'] } })) },
 ];

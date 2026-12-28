@@ -10,6 +10,7 @@ import { forward, TRACK, FIELD_COUNT, FIELDS, FORKS, GOAL, PARTS, SECTIONS, FIRS
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { Hangulat } from './elobor.ts';
 import { Dice, ROLL_TIME } from './kockak.ts';
+import { Chambers } from './szobak.ts';
 import { Kapuk } from './kapu.ts';
 import { BRAIN, CSOVEK, LANCOK, MODEL, REF, SPOTS } from './palyaadat.ts';
 import { Diszlet } from './palyadiszlet.ts';
@@ -64,6 +65,12 @@ export const BOARD_SKY = '#050d12';
 /** A Páciens a műtőasztalon, rajta a pálya és a bábuk. Minden kép az állapotból és a szakasz kezdete óta eltelt időből áll elő. */
 export class BoardScene {
   readonly root = new Object3D();
+  readonly chambers=new Chambers();
+  get visibleSeats(){return this.chambers.shot?this.chambers.seats:this.seats}
+  private pin(id:number){
+    const room=this.board?.plan.rooms.find(r=>r.steps.includes(id)||r.organ==='agy'&&id===GOAL);
+    return room?this.pins[room.entry]:id>=GOAL?this.brain:this.pins[id]
+  }
   readonly seats: Seat[] = SLOTS.map(() => ({ shown: false, x: 0, y: 0, z: 0, angle: 0, scale: 0.82, tilt: 0, clip: 'Idle', bump: 0 }));
   /** Amit a kamera most mutat. Mindig simán úszik a következő kivágásra. */
   readonly shot: Shot = { ...WHOLE };
@@ -204,7 +211,7 @@ export class BoardScene {
     this.trail.frustumCulled = this.arnyek.frustumCulled = false;
     this.trail.setColorAt(0, shade.set('#ffffff'));
     this.trail.renderOrder = 2; this.arnyek.renderOrder = 1;
-    this.root.add(this.thread, this.dice.root, this.arnyek, this.trail, this.kapuk.root, this.diszlet.root, this.parazs.mesh);
+    this.root.add(this.chambers.root,this.thread, this.dice.root, this.arnyek, this.trail, this.kapuk.root, this.diszlet.root, this.parazs.mesh);
     this.follow();
   }
 
@@ -273,9 +280,9 @@ export class BoardScene {
     return { x: lerp(a.x, c.x, f), y: lerp(a.y, c.y, f) + 1.65, z: lerp(a.z, c.z, f),
       width: 21, height: 14.5, pitch: TURN_PITCH, fov: 25 };
   }
-  spot(id: number): Vector3 { return id >= GOAL ? this.brain.pos : this.pins[id].pos; }
+  spot(id: number): Vector3 { return this.pin(id).pos; }
   /** Hol áll most a bábu: a feliratokhoz. */
-  head(slot: number): Vector3 { const s = this.seats[slot]; return v3.set(s.x, s.y + 3.4 * s.scale, s.z); }
+  head(slot: number): Vector3 { const s = this.visibleSeats[slot]; return v3.set(s.x, s.y + 3.4 * s.scale, s.z); }
 
   update(dt: number, time: number): void {
     const b = this.board;
@@ -301,7 +308,7 @@ export class BoardScene {
     this.parazs.torol(); this.diszlet.villamok.torol();
     this.el(b, time, elapsed);
     this.markPath(b, time);
-    this.kapuk.update(b, (id) => this.spot(id), this.brain.pos, time, elapsed, Math.max(0.8, Math.min(1.25, this.shot.height / 42)), b.turn === null ? null : this.seats[b.turn], this.diszlet.villamok);
+    this.kapuk.update(b, (id) => this.spot(id), this.spot(GOAL), time, elapsed, Math.max(0.8, Math.min(1.25, this.shot.height / 42)), b.turn === null ? null : this.seats[b.turn], this.diszlet.villamok);
     this.diszlet.villamok.kesz(); this.parazs.kesz();
     this.dice.update(elapsed);
     // A rövid indulási szünet alatt közelítünk, döntéskor mindkét út látszik.
@@ -311,6 +318,7 @@ export class BoardScene {
     const k = 1 - Math.exp(-(walking ? 10 : 6) * elapsed), s = this.shot, w = this.want;
     s.x = lerp(s.x, w.x, k); s.y = lerp(s.y, w.y, k); s.z = lerp(s.z, w.z, k); s.width = lerp(s.width, w.width, k); s.height = lerp(s.height, w.height, k); s.pitch = lerp(s.pitch, w.pitch, k); s.fov = lerp(s.fov, w.fov, k); s.yaw = lerp(s.yaw ?? 0, (w.yaw ?? 0) + uszas, k);
     this.center.x = lerp(this.center.x, this.wantCenter.x, k); this.center.y = lerp(this.center.y, this.wantCenter.y, k);
+    this.chambers.update(b,this.t,time,this.seats,id=>this.spot(id));
   }
 
   /** A fél szeme az éllovast követi, és minél közelebb jár valaki az agyhoz, annál éberebb. A szája kinyílik, amikor fogat húznak benne, és rácsapódik a rossz fognál. */
@@ -393,6 +401,7 @@ export class BoardScene {
     }
     for (const { mesh, ids } of this.kinds) {
       ids.forEach((id, n) => {
+        if(id<b.plan.start||b.plan.rooms.some(r=>r.steps.includes(id))){mesh.setMatrixAt(n,m1.makeScale(0,0,0));return}
         const p = this.pins[id], dip = this.dips[id];
         q1.setFromUnitVectors(UP, p.up);
         mesh.setMatrixAt(n, m1.compose(v1.copy(p.pos).addScaledVector(p.up, -0.3 * dip), q1, v2.set(0.78 + 0.1 * dip, 1, 0.78 + 0.1 * dip)));
@@ -400,6 +409,7 @@ export class BoardScene {
       mesh.instanceMatrix.needsUpdate = true;
     }
     this.links.forEach(([x, y], n) => {
+      if(x<b.plan.start||b.plan.rooms.some(r=>r.steps.includes(y))){for(const i of [0,1])this.thread.setMatrixAt(n*2+i,m1.makeScale(0,0,0));return}
       // Gombtól gombig, a szélüktől: a jeleken ne menjen át.
       const a = this.pins[x], c = this.pins[y], long = a.pos.distanceTo(c.pos), cut = Math.min(0.45, 0.82 / long), mid = v3.copy(a.pos).add(c.pos).multiplyScalar(0.5).addScaledVector(a.up, 0.2 + 0.055 * long);
       this.bar(this.thread, n * 2, ends[0].copy(a.pos).lerp(mid, cut * 2), mid); this.bar(this.thread, n * 2 + 1, mid, ends[1].copy(c.pos).lerp(mid, cut * 2));
@@ -407,7 +417,7 @@ export class BoardScene {
     this.thread.instanceMatrix.needsUpdate = true;
     for (const { node, id } of this.goodies) {
       const p = this.pins[id], busy = SLOTS.some((i) => b.playing[i] && b.at[i] === id);
-      node.visible = !busy && (b.turn === null || b.paths[b.turn].length === 0 || b.paths[b.turn].includes(id));
+      node.visible = id>=b.plan.start && !busy && (b.turn === null || b.paths[b.turn].length === 0 || b.paths[b.turn].includes(id));
       node.position.copy(p.pos); node.position.y += 1.4 + 0.08 * Math.sin(time * 2 + id);
       node.rotation.set(-0.45, 0.35 * Math.sin(time * 0.9 + id), 0);
     }
@@ -438,7 +448,7 @@ export class BoardScene {
       const n = this.trail.count++;
       this.trail.setMatrixAt(n, m1.compose(v1.copy(p.pos).addScaledVector(p.up, lift), q1.setFromUnitVectors(UP, p.up), v2.set(size, 1 + mod, size)));
       this.trail.setColorAt(n, shade.set(color));
-    }, at = (id: number) => (id >= GOAL ? this.brain : this.pins[id]);
+    }, at = (id: number) => (this.pin(id));
 
     for (let k = this.hops[i] + 1; k < path.length; k++) ring(at(path[k]), 0.36, k === path.length - 1 ? 1.95 : 1.28, k === path.length - 1 ? COLORS[i] : '#fff078', k === path.length - 1 ? 1 : 0);
     // Az úton fénygyöngyök futnak a cél felé, a soron lévő színében.
@@ -455,7 +465,7 @@ export class BoardScene {
     const KOZ = 1.55;
     let at = (time * 5.2) % KOZ;
     for (let k = 1; k < ids.length; k++) {
-      const a = ids[k - 1] >= GOAL ? this.brain : this.pins[ids[k - 1]], c = ids[k] >= GOAL ? this.brain : this.pins[ids[k]], long = a.pos.distanceTo(c.pos), iv = 0.34 + 0.03 * long;
+      const a = this.pin(ids[k-1]), c = this.pin(ids[k]), long = a.pos.distanceTo(c.pos), iv = 0.34 + 0.03 * long;
       for (; at < long; at += KOZ) if (at > 0.95 && at < long - 0.95) { const t = at / long; this.parazs.pont(v1.lerpVectors(a.pos, c.pos, t).addScaledVector(a.up, iv * 4 * t * (1 - t) + 0.12), 1.15, color, 0.95); }
       at -= long;
     }
@@ -509,7 +519,7 @@ export class BoardScene {
   /** Melyik mező fölött jár épp a bábu. */
   private alatta(b: BoardState, i: number): Pin {
     const path = b.paths[i], id = b.phase === 'lepes' && b.turn === i && path.length > 1 ? path[Math.min(path.length - 1, Math.round(walkAt(this.t, path.length - 1)))] : b.at[i];
-    return id >= GOAL ? this.brain : this.pins[id];
+    return this.pin(id);
   }
 
   private seat(b: BoardState, i: number, dt: number): void {

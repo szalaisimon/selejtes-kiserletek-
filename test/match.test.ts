@@ -57,9 +57,9 @@ describe('játszma', () => {
       assert.ok(offer.length && offer.every(id=>family(id)!==family(mode))); assert.equal(chooser,null); assert.equal(place.filter((x) => x !== null).length, MIN_FIGURES);
       board(m, who); const now = m.info(); if (!m.finale) assert.ok(offer.includes(now.mode) || now.board?.chooser !== null);
     }
-    const { lives, wakers } = m.info().board!; assert.ok(wakers.length || round === 13); assert.equal(m.screen, 'practice'); m.next(); assert.equal(m.info().mode, FINALE.id); assert.deepEqual(m.world.lives, lives);
+    const { lives, wakers } = m.info().board!; assert.ok(wakers.length || round === m.info().board!.rounds); assert.equal(m.screen, 'practice'); m.next(); assert.equal(m.info().mode, FINALE.id); assert.deepEqual(m.world.lives, lives);
     until(m, 'final', who, 200); const res = m.info().result!; assert.deepEqual(res.winners, [res.place.indexOf(1)]); assert.deepEqual(res.totals, m.info().board!.parts.map((x) => x.length));
-    m.next(); m.next(); assert.equal(m.info().round <= 1, true); assert.ok(m.info().board!.parts.every((x) => !x.length) && m.info().board!.at.every((x) => x === 0), 'az új játszma a lábujjnál indul');
+    m.next(); m.next(); assert.equal(m.info().round <= 1, true); assert.ok(m.info().board!.parts.every((x) => !x.length) && m.info().board!.at.every((x) => x === m.info().board!.plan.start), 'az új játszma a választott pálya elején indul');
   });
   test('egy este alatt minden játék sorra kerül, és sosem jön egymás után két hasonló', () => {
     for (let seed = 1; seed <= 20; seed++) {
@@ -82,7 +82,7 @@ describe('játszma', () => {
     const { m, who } = joined(2); m.next(); until(m, 'practice', who); m.next(); until(m, 'play', who); finish(m); board(m, who); assert.equal(m.screen, 'practice'); assert.equal(m.info().round, 2);
   });
   test('a pályán a telefon dönt: dobás, aztán a következő játék; minden mondat kész, a nevekkel együtt', () => {
-    const { m, who } = joined(4); m.names = (i) => ['Anna', 'Béla', 'Cili', 'Dezső'][i] ?? 'Gép'; begin(m, who); assert.equal(m.decide(0, '1.1', 0), false); m.board!.at.splice(0,4,0,9,10,9); m.board!.route.forEach(r=>r.fill(false)); finish(m); for (let i = 0; i < 600 && m.info().board!.phase !== 'dobas'; i++) m.step(DT, who);
+    const { m, who } = joined(4); m.names = (i) => ['Anna', 'Béla', 'Cili', 'Dezső'][i] ?? 'Gép'; begin(m, who); assert.equal(m.decide(0, '1.1', 0), false); m.board!.at.splice(0,4,m.board!.plan.start,18,19,18); m.board!.route.forEach(r=>r.fill(false)); finish(m); for (let i = 0; i < 600 && m.info().board!.phase !== 'dobas'; i++) m.step(DT, who);
     for (const slot of m.info().board!.order) {
       for (let t=0;t<60*30 && !m.phone(slot).board?.ask;t++) m.step(DT,who);
       assert.equal(m.info().board!.turn, slot);
@@ -239,7 +239,7 @@ describe('győztes pillanat', () => {
 
 describe('beállítások', () => {
   const set = (m: Match, o: object) => m.setOptions({ ...m.options, ...o } as GameOptions);
-  test('a rövid játszma legkésőbb a hatodik kör után döntővel zárul', () => {
+  test('a rövid játszma legkésőbb a beállított körkorlát után döntővel zárul', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { m, who } = joined(2, seed); assert.ok(set(m, { short: true })); begin(m, who); let rounds = 0;
       while (!m.finale) { rounds++; finish(m); board(m, who); }

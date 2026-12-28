@@ -72,7 +72,8 @@ export type ToPhone =
 
 /** A játszma beállításai a váróban. */
 export interface GameOptions {
-  /** Legfeljebb 6 kör a 13 helyett. */
+  length?: import('./palya.ts').Length;
+  /** A korábbi mentések egyetlen kapcsolója. */
   short: boolean;
   excluded?: string[];
   /** Ennyi gépi játékos. `null`: négy főig töltik fel a létszámot. */
@@ -80,7 +81,7 @@ export interface GameOptions {
   /** 0 könnyű, 1 közepes, 2 nehéz. */
   skill: 0 | 1 | 2;
 }
-export const DEFAULT_OPTIONS: GameOptions = { short: false, bots: null, skill: 1 };
+export const DEFAULT_OPTIONS: GameOptions = { length: 'kozepes', short: false, bots: null, skill: 1 };
 
 /** Kijelző -> szerver */
 export type DisplayMsg =

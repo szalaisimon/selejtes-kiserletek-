@@ -454,7 +454,7 @@ export class Stage {
   }
 
   private aim(): void {
-    const { shot, center } = this.board;
+    const { center } = this.board, shot=this.board.chambers.shot??this.board.shot;
     this.frameShot(shot, false);
     this.camera.setViewOffset(innerWidth, innerHeight, (0.5 - center.x) * innerWidth, (0.5 - center.y) * innerHeight, innerWidth, innerHeight);
     this.camera.updateMatrixWorld();
@@ -600,7 +600,7 @@ export class Stage {
     this.aim();
     this.board.dice.anchor(this.camera);
     this.actors.forEach((a, i) => {
-      const s = this.board.seats[i];
+      const s = this.board.visibleSeats[i];
       a.root.visible = s.shown;
       a.ring.visible = a.shield.visible = a.blob.visible = false;
       if (!s.shown) return;

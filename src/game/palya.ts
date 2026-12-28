@@ -13,7 +13,7 @@ export const PLACE_STEPS = [0, 2, 1];
 /** Ennyi kör után a Páciens magától felébred, hogy az este akkor is véget érjen, ha mindenki balszerencsés. */
 export const MAX_ROUNDS = 13;
 /** Ennyi a rövid játszmában. */
-export const SHORT_ROUNDS = 6;
+export const SHORT_ROUNDS = 8;
 
 const each = <T>(make: (slot: number) => T): T[] => Array.from({ length: MAX_PLAYERS }, (_, i) => make(i));
 const nobody = () => false;

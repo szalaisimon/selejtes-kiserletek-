@@ -5,6 +5,8 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
   const start = initial(round),
     dirt = saved.length ? saved.slice(3) : start.slice();
   const inside = stains.map(() => false);
+  const hitAt = stains.map(() => -1000);
+  let spraying = false;
   let [last = 0, x = 50, y = 88] = saved;
   const sample = () => [last, Math.round(x), Math.round(y), ...dirt];
   return {
@@ -14,6 +16,7 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
     },
     read: (ms) => percent(dirt, ms) + '%   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
     point(kind, a, b, ms) {
+      spraying = kind === 'down' || kind === 'move';
       if (kind === 'cancel') {
         inside.fill(false);
         return;
@@ -25,6 +28,7 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
           const hit = Math.hypot(x + ((a - x) * k) / n - u, y + ((b - y) * k) / n - v) < 9;
           if (hit && !inside[j] && dirt[j]) {
             dirt[j]--;
+            hitAt[j] = ms;
             last = ms;
           }
           inside[j] = hit;
@@ -47,7 +51,7 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
       c.font = '900 7px Tabla';
       c.textAlign = 'center';
       c.fillText(ms >= 8000 && ms < 9100 ? 'POTYOG AZ ÉGBŐL!' : vehicles[round], 50, 15);
-      const car = round === 1 ? '#ffc2ac' : white;
+      const car = round === 1 ? '#ffc2ac' : round === 2 ? '#bbdaef' : white;
       c.fillStyle = car;
       c.beginPath();
       c.moveTo(6, 66);
@@ -84,6 +88,17 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
         dot(i, 66, 3, ink);
       }
       stains.forEach(([u, v], j) => {
+        const age = (ms - hitAt[j]) / 370;
+        if (age < 1)
+          for (let k = 0; k < 6; k++) {
+            const a = k * 2.4;
+            dot(
+              u + (5 + age * 7) * Math.sin(a),
+              v + (4 + age * 6) * Math.cos(a) - age * 3,
+              1.7 * (1 - age),
+              k % 2 ? white : '#86dcef'
+            );
+          }
         if (!dirt[j] || (j === 12 && ms < 8000)) return;
         const glow = start[j] === 3,
           fill = j === 12 ? '#fffbd9' : glow ? '#b4ed85' : '#966b52';
@@ -99,12 +114,30 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
           c.fillText(String(dirt[j]), u, v + 2.35);
         }
       });
+      if (!spraying) {
+        c.fillStyle = white;
+        c.font = '900 5px Tabla';
+        c.fillText(
+          ms < 8000 && percent(dirt, ms) === 100
+            ? 'VIGYÁZZ, GALAMB!'
+            : percent(dirt, ms) === 100
+              ? 'PATYOLAT!'
+              : 'HÚZD ÁT A FOLTOKAT!',
+          50,
+          92
+        );
+        return;
+      }
       c.lineWidth = 2;
       c.strokeStyle = '#a5eaff';
       c.beginPath();
       c.moveTo(50, 98);
       c.quadraticCurveTo(x, 96, x, y);
       c.stroke();
+      for (let j = 0; j < 9; j++) {
+        const a = (ms / 350 + j / 9) % 1;
+        dot(50 * (1 - a) ** 2 + x * a * (2 - a), 98 * (1 - a) ** 2 + 192 * a * (1 - a) + y * a * a, 0.82, white);
+      }
       dot(x, y, 3.8, color);
       dot(x, y, 2, white);
     },

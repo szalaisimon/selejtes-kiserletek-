@@ -1,7 +1,7 @@
 import { beaten, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
-import { initial, sum } from './state.ts';
+import { initial, sum, stains } from './state.ts';
 export interface MosodaState extends Clock {
   kind: 'mosoda';
   wash: number[][];
@@ -56,8 +56,8 @@ export class Mosoda extends Rounds<MosodaState> {
       const j = rng.pick(left);
       a[j]--;
       a[0] = Math.round(this.t * 1000);
-      a[1] = rng.int(16, 85);
-      a[2] = rng.int(33, 68);
+      a[1] = stains[j - 3][0] + rng.int(-3, 3);
+      a[2] = stains[j - 3][1] + rng.int(-3, 3);
     }
     this.next[i] = this.t + rng.range(0.55, 1.45) * szint(this.arena, i, 0.61, 0.52, 0.48);
     this.submit(i, this.of, a, this.t < 11.98);

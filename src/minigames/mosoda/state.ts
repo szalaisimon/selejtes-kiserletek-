@@ -16,4 +16,5 @@ export const stains = [
 ];
 export const initial = (round: number): number[] => stains.map((_, j) => (j === 12 ? 1 : (j + round) % 3 ? 1 : 3));
 export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-export const percent = (v: number[], ms: number) => Math.round(100 * (1 - (sum(v) - (ms < 8000 ? 1 : 0)) / (ms < 8000 ? 20 : 21)));
+export const percent = (v: number[], ms: number) =>
+  Math.round(100 * (1 - (sum(v) - (ms < 8000 ? 1 : 0)) / (ms < 8000 ? 20 : 21)));

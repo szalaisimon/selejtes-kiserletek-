@@ -1,8 +1,11 @@
-## Újdonságok az 1.4.2-ben
+## Újdonságok az 1.4.3-ban
 
-- **Új játék: Pukivacsora** - Konor és Kolen, a két küklopszszemű szörny egyre hosszabb vacsorát ad elő, a szoba pedig kitalálja, mit ettek. Mind az öt ételnek saját pukihangja és felhője van: pizza, rántott hús, húsleves, krumpli és halrudacska.
-- **Olvasni sem kell hozzá** - A telefonon öt nagy, rajzos gombbal lehet tippelni, és az utolsó tipp visszavonható. A felhők alakja miatt hang nélkül is játszható.
-- **Kóstoló** - A próbakörben a gombok megszólaltatják a pukikat, így a menet előtt mindet meg lehet tanulni.
+- **Új döntő: Billenő tálca**, a Petricsészék helyén. A tálca arra dől, ahol többen álltok, alatta sav van. Lökhetitek egymást, a bombát és a golyót is. A kiesők a telefonjukról golyót guríthatnak a többiek közé.
+- Próbát csak gombbal lehet indítani, betűre már semmi nem indul el, és futó játékot nem szakít félbe.
+- A minijátékok sorsolásánál mindig több játék közül dől el, mi jön. A dob gyenge gépen is pörög.
+- Gyors nyomkodásnál a telefon oldala nem dob hibát.
+
+A Billenő tálca azonnal kipróbálható: a váróban **Próba**, majd alul a **Döntők** sorában az utolsó kép.
 
 Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
 

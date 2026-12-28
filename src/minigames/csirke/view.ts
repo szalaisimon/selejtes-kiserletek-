@@ -3,7 +3,8 @@ import { COLORS } from '../../shared/protocol.ts';
 import { bench, blue, box, cap, gauge, ink, oval, put, rim, white, splash, pulse } from '../asztal.ts';
 import { smooth } from '../kozos.ts';
 import type { View } from '../view.ts';
-import { flight, type CsirkeState } from './rules.ts';
+import type { CsirkeState } from './rules.ts';
+import { flight, windText, optimum } from './flight.ts';
 
 function chicken(parent: Group, color: string) {
   const bird = put(parent, new Group());
@@ -89,15 +90,11 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
         v.rotation.z = direction;
       });
       status(
-        revenge
-          ? 'REKLAMÁCIÓ'
-          : s.round +
-              1 +
-              '/3    SZÉL  ' +
-              (s.wind > 0 ? '+' : '') +
-              s.wind +
-              (s.phase === 'active' ? '    ' + Math.max(0, 7 - Math.floor(s.t)) + ' mp' : '')
+        reveal && s.t >= 3.37
+          ? 'IDEÁLIS SZÖG   ' + optimum(s.wind) + '°'
+          : windText(s.wind) + (s.phase === 'active' ? '   ·   ' + Math.max(0, 7 - Math.floor(s.t)) + ' mp' : '')
       );
+
       poses.forEach((p, i) => {
         const lane = lanes[i],
           { g, hammer, flag, distance, bird, head, feet, wings, mark, dots, line, trail, puff } = lane;
@@ -196,7 +193,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
           mark.position.x = -9.5 + d * 0.21;
           flag.position.x = mark.position.x + (d < 21 ? 3.14 : -3.14);
           flag.scale.setScalar(smooth(landedAt / 0.17) + 0.08 * pulse(landedAt, 0.11, 0.21));
-          distance(d.toFixed(2) + ' m', COLORS[i]);
+          distance(a + '°  ·  ' + d.toFixed(1) + ' m', COLORS[i]);
         }
       });
     },

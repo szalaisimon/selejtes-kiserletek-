@@ -4,6 +4,7 @@ import { World } from '../../src/server/world.ts';
 import { futas } from '../../src/minigames/kerek/phone.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
 import { blocks, band, sweep } from '../../src/minigames/karate/state.ts';
+import { optimum } from '../../src/minigames/csirke/flight.ts';
 import { flight } from '../../src/minigames/csirke/rules.ts';
 import { initial } from '../../src/minigames/mosoda/state.ts';
 import { measure } from '../../src/minigames/vagas/area.ts';
@@ -238,3 +239,10 @@ for (const id of ids)
       assert.ok(w.seats.every((s) => s.score === 0));
     }
   });
+
+test('A csirke visszajelzése minden szélben a leghosszabb egész fokos lövést mutatja',()=>{
+  for(let wind=-15;wind<=15;wind++){
+    const best=flight(optimum(wind),wind).meters;
+    for(let i=10;i<=80;i++)assert.ok(best>=flight(i,wind).meters);
+  }
+});

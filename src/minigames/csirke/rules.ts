@@ -1,3 +1,5 @@
+import { flight, optimum } from './flight.ts';
+export { flight } from './flight.ts';
 import { beaten, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
@@ -8,15 +10,6 @@ export interface CsirkeState extends Clock {
   distances: number[];
 }
 
-/** A szél vízszintes gyorsulás. A rajtvonal mögött nulla métert mérünk. */
-export function flight(degrees: number, wind: number) {
-  const a = (degrees * Math.PI) / 180,
-    vx = 30 * Math.cos(a),
-    vy = 30 * Math.sin(a),
-    duration = (2 * vy) / 20;
-  const x = (t: number) => vx * t + (wind * t * t) / 2;
-  return { duration, x, y: (t: number) => vy * t - 10 * t * t, meters: Math.max(0, Math.round(x(duration) * 100) / 100) };
-}
 export class Csirke extends Rounds<CsirkeState> {
   protected seconds = 7;
   protected rounds = 3;
@@ -41,7 +34,7 @@ export class Csirke extends Rounds<CsirkeState> {
     do w = this.arena.rng.int(-15, 15);
     while (w === this.wind);
     this.wind = w;
-    this.target = 45 + (Math.atan(w / 20) * 90) / Math.PI;
+    this.target = optimum(w);
     this.distances = [];
   }
   protected parameter() {

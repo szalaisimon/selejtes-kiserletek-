@@ -1,6 +1,6 @@
 import { COLORS } from '../../shared/protocol.ts';
 import { Group } from 'three';
-import { bench, blue, box, cap, gauge, ink, mint, oval, put, rim, white } from '../asztal.ts';
+import { bench, blue, box, cap, gauge, ink, mint, oval, put, rim, white, pulse, splash } from '../asztal.ts';
 import { smooth } from '../kozos.ts';
 import type { View } from '../view.ts';
 import { pace, type BekaState } from './rules.ts';
@@ -32,16 +32,33 @@ function frog(root: Group) {
   oval(g, green, 0, 0.54, 0, 0.96, 0.58, 0.65);
   oval(g, '#e1f3a5', 0, 0.31, 0.29, 0.74, 0.34, 0.44);
   oval(g, ink, 0, 0.47, 0.69, 0.32, 0.13, 0.04);
-  oval(g, '#ffb19a', 0.1, 0.38, 0.76, 0.19, 0.09, 0.08);
+  const tongue = oval(g, '#ff9d97', 0.1, 0.38, 0.76, 0.19, 0.09, 0.08);
+  const eyes = [];
   for (const s of [-1, 1]) {
     oval(g, green, 0.48 * s, 0.98, 0.12, 0.43);
-    oval(g, white, 0.48 * s, 1.02, 0.28, 0.345);
-    oval(g, ink, 0.47 * s, 1.02, 0.54, 0.19);
-    oval(g, white, 0.47 * s - 0.06, 1.1, 0.71, 0.064);
+    const eye = put(g, new Group(), 0.48 * s, 1.02, 0.28);
+    oval(eye, white, 0, 0, 0, 0.345);
+    const pupil = put(eye, new Group(), 0, 0, 0.26);
+    oval(pupil, ink, 0, 0, 0, 0.19);
+    oval(pupil, white, -0.06, 0.08, 0.17, 0.064);
+    oval(g, '#ffbca4', s * 0.71, 0.53, 0.44, 0.17, 0.085, 0.07);
+    eyes.push({ eye, pupil });
     oval(g, green, 0.87 * s, 0.19, 0, 0.38, 0.21, 0.53);
     for (let i = 0; i < 3; i++) oval(g, green, s * (0.42 + 0.18 * i), 0.08, 0.66, 0.13, 0.083, 0.22);
   }
-  return g;
+  return {
+    g,
+    look(time: number, target: number, lick: number) {
+      for (const { eye, pupil } of eyes) {
+        eye.scale.y = 1 - 0.94 * pulse(time % 2.1, 1.05, 0.14);
+        pupil.position.x = 0.12 * target;
+      }
+      tongue.scale.z = 0.1 + lick * 0.46;
+      tongue.position.z = 0.76 + lick * 0.39;
+      tongue.position.y = 0.38 - 0.16 * lick;
+      tongue.rotation.x = 0.32 * lick;
+    },
+  };
 }
 
 export async function loadBeka(): Promise<View<BekaState>> {
@@ -49,9 +66,14 @@ export async function loadBeka(): Promise<View<BekaState>> {
     { root } = lab;
   box(root, white, 0, 0.46, -2.62, 18.3, 0.92, 5.3, 0.4);
   box(root, blue, 0, 0.94, -2.62, 18, 0.15, 5);
+  for (let i = 0; i < 4; i++) {
+    const socket = cap(root, '#577f90', place(i), 1.01, -2.65, 1.84, 0.045);
+    socket.rotation.x = 0;
+    rim(root, white, place(i), 1.045, -2.65, 1.77, 0.057).rotation.x = -Math.PI / 2;
+  }
   const masks = Array.from({ length: 4 }, () => mask(root));
   const digits = masks.map((_, i) => gauge(root, place(i), 1.14, 0.19, 1.65, 1.02, 14));
-  const status = gauge(root, 0, 5.94, -4, 3.78, 0.82, 12);
+  const status = gauge(root, 0, 5.53, -4, 4.9, 0.86, 12);
   // Színes zsetonok mutatják, ki melyik álarcra esküdött.
   const bets = COLORS.map((color) => {
     const coin = put(root, new Group());
@@ -60,7 +82,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
     return coin;
   });
   const star = frog(root),
-    guests = Array.from({ length: 6 }, () => frog(root));
+    guests = COLORS.map(() => ({ ...frog(root), drops: splash(root, '#b8e595', 7) }));
   return {
     ...lab,
     update({ phase, round, t, from, to, frog: f, picks }, ctx) {
@@ -87,6 +109,15 @@ export async function loadBeka(): Promise<View<BekaState>> {
       const victim = ctx.poses.findIndex((p, i) => p.shown && picks[i] !== f);
       const k = phase === 'swap' ? smooth(t / pace(round)) : 0,
         hop = smooth((t - 0.24) / 0.76);
+      const arc = Math.sin(Math.PI * k);
+      const watch =
+        show || reveal
+          ? place(f)
+          : jump
+            ? place(from) + (place(to) - place(from)) * hop
+            : phase === 'swap'
+              ? place(from) + (place(to) - place(from)) * k
+              : 0;
       masks.forEach((g, i) => {
         const s = i === from ? 1 : i === to ? -1 : 0;
         const lift =
@@ -97,15 +128,30 @@ export async function loadBeka(): Promise<View<BekaState>> {
               : jump && s
                 ? smooth(t / 0.22) * (1 - smooth((t - 1.02) / 0.28))
                 : 0;
-        g.position.set(place(i) + s * (place(to) - place(from)) * k, 1.03 + lift * 1.75, -2.65 + s * 2.15 * Math.sin(Math.PI * k));
-        g.rotation.z = s * 0.1 * Math.sin(Math.PI * k) - lift * 0.1;
+        // A távoli csere két külön íven kerüli meg a középső maszkot.
+        const long = Math.abs(to - from) > 1;
+        const bend = long ? Math.min(1, arc * 2.7) : arc;
+        const settle = show && i === f ? pulse(t, 1.62, 0.18) : 0;
+        g.position.set(
+          place(i) + s * (place(to) - place(from)) * k,
+          1.06 + lift * 1.78 + (s === -1 ? 1.12 : 0.17) * arc * Math.abs(s),
+          -2.65 + s * bend * (long ? 3.02 : 2)
+        );
+        g.rotation.z = s * 0.14 * Math.sin(Math.PI * 2 * k) - lift * 0.105;
+        g.rotation.y = -s * 0.28 * arc;
+        g.scale.set(1 + 0.045 * settle, 1 - 0.085 * settle, 1);
         digits[i](String(i + 1), reveal && i === f ? mint : white);
       });
-      star.visible = show || jump || reveal;
-      star.position.set(
+      const spring = jump ? Math.sin(Math.PI * hop) : 0;
+      const crouch = show ? smooth((t - 1.26) / 0.48) : jump ? pulse(t, 0.06, 0.27) + pulse(t, 0.93, 0.32) : 0;
+      star.g.visible = show || jump || reveal;
+      star.g.scale.set(1 + crouch * 0.18, 1 - crouch * 0.42 + spring * 0.2, 1);
+      star.g.rotation.z = jump ? Math.sign(to - from) * 0.42 * Math.sin(2 * Math.PI * hop) : 0.04 * Math.sin(t * 7);
+      star.look(t, jump ? Math.sign(to - from) : Math.sin(t * 5), show ? pulse(t, 0.4, 0.52) : 0);
+      star.g.position.set(
         jump ? place(from) + (place(to) - place(from)) * hop : place(f),
-        1.04 + (jump ? 2.45 * Math.sin(Math.PI * hop) : 0.08 * Math.abs(Math.sin(t * 7))),
-        -2.25 + (jump ? 2.7 * Math.sin(Math.PI * hop) : 0)
+        1.08 + (jump ? 2.45 * Math.sin(Math.PI * hop) : 0.08 * Math.abs(Math.sin(t * 7))),
+        -2.25 + (jump ? 3.2 * Math.sin(Math.PI * hop) : 0)
       );
       ctx.poses.forEach((p, i) => {
         const wrong = reveal && picks[i] !== f,
@@ -124,16 +170,23 @@ export async function loadBeka(): Promise<View<BekaState>> {
         const squash = wrong && impact > 0 ? Math.sin(Math.min(1, impact / 0.24) * Math.PI) : 0;
         p.node.scale.multiplyScalar(0.86);
         p.node.scale.y *= 1 - 0.31 * squash;
-        p.node.rotation.y = reveal && !wrong && victim >= 0 ? Math.sign(ctx.poses[victim].x - p.x) * 0.68 * smooth(t / 0.5) : 0;
+        p.node.rotation.y = reveal
+          ? !wrong && victim >= 0
+            ? Math.sign(ctx.poses[victim].x - p.x) * 0.68 * smooth(t / 0.5)
+            : 0
+          : 0.36 * Math.tanh((watch - p.x) / 5);
+        p.node.rotation.z = wrong ? -0.14 * pulse(impact, 0, 0.36) : 0;
         p.clip = reveal ? (wrong ? (a === 1 ? 'Dizzy' : 'Fear') : victim < 0 ? 'Win' : 'Laugh') : null;
-        const g = guests[i];
+        const { g, look, drops } = guests[i];
+        look(t + i * 0.3, -Math.sign(p.x), pulse(impact, 0.14, 0.48));
+        drops(wrong ? impact : -1, p.x, 1.82, p.z, 0.8);
         g.visible = p.shown && wrong && a > 0;
         g.position.set(place(f) * (1 - a) + p.x * a, 1.08 + 0.94 * a + 3.45 * Math.sin(Math.PI * a), -2.25 + (p.z + 2.25) * a);
-        g.scale.setScalar(0.68);
-        g.position.y -= 0.54 * squash;
+        g.scale.setScalar(0.68 * smooth(a / 0.18));
+        g.position.y += -0.54 * squash + 0.15 * pulse(impact, 0.17, 0.26);
         g.rotation.z = Math.sin(a * Math.PI) * 0.44 * Math.sign(place(f) - p.x);
         g.scale.x *= 1 + 0.25 * squash;
-        g.scale.y *= 1 - 0.31 * squash;
+        g.scale.y *= 1 - 0.31 * squash + 0.18 * Math.sin(a * Math.PI);
       });
     },
   };

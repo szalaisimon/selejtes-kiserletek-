@@ -33,7 +33,7 @@ function frog(root: Group) {
   oval(g, '#e1f3a5', 0, 0.31, 0.29, 0.74, 0.34, 0.44);
   oval(g, ink, 0, 0.47, 0.69, 0.32, 0.13, 0.04);
   const tongue = oval(g, '#ff9d97', 0.1, 0.38, 0.76, 0.19, 0.09, 0.08);
-  const eyes = [];
+  const eyes: { eye: Group; pupil: Group }[] = [];
   for (const s of [-1, 1]) {
     oval(g, green, 0.48 * s, 0.98, 0.12, 0.43);
     const eye = put(g, new Group(), 0.48 * s, 1.02, 0.28);
@@ -73,7 +73,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
   }
   const masks = Array.from({ length: 4 }, () => mask(root));
   const digits = masks.map((_, i) => gauge(root, place(i), 1.14, 0.19, 1.65, 1.02, 14));
-  const status = gauge(root, 0, 5.53, -4, 4.9, 0.86, 12);
+  const status = gauge(root, 0, 6.24, -2.35, 4.9, 0.86, 12);
   // Színes zsetonok mutatják, ki melyik álarcra esküdött.
   const bets = COLORS.map((color) => {
     const coin = put(root, new Group());

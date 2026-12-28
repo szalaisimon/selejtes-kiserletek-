@@ -27,7 +27,8 @@ export const stains = [
   [50, 70, 9200],
   [70, 60, 9200],
 ];
-export const initial = (round: number) => stains.map((_, j) => (j === 12 ? 1 : (j * 7 + round * 5) % 12 < 6 + round ? 3 : 1));
+export const initial = (round: number): number[] =>
+  stains.map((_, j) => (j === 12 ? 1 : (j * 7 + round * 5) % 12 < 6 + round ? 3 : 1));
 export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
 const totals = vehicles.map((_, r) => sum(initial(r)));
 export const percent = (v: number[], round: number) => Math.round(100 * (1 - sum(v) / totals[round]));

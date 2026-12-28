@@ -27,7 +27,7 @@ export function span(p: Polygon, v: number[]) {
     const b = p[(i + 1) % p.length],
       u = side(a),
       w = side(b);
-    if (u >= 0 === w >= 0) return;
+    if ((u >= 0) === (w >= 0)) return;
     const k = u / (u - w);
     points.push([a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])]);
   });
@@ -104,7 +104,7 @@ export function resultPanel(root: Group, i: number) {
     g.position.x = x;
     g.position.y = 4.34 + 0.42 * (1 - smooth(s.t / 0.18));
     g.scale.x = players > 4 ? 1 : 1.22;
-    const key = [name, s.angle, s.objectId, r?.v, r?.points, Math.min(32, Math.floor(age * 36))].join('/');
+    const key = [name, !r && s.t > 2.82, s.angle, s.objectId, r?.v, r?.points, Math.min(32, Math.floor(age * 36))].join('/');
     panel.draw(key, (c, w, h) => {
       c.scale(w / 100, h / 200);
       const label = (value: string, y: number, size: number, fill: string) => {

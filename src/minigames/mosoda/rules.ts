@@ -66,7 +66,7 @@ export class Mosoda extends Rounds<MosodaState> {
       a[1] = stains[j - 3][0] + rng.int(-3, 3);
       a[2] = stains[j - 3][1] + rng.int(-3, 3);
     }
-    this.next[i] = this.t + rng.range(0.55, 1.45) * szint(this.arena, i, 0.266, 0.225, 0.197);
+    this.next[i] = this.t + rng.range(0.55, 1.45) * szint(this.arena, i, 0.245, 0.229, 0.218);
     this.submit(i, this.of, a, this.t < 11.98);
   }
   protected settle() {

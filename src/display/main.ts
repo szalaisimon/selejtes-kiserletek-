@@ -233,7 +233,7 @@ const shownScore: number[] = SLOTS.map(() => NaN);
 /** Az állás csak akkor csúszik be, amikor változott: játék közben a pályát nézzék, ne a számokat. */
 let scoredAt = -Infinity;
 function drawScores() {
-  cls($('tags'), 'away', match?.mode === 'mutagen' || performance.now() - scoredAt > 2600);
+  cls($('tags'), 'away', match?.mode === 'mutagen' || (frameState.extra?.kind === 'vagas' && frameState.extra.phase === 'reveal') || performance.now() - scoredAt > 2600);
   const best = Math.max(...frameState.figures.filter((f) => !f.out).map((f) => f.score));
   frameState.figures.forEach((f, i) => {
     const e = scores[i];

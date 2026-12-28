@@ -1,3 +1,4 @@
+import { course } from '../game/terv.ts';
 import { Board } from '../game/palya.ts';
 import { Rng } from '../game/rng.ts';
 import { MODES } from '../shared/modes.ts';
@@ -11,9 +12,13 @@ export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: numb
   const want = query.get('palya')!, n = Number(query.get('fo') ?? 6), from = Number(query.get('kor') ?? 0), more = Number(query.get('mp') ?? 0.6);
   let seed = Number(query.get('mag') ?? 3);
   const playing = Array.from({ length: 6 }, (_, i) => i < n), nobody = () => false, base = { mode: MODES[0].id, rounds: -1, ready: Array(6).fill(false), result: null, finale: false, options: DEFAULT_OPTIONS };
-  let rng = new Rng(seed), board = new Board(rng);
+  const create=(rng:Rng)=>{
+    const plan=course(rng,'hosszu');
+    return new Board(rng,plan.rounds,plan.start,plan);
+  };
+  let rng = new Rng(seed), board = create(rng);
   const open = () => {
-    if (board.over) { rng = new Rng(++seed); board = new Board(rng); }
+    if (board.over) { rng = new Rng(++seed); board = create(rng); }
     const order = rng.shuffle(playing.flatMap((p, i) => (p ? [i] : [])));
     board.open(playing.map((p, i) => (p ? order.indexOf(i) + 1 : null)), playing, nobody, rng.shuffle(MODES.map((m) => m.id)).slice(0, 3));
   };
@@ -30,7 +35,7 @@ export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: numb
     return;
   }
   const goal = want === 'final' || want === 'donto' ? 'agy' : want;
-  const there = () => { const s = board.state(); return s.round >= from && s.phase === goal; };
+  const there = () => { const s = board.state(); return s.round>=from&&(s.phase===goal||s.turn!==null&&s.phase==='lepes'&&s.plan.rooms.some(r=>r.organ===goal&&r.steps.includes(s.at[s.turn!]))); };
   for (let i = 0; i < 400000 && !there(); i++) step(1 / 30);
   // Hogy a mozgás is látszódjon, a szakasz az elejétől megy, és a kért pillanatban áll meg.
   let t = 0;

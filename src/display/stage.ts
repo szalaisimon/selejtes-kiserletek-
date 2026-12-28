@@ -596,6 +596,7 @@ export class Stage {
   setBoard(state: BoardState): void { this.board.set(state); }
   /** Ennyi van hátra a tábla mostani szakaszából a szerver szerint. */
   boardClock(left: number | null): void { this.board.sync(left); }
+  get aperture() { return this.view.kind === 'board' ? this.board.chambers.iris : 0; }
   private table(dt: number): void {
     this.board.update(dt, this.time);
     this.aim();

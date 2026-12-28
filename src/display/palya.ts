@@ -577,7 +577,20 @@ export class BoardScene {
     // Aki most tűnik fel, a semmiből nő meg; a tábla megnyitásakor mindenki rögtön a méretében áll.
     s.scale += (size - s.scale) * (this.settled ? 1 - Math.exp(-10 * dt) : 1);
     s.clip = clip; s.tilt = 0;
-    if(b.phase==='tusszentes'&&moving){s.clip='Fear';s.tilt=at*Math.PI*2;s.y+=2*Math.sin(Math.PI*at/(path.length-1))}
+    if (b.phase === 'fog' && active === i) {
+      const wind = Math.sin(Math.PI * smooth(this.t / .22));
+      const recoil = Math.sin(Math.PI * smooth((this.t - .18) / .42));
+      s.tilt = -.39 * wind + .29 * recoil;
+      s.x += .44 * wind - .48 * recoil;
+      s.y += .57 * recoil;
+      s.clip = this.t < .19 ? 'Dash' : b.tooth ? (this.t < .45 ? 'Hit' : 'Dizzy') : 'Laugh';
+    }
+    if (b.phase === 'tusszentes' && moving) {
+      const u = at / (path.length - 1);
+      s.clip = u === 1 ? 'Dizzy' : 'Fear';
+      s.tilt = smooth(u) * Math.PI * 4;
+      s.y += 3.2 * Math.sin(Math.PI * u) - up;
+    }
     if(b.phase==='mutet'){if(b.gains.some(g=>g.from===i))s.clip='Sad';if(b.gains.some(g=>g.to===i))s.clip='Laugh'}
   }
 }

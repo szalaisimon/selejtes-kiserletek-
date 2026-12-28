@@ -1,4 +1,5 @@
 import { Group, MeshStandardMaterial, PointLight, Vector3 } from 'three';
+import { smooth } from '../minigames/kozos.ts';
 import { box, oval, put, rim, cap } from '../minigames/asztal.ts';
 import { GOAL, walkAt, type BoardState, type Organ, type Room } from '../shared/palya.ts';
 import type { Shot } from '../minigames/view.ts';
@@ -65,6 +66,11 @@ function makeRoom(organ: Organ) {
       m.rotation.z = Math.sin(n) * 0.32;
     }
   const pivot = put(root, new Group(), 0, 6.6, -6);
+  const ripples=Array.from({length:7},(_,i)=>{
+    const wave=rim(root,brain?'#7bc7cb':mouth?'#eca799':'#c3d950',0,0,0,1,.038);
+    wave.rotation.x=-Math.PI/2;
+    return wave;
+  });
   const motes: ReturnType<typeof oval>[] = [];
   if (mouth) {
     oval(root, '#b74757', 0, -1.4, 1, 9, 1.44, 6);
@@ -135,7 +141,14 @@ function makeRoom(organ: Organ) {
   root.visible = false;
   return {
     root,
-    update(n: number, t: number) {
+    update(n: number, t: number, step:number, landing:number) {
+      ripples.forEach((wave,i)=>{
+        const u=(t*.57+i*.36)%1;
+        const [x,z]=trail(i,n,brain);
+        wave.position.set(x,mouth?.13:brain?.45:-1.08,z);
+        wave.visible=i<n&&u<.91;
+        wave.scale.set(1.05+u*.88,1.05+u*.72,.5);
+      });
       rings.forEach((v, i) => {
         const u = (t * 0.84 + i / 3) % 1;
         v.scale.setScalar(1 + u * 1.16);
@@ -157,7 +170,7 @@ function makeRoom(organ: Organ) {
       stones.forEach((tile, i) => {
         const [x, z] = trail(i, n, brain);
         tile.visible = i < n;
-        tile.position.set(x, 0.07 * Math.sin(t * 3 + i), z);
+        tile.position.set(x,.07*Math.sin(t*3+i)-(i===step?landing*.24:0),z);
         tile.rotation.z = Math.sin(i + t * 2) * 0.044;
       });
     },
@@ -170,6 +183,7 @@ export class Chambers {
   readonly root = new Group();
   readonly seats: Seat[] = [];
   shot: Shot | null = null;
+  iris = 0;
   private rooms = new Map<Organ, ReturnType<typeof makeRoom>>();
   private symbols = [put(this.root, new Group()), put(this.root, new Group())];
   constructor() {
@@ -191,6 +205,7 @@ export class Chambers {
   });
   update(b: BoardState, t: number, time: number, seats: Seat[], spot: (id: number) => Vector3) {
     this.shot = null;
+    this.iris=0;
     for (const r of this.rooms.values()) r.root.visible = false;
     this.doors.forEach((d, i) => {
       const room = b.plan.rooms[i];
@@ -217,6 +232,8 @@ export class Chambers {
     const id = p[k] ?? b.at[i],
       next = p[k + 1] ?? id;
     const room = b.plan.rooms.find((r) => index(r, f < 0.5 ? id : next) >= 0);
+    // A kamra és a külső világ külön színpad. A nyílás pontosan a váltáskor záródik.
+    if(b.plan.rooms.some(r=>(index(r,id)>=0)!==(index(r,next)>=0)))this.iris=smooth(1-Math.abs(2*f-1));
     if (!room) {
       // Ugrás a nyílásba, illetve kimászás az ellenkező irányban.
       const transition = b.plan.rooms.some((r) => index(r, id) !== -1 || index(r, next) !== -1);
@@ -237,11 +254,13 @@ export class Chambers {
     const r = this.rooms.get(room.organ)!,
       n = room.steps.length + Number(room.organ === 'agy');
     r.root.visible = true;
-    r.update(n, time);
+
     const pos = (id: number) => (index(room, id) < 0 && room.exit === id ? n : index(room, id));
     const x = pos(id),
       y = pos(next),
-      j = x + (y - x) * f;
+      j = x + (y - x) * smooth(f);
+    const landing=k>0&&k<p.length-1?Math.sin(Math.PI*Math.min(1,f*3.1)):0;
+    r.update(n,time,x,landing);
     const zoom = x < 0 || x >= n ? 1 - f : y < 0 || y >= n ? f : 0;
     if (room.steps.includes(b.plan.sneeze)) {
       const [x, z] = trail(index(room, b.plan.sneeze), n, false);
@@ -266,14 +285,16 @@ export class Chambers {
       }
       v.y = height + 0.81 + 0.07 * Math.sin(time * 3 + m);
       if (slot === i) {
-        v.y += Math.sin(Math.PI * f) * 1.5;
+        const hop=b.phase==='tusszentes'?2.28*Math.sin(Math.PI*a/(p.length-1)):Math.sin(Math.PI*f)*1.5;
+        v.y+=hop-.24*landing;
+        if(b.phase!=='tusszentes')v.tilt=-.17*Math.sin(2*Math.PI*f)*Math.sign(y-x);
         v.scale *= 1 - zoom * 1.6;
         v.angle = Math.sin(f * Math.PI) * Math.sign(y - x);
       }
       if (b.at[slot] === GOAL && m === n - 1 && f === 0) v.clip = 'Win';
     }
     this.shot = {
-      x: this.seats[i].x * 0.39,
+      x: this.seats[i].x * (.31+.43*zoom),
       y: height + 1.24,
       z: 0,
       pitch: 29,

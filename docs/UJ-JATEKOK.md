@@ -1,4 +1,4 @@
-# Hat új kísérlet a tervezett 1.4.0-hoz
+# Hat új kísérlet az 1.4.0-ban
 
 A választóban 28 játék van, négy oszlopban. A gépen elég a játék betűjét megnyomni. A próbakörben ugyanazt lehet kipróbálni, amit az éles körben kér a telefon.
 

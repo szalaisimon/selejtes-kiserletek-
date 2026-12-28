@@ -1,14 +1,12 @@
-## Javítás az 1.3.1-ben
+## Újdonságok az 1.4.0-ban
 
-- **Indítás Windowson** - A játék akkor is elindul, ha a Windows lefoglalta a szokásos portját. Ez Hyper-V, WSL, Docker vagy IIS mellett fordulhatott elő. Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
+- **Hat új minijáték** - Hol a béka?, Hörcsögkerék, Kriokarate, Klóncsirke, Sugármosoda és Vágd ketté! Ezzel már 28 játék közül sorsol a gép. A váróban a **J**, **K**, **L**, **X**, **C** és **V** billentyűvel rögtön kipróbálhatod őket.
+- **A Páciens belülről** - Az út a szörny testében folytatódik: a hossztól függően a gyomron és a szájon át, a végén mindig az agyban. A fognál meg kell állni, és jó dobással lehet kitörni. Az orr három mezővel visszatüsszent, a kereszten pedig testrészt kapsz attól, akinek a legtöbb van.
+- **Három pályahossz** - A rövid nagyjából 6, a közepes 10, a hosszú 13 körös. Alapból a közepes indul.
+- **Hat döntőpálya** - A Szalag mellé megérkezett a Centrifuga, a Polcok, a Mélyhűtő, a Műtőasztal és a Petricsészék. A gép sorsol közülük, és ugyanaz nem jön kétszer egymás után. A kiesők két csapda közül szavaznak a következőre.
+- **Válogatás** - A váróban a **Játékok → Válogatás** alatt kikapcsolhatod azokat a játékokat, amelyek ma kimaradnak. Egy gombbal összeállíthatsz joystick nélküli estét is. A böngésző megjegyzi a választást.
 
-## Újdonságok az 1.3.0-ban
-
-- **Gumikar** – 2–6 játékos vadászhat a közös medencében. Kapd el a békákat, polipokat és denevéreket! A repülő aranybogár 9 pontot ér, a bomba 4-et levon. A zsákmány azé, aki először eltalálja. A váróban a **G** billentyűvel rögtön kipróbálhatod.
-- **Zuhanórepülés** – A telefonon a **BAL** és **JOBB** gombbal irányíthatod a figurádat. A mozgás és az irányváltás finomabb lett.
-- **Döntő** – Az utolsó túlélő nyer, akár bot is lehet. A kiesők az első három veszély után szavazhatnak a következő gépre. A 80. másodperctől megszűnik a gyógyulás.
-- **Tábla** – A kamera közelről követi a lépéseket, útválasztáskor pedig megmutatja a teljes térképet.
-- **Hangok** – A játék ritkábban ad hangjelzést, a zene lágyabban vált. A **H** az effektek, a **Z** a zene hangerejét állítja, az **M** mindent némít.
+Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
 
 ## Melyiket töltsd le?
 

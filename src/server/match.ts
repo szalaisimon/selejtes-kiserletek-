@@ -66,12 +66,12 @@ export class Match {
   }
 
   /** `online`: a most is csatlakozott emberek, `owners`: mindenki, akit még visszavárunk. Ha már senkit, bemutatóként megy tovább. */
-  step(dt: number, online: readonly number[], owners: readonly number[] = online): WorldEvent[] {
+  step(dt: number, online: readonly number[], owners: readonly number[] = online, choosing = false): WorldEvent[] {
     this.owners = owners;
     this.online = online;
     this.age += dt;
     if (this.screen === 'lobby' || this.screen === 'final') {
-      if (online.length && online.every((s) => this.lobbyReady.has(s))) this.start();
+      if (!choosing && online.length && online.every((s) => this.lobbyReady.has(s))) this.start();
       return [];
     }
     if (this.screen === 'board') {

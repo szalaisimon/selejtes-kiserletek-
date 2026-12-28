@@ -91,6 +91,7 @@ export type DisplayMsg =
   | { t: 'next' }
   | { t: 'lobby' }
   /** A váróban állítható. A hibás vagy elkésett beállítást a szerver figyelmen kívül hagyja. */
+  | { t: 'choosing'; on: boolean }
   | { t: 'options'; options: GameOptions }
   /** Egyetlen játék kipróbálása. */
   | { t: 'pick'; id: string };

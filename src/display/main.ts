@@ -68,7 +68,7 @@ const table = new BoardLabels($('tabla'), slot => stage.boardHead(slot), slot =>
 // --- Kapcsolat a szerverrel ---
 function connect() {
   socket = new WebSocket(`ws://${location.host}/kijelzo`);
-  socket.onopen = () => { message(null); if (saved) send({ t: 'options', options: saved }); };
+  socket.onopen = () => { message(null); if (saved) send({ t: 'options', options: saved }); if (!$('games').hidden) send({ t: 'choosing', on: true }); };
   socket.onmessage = (e) => {
     const msg: ToDisplay = JSON.parse(e.data);
     if (msg.t === 'state') {
@@ -125,7 +125,7 @@ function showMatch(next: MatchInfo) {
   hide(screens.results, !results);
   if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode) {
     sound.screen(next);
-    if (s !== 'lobby') { hide($('games'), true); hide($('options'), true); }
+    if (s !== 'lobby') { closePicker(); hide($('options'), true); }
     if (!screens.practice.hidden) {
       $('picto').innerHTML = pictogram(mode.id);
       text($('verb'), mode.verb);
@@ -314,7 +314,7 @@ let editing = false;
 let off = new Set<string>();
 const gameButtons = MODES.map((m, i) => {
   const b = document.createElement('button');
-  b.innerHTML = `${pictogram(m.id)}<span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;
+  b.innerHTML = `<img loading="lazy" alt="" src="/palyak/jatek-${m.id}.jpg"><span>${upper(m.name)}</span><kbd>${KEYS[i]}</kbd>`;
   b.onclick = () => {
     b.blur();
     if (!editing) return send({ t: 'pick', id: m.id });
@@ -345,7 +345,8 @@ const presets = ['MIND','EGYIK SEM','JOYSTICK NÉLKÜL', ...themes].map((title,i
 function updatePicker() {
   const n = MODES.length - off.size;
   hide($('filters'), !editing);
-  text($('edit-games'), editing ? 'MÉGSEM' : 'VÁLOGATÁS');
+  text($('games-title'), editing ? 'JÁTÉKVÁLASZTÓ' : 'KIPRÓBÁLÁS');
+  text($('edit-games'), editing ? 'MÉGSEM' : 'JÁTÉKVÁLASZTÓ');
   text($('games-close'), editing ? 'MENTÉS' : 'BEZÁRÁS');
   ($('games-close') as HTMLButtonElement).disabled = editing && n < 3;
   text($('selection'), editing ? n + ' / ' + MODES.length + ' játék · ' + (n<3?'Legalább három játék kell.':'Kattintással be- és kikapcsolhatod a játékokat.') : 'Kattints egy játékra a próbához. A játszmában ' + n + ' játék szerepel.');
@@ -357,17 +358,27 @@ function updatePicker() {
   });
 }
 function picker(edit: boolean) {
+  if ($('games').hidden) {
+    send({ t: 'choosing', on: true });
+    hide($('options'), true);
+    hide($('games'), false);
+  }
   editing=edit;
   off = new Set(options.excluded);
   updatePicker();
 }
-$('edit-games').onclick = () => picker(!editing);
+function closePicker() {
+  if ($('games').hidden) return;
+  hide($('games'), true);
+  send({ t: 'choosing', on: false });
+}
+$('edit-games').onclick = () => editing ? closePicker() : picker(true);
+$('choose').onclick = $('options-games').onclick = () => picker(true);
 $('games-close').onclick = () => {
   if (editing && MODES.length - off.size >= 3) setOption({excluded:[...off]});
-  picker(false);
-  hide($('games'),true);
+  closePicker();
 };
-$('pick').onclick = () => { $('pick').blur(); picker(false); hide($('games'), false); };
+$('pick').onclick = () => picker(false);
 
 // --- Beállítások a váróban ---
 let options: GameOptions = DEFAULT_OPTIONS;
@@ -405,19 +416,22 @@ for (const { title, help, choices } of ROWS) {
 }
 function drawOptions(next: GameOptions) {
   options = next;
+  const count = MODES.length - (next.excluded?.length ?? 0);
+  for (const id of ['choose', 'options-games']) text($(id), 'JÁTÉKVÁLASZTÓ · ' + count + '/' + MODES.length);
   for (const { button, is } of switches) { const on = is(next); if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on)); }
 }
 $('settings-open').onclick = () => { $('settings-open').blur(); hide($('options'), false); };
 $('options-close').onclick = () => hide($('options'), true);
 $('options').onclick = (e) => { if (e.target === $('options')) hide($('options'), true); };
-$('games').onclick = (e) => { if (e.target === $('games')) hide($('games'), true); };
+$('games').onclick = (e) => { if (e.target === $('games') && !editing) closePicker(); };
 for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => sound.unlock());
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if ((!$('options').hidden || (match?.screen === 'lobby' && e.target instanceof HTMLButtonElement)) && (e.key === ' ' || e.key === 'Enter')) return;
   if (!$('games').hidden && (e.key === ' ' || e.key === 'Enter' || (editing && e.key.length === 1))) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
-  else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { hide($('games'), true); hide($('options'), !$('options').hidden); }
-  else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) hide($('games'), true); else send({ t: 'lobby' }); }
+  else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { closePicker(); hide($('options'), !$('options').hidden); }
+  else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) closePicker(); else send({ t: 'lobby' }); }
   else if (e.key.toLowerCase() === 'm') sound.toggle();
   else if (e.key.toLowerCase() === 'z') cycleVolume('music');
   else if (e.key.toLowerCase() === 'h') cycleVolume('effects');

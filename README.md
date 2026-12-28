@@ -62,7 +62,7 @@ npm start
 
 ## 🎮 Így megy a játék
 
-A váróban a **Játékok → Válogatás** menüben állíthatod össze az estét. Legalább három játék maradjon. A témagombok egy egész családot kapcsolnak át, a **Joystick nélkül** az összes botkormány nélkül játszható játékot kiválasztja. A próba akkor is elérhető, ha az adott játékot kivetted a sorsolásból. A böngésző megjegyzi a választást.
+A váróban a **Játékválasztó** gombbal állíthatod össze az estét. Legalább három játék maradjon. A témagombok egy egész családot kapcsolnak át, a **Joystick nélkül** az összes botkormány nélkül játszható játékot kiválasztja. A külön **Próba** gomb akkor is elérhető, ha az adott játékot kivetted a sorsolásból. A böngésző megjegyzi a választást.
 
 A **Beállítások** alatt választhatsz pályahosszt.
 

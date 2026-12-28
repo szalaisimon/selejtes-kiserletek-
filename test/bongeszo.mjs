@@ -27,14 +27,21 @@ try {
   const [width,height] = (process.env.MERET || '1366x768').split('x').map(Number);
   const laptop = await open(fast ? '/kijelzo?gyors=1' : '/kijelzo', { width, height }, false);
   await laptop.waitForSelector('#msg', { state: 'hidden', timeout: 60000 });
-  await laptop.click('#pick');
-  await laptop.click('#edit-games');
+  await laptop.click('#choose');
+  await laptop.waitForSelector('#filters');
+  await laptop.locator('#list img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+  await shot(laptop, 'jatekvalaszto');
   await laptop.getByText('EGYIK SEM',{exact:true}).click();
   assert.ok(await laptop.locator('#games-close').isDisabled());
   await laptop.getByText('JOYSTICK NÉLKÜL',{exact:true}).click();
   assert.equal(await laptop.locator('#list [aria-pressed=true]').count(),MODES.filter(m=>!m.controls.stick).length);
   await laptop.click('#games-close');
   assert.deepEqual(await laptop.evaluate(()=>JSON.parse(localStorage.getItem('selejtes.options')).excluded),MODES.filter(m=>m.controls.stick).map(m=>m.id));
+  await laptop.waitForFunction(n => document.getElementById('choose').textContent.includes(n+'/'), MODES.filter(m=>!m.controls.stick).length);
+  await laptop.click('#settings-open');
+  await laptop.click('#options-games');
+  assert.equal(await laptop.locator('#list [aria-pressed=false]').count(),MODES.filter(m=>m.controls.stick).length);
+  await laptop.click('#edit-games');
   await laptop.keyboard.press('h');
   await laptop.locator('#effects').click();
   assert.equal(await laptop.evaluate(() => localStorage.getItem('effektek')), '0');
@@ -61,10 +68,10 @@ try {
     await p.waitForSelector('#card', { state: 'visible' });
     phones.push(p);
   }
+  await laptop.click('#pick');
   // Az összes gyorsbillentyű különbözik, a választót nem kell görgetni.
   assert.equal(await laptop.locator('#list button').count(), MODES.length);
   assert.equal(new Set(await laptop.locator('#list kbd').allTextContents()).size, MODES.length);
-  await laptop.evaluate(() => { document.getElementById('games').hidden = false; });
   assert.ok(await laptop.locator('#list button').evaluateAll(bs => bs.every(b => {
     const r = b.getBoundingClientRect();
     return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;

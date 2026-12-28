@@ -66,6 +66,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
   const match = new Match(), world = match.world;
   const players: (Player | null)[] = Array(MAX_PLAYERS).fill(null);
   /** Kijelzőnként a legutóbb elküldött `match` üzenet. */
+  const choosing = new Set<WebSocket>();
   const displays = new Map<WebSocket, string>();
   let phase = 0, shown = match.screen, mode = world.mode;
   /** A korábbi próbáról úton lévő KÉSZ vagy nyomás a következő játékban már nem érvényes. */
@@ -194,7 +195,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
 
     if (req.url?.startsWith('/kijelzo')) {
       displays.set(socket, '');
-      socket.on('close', () => displays.delete(socket));
+      socket.on('close', () => { choosing.delete(socket); displays.delete(socket); });
       socket.send(JSON.stringify(netInfo()));
       socket.send(JSON.stringify({ t: 'players', players: playerList() } satisfies ToDisplay));
       syncDisplays();
@@ -203,6 +204,10 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
         if (msg?.t === 'shown' && Number.isInteger(msg.slot)) toPhone(msg.slot, { t: 'shown', seq: msg.seq });
         else if (msg?.t === 'next') match.next(NEXT_GUARD);
         else if (msg?.t === 'lobby') match.toLobby();
+        else if (msg?.t === 'choosing' && socket.readyState === 1) {
+          if (msg.on === true && match.screen === 'lobby') choosing.add(socket);
+          else choosing.delete(socket);
+        }
         else if (msg?.t === 'options') match.setOptions(msg.options);
         else if (msg?.t === 'pick' && match.pick(msg.id)) phase++; // Ugyanaz a próba is újraindítható.
       }));
@@ -295,7 +300,8 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
     while (debt >= TICK_MS) {
       debt -= TICK_MS;
       stepped = true;
-      events.push(...match.step(TICK_MS / 1000, online, owners));
+      if (match.screen !== 'lobby') choosing.clear();
+      events.push(...match.step(TICK_MS / 1000, online, owners, choosing.size > 0));
     }
     if (!stepped) return;
     for (const e of events) if (e.slot >= 0 && ['hit', 'drop', 'fell', 'out'].includes(e.type)) toPhone(e.slot, { t: e.type === 'fell' || e.type === 'out' ? 'fell' : 'hit' });

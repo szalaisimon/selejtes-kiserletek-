@@ -215,3 +215,27 @@ test('csak az engedélyezett fájlokat adja ki', async () => {
   assert.equal(await get('/../server.cjs'), 404);
   assert.equal(await get('/%2e%2e/package.json'), 404);
 });
+
+test('A nyitott játékválasztó megvárja a mentést, a bezárt kijelző nem fogja a rajtot', async () => {
+  await emptied();
+  const a = await display(), b = await display();
+  const p = await phone('valaszto');
+  try {
+    for (const screen of [a,b]) screen.send({ t: 'choosing', on: true });
+    await sleep(100);
+    p.send({ t: 'ready', on: true });
+    await sleep(120);
+    assert.equal(server.match.screen, 'lobby');
+    a.send({ t: 'choosing', on: false });
+    await sleep(100);
+    assert.equal(server.match.screen, 'lobby');
+    b.ws.terminate();
+    await sleep(200);
+    assert.equal(server.match.screen, 'board');
+  } finally {
+    a.ws.terminate();
+    b.ws.terminate();
+    p.leave();
+    server.match.toLobby();
+  }
+});

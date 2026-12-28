@@ -50,7 +50,9 @@ export function lcd(root: Object3D, width: number, height: number, x: number, y:
       if (next === key) return;
       key = next;
       c.clearRect(0, 0, canvas.width, canvas.height);
-      paint(c, canvas.width, canvas.height);
+      // A skála, a vágómaszk és a rajzstílus kizárólag erre a képre vonatkozzon.
+      c.save();
+      try { paint(c, canvas.width, canvas.height); } finally { c.restore(); }
       c.shadowBlur = 0;
       map.needsUpdate = true;
     },

@@ -83,10 +83,10 @@ export function controller(canvas: HTMLCanvasElement, label: HTMLElement, send: 
       if (!gesture) return;
       label.textContent = next?.status === 'out' ? 'LEFAGYTÁL!' : next?.status === 'sent' ? 'MEGVAN!' : 'FIGYELJ!';
       // A megállított jelző az ütés pontos pillanatát mutatja a leleplezésig.
-      if (next?.status === 'sent' && gesture === 'sav') {
+      if (next?.status === 'sent' && (gesture === 'sav' || gesture === 'vagas')) {
         canvas.hidden = false;
         pending = next.saved;
-        pad = sav(next, submit, color);
+        pad = games[gesture]!(next, submit, color);
         draw();
         resize();
         return;

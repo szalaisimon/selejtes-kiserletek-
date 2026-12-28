@@ -38,6 +38,7 @@ export type PhoneMsg =
 /** Minden, amit a telefon kirajzol. Mindig teljes, így egyetlen üzenet is helyreállítja. */
 export interface Turn {
   of: string; round: number; status: 'go' | 'sent' | 'wait' | 'out';
+  objectId?: number;
   param: number; duration: number; elapsed: number; saved: number[];
 }
 export interface PhoneScreen {

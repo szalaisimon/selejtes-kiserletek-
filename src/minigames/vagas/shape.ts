@@ -1,6 +1,19 @@
 export type Point = [number, number];
 export type Polygon = Point[];
-export const labels = ['VÉRZSÁK', 'GUMIKESZTYŰ', 'PATKÓMÁGNES', 'NEM UBORKA', 'ÓRIÁSPIÓCA'];
+export const labels = [
+  'VÉRZSÁK',
+  'GUMIKESZTYŰ',
+  'PATKÓMÁGNES',
+  'NEM UBORKA',
+  'ÓRIÁSPIÓCA',
+  'GUMIKACSA',
+  'TEJFOG',
+  'LOMBIK',
+  'PÓTKULCS',
+  'MINTACSIZMA',
+  'KÍSÉRLETI HAL',
+  'HAJSZÁRÍTÓ',
+];
 const shapes: Polygon[] = [
   [
     [36, 15],
@@ -122,6 +135,146 @@ const shapes: Polygon[] = [
     [18, 57],
     [13, 60],
   ],
+  [
+    [10, 43],
+    [26, 48],
+    [38, 44],
+    [45, 44],
+    [42, 34],
+    [45, 24],
+    [53, 18],
+    [64, 17],
+    [73, 22],
+    [78, 31],
+    [79, 36],
+    [91, 39],
+    [86, 46],
+    [76, 48],
+    [74, 63],
+    [68, 72],
+    [56, 78],
+    [33, 77],
+    [19, 70],
+    [12, 57],
+  ],
+  [
+    [19, 34],
+    [22, 23],
+    [32, 17],
+    [44, 18],
+    [53, 22],
+    [65, 18],
+    [74, 21],
+    [80, 30],
+    [79, 43],
+    [71, 57],
+    [68, 76],
+    [63, 85],
+    [57, 82],
+    [54, 67],
+    [49, 59],
+    [45, 61],
+    [39, 78],
+    [34, 83],
+    [28, 79],
+    [28, 61],
+    [21, 47],
+  ],
+  [
+    [36, 12],
+    [64, 12],
+    [64, 20],
+    [60, 20],
+    [60, 41],
+    [83, 73],
+    [82, 81],
+    [77, 85],
+    [23, 85],
+    [17, 80],
+    [17, 74],
+    [40, 41],
+    [40, 20],
+    [36, 20],
+  ],
+  [
+    [8, 51],
+    [12, 38],
+    [22, 30],
+    [36, 30],
+    [46, 38],
+    [49, 44],
+    [91, 44],
+    [92, 57],
+    [86, 57],
+    [86, 67],
+    [77, 67],
+    [77, 57],
+    [69, 57],
+    [69, 62],
+    [62, 62],
+    [62, 56],
+    [48, 56],
+    [42, 66],
+    [33, 71],
+    [20, 70],
+    [12, 63],
+  ],
+  [
+    [23, 16],
+    [57, 16],
+    [57, 27],
+    [54, 27],
+    [54, 55],
+    [61, 60],
+    [76, 60],
+    [85, 65],
+    [85, 77],
+    [79, 80],
+    [21, 80],
+    [21, 68],
+    [26, 54],
+    [26, 27],
+    [23, 27],
+  ],
+  [
+    [8, 30],
+    [27, 42],
+    [41, 33],
+    [42, 22],
+    [58, 27],
+    [64, 33],
+    [77, 36],
+    [88, 44],
+    [92, 51],
+    [85, 53],
+    [88, 57],
+    [74, 65],
+    [63, 67],
+    [57, 76],
+    [44, 77],
+    [46, 67],
+    [34, 62],
+    [27, 56],
+    [10, 70],
+    [15, 49],
+  ],
+  [
+    [13, 37],
+    [16, 26],
+    [28, 19],
+    [45, 19],
+    [70, 28],
+    [87, 28],
+    [87, 50],
+    [68, 50],
+    [48, 56],
+    [57, 80],
+    [52, 85],
+    [39, 85],
+    [31, 58],
+    [20, 53],
+    [14, 46],
+  ],
 ];
 export function shape(round: number, angle: number): Polygon {
   const a = (angle * Math.PI) / 180,
@@ -156,8 +309,40 @@ export function drawObject(c: CanvasRenderingContext2D, r: number, a: number) {
   c.translate(-50, -50);
   const grad = c.createLinearGradient(10, 20, 75, 92);
   grad.addColorStop(0, '#fffcf1');
-  grad.addColorStop(0.28, ['#f2afa5', '#ffe6ab', '#f88e83', '#c1e797', '#c9b8ed'][r]);
-  grad.addColorStop(1, ['#c96872', '#f2ae74', '#ae535d', '#659a71', '#8060aa'][r]);
+  grad.addColorStop(
+    0.28,
+    [
+      '#f2afa5',
+      '#ffe6ab',
+      '#f88e83',
+      '#c1e797',
+      '#c9b8ed',
+      '#ffe880',
+      '#fffad9',
+      '#c8f7ff',
+      '#f9d895',
+      '#f9bb8a',
+      '#a6e6db',
+      '#ebb6dc',
+    ][r]
+  );
+  grad.addColorStop(
+    1,
+    [
+      '#c96872',
+      '#f2ae74',
+      '#ae535d',
+      '#659a71',
+      '#8060aa',
+      '#efa346',
+      '#c6bd92',
+      '#64adcf',
+      '#b36635',
+      '#b65441',
+      '#398798',
+      '#ac619e',
+    ][r]
+  );
   trace(c, shapes[r]);
   c.fillStyle = grad;
   c.fill();
@@ -169,7 +354,76 @@ export function drawObject(c: CanvasRenderingContext2D, r: number, a: number) {
   c.fillStyle = '#f8feff';
   c.strokeStyle = '#ffffff99';
   c.lineWidth = 2;
-  if (r === 0) {
+  const dot = (x: number, y: number, r: number, fill: string) => {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = fill;
+    c.fill();
+  };
+  const navy = '#193544',
+    ivory = '#f7fffc';
+  const eye = (x: number, y: number) => {
+    dot(x, y, 5, ivory);
+    dot(x + 1, y, 3, navy);
+    dot(x + 2, y - 1, 1, ivory);
+  };
+  if (r === 5) {
+    eye(67, 31);
+    c.fillStyle = '#ed9660';
+    c.fillRect(76, 35, 18, 14);
+    c.beginPath();
+    c.ellipse(40, 58, 18, 10, -0.18, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(76, 42);
+    c.lineTo(91, 41);
+    c.strokeStyle = navy;
+    c.stroke();
+  } else if (r === 6) {
+    eye(39, 36);
+    eye(59, 36);
+    c.strokeStyle = navy;
+    c.beginPath();
+    c.arc(49, 40, 8, 0.35, 2.77);
+    c.stroke();
+    dot(70, 28, 4, '#e1ba7d');
+  } else if (r === 7) {
+    c.fillStyle = '#77c6a5';
+    c.fillRect(10, 55, 80, 40);
+    c.fillStyle = ivory;
+    for (let i = 0; i < 5; i++) c.fillRect(45, 28 + i * 5, i % 2 ? 7 : 11, 1.3);
+    for (let j = 0; j < 7; j++) dot(34 + j * 5, 69 + Math.sin(j * 2.7) * 6, 1 + (j % 3), ivory);
+  } else if (r === 8) {
+    dot(28, 50, 14, '#bd824d');
+    dot(28, 50, 10, '#ffe6a1');
+    c.fillStyle = ivory;
+    c.fillRect(50, 48, 41, 2);
+  } else if (r === 9) {
+    c.fillStyle = navy;
+    c.fillRect(15, 73, 72, 8);
+    c.fillRect(18, 19, 49, 6);
+    c.fillStyle = ivory;
+    c.fillRect(38, 32, 5, 17);
+    c.fillRect(32, 38, 17, 5);
+    for (let j = 0; j < 5; j++) dot(31 + 10 * j, 79, 2, '#eeaa69');
+  } else if (r === 10) {
+    eye(74, 46);
+    for (let j = 0; j < 4; j++) {
+      c.beginPath();
+      c.arc(37 + j * 7, 49, 13, -1, 1);
+      c.stroke();
+    }
+  } else if (r === 11) {
+    dot(33, 38, 15, ivory);
+    dot(33, 38, 12, navy);
+    for (let j = 0; j < 4; j++) {
+      c.fillStyle = '#c1e1ea';
+      c.fillRect(25, 31 + j * 4, 16, 2);
+    }
+    c.fillStyle = navy;
+    c.fillRect(76, 26, 6, 26);
+    c.fillRect(41, 63, 5, 10);
+  } else if (r === 0) {
     c.fillRect(27, 16, 50, 16);
     c.fillRect(47, 39, 6, 22);
     c.fillRect(39, 47, 22, 6);

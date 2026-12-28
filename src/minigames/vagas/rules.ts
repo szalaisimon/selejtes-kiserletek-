@@ -2,11 +2,13 @@ import { award, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
 import { area, clip, measure } from './area.ts';
-import { shape, type Polygon } from './shape.ts';
-type Result = { i: number; v: number[]; sizes: number[]; perfect: boolean; points: number; error: number };
+import { labels, shape, type Polygon } from './shape.ts';
+export type Result = { i: number; v: number[]; sizes: number[]; perfect: boolean; points: number; error: number };
 export interface VagasState extends Clock {
   kind: 'vagas';
   angle: number;
+  objectId: number;
+  revealed: Result[];
   result?: Result;
   progress: number;
   interval: number;
@@ -15,8 +17,9 @@ export class Vagas extends Rounds<VagasState> {
   protected seconds = 8;
   protected rounds = 5;
   protected get showFor() {
-    return Math.max(2, this.order.length * 1.04);
+    return this.order.length ? (this.order.length - 1) * this.interval + 3.32 : 1.6;
   }
+  private readonly deck: number[];
   private angle = 0;
   private object: Polygon = [];
   private order: Result[] = [];
@@ -24,6 +27,8 @@ export class Vagas extends Rounds<VagasState> {
   private paid = 0;
   constructor(arena: Arena) {
     super(arena);
+    const pool = labels.map((_, i) => i).filter((i) => i !== 4);
+    this.deck = [...arena.rng.shuffle(pool).slice(0, 4), 4];
     this.prepare();
   }
   spawn(i: number) {
@@ -31,7 +36,7 @@ export class Vagas extends Rounds<VagasState> {
   }
   protected prepare() {
     this.angle = this.arena.rng.int(-175, 175);
-    this.object = shape(this.round, this.angle);
+    this.object = shape(this.deck[this.round], this.angle);
     this.order = [];
     this.paid = 0;
     // A botok ugyanazt a függőleges célt becsülik meg eltérő hibával.
@@ -45,6 +50,9 @@ export class Vagas extends Rounds<VagasState> {
       }
       return lo;
     });
+  }
+  phoneTurn(i: number) {
+    return { ...super.phoneTurn(i), objectId: this.deck[this.round] };
   }
   protected parameter() {
     return this.angle;
@@ -75,11 +83,11 @@ export class Vagas extends Rounds<VagasState> {
     this.cue('suhan');
   }
   private get interval() {
-    return this.showFor / Math.max(1, this.order.length);
+    return Math.min(1.09, 2.76 / Math.max(1, this.order.length - 1));
   }
   step(dt: number) {
     super.step(dt);
-    if (this.phase !== 'reveal' || this.paid >= this.order.length || this.t / this.interval < this.paid + 0.34) return;
+    if (this.phase !== 'reveal' || this.paid >= this.order.length || this.t < this.paid * this.interval + 0.43) return;
     const r = this.order[this.paid++];
     this.cue(r.perfect ? 'ding' : 'csipp');
     if (this.active(r.i)) {
@@ -90,14 +98,17 @@ export class Vagas extends Rounds<VagasState> {
     }
   }
   state(): VagasState {
-    const position = this.t / this.interval;
+    const index = Math.min(this.order.length - 1, Math.floor(this.t / this.interval));
+    const revealed = this.phase === 'reveal' ? this.order.slice(0, index + 1) : [];
     return {
       ...this.clock(),
       kind: 'vagas',
       angle: this.angle,
+      objectId: this.deck[this.round],
+      revealed,
       interval: this.interval,
-      progress: position - Math.floor(position),
-      ...(this.phase === 'reveal' ? { result: this.order[Math.floor(position)] } : {}),
+      progress: Math.min(1, this.t / this.interval - index),
+      ...(revealed.length ? { result: revealed.at(-1) } : {}),
     };
   }
 }

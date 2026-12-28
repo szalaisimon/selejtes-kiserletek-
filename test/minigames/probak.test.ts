@@ -176,7 +176,7 @@ test('a mágnes leválasztott két szára összeadódik, a harmadolás két pár
   assert.equal(measure(square, [x, 0, x, 100, 2 * x, 100, 2 * x, 0], true)?.points, 13);
   assert.equal(measure(square, [0, 0, 100, 100, 0, 100, 100, 0], true), null);
 });
-test('csak az aktuális vágás látható, a gyengébb megy elsőnek', () => {
+test('A következő vágás titkos, a bemutatottak a műszereken maradnak', () => {
   const w = game('vagas'),
     first = [50, 0, 50, 100],
     second = [34, 0, 34, 100];
@@ -254,4 +254,37 @@ test('A csirke visszajelzése minden szélben a leghosszabb egész fokos lövés
     const best=flight(optimum(wind),wind).meters;
     for(let i=10;i<=80;i++)assert.ok(best>=flight(i,wind).meters);
   }
+});
+
+test('A szike tárgyai közösek, változnak és ugyanazon a műtéten belül nem ismétlődnek',()=>{
+  const deck=new Set<number>();
+  for(let seed=1;seed<=10;seed++){
+    const w=new World(seed);
+    w.setMode('vagas');
+    const order=new Map<number,number>();
+    for(let i=0;i<5340&&!w.done;i++){
+      const s=w.extra();
+      assert.ok(s?.kind==='vagas');
+      if(!order.has(s.round)){
+        order.set(s.round,s.objectId);
+        for(let slot=0;slot<6;slot++) assert.equal(turn(w,slot).objectId,s.objectId);
+        deck.add(s.objectId);
+      }
+      w.step(1/60);
+    }
+    assert.equal(new Set(order.values()).size,5);
+    assert.equal(order.get(4),4);
+  }
+  assert.ok(deck.size>=9);
+});
+test('Hat vágásnál az utolsó arány is majdnem három másodpercig olvasható',()=>{
+  const w=game('vagas',6);
+  for(let i=0;i<6;i++)send(w,i,[46+i,1,46+i,99]);
+  advance(w,3.3);
+  const a=w.extra();
+  assert.ok(a?.kind==='vagas'&&a.revealed.length===6);
+  advance(w,2.7);
+  const b=w.extra();
+  assert.ok(b?.kind==='vagas'&&b.phase==='reveal');
+  assert.deepEqual(b.revealed,a.revealed);
 });

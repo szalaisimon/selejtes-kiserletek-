@@ -10,7 +10,7 @@ export function displayTime(s: ExtraState, ahead: number): ExtraState {
     case 'kerek':
       return s.t > 0 ? { ...s, t: s.t + ahead } : s;
     case 'vagas':
-      return s.result ? { ...s, progress: Math.min(1, s.progress + ahead / s.interval) } : s;
+      return s.result ? { ...s, t:s.t+ahead, progress: Math.min(1, s.progress + ahead / s.interval) } : s;
     default:
       return s;
   }

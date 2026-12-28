@@ -20,6 +20,11 @@ export const sav: Factory = ({ round: r, duration }, submit, color) => ({
     c.font = '900 8px Tabla';
     c.fillStyle = '#edf2ee';
     c.fillText('×2', 71, 53);
+    c.font = '900 5px Tabla';
+    c.fillStyle = '#78eda2';
+    c.fillText('×1', 71, 49 - h * 0.61);
+    c.fillText('×1', 71, 54 + h * 0.61);
+    c.fillStyle = '#edf2ee';
     for (let j = 0; j <= 18; j++) c.fillRect(26, 5 + j * 5, j % 3 ? 3 : 6, 0.5);
     c.strokeStyle = '#10201f';
     c.lineWidth = 1;

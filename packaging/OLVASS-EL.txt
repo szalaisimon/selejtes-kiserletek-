@@ -79,6 +79,15 @@ D   Csontdaru. Építsd meg a legmagasabb tornyot.
 G   Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
     5, a mozgó arany 9 pont. A bomba 4 pontot levon. Az első találat után
     más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
+J   Hol a béka? Kövesd az álarcot, majd tippelj az 1–4 gombokkal.
+K   Hörcsögkerék. Felváltva nyomd a BAL és JOBB gombot 80 lépésig.
+L   Kriokarate. A zöld sáv közepén nyomd meg az ÜSS! gombot.
+X   Klóncsirke. Hátszélben célozz 45 fok fölé, ellenszélben alá.
+    A szaggatott ív szélcsendet mutat, a színes az aktuális röppályát.
+C   Sugármosoda. Súrold le az öt hullámban érkező foltokat. A zöldeket
+    háromszor húzd át, a kijelzett szám a hátralévő rétegeket mutatja.
+V   Vágd ketté! Felezd el a négy kisorsolt tárgyat, majd vágd három
+    egyenlő részre a piócát. A mérlegeken összevethetitek a vágásokat.
 
 BEÁLLÍTÁSOK
 A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. Alul a hat döntő

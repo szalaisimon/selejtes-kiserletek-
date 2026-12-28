@@ -4,7 +4,7 @@ A képek a játék böngészős kijelzőjéről és a telefonos felületről ké
 
 ## Az este beállításai
 
-| [Játékok → Válogatás](kepek/paciens/valogatas.jpg) | [Beállítások](kepek/beallitasok.jpg) |
+| [Játékválasztó](kepek/paciens/valogatas.jpg) | [Beállítások](kepek/beallitasok.jpg) |
 |---|---|
 | ![A válogatás mind a 28 játékkal](kepek/paciens/valogatas.jpg) | ![Három játékidő, létszám és nehézség](kepek/beallitasok.jpg) |
 
@@ -33,6 +33,10 @@ Minden úton közös a fog. A megállás kötelező, a töréshez csak a kocka s
 | ![Ötös kell a foghoz](kepek/paciens/tel-fog.jpg) | ![Még tart](kepek/paciens/tel-repedt.jpg) | ![Bárd vagy gőz](kepek/paciens/tel-szavazas.jpg) |
 
 ## A döntő
+
+A váró **Próba** gombja alatt a [hat döntő közvetlenül elindítható](kepek/donto-proba.jpg). Ilyenkor mindenki három életet kap az éles rajtnál. A próba nem írja át az utolsó kisorsolt pályát. A táblás játszma továbbra is a testrészek alapján ad életeket.
+
+Külön ellenőrzésként pályánként 25 önálló döntő futott három kezdőélettel, minden 2–6 fős létszámnál öt maggal. Mind a 150 esetben egy győztes maradt. A Szalag átlaga 69,9 mp, a Centrifugáé 65,4 mp, a Polcoké 71,8 mp, a Mélyhűtőé 68,9 mp, a Műtőasztalé 66,3 mp, a Petricsészéké 67,2 mp volt. A későbbi táblamérések az eredeti játszmákra vonatkoznak.
 
 ![A döntő sorsolása](kepek/paciens/sorsolas.jpg)
 

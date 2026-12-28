@@ -13,7 +13,7 @@
 
 </div>
 
-Félresikerült laborkísérletek vagytok. 28 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok a lábujjától az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
+Félresikerült laborkísérletek vagytok. 28 rövid minijátékban küzdötök meg egymással, közben egy összevarrt szörny testén haladtok az agyáig, és a döntőben dől el, ki a legkevésbé selejtes.
 
 - **Semmit sem kell telepíteni.** A telefonra sem kell alkalmazás, elég beolvasni a QR-kódot.
 - **Internet nélkül is megy.** Letöltés után csak közös wifi kell.
@@ -62,9 +62,25 @@ npm start
 
 ## 🎮 Így megy a játék
 
+A váróban a **Játékok → Válogatás** menüben állíthatod össze az estét. Legalább három játék maradjon. A témagombok egy egész családot kapcsolnak át, a **Joystick nélkül** az összes botkormány nélkül játszható játékot kiválasztja. A próba akkor is elérhető, ha az adott játékot kivetted a sorsolásból. A böngésző megjegyzi a választást.
+
+A **Beállítások** alatt választhatsz pályahosszt.
+
+| Játszma | Várható körök | Legfeljebb | Szobák |
+|---|---:|---:|---|
+| Rövid | 6 | 8 | Agyszoba |
+| Közepes (alap) | 10 | 12 | Gyomorszoba vagy Szájüreg, majd Agyszoba |
+| Hosszú | 13 | 16 | Gyomorszoba, Szájüreg és Agyszoba |
+
 1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
 2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, testrészeket gyűjtötök, és versenyeztek a kapukért: aki egy kapuhoz elsőként ér, egy plusz életet kap.
-3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer, akár gép is lehet. Az első három gép bemutatkozása után a kiesők szavaznak a következő veszélyről. A 80. másodperctől nincs több gyógyulás.
+3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukon szavazhatnak a következő csapdáról.
+
+A **fognál** elfogynak a lépéseid. A következő körben legalább ötöst kell dobnod, a helyezésedért kapott lépés nem számít bele. Ha nem sikerül, legközelebb bárkinek elég a négyes, majd a hármas. Aki kitöri, testrészt kap, és rögtön továbblép. A többiek előtt is szabad az út.
+
+Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kapsz egy testrészt attól, akinek a legtöbb van. Ha te állsz az élen, te adsz a legkevesebbet gyűjtőnek.
+
+A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. A **Szalag** a darálóba húz, a **Centrifuga** forgásirányt vált, a **Polcokon** fel kell ugrani a következő szintre. A **Mélyhűtőben** beszakad a jég, a **Műtőasztalon** oldalról érkezik a bárd, a **Petricsészék** között sav fortyog. [Képek és mérések](docs/PACIENS.md)
 
 <table>
 <tr>
@@ -73,7 +89,7 @@ npm start
 </tr>
 <tr>
 <td><img src="docs/kepek/gyoztes.jpg" alt="A győztes képernyője"><br><b>Győztes pillanat</b><br>Minden minijáték után, a végén pedig mindenkinek jut egy díj.</td>
-<td><img src="docs/kepek/beallitasok.jpg" alt="A beállítások"><br><b>Beállítások</b><br>Rövid vagy teljes játszma, 0-5 gépi játékos, három nehézség.</td>
+<td><img src="docs/kepek/beallitasok.jpg" alt="A beállítások"><br><b>Beállítások</b><br>Három pályahossz, 0-5 gépi játékos, három nehézség.</td>
 </tr>
 </table>
 

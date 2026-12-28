@@ -15,7 +15,7 @@ gyakorolhattok, mert az még nem számít, és ha mindenki nyomva tartotta
 a KÉSZ gombot, a visszaszámlálás után indul az ÉLES játék.
 
 A minijáték után pár másodpercig a győzteseket ünneplitek, majd helyezés szerint, egymás után dobtok a kockával, és a bábuk
-a lábujjtól az agy felé lépnek. Az első egy testrészt kap, a másodiknak két,
+az agy felé lépnek. Az első egy testrészt kap, a másodiknak két,
 a harmadiknak egy plusz lépés jár.
 
 Testrészt akkor is kaptok, ha kék mezőn álltok meg, vagy áthaladtok
@@ -24,19 +24,31 @@ a tenyéren. A válaszútnál a sárga út rövidebb, a kék viszont a tenyérhe
 Aki a kör végén sokkal hátrébb áll a többieknél, kiválaszthatja a következő
 minijátékot, különben a gép sorsol a ritkábban játszottak közül.
 
-Ha valaki eléri az agyat, mindenki befejezi a kört, és jön a döntő, amely
-legkésőbb a 13. (rövid játszmában a 6.) kör után akkor is elindul, ha senki sem ért célba.
-Mindenki egy élettel indul, és minden testrészért meg a célba érésért még
-egyet kap. Az utolsó túlélő nyer, akár gép is lehet. Ha kiestél, az első
-három veszély után a telefonon szavazhatsz, melyik gép induljon el.
-A 80. másodperctől már nem lehet gyógyulni.
+A fej előtt egy fog állja el az utat. Itt megállsz. A következő dobásodnak
+legalább ötösnek kell lennie, a ráadás nem számít. Ha elrontod, mindenkinek
+elég lesz a négyes, majd a hármas. Aki kitöri a fogat, testrészt kap és tovább
+is lép. Ezután már senkit sem állít meg a fog.
+
+Az orr három mezővel visszatüsszent, akár a szájból is kirepülhetsz.
+A kereszten a legtöbb testrészt gyűjtő ad neked egyet. Ha te vagy az,
+te adsz a legkevesebbet gyűjtőnek.
+
+Amikor valaki eléri az Agyszoba közepét, mindenki befejezi a kört.
+Ha lejár a körkorlát, a Páciens magától felébred. A gép kisorsolja a döntőt.
+Szalag, Centrifuga, Polcok, Mélyhűtő, Műtőasztal vagy Petricsészék jöhet.
+Az előző döntő ugyanazon az estén nem jön kétszer egymás után.
+
+Egy alapéleted van, minden testrész és elsőként elért kapu még egyet ér.
+Az agyhoz elsőként érkező kettőt kap, a többiek, akik beértek, még egyet.
+A találat és a leesés egy életbe kerül. Az utolsó túlélő nyer, akár gép is
+lehet. A kiesők a telefonjukon szavazhatnak a következő csapdáról.
 
 Ha megszakad a telefon kapcsolata, egy percig megmarad a helyed.
 
 BILLENTYŰK A LAPTOPON
 Szóköz: indítás, tovább
 Esc:    vissza a váróba
-1-9, 0, Q, W, E, R, T, Y, U, I, P, A, D, G:  egy játék kipróbálása
+1-9, 0, Q, W, E, R, T, Y, U, I, P, A, D, G, J, K, L, X, C, V:  egy játék kipróbálása
 M:      némítás
 Z:      csak a zene hangereje, kikapcsolható a játékjelzések megtartásával
 H:      az effektek hangereje, a zenétől függetlenül
@@ -69,7 +81,13 @@ G   Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
     más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
 
 BEÁLLÍTÁSOK
-A váróban a BEÁLLÍTÁSOK gombbal vagy a B billentyűvel választhatsz rövid
-(legfeljebb 6 körös) vagy teljes (13 körös) játszmát, megadhatod, hány gépi
-játékos legyen, és azt is, hogy könnyűek, közepesek vagy nehezek legyenek.
-A laptop böngészője megjegyzi a választást.
+A váróban a JÁTÉKOK gombbal próbálhatsz ki egy játékot. A VÁLOGATÁS alatt
+egyenként vagy témánként kapcsolhatod őket ki-be. A JOYSTICK NÉLKÜL csak
+azokat hagyja bent, amelyekhez nem kell botkormány. Legalább három maradjon.
+
+A BEÁLLÍTÁSOK gombbal vagy a B billentyűvel állíthatod be a pályahosszt,
+a gépi játékosok számát és ügyességét. A laptop böngészője megjegyzi őket.
+
+RÖVID      Kb. 6 kör, legfeljebb 8. Csak az Agyszobába mentek be.
+KÖZEPES    Kb. 10 kör, legfeljebb 12. A gyomor vagy a száj is útba esik.
+HOSSZÚ     Kb. 13 kör, legfeljebb 16. Mindhárom szobán átmentek.

@@ -10,7 +10,7 @@ export const FINALS = {
 export type FinalId = keyof typeof FINALS;
 export const FINAL_IDS = Object.keys(FINALS) as FinalId[];
 export const HINTS: Record<Exclude<FinalId, 'szalag'>, string> = {
-  kez: 'Tartsd magadnál a cukorkát az életért, és dobd másra, mielőtt lecsap a kéz!',
+  kez: 'Tartsd magadnál a cukorkát az életért, és dobd másra, mielőtt lecsap a kéz! Ha nincs nálad, a DOBÁS párnát hajít.',
   fagyaszto: 'Fagyaszd jégkockává a másikat a LEHELETTEL, fuss neki, és csúsztasd a gödörbe!',
   torony: 'Ugorj, és KAPÁSSAL kapaszkodj feljebb a sav elől! Akinek eléred a lábát, azt lerántod. Ha a tiédet fogják, rázd le UGRÁSSAL!',
   mosas: 'Tartsd a TAPADÁST, vitesd fel magad a dobbal, és engedd el: ess rá a többiekre!',

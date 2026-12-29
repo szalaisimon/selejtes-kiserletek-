@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
 import { futas } from '../../src/minigames/kerek/phone.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
+import { HOP, LEAP, pace } from '../../src/minigames/beka/rules.ts';
 import { blocks, band, sweep } from '../../src/minigames/karate/state.ts';
 import { guess, optimum } from '../../src/minigames/csirke/flight.ts';
 import { flight } from '../../src/minigames/csirke/rules.ts';
@@ -69,6 +70,23 @@ test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pil
   assert.equal(w.seats[0].score, 12);
   assert.equal(w.seats[1].score, 12);
   assert.equal(w.seats[2].score, 0);
+});
+test('béka: 0,39 mp-es cserével indul, menetenként gyorsul, de 0,27 mp alá sosem megy, és a hang az ugrással egyszerre szól', () => {
+  assert.equal(pace(0), 0.39);
+  for (let r = 1; r < 5; r++) assert.ok(pace(r) < pace(r - 1) && pace(r) >= 0.27);
+  assert.ok(HOP.from < HOP.to && HOP.to < HOP.end);
+  const w = game('beka', 3);
+  let hopp = 0, loccs = 0;
+  for (let j = 0; j < 5340 && !w.done; j++) {
+    const ev = w.step(1 / 60), s = w.extra()!;
+    assert.ok(s.kind === 'beka');
+    for (const e of ev) {
+      if (e.cue === 'hopp') { hopp++; assert.ok(Math.abs(s.t - (s.phase === 'jump' ? HOP.from : LEAP.from)) < 0.02); }
+      if (e.cue === 'loccs') { loccs++; assert.ok(s.phase === 'reveal' && Math.abs(s.t - LEAP.from - LEAP.fly) < 0.02); }
+    }
+  }
+  assert.equal(hopp, 2 + 5);
+  assert.equal(loccs, 5);
 });
 test('a rossz láb pontosan 600 ms, a nyolcvanadik lépés csak egyszer zár', () => {
   const w = game('kerek');

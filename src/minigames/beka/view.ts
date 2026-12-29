@@ -1,11 +1,40 @@
 import { COLORS } from '../../shared/protocol.ts';
-import { Group } from 'three';
-import { bench, blue, box, cap, gauge, ink, mint, oval, put, rim, white, pulse, splash } from '../asztal.ts';
-import { smooth } from '../kozos.ts';
-import type { View } from '../view.ts';
-import { pace, type BekaState } from './rules.ts';
+import { DoubleSide, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, Shape } from 'three';
+import { blue, box, cap, enamel, gauge, ink, mint, oval, put, rim, white, pulse, splash } from '../asztal.ts';
+import { backdrop, shadowCatcher } from '../diszlet.ts';
+import { clamp01, smooth } from '../kozos.ts';
+import { glow } from '../premium.ts';
+import type { Shot, View } from '../view.ts';
+import { HOP, LEAP, pace, type BekaState } from './rules.ts';
 
-const place = (i: number) => (i - 1.5) * 4.36;
+/** A négy tavirózsalevél helye a vízen. A maszkok ezek között cserélnek. */
+const place = (i: number) => (i - 1.5) * 6.3;
+const PAD_Z = -7.6, PAD_Y = -0.1, SIZE = 1.3;
+
+/** Egy békaugrás: leguggol, megnyúlva repül, reccsenve érkezik, túllendül, megnyugszik. */
+function leap(t: number, start: number, fly: number) {
+  const k = clamp01((t - start) / fly), after = t - start - fly;
+  const crouch = k > 0 ? 0 : smooth((t - start + 0.17) / 0.12);
+  const stretch = k > 0 && k < 1 ? 0.2 + 0.36 * Math.abs(1 - 2 * k) : 0;
+  const land = after > 0 ? Math.exp(-7.5 * after) * Math.cos(24 * after) : 0;
+  const tall = Math.max(0.35, 1 - 0.46 * crouch + stretch - 0.56 * land);
+  return { k, y: 4 * k * (1 - k), tall, wide: 1 / Math.sqrt(tall), lean: k < 1 ? 1 - 2 * k : 0, land };
+}
+/** Kemény, túllendülő nyitás 0-ról 1-re. */
+const pop = (u: number) => (u <= 0 ? 0 : 1 - Math.exp(-7 * u) * Math.cos(9 * u));
+
+function leaf(root: Group, i: number) {
+  const g = put(root, new Group(), place(i), PAD_Y, PAD_Z), shape = new Shape();
+  shape.moveTo(0, 0);
+  shape.absarc(0, 0, 2.35, 0.32 + i, 6.0 + i, false);
+  shape.lineTo(0, 0);
+  const m = put(g, new Mesh(new ExtrudeGeometry(shape, { depth: 0.1, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 3, curveSegments: 40 }), enamel('#93c9ac')), 0, -0.18, 0);
+  m.rotation.x = -Math.PI / 2;
+  m.receiveShadow = true;
+  const ring = put(g, new Mesh(new RingGeometry(0.93, 1, 56), new MeshBasicMaterial({ color: '#e6f3ff', transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false })), 0, -0.17, 0);
+  ring.rotation.x = -Math.PI / 2;
+  return { g, ring, digit: gauge(g, 0, 0.12, 2.95, 1.5, 0.86, 9) };
+}
 function mask(root: Group) {
   const g = put(root, new Group());
   oval(g, '#668990', 0, 1.56, 0, 1.74, 1.69, 1.25);
@@ -29,6 +58,7 @@ function mask(root: Group) {
 function frog(root: Group) {
   const g = put(root, new Group()),
     green = '#8ad56c';
+  const sac = oval(g, '#e1f3a5', 0, 0.3, 0.5, 0.5, 0.4, 0.4);
   oval(g, green, 0, 0.54, 0, 0.96, 0.58, 0.65);
   oval(g, '#e1f3a5', 0, 0.31, 0.29, 0.74, 0.34, 0.44);
   oval(g, ink, 0, 0.47, 0.69, 0.32, 0.13, 0.04);
@@ -48,11 +78,15 @@ function frog(root: Group) {
   }
   return {
     g,
-    look(time: number, target: number, lick: number) {
+    look(time: number, target: number, lick: number, croak = 0) {
       for (const { eye, pupil } of eyes) {
         eye.scale.y = 1 - 0.94 * pulse(time % 2.1, 1.05, 0.14);
         pupil.position.x = 0.12 * target;
       }
+      // A brekegés: a torokzsák nagyra fújódik, a szem kidülled.
+      sac.scale.set(0.5 + 0.38 * croak, 0.3 + 0.22 * croak, 0.36 + 0.42 * croak);
+      sac.position.z = 0.3 + 0.36 * croak;
+      for (const { eye } of eyes) eye.scale.x = eye.scale.z = 1 + 0.2 * croak;
       tongue.scale.z = 0.1 + lick * 0.46;
       tongue.position.z = 0.76 + lick * 0.39;
       tongue.position.y = 0.38 - 0.16 * lick;
@@ -62,18 +96,19 @@ function frog(root: Group) {
 }
 
 export async function loadBeka(): Promise<View<BekaState>> {
-  const lab = await bench('beka', 21, 2.3, 19),
-    { root } = lab;
-  box(root, white, 0, 0.46, -2.62, 18.3, 0.92, 5.3, 0.4);
-  box(root, blue, 0, 0.94, -2.62, 18, 0.15, 5);
-  for (let i = 0; i < 4; i++) {
-    const socket = cap(root, '#577f90', place(i), 1.01, -2.65, 1.84, 0.045);
-    socket.rotation.x = 0;
-    rim(root, white, place(i), 1.045, -2.65, 1.77, 0.057).rotation.x = -Math.PI / 2;
-  }
-  const masks = Array.from({ length: 4 }, () => mask(root));
-  const digits = masks.map((_, i) => gauge(root, place(i), 1.14, 0.19, 1.65, 1.02, 14));
-  const status = gauge(root, 0, 6.24, -2.35, 4.9, 0.86, 12);
+  // A kamera párja: art/labor/helyszin_beka.py.
+  const shot: Shot = { x: 0, y: 3.5, z: 0, width: 21, height: 11.8, pitch: 9, fov: 34, tavol: 1 },
+    root = new Group();
+  root.add(await backdrop('beka', shot), shadowCatcher(23, 8, 0, 0, 5.9));
+  const pads = Array.from({ length: 4 }, (_, i) => leaf(root, i));
+  const masks = pads.map(() => mask(root));
+  // Mikor ért utoljára a levélre egy maszk: ettől rogy meg, és ettől fut szét a gyűrű a vízen.
+  const landed = masks.map(() => -9);
+  let last = { phase: '', t: 0, from: 0, to: 0 };
+  const status = gauge(root, 0, 7.75, -9.6, 7.4, 1.25, 9);
+  // Ritka szentjánosbogarak a kép két szélén.
+  const flies = [[-9.4, 4.4, -1], [-8.2, 6.6, -4], [9.5, 3.9, -1], [8.3, 7.2, -5], [-10.6, 2.9, -3]].map(([x, y, z], i) => ({ x, y, z, i, light: glow(root, '#fff0a0', 1), core: oval(root, '#fff3b8', 0, 0, 0, 0.07) }));
+  for (const f of flies) f.core.castShadow = false;
   // Színes zsetonok mutatják, ki melyik álarcra esküdött.
   const bets = COLORS.map((color) => {
     const coin = put(root, new Group());
@@ -82,14 +117,19 @@ export async function loadBeka(): Promise<View<BekaState>> {
     return coin;
   });
   const star = frog(root),
-    guests = COLORS.map(() => ({ ...frog(root), drops: splash(root, '#b8e595', 7) }));
+    guests = COLORS.map(() => ({ ...frog(root), drops: splash(root, '#b8e595', 9) }));
   return {
-    ...lab,
+    root, shot, shadows: true, premium: true, background: '#7f9fcd',
+    reset() {
+      landed.fill(-9);
+    },
     update({ phase, round, t, from, to, frog: f, picks }, ctx) {
       const jump = phase === 'jump',
         reveal = phase === 'reveal',
         show = phase === 'show',
-        pick = phase === 'pick';
+        swap = phase === 'swap',
+        pick = phase === 'pick',
+        time = ctx.time;
       status(
         round +
           1 +
@@ -106,87 +146,117 @@ export async function loadBeka(): Promise<View<BekaState>> {
                   ? 'ITT VAGYOK!'
                   : 'FIGYELJ!')
       );
+      if (last.phase === 'swap' && (!swap || t < last.t)) landed[last.from] = landed[last.to] = time;
+      if (jump && t >= 0.92 && (last.phase !== 'jump' || last.t < 0.92)) landed[from] = landed[to] = time;
+      if (show && t >= 1.66 && (last.phase !== 'show' || last.t < 1.66)) landed[f] = time;
+      last = { phase, t, from, to };
       const victim = ctx.poses.findIndex((p, i) => p.shown && picks[i] !== f);
-      const k = phase === 'swap' ? smooth(t / pace(round)) : 0,
-        hop = smooth((t - 0.24) / 0.76);
+      const k = swap ? smooth(t / pace(round)) : 0,
+        hop = leap(t, HOP.from, HOP.to - HOP.from);
       const arc = Math.sin(Math.PI * k);
-      const watch =
-        show || reveal
-          ? place(f)
-          : jump
-            ? place(from) + (place(to) - place(from)) * hop
-            : phase === 'swap'
-              ? place(from) + (place(to) - place(from)) * k
-              : 0;
+      const watch = show || reveal ? place(f) : jump || swap ? place(from) + (place(to) - place(from)) * (jump ? hop.k : k) : 0;
+      const dir = Math.sign(to - from);
       masks.forEach((g, i) => {
-        const s = i === from ? 1 : i === to ? -1 : 0;
+        const s = swap ? (i === from ? 1 : i === to ? -1 : 0) : 0;
         const lift =
           show && i === f
-            ? 1 - smooth((t - 1.25) / 0.54)
+            ? pop(t / 0.22) * (1 - smooth((t - 1.5) / 0.16))
             : reveal && i === f
-              ? smooth(t / 0.32)
-              : jump && s
-                ? smooth(t / 0.22) * (1 - smooth((t - 1.02) / 0.28))
+              ? pop(t / 0.22)
+              : jump && (i === from || i === to)
+                ? pop(t / 0.2) * (1 - smooth((t - 0.8) / 0.12))
                 : 0;
-        // A távoli csere két külön íven kerüli meg a középső maszkot.
-        const long = Math.abs(to - from) > 1;
-        const bend = long ? Math.min(1, arc * 2.7) : arc;
-        const settle = show && i === f ? pulse(t, 1.62, 0.18) : 0;
+        // Az egyik elöl, alacsonyan, a másik hátul, magasan: a két út a csere közepén sem takarja egymást. Távoli cserénél végig ott maradnak, hogy a köztük állót is kikerüljék.
+        const long = Math.abs(to - from) > 1,
+          bend = long ? Math.min(1, arc * 1.7) : arc;
+        const since = time - landed[i],
+          squash = s ? 0 : Math.exp(-11 * since) * Math.cos(26 * since);
+        const speed = s * dir * arc;
+        const tall = 1 - 0.13 * squash + 0.05 * Math.abs(speed);
         g.position.set(
           place(i) + s * (place(to) - place(from)) * k,
-          1.06 + lift * 1.78 + (s === -1 ? 1.12 : 0.17) * arc * Math.abs(s),
-          -2.65 + s * bend * (long ? 3.02 : 2)
+          lift * 3.1 + (s > 0 ? (long ? 1.05 : 0.7) : s < 0 ? 3.35 : 0) * bend,
+          PAD_Z + (s > 0 ? (long ? 3.1 : 2.2) : s < 0 ? -1.9 : 0) * bend
         );
-        g.rotation.z = s * 0.14 * Math.sin(Math.PI * 2 * k) - lift * 0.105;
-        g.rotation.y = -s * 0.28 * arc;
-        g.scale.set(1 + 0.045 * settle, 1 - 0.085 * settle, 1);
-        digits[i](String(i + 1), reveal && i === f ? mint : white);
+        g.rotation.z = -speed * 0.2 - lift * 0.1;
+        g.rotation.y = speed * 0.4;
+        g.scale.set(SIZE / Math.sqrt(tall), SIZE * tall, SIZE / Math.sqrt(tall));
+        const { g: pad, ring, digit } = pads[i];
+        pad.position.y = PAD_Y - 0.12 * squash + 0.025 * Math.sin(time * 1.3 + i * 1.7);
+        const wave = clamp01(since / 0.7);
+        ring.visible = wave < 1;
+        ring.scale.setScalar(2.4 + 1.5 * wave);
+        ring.material.opacity = 0.75 * (1 - wave);
+        digit(String(i + 1), reveal && i === f ? mint : white);
       });
-      const spring = jump ? Math.sin(Math.PI * hop) : 0;
-      const crouch = show ? smooth((t - 1.26) / 0.48) : jump ? pulse(t, 0.06, 0.27) + pulse(t, 0.93, 0.32) : 0;
+      // A csillag maga: mutatkozik, lebukik, átszökik.
+      const duck = show ? smooth((t - 1.32) / 0.2) : 0,
+        born = show ? pop(t / 0.25) : 1,
+        proud = reveal ? pulse(t, 0.16, 0.42) + pulse(t, 1.35, 0.4) : show ? pulse(t, 0.42, 0.4) : 0;
       star.g.visible = show || jump || reveal;
-      star.g.scale.set(1 + crouch * 0.18, 1 - crouch * 0.42 + spring * 0.2, 1);
-      star.g.rotation.z = jump ? Math.sign(to - from) * 0.42 * Math.sin(2 * Math.PI * hop) : 0.04 * Math.sin(t * 7);
-      star.look(t, jump ? Math.sign(to - from) : Math.sin(t * 5), show ? pulse(t, 0.4, 0.52) : 0);
+      const tall = jump ? hop.tall : (1 - 0.45 * duck) * (0.75 + 0.25 * born) * (1 + 0.05 * Math.sin(time * 7));
+      star.g.scale.set(1.5 / Math.sqrt(tall), 1.5 * tall, 1.5 / Math.sqrt(tall));
+      star.g.rotation.z = jump ? -dir * 0.75 * hop.lean * (hop.k > 0 ? 1 : 0) : 0.04 * Math.sin(time * 7);
+      star.look(time, jump ? dir : Math.sin(time * 5), show ? pulse(t, 0.9, 0.36) : 0, proud);
       star.g.position.set(
-        jump ? place(from) + (place(to) - place(from)) * hop : place(f),
-        1.08 + (jump ? 2.45 * Math.sin(Math.PI * hop) : 0.08 * Math.abs(Math.sin(t * 7))),
-        -2.25 + (jump ? 3.2 * Math.sin(Math.PI * hop) : 0)
+        jump ? place(from) + (place(to) - place(from)) * hop.k : place(f),
+        PAD_Y + 0.16 + (jump ? (2.5 + 0.25 * Math.abs(to - from)) * hop.y : 0),
+        PAD_Z + 0.4 + (jump ? 3.3 * hop.y : 0)
       );
+      for (const { x, y, z, i, light, core } of flies) {
+        const px = x + 0.7 * Math.sin(time * 0.43 + i * 2.1) + 0.2 * Math.sin(time * 1.7 + i), py = y + 0.5 * Math.sin(time * 0.61 + i * 1.3);
+        const on = smooth(0.5 + 0.9 * Math.sin(time * 1.1 + i * 1.9));
+        light.position.set(px, py, z);
+        core.position.set(px, py, z);
+        light.scale.setScalar(0.25 + 1.15 * on);
+        core.scale.setScalar(0.045 + 0.035 * on);
+      }
+      let turn = 0;
       ctx.poses.forEach((p, i) => {
-        const wrong = reveal && picks[i] !== f,
-          a = smooth((t - 0.36 - i * 0.046) / 0.75);
+        const wrong = reveal && p.shown && picks[i] !== f,
+          start = LEAP.from + (wrong ? turn++ : 0) * LEAP.gap,
+          jumpIn = leap(t, start, LEAP.fly),
+          impact = t - start - LEAP.fly;
         const bet = bets[i],
           choice = picks[i];
         bet.visible = p.shown && reveal && choice >= 0;
         if (bet.visible) {
           const pile = picks.flatMap((c, j) => (c === choice && ctx.poses[j].shown ? [j] : []));
-          const x = place(choice) + (pile.indexOf(i) - (pile.length - 1) / 2) * 0.65;
-          const slide = smooth(t / 0.32);
-          bet.position.set(p.x + (x - p.x) * slide, 0.51 + 1.6 * Math.sin(slide * Math.PI), p.z + (0.88 - p.z) * slide);
+          // A maszk tetejére kerülnek: ott a fejeken ülő békák sem takarják el őket.
+          const x = place(choice) + (pile.indexOf(i) - (pile.length - 1) / 2) * 0.92,
+            slide = smooth(t / 0.3),
+            top = 4.35 + 3.1 * (choice === f ? pop(t / 0.22) : 0);
+          bet.position.set(p.x + (x - p.x) * slide, 0.5 + (top - 0.5) * slide + 1.2 * Math.sin(slide * Math.PI), p.z + (PAD_Z + 0.9 - p.z) * slide);
+          bet.scale.setScalar(1.35);
           bet.rotation.x = -0.3;
         }
-        const impact = t - 1.11 - i * 0.046;
-        const squash = wrong && impact > 0 ? Math.sin(Math.min(1, impact / 0.24) * Math.PI) : 0;
+        const hit = wrong ? jumpIn.land : 0,
+          croak = wrong ? pulse(impact, 0.3, 0.34) + pulse(impact, 0.72, 0.3) : 0;
         p.node.scale.multiplyScalar(0.86);
-        p.node.scale.y *= 1 - 0.31 * squash;
+        // A fej alóla kirogy, aztán ugyanazzal a rugóval túllendül, amelyikkel a béka.
+        p.node.scale.y *= 1 - 0.4 * hit;
+        p.node.scale.x *= 1 + 0.2 * hit;
+        p.node.scale.z *= 1 + 0.2 * hit;
         p.node.rotation.y = reveal
           ? !wrong && victim >= 0
             ? Math.sign(ctx.poses[victim].x - p.x) * 0.68 * smooth(t / 0.5)
             : 0
           : 0.36 * Math.tanh((watch - p.x) / 5);
-        p.node.rotation.z = wrong ? -0.14 * pulse(impact, 0, 0.36) : 0;
-        p.clip = reveal ? (wrong ? (a === 1 ? 'Dizzy' : 'Fear') : victim < 0 ? 'Win' : 'Laugh') : null;
-        const { g, look, drops } = guests[i];
-        look(t + i * 0.3, -Math.sign(p.x), pulse(impact, 0.14, 0.48));
-        drops(wrong ? impact : -1, p.x, 1.82, p.z, 0.8);
-        g.visible = p.shown && wrong && a > 0;
-        g.position.set(place(f) * (1 - a) + p.x * a, 1.08 + 0.94 * a + 3.45 * Math.sin(Math.PI * a), -2.25 + (p.z + 2.25) * a);
-        g.scale.setScalar(0.68 * smooth(a / 0.18));
-        g.position.y += -0.54 * squash + 0.15 * pulse(impact, 0.17, 0.26);
-        g.rotation.z = Math.sin(a * Math.PI) * 0.44 * Math.sign(place(f) - p.x);
-        g.scale.x *= 1 + 0.25 * squash;
-        g.scale.y *= 1 - 0.31 * squash + 0.18 * Math.sin(a * Math.PI);
+        p.node.rotation.z = 0;
+        p.clip = reveal ? (wrong ? (impact > 0.25 ? 'Dizzy' : 'Fear') : victim < 0 ? 'Win' : 'Laugh') : null;
+        const { g, look, drops } = guests[i],
+          head = 1.86 * (1 - 0.4 * hit),
+          a = jumpIn.k;
+        look(time + i * 0.3, -Math.sign(p.x), pulse(impact, 1.05, 0.3), croak);
+        drops(wrong ? impact : -1, p.x, 1.9, p.z + 0.3, 1);
+        g.visible = wrong && t > start - 0.1;
+        const side = Math.sign(p.x - place(f)) || 1,
+          size = 0.74 * (0.5 + 0.5 * smooth((t - start + 0.1) / 0.16));
+        g.position.set(place(f) + (p.x - place(f)) * a, PAD_Y + 0.1 + (head - PAD_Y - 0.1) * a + 3.1 * jumpIn.y, PAD_Z + 0.9 + (p.z - PAD_Z - 0.9) * a);
+        g.rotation.z = -side * 0.8 * jumpIn.lean * (a > 0 ? 1 : 0) + (impact > 0 ? 0.05 * Math.sin(time * 5 + i) : 0);
+        g.rotation.x = a > 0 && a < 1 ? 0.5 * jumpIn.lean : 0;
+        const fat = 1 + 0.08 * croak;
+        g.scale.set(size * jumpIn.wide * fat, size * jumpIn.tall * fat, size * jumpIn.wide * fat);
       });
     },
   };

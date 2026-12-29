@@ -31,7 +31,7 @@ export function eventText(b: BoardState, name: Name): { before: { title: string;
     agy: { title: 'GONDOLKODIK…', text: 'A Páciensnek eszébe jutott valami.' },
   }[e.organ];
   const after = {
-    boff: { title: 'BÖFF!', text: `${who} egy buborékban ${far} pottyan le.` },
+    boff: { title: 'BÖFF!', text: `${who} ${far} pottyant le.` },
     ragaszt: { title: 'ÖSSZENYALTA ŐKET!', text: `${who} és ${other} egy mezőre ragadt.` },
     izlik: { title: 'EZ ÍZLETT NEKI!', text: `${who} egy mezővel beljebb került.` },
     kopi: { title: 'PFUJ, KIKÖPTE!', text: `${who} egy mezővel hátrébb repült.` },

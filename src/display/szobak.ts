@@ -177,9 +177,9 @@ export class Chambers {
     const v = this.seats[i], c = this.kep, alap = sz.shot, ev = b.event ? smooth(t / 0.7) * (1 - smooth((t - 3.9) / 0.7)) : 0;
     let kx = v.x, ky = v.y;
     if (b.event) { sz.hely(s.from, n, v1); sz.hely(s.to, n, v2); kx = (v1.x + v2.x) / 2; ky = Math.max(v1.y, v2.y); }
-    const koz = Math.max(0.5 * ev, zoom), vissza = kever(1, 0.86, ev) * kever(1, 0.42, zoom), g = valtott ? 1 : 1 - Math.exp(-(zoom ? 14 : 4.5) * dt);
+    const koz = Math.max(0.75 * ev, zoom), vissza = kever(1, 0.9, ev) * kever(1, 0.42, zoom), g = valtott ? 1 : 1 - Math.exp(-(zoom ? 14 : 4.5) * dt);
     c.x += (kever(alap.x + kx * sz.koveto.x, kx, koz) - c.x) * g;
-    c.y += (kever(alap.y + ky * sz.koveto.y, ky + 1.6, zoom || 0.28 * ev) - c.y) * g;
+    c.y += (kever(alap.y + ky * sz.koveto.y, ky + 1.6, zoom || 0.2 * ev) - c.y) * g;
     c.z += (kever(alap.z, zoom ? v.z : alap.z, zoom) - c.z) * g;
     c.width += (alap.width * vissza - c.width) * g; c.height += (alap.height * vissza - c.height) * g;
     c.pitch = alap.pitch; c.fov = alap.fov;

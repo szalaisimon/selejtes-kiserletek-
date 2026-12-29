@@ -166,7 +166,7 @@ export class Gyomor implements Szoba {
 
   private boff(s: Allas, t: number): void {
     const honnan = this.hely(s.from, s.n, this.a), hova = this.hely(s.to, s.n, this.b), seat = s.seats[s.event!.slot], pukk = 3.0, le = 3.32;
-    const no = ruganyos(szakasz(t, 0.8, 1.4)), fel = smooth(szakasz(t, 1.3, 2.1)), at = smooth(szakasz(t, 1.6, 2.9)), mag = 3.1 * fel + 0.18 * Math.sin(t * 5) * fel;
+    const no = ruganyos(szakasz(t, 0.8, 1.4)), fel = smooth(szakasz(t, 1.3, 2.1)), at = smooth(szakasz(t, 1.6, 2.9)), mag = 2.5 * fel + 0.18 * Math.sin(t * 5) * fel;
     if (t < pukk) {
       seat.x = kever(honnan.x, hova.x, at); seat.z = kever(honnan.z, hova.z, at) + 0.5 * Math.sin(Math.PI * at); seat.y = honnan.y + mag;
       seat.clip = 'Fear'; seat.tilt = s.nyugodt ? 0 : fel * 0.45 * Math.sin((t - 1.3) * 4.2); seat.angle = s.nyugodt ? 0 : at * Math.PI * 2;
@@ -178,7 +178,7 @@ export class Gyomor implements Szoba {
     }
     // Egy pillanatra megáll a levegőben, aztán zuhan.
     const esik = szakasz(t, pukk + 0.1, le);
-    seat.x = hova.x; seat.z = hova.z; seat.y = hova.y + 3.1 * (1 - esik * esik); seat.angle = 0;
+    seat.x = hova.x; seat.z = hova.z; seat.y = hova.y + 2.5 * (1 - esik * esik); seat.angle = 0;
     seat.clip = t < le ? 'Fall' : 'Dizzy'; seat.tilt = 0;
     if (s.most(pukk)) s.csepp.burst(hova.x, seat.y + 1.3, hova.z, 14, '#dff0a6', 6, 0.17, -0.4, 0.5);
     if (s.most(le)) { s.dips[s.to] = 1.3; seat.bump = 0.5; s.csepp.burst(hova.x, 0, hova.z, 18, SAV, 7, 0.26, -0.4); }

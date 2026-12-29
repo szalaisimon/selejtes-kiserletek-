@@ -325,6 +325,17 @@ body[data-phase="countdown"] #count::before{content:"ÉLES KÖR INDUL";font-size
 #tabla[data-phase="sorsolas"]:not([hidden])~#hang,#tabla[data-phase="valasztas"]:not([hidden])~#hang{top:1.5vh;bottom:auto;right:1.5vh;font-size:2.2vh}
 body[data-mode="gumikar"] #tags{display:none}
 body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
+/* A döntő bemelegítése: egyszerre egy csapda, felül középen, három méterről is olvashatóan. */
+#lecke{position:fixed;left:50%;top:2vh;transform:translateX(-50%);min-width:76vh;max-width:94vw;padding:1.1vh 3vh 1.3vh;text-align:center;background:var(--enamel);color:var(--ink);box-shadow:0 0 0 .55vh var(--ink);pointer-events:none}
+#lecke small{display:block;font:900 2.5vh/1 Tabla,sans-serif;color:var(--muted);letter-spacing:.04em}
+#lecke b{display:block;margin-top:.5vh;font:900 7.4vh/1 Tabla,sans-serif;white-space:nowrap}
+#lecke p{margin:.3vh 0 0;font:700 3.9vh/1.15 Szoveg,sans-serif;white-space:nowrap}
+#lecke-hol{position:absolute;right:1.6vh;top:1.3vh;display:flex;gap:.7vh}
+#lecke-hol i{width:1.7vh;height:1.7vh;border-radius:50%;box-shadow:inset 0 0 0 .3vh var(--ink)}
+#lecke-hol i.kesz{background:var(--ink)}#lecke-hol i.most{background:#e0a02c}
+#lecke.play{animation:lecke .38s cubic-bezier(.2,1.5,.4,1)}
+@keyframes lecke{from{transform:translate(-50%,-130%)}to{transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){#lecke.play{animation:none}}
 #hud.rush::before{content:"HAJRÁ · NINCS GYÓGYULÁS";background:#922735;font-size:3.6vh}
 </style>
 </head>
@@ -359,6 +370,7 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
 </section>
 <section id="count" hidden><div class="sign"><div></div></div></section>
 <section id="hud" hidden><div id="tags"></div><div id="clock"></div><div id="pluses"></div></section>
+<div id="lecke" hidden><small>BEMELEGÍTÉS · MÉG NEM SZÁMÍT</small><b id="lecke-cim"></b><p id="lecke-mit"></p><div id="lecke-hol"></div></div>
 <section id="tabla" hidden></section>
 <section id="results" hidden>
   <div id="won"><div id="won-sym"></div><div id="won-name" class="big"></div><div id="stamp" class="big"></div><div id="won-line"></div></div>

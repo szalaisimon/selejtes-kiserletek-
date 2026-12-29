@@ -24,6 +24,8 @@ function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
   w.lives.fill(elet);
   w.seats.forEach((s, i) => { s.out = i >= n; w.setBot(i, bot); });
   w.setMode('donto');
+  // A bemelegítést külön teszt nézi, itt minden a rajt után kezdődik.
+  (w.rules as Talca).bemutato.atugor();
   const r = w.rules as unknown as Belso;
   if (!bot) { r.kovetkezo = Infinity; r.tasak = 99; }
   const fut = (mp: number, kozben?: (t: number) => void): WorldEvent[] => Array.from({ length: Math.round(mp * 60) }, (_, k) => { kozben?.(k * dt); return w.step(dt); }).flat();
@@ -266,16 +268,36 @@ test('Egyszerre ért utolsó találat: mindkettő kap még egy esélyt, a győzt
   assert.deepEqual(r.win, [1]);
 });
 
-test('Próba: senki sem veszít életet, minden szakasz látszik, és újraindul', () => {
+test('Bemelegítés: egyszerre egy csapda, mindegyik sorra kerül, senki sem veszít életet, aztán indul az óra', () => {
+  for (const proba of [false, true]) {
+    const w = new World(3);
+    w.finalId = 'talca'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 6; });
+    w.setMode('donto', proba);
+    const r = w.rules as Talca, latott = new Map<string, Set<string>>();
+    let k = 0;
+    for (; r.bemutato.fut && k < 60 * 60; k++) {
+      w.step(dt);
+      const s = w.extra() as DontoState, t = s.talca!;
+      if (!s.bemutato) break;
+      assert.ok(Number(!!t.golyok.length) + Number(!!t.bombak.length) + Number(!!t.rugok.length) + Number(!!t.ragacs.length) <= 1, 'egyszerre csak egyféle csapda van a tálcán');
+      for (const [id, l] of Object.entries({ golyo: t.golyok, bomba: t.bombak, rugo: t.rugok, ragacs: t.ragacs })) if (l.length) latott.set(id, (latott.get(id) ?? new Set()).add(s.bemutato.cim));
+      assert.equal(t.szakasz, 1);
+      assert.equal(s.t, 0);
+    }
+    assert.deepEqual([...latott].map(([id, c]) => [id, ...c]), [['golyo', 'GURULÓ GOLYÓ'], ['bomba', 'BOMBA'], ['rugo', 'RUGÓ'], ['ragacs', 'RAGACS']]);
+    assert.ok(k / 60 > 28 && k / 60 < 36, `${k / 60} mp`);
+    assert.deepEqual((w.extra() as DontoState).lives, Array(6).fill(3));
+  }
+});
+
+test('Próba: senki sem veszít életet, a tálca ép marad, és a végén újraindul', () => {
   const w = new World(3);
   w.finalId = 'talca'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 4; });
   w.setMode('donto', true);
-  const latott = new Set<number>();
   let k = 0;
-  for (; !w.done && k < 60 * 90; k++) { w.step(dt); latott.add((w.extra() as DontoState).talca!.szakasz); }
-  assert.deepEqual([...latott], [1, 2, 3, 4]);
+  for (; !w.done && k < 60 * 90; k++) { w.step(dt); assert.equal((w.extra() as DontoState).talca!.szakasz, 1); }
   assert.deepEqual((w.extra() as DontoState).lives.slice(0, 4), [3, 3, 3, 3]);
-  assert.ok(k / 60 < 65);
+  assert.ok(k / 60 < 60);
 });
 
 test('Hibátlan reakcióval, lökdösődés nélkül a csapdák nagy része kikerülhető, a hajrá is', () => {
@@ -284,6 +306,7 @@ test('Hibátlan reakcióval, lökdösődés nélkül a csapdák nagy része kike
   for (let seed = 0; seed < 4; seed++) for (const n of [2, 4, 6]) {
     const { w } = game(n, { bot: true, elet: 12, seed: seed * 7919 + 3 });
     const { arena } = w.rules as unknown as { arena: Arena }, rules = new Talca(arena, ASZ, false);
+    rules.bemutato.atugor();
     w.rules = rules;
     for (let i = 0; i < n; i++) w.resetSlot(i);
     const ossz = () => Object.values(rules.elvitt).reduce((a, b) => a + b, 0);

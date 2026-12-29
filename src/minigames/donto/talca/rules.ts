@@ -5,6 +5,7 @@ import type { Controls } from '../../../shared/modes.ts';
 import type { Action } from '../../../shared/protocol.ts';
 import { award, beaten, clamp01 } from '../../kozos.ts';
 import type { Arena, Rules } from '../../rules.ts';
+import { Bemutato, type Lecke } from '../bemutato.ts';
 import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { TalcaBot } from './bot.ts';
@@ -18,9 +19,17 @@ const CSAPDAK: readonly Csapda[] = ['golyo', 'bomba', 'rugo', 'ragacs'];
 /** Párok a 2. szakaszban: mindegyikben az egyik csapda a másikat erősíti. */
 const PAROK: readonly (readonly [Csapda, Csapda])[] = [['ragacs', 'golyo'], ['rugo', 'bomba'], ['golyo', 'golyo'], ['ragacs', 'bomba'], ['golyo', 'rugo']];
 
-/** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp. A próba tömörített: mindenből látni valamit. */
-const ELES = { elso: 2.6, szakasz: [0, 16, 34, 52], tasak: [23, 41] };
-const PROBA = { elso: 2.6, szakasz: [0, 14, 27, 40], tasak: [18, 31], vege: 54 };
+/** Bemelegítés: előbb a mozgás és a dőlés, aztán egyenként a négy csapda. */
+const LECKEK: readonly Lecke[] = [
+  { id: 'mozgas', cim: 'A TÁLCA DŐL', mit: 'Arra dől, ahol többen álltok. Próbáld ki az UGRÁST és a LÖKÉST!', mp: 7 },
+  { id: 'golyo', cim: 'GURULÓ GOLYÓ', mit: 'Állj ki a nyilak útjából, vagy lökd vissza!', mp: 6 },
+  { id: 'bomba', cim: 'BOMBA', mit: 'Fuss ki a piros körből, vagy lökd át máshoz!', mp: 6 },
+  { id: 'rugo', cim: 'RUGÓ', mit: 'Feldob. Ne állj rá, ha a szélénél vagy!', mp: 5 },
+  { id: 'ragacs', cim: 'RAGACS', mit: 'Lelassít. Kerüld ki, vagy lökj bele valakit!', mp: 5 },
+];
+/** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp, a bemelegítés után. A próba csak a nyugodt első szakaszig megy. */
+const ELES = { elso: 1.5, szakasz: [0, 16, 34, 52], tasak: [23, 41] };
+const PROBA = { elso: 1.5, szakasz: [0, 99, 99, 99], tasak: [99], vege: 16 };
 /** Szakaszonként a legnagyobb lejtés, a dőlés tempója és a sav szintje. */
 const LEJT = [0.13, 0.24, 0.3, 0.32], TEMPO = [2.6, 3.1, 4.2, 4.4], SAV = [-3.3, -1.72, -0.93, -0.86];
 /** A sav az utolsó szakaszban idáig emelkedik, hosszú meccsen a végén még egy keveset. A magasabb oldal fele mindig száraz marad. */
@@ -39,6 +48,8 @@ const BOTOK: Ugyesseg = { react: 0.5, slip: 0.16, daze: 0.27 };
 
 /** Billenő tálca: a tálca arra dől, ahol többen állnak. Alul sav, felül golyó, bomba, rugó és ragacs. */
 export class Talca implements Rules<DontoState> {
+  /** Amíg fut, a meccs órája áll. */
+  readonly bemutato = new Bemutato(LECKEK);
   private t = 0;
   private end = Infinity;
   private win: number[] = [];
@@ -80,6 +91,7 @@ export class Talca implements Rules<DontoState> {
     this.epit();
   }
 
+  get count(): number | null { return this.bemutato.count; }
   get done(): boolean { return this.t >= this.end + 3; }
   get tension(): number { return this.win.length ? 0.08 : Math.min(1, 0.3 + this.t / 105); }
 
@@ -116,7 +128,7 @@ export class Talca implements Rules<DontoState> {
   bot(i: number, dt: number): void {
     const { arena } = this;
     arena.steer(i, 0, 0);
-    if (this.t < 1.2 || this.win.length || this.end < Infinity) return;
+    if ((!this.bemutato.fut && this.t < 0.4) || (this.bemutato.fut && this.bemutato.lecke?.id === 'mozgas' && this.bemutato.ota < 1.2) || this.win.length || this.end < Infinity) return;
     if (this.parked(i)) { if (this.szemely[i].bosszu <= 0 && arena.rng.chance(dt * 0.9)) this.press(i, arena.rng.chance(0.5) ? 'left' : 'right'); return; }
     if (this.szemely[i].csont > 0) return;
     this.szemely[i].bot.step(this.allapot(), this.elok().map((j) => arena.actors[j]), dt, (action) => this.press(i, action));
@@ -126,15 +138,28 @@ export class Talca implements Rules<DontoState> {
   private elok(): number[] { return this.lives.flatMap((n, i) => (n > 0 && this.szemely[i].csont <= 0 ? [i] : [])); }
   private maradt(): number[] { return this.lives.flatMap((n, i) => (n > 0 ? [i] : [])); }
 
+  /** A bemelegítés egy lépése: a lecke csapdája kétszer jön, másodszor csak akkor, ha az elsőnek már vége. */
+  private tanit(dt: number): void {
+    const { uj, vege } = this.bemutato.lep(dt);
+    if (uj || !this.bemutato.lecke) { this.golyok = []; this.bombak = []; this.rugok = []; this.ragacs = []; this.lecke = 0; if (uj) this.szol('ding'); }
+    if (vege) for (const i of this.maradt()) if (this.szemely[i].csont <= 0) this.szemely[i].ved = VEDETT;
+    const id = this.bemutato.lecke?.id as Csapda | 'mozgas' | undefined, { ota } = this.bemutato;
+    if (!id || id === 'mozgas') return;
+    if ((!this.lecke && ota > 0.7) || (this.lecke === 1 && id !== 'bomba' && id !== 'golyo' && ota > 2.2)) { this.lecke++; this.dob(id); }
+  }
+  /** Hányszor jött már a mostani lecke csapdája. */
+  private lecke = 0;
+
   step(dt: number): void {
-    this.t += dt;
+    if (this.bemutato.fut) this.tanit(dt); else this.bemutato.lep(dt);
+    if (!this.bemutato.fut) this.t += dt;
     this.kep = null;
     const { arena } = this;
     if (this.end < Infinity) { this.lecseng(dt); return; }
     this.jelenlet();
     if (!this.maradt().length) { this.end = this.t; return; }
     this.szakaszol(dt);
-    if (this.t >= this.kovetkezo) this.kiad();
+    if (!this.bemutato.fut && this.t >= this.kovetkezo) this.kiad();
     this.billen(dt);
     this.mozog(dt);
     this.gurul(dt);
@@ -289,7 +314,7 @@ export class Talca implements Rules<DontoState> {
     const p = this.szemely[i];
     if (p.ved > 0 || this.talalt.has(i)) return;
     this.talalt.add(i);
-    this.elvitt[baj] = (this.elvitt[baj] ?? 0) + 1;
+    if (!this.bemutato.fut) this.elvitt[baj] = (this.elvitt[baj] ?? 0) + 1;
     p.ved = VEDETT;
     this.ujBaj(i, baj);
     this.arena.emit(baj === 'csont' ? { type: 'fell', slot: i, cue: 'loccs' } : { type: 'hit', slot: i, cue: baj === 'csip' ? 'loccs' : baj === 'lapos' ? 'puff' : undefined });
@@ -299,7 +324,7 @@ export class Talca implements Rules<DontoState> {
   private levon(): void {
     const { arena, talalt } = this;
     if (!talalt.size) return;
-    if (!arena.practice) {
+    if (!arena.practice && !this.bemutato.fut) {
       for (const i of talalt) this.lives[i]--;
       if (!this.maradt().length) for (const i of talalt) this.lives[i] = 1;
       for (const i of talalt) if (!this.lives[i]) {
@@ -356,14 +381,14 @@ export class Talca implements Rules<DontoState> {
     if (k === 2) {
       this.par = (this.par + rng.int(1, PAROK.length - 1)) % PAROK.length;
       for (const c of PAROK[this.par]) this.dob(c);
-      this.kovetkezo = this.t + 2.7;
+      this.kovetkezo = this.t + 3.3;
       return;
     }
     if (!this.sorban.length) this.sorban = rng.shuffle(k === 1 ? [...CSAPDAK] : [...CSAPDAK, 'golyo', 'bomba']);
     this.dob(this.sorban.pop()!);
     // A káoszban egymásba érnek a csapdák, a vége felé egyre sűrűbben.
     const hajra = clamp01((this.t - this.terv.szakasz[2]) / 32);
-    this.kovetkezo = this.t + (k === 1 ? 2.5 : 1.45 - 0.85 * hajra);
+    this.kovetkezo = this.t + (k === 1 ? 3 : 1.75 - 0.95 * hajra);
   }
   dob(c: Csapda): void {
     const { rng } = this.arena;
@@ -549,7 +574,7 @@ export class Talca implements Rules<DontoState> {
     return {
       kind: 'donto', phase: this.win.length ? 'vege' : this.t < this.terv.elso ? 'be' : 'megy', t: this.t, win: this.win, lives: this.lives, ved: this.szemely.map((p) => r(p.ved)),
       szalag: 0, pres: null, kar: { x: 0, v: 0, ir: 1, k: null }, trutyi: null, darabok: [], lap: ['pres', 'kar'], szavazat: [], voting: false,
-      rush: this.szakasz === 4, talca: this.allapot(),
+      rush: this.szakasz === 4, bemutato: this.bemutato.allapot(), talca: this.allapot(),
     };
   }
 }

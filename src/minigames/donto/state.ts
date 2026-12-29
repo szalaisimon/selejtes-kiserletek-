@@ -41,6 +41,8 @@ export const DARABFAJTA = 6, DARAB_Y = 0.42;
 export interface Darab { id: number; slot: number; mi: number; x: number; y: number; z: number }
 export interface Csik { x: number; w: number; /** A rés közepe, z. */ res: number }
 export interface DontoState {
+  /** Amíg a bemelegítés tart: melyik csapda mutatkozik be éppen. Közben senki sem veszít életet. */
+  bemutato?: import('./bemutato.ts').BemutatoAllapot;
   /** A Billenő tálca saját állapota. */
   talca?: import('./talca/state.ts').TalcaState;
   /** A többi saját szabályú döntőé. Mindig legfeljebb egy van kitöltve, a kijelző ebből tudja, melyik pályát rajzolja. */

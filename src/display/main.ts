@@ -1,3 +1,4 @@
+import type { BemutatoAllapot } from '../minigames/donto/bemutato.ts';
 import { FINAL_IDS, FINALS, HINTS, PRACTICE_LIVES } from '../shared/dontok.ts';
 import { graphics } from './graphics.ts';
 import { percent } from '../minigames/mutagen/state.ts';
@@ -174,9 +175,25 @@ function count(show: string) {
   if (match?.screen === 'play') cls(screens.count, 'kicsi', match.mode === 'kosar' && show.length === 1);
   if (show) { text(screens.count.firstElementChild!.firstElementChild!, show); replay(screens.count); }
 }
+/** A döntő bemelegítése: melyik csapda jön, és mit kell tenni ellene. A visszaszámlálás alatt a 3-2-1 beszél helyette. */
+let lessonKey = '';
+function lesson(b: BemutatoAllapot | undefined) {
+  const on = !!b && b.n < b.db, key = on ? `${b.n}${b.cim}` : '';
+  if (key === lessonKey) return;
+  lessonKey = key;
+  const box = $('lecke');
+  hide(box, !on);
+  if (!on) return;
+  text($('lecke-cim'), b.cim);
+  text($('lecke-mit'), b.mit);
+  $('lecke-hol').innerHTML = Array.from({ length: b.db }, (_, i) => `<i class="${i < b.n ? 'kesz' : i === b.n ? 'most' : ''}"></i>`).join('');
+  replay(box);
+}
 function tick() {
   if (!match) return;
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
+  const donto = frameState.extra;
+  lesson((s === 'practice' || s === 'play') && donto?.kind === 'donto' ? donto.bemutato : undefined);
   sound.lottery(s==='board'&&match?.board?.phase==='sorsolas'?left:null);
   if (s === 'board') { table.tick(left); stage.boardClock(left); }
   else if (s === 'practice') {

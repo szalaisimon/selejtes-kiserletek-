@@ -107,12 +107,15 @@ export const forward = (p: Plan, id: number, way: Route) => p.next[id] ?? after(
 export const backward = (p: Plan, id: number, way: Route) => id === p.start ? id : p.prev[id] ?? before(id, way);
 
 /** Egy ugrás ideje mp-ben a mezők között, és a szünet a lépés végén. */
-export const HOP = 0.42, SETTLE = 1.3;
+export const HOP = 0.34, SETTLE = 1;
+/** A tüsszentés utáni szünet: a mondatát el kell olvasni, ezért nem rövidült a lépkedéssel együtt. */
+export const SNEEZE_SETTLE = 1.54;
 /** A bábu ennyi mp-ig még áll a szakasz elején, amíg a kamera odaér. */
 export const WALK_DELAY = 0.45;
 /** Hol tart az úton `t` mp-cel a lépés kezdete után: 0 a kiindulás, `steps` a cél. A kép és a felirat is ebből számol. */
 export const walkAt = (t: number, steps: number): number => Math.max(0, Math.min(steps, (t - WALK_DELAY) / HOP));
-export const walkTime = (paths: readonly (readonly number[])[]) => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + SETTLE : 0; };
+/** `phase`: melyik szakasz ideje, a tüsszentésé hosszabb. */
+export const walkTime = (paths: readonly (readonly number[])[], phase: 'lepes' | 'tusszentes' = 'lepes') => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + (phase === 'lepes' ? SETTLE : SNEEZE_SETTLE) : 0; };
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
 export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'mutet' | 'tusszentes' | 'esemeny' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'kijarat' | 'agy';

@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { Board, BOARD, MAX_ROUNDS, SHORT_ROUNDS } from '../../src/game/palya.ts';
 import { Rng } from '../../src/game/rng.ts';
 import {
-  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, WALK_DELAY, walkAt, walkTime, startLives,
+  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, WALK_DELAY, walkAt, walkTime, startLives, DRAW_TIME, EVENT_TIME,
   type Part, type Route,
 } from '../../src/shared/palya.ts';
 import { awards, phoneText, RULES, screenText, stepText, szor, waitText } from '../../src/shared/palyaszoveg.ts';
@@ -189,6 +189,11 @@ describe('egy kör', () => {
     const s = b.state(); assert.deepEqual(s.lives.slice(0, 2), [9, 1 + b.parts[1].length]); assert.deepEqual(s.start.slice(0, 2), [6, 4]);
     assert.match(b.phone(0, name).text, /^6 élettel/); assert.match(b.phone(1, name).text, /^4 élettel.*felzárkóz/); assert.equal(b.phone(1, name).lives, 4);
     assert.match(screenText(s, name).text, /hatnál több/); assert.match(RULES.at(-1)!.text, /hatnál több/);
+  });
+  test('gyorsabb léptetés: csak a lépés rövidült, a tüsszentés mondata és a kártyák ideje nem', () => {
+    const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
+    near(walkTime([[1, 2, 3, 4, 5, 6, 7]]), 6 * 0.34 + 1); near(walkTime([[1, 2, 3, 4]], 'tusszentes'), 3 * 0.42 + 1.3);
+    near(DRAW_TIME, 8.5); near(EVENT_TIME, 4.6); near(BOARD.szedes, 3); near(BOARD.rolled, 2.8); near(BOARD.helyezes, 5.2);
   });
   test('egy dobás több kaput is elvihet; aki elmegy, annak a kapuját az utódja nem örökli', () => {
     const { b, throws, until } = table([GATES[0] - 1, 0], { gates: true }); throws([6, 6], [1]); until(() => b.phase === 'szedes');

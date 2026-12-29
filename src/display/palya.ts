@@ -259,7 +259,7 @@ export class BoardScene {
   sync(left: number | null): void {
     const b = this.board;
     if (!b || b.turn === null || (b.phase !== 'lepes'&&b.phase!=='tusszentes') || left === null) return;
-    const path = b.paths[b.turn], t = walkTime([path]) - left, drift = t - this.t;
+    const path = b.paths[b.turn], t = walkTime([path], b.phase) - left, drift = t - this.t;
     if (Math.abs(drift) <= DRIFT) { this.t += drift * 0.08; return; }
     this.t = t; this.rebase = true;
     this.hops[b.turn] = Math.floor(walkAt(t, path.length - 1));

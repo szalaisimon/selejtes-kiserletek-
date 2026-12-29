@@ -324,7 +324,7 @@ export class Board {
     if (this.at[i]===this.plan.sneeze){
       const path=[this.at[i]];
       for(let j=0;j<3;j++)path.push(backward(this.plan,path.at(-1)!,this.route[i]));
-      this.enter('tusszentes',walkTime([path]));
+      this.enter('tusszentes',walkTime([path],'tusszentes'));
       this.paths[i]=path; this.at[i]=path[3];
       if(palm)this.give(i);
       return;

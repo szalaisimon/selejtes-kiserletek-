@@ -66,7 +66,7 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #csorgo path{fill:#9be62e;stroke:var(--ink);stroke-width:5;vector-effect:non-scaling-stroke;transform-origin:0 0;animation:csorog 5s ease-in-out infinite alternate}
 #csorgo path+path{fill:#c9ff5e;stroke:none;animation-duration:3.7s}
 @keyframes csorog{from{transform:scaleY(.62)}to{transform:scaleY(1.12)}}
-#mutsav{position:fixed;left:4vh;right:4vh;bottom:5vh;margin:0 auto;display:flex;align-items:center;gap:2vh;width:fit-content;max-width:calc(100vw - 8vh);padding:.8vh 2.2vh 1vh;background:var(--ink);color:var(--enamel);font-size:max(14px,3.2vh);line-height:1.15;border-left:2.4vh solid;border-image:repeating-linear-gradient(-45deg,var(--enamel) 0 1.1vh,var(--ink) 1.1vh 2.2vh) 1}
+#mutsav{position:fixed;left:4vh;right:4vh;bottom:5vh;margin:0 auto;display:flex;align-items:center;gap:2vh;width:fit-content;max-width:calc(100vw - 8vh);padding:.8vh 2.2vh 1vh;background:var(--ink);color:var(--enamel);font-size:max(14px,3.2vh);line-height:1.15;border-left:1.2vh solid var(--enamel)}
 #mutsav b{font-size:4.6vh;white-space:nowrap}
 #muthint{display:flex;align-items:center;gap:1.6vh;width:fit-content;margin-top:1vh;padding:.5vh 1.6vh .7vh;background:var(--ink);color:var(--enamel);font-size:max(13px,3vh);line-height:1.12}
 #muthint b{font-size:4vh;white-space:nowrap}
@@ -74,6 +74,7 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #practice.mutans #hint{font-size:max(13px,3.1vh);line-height:1.12}
 #practice.mutans #picto{width:15vh;height:15vh}
 #practice.mutans .sign>div{position:relative}
+@media(max-aspect-ratio:3/2){#practice.mutans #hint{font-size:max(12px,2.5vh);line-height:1.08}#practice.mutans #verb{font-size:min(6.4vh,5vw)}}
 #practice.mutans #note{position:absolute;right:2vh;top:.4vh;flex-direction:row-reverse;align-items:center;gap:1.6vh}
 #mutacio{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
 #mutacio>div{width:112vw;padding:2.2vh 0;text-align:center;color:var(--ink);background:var(--enamel);border:solid var(--ink);border-width:3.4vh 0;border-image:repeating-linear-gradient(-45deg,var(--ink) 0 3vh,var(--enamel) 3vh 6vh) 34;transform:rotate(-4deg);box-shadow:0 0 0 1vh var(--ink)}

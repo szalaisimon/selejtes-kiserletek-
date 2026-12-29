@@ -5,6 +5,9 @@ export type Part = (typeof PARTS)[number];
 export const PART_NAMES: Record<Part, string> = { agy: 'Agy', sziv: 'Szív', szem: 'Szem', ful: 'Fül', kar: 'Kar', lab: 'Láb' };
 export const PART_ACC: Record<Part, string> = { agy: 'agyat', sziv: 'szívet', szem: 'szemet', ful: 'fület', kar: 'kart', lab: 'lábat' };
 
+/** A régi telefonok még nem ismerik az `Object.fromEntries`-t. */
+const parok = <T>(lista: readonly (readonly [string, T])[]): Record<string, T> => lista.reduce<Record<string, T>>((o, [k, v]) => { o[k] = v; return o; }, {});
+
 export interface Field { part?: Part; palm?: true }
 
 /** A gombok helye a modell eredeti rögzítési pontjain. A ritkább út a két kart is bejárja. */
@@ -15,9 +18,9 @@ const anchors = {
   fej: [91,93,95,97,99],
 };
 export const TRACK = Object.values(anchors).flat();
-export const SECTIONS = Object.fromEntries(Object.entries(anchors).map(([k,v]) => [k, v.length])) as Record<keyof typeof anchors, number>;
+export const SECTIONS = parok(Object.entries(anchors).map(([k,v]) => [k, v.length])) as Record<keyof typeof anchors, number>;
 export type Section = keyof typeof SECTIONS;
-export const FIRST = Object.fromEntries(Object.keys(SECTIONS).map((k, i, all) => [k, all.slice(0, i).reduce((n, s) => n + SECTIONS[s as Section], 0)])) as Record<Section, number>;
+export const FIRST = parok(Object.keys(SECTIONS).map((k, i, all) => [k, all.slice(0, i).reduce((n, s) => n + SECTIONS[s as Section], 0)])) as Record<Section, number>;
 export const FIELD_COUNT = Object.values(SECTIONS).reduce((a, b) => a + b, 0);
 /** Az agy: aki ide ér, felébreszti a Pácienst. */
 export const GOAL = FIELD_COUNT;
@@ -171,7 +174,7 @@ export interface BoardState {
 export const STATS = ['wins', 'seconds', 'lasts', 'sixes', 'flat', 'close', 'shoves', 'eyes', 'farts', 'booms', 'acid', 'foam', 'trails', 'drops'] as const;
 export type Stat = (typeof STATS)[number];
 export type BoardStats = Record<Stat, number>;
-export const noStats = (): BoardStats => Object.fromEntries(STATS.map((s) => [s, 0])) as BoardStats;
+export const noStats = (): BoardStats => parok(STATS.map((s) => [s, 0])) as BoardStats;
 
 /** Egy gomb a telefonon. */
 export interface PhoneButton { label: string; sub?: string; /** Játékost jelöl. */ slot?: number; part?: Part; /** Minijátékot jelöl. */ game?: string }

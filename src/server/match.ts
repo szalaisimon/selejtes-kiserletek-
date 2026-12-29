@@ -430,7 +430,7 @@ export class Match {
   trutyi(slot: number): PhoneScreen['trutyi'] {
     const { seats } = this.world;
     if (this.screen === 'results') return 'kor';
-    if (this.screen === 'board') return this.board!.phase !== 'szabaly' && this.board!.asked(slot) === null ? 'kor' : undefined;
+    if (this.screen === 'board') return this.board!.phase !== 'szabaly' && this.board!.phase !== 'csata' && this.board!.asked(slot) === null ? 'kor' : undefined;
     if (this.screen !== 'play' || seats[slot].out) return undefined;
     const { stick, gesture, buttons } = this.world.controls(slot);
     return !stick && !gesture && !buttons.length ? 'bosszu' : undefined;

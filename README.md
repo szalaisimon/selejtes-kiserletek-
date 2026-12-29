@@ -90,7 +90,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 
 **Biztonsági kamera.** Minden éles kör után lassítva visszajátsszuk a legcikibb pillanatot. A **szóköz** átugorja. A képekből a végeredménynél fotóalbum lesz, az **A** gomb nyitja, és egyetlen képként le is mentheted.
 
-**Trutyi.** Az ünneplésnél és a tábla fölött a telefonodra koppintva trutyit dobhatsz a laptop képernyőjére. Aki egy minijátékból kiesik, bosszúból játék közben is dobálhat, ritkábban. Pontot nem ér.
+**Trutyi.** Az ünneplésnél és a tábla fölött a telefonodra koppintva trutyit dobhatsz a laptop képernyőjére. Néhány játékban a kieső bosszúból játék közben is dobálhat, ritkábban. Pontot nem ér.
 
 **Kórlap.** Minden kör után orvosi leletet kapsz a telefonodra, a játszma végén pedig zárójelentést.
 

@@ -60,14 +60,14 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 - A mutációk neve és egymondatos leírása a `src/shared/mutaciok.ts`. A szabály az `Arena.mutans` jelzőt olvassa a játék saját `rules.ts` fájljában, a `World.setMode` harmadik paramétere állítja. Mutáció nem kér új mozdulatot a telefonon, és a döntőknek nincs mutációjuk. Új játékhoz mutáció és lelet is kell, ezt a `test/mutacio.test.ts` őrzi.
 - A `Match.elfajzik` dönti el, elfajzik-e a kör: „néha" állásban az első kör sosem, utána minden kimaradt kör növeli az esélyt. Saját véletlene van, ezért a játékok és a tábla sorsolása ugyanaz marad. A próba és az éles kör mindig egyforma.
 - A visszajátszás a `src/display/kamera.ts`: kis képeket ment a vászonról egy körbeforgó tárba, legfeljebb 20-at másodpercenként. Ha egy mentés sokáig tart, ritkábban ment, és túl kevés kockánál a visszajátszás elmarad. A `Match` ünneplése (`CELEBRATE`) ezért 6,4 másodperc.
-- A telefon `trutyi` üzenetét a `Match.trutyi` engedélyezi: `kor` az ünneplésnél és a táblán, `bosszu` a kiesőknek játék közben. A szerver telefononként 350, bosszúnál 1500 ms-onként enged át egyet. A rajz a `src/display/trutyi.ts`.
+- A telefon `trutyi` üzenetét a `Match.trutyi` engedélyezi: `kor` az ünneplésnél és a táblán (a szabálynál és a csata bejelentésénél nem), `bosszu` játék közben annak a kiesőnek, akinek a játék már egy gombot sem hagyott. A kijelzőn fejenként legfeljebb négy folt van egyszerre. A szerver telefononként 350, bosszúnál 1500 ms-onként enged át egyet. A rajz a `src/display/trutyi.ts`.
 - A leletek és a zárójelentés szövegei a `src/shared/lelet.ts` fájlban vannak. A kör eseményeiből és a helyezésből választ, és egy estén nem ismétel, amíg van új.
 
 ## A nagy csata
 
 A játszma közepén fixen jön (`CSATA_KOR` a `src/shared/palya.ts`-ben: rövidben a 3., közepesben az 5., hosszúban a 6. kör után). Nem sorsolható, nem zárható ki és nem fajul el, ezért a `MODES` listán kívül áll, mint a döntő. Nem számít bele a sorsoló emlékezetébe sem.
 
-- **Menete:** `vs` → háromszor `cim`, `megy`, `vege` → `sugar` → `robban` → `dij`, nagyjából 130 mp. Pont: 1 + 1 + 2 + 1, tehát az utolsó gombnyomásig fordítható. A felvonásonként változó gombot a `controls(slot)` adja.
+- **Menete:** `vs` → háromszor `cim`, `megy`, `vege` → `sugar` → `robban` → `dij`, nagyjából 130 mp. Pont: 1 + 1 + 2 + 1, tehát az utolsó gombnyomásig fordítható. A döntetlen felvonás pontja továbbszáll a következőre. A felvonásonként változó gombot a `controls(slot)` adja.
 - **Csapatok:** véletlen, egyforma létszám. Páratlannál a kisebb csapatba egy csontváz zsoldos áll be (`ki: -1`). A csapat jele zászló, mert a szín mindenhol a játékosé.
 - **Fájlok:** `src/minigames/csata/state.ts` a közös geometria, ebből számol a szabály, és ugyanebből rajzol a kép, így a célvonal mindig igazat mond. `rules.ts` a szabály, `tenger.ts`, `eg.ts` és `var.ts` a három díszlet, `rajz.ts` a rajzfilmes eszköztár (lépcsős fény, tuskontúr, rajzolt robbanás). A feliratokat a `src/display/csatafelirat.ts` teszi a kép fölé.
 - **Hangolás:** a hajó, a sárkány és a tornyok ellenállása létszám szerint a `rules.ts` tetején van. Nincs modellfájl, minden forma kódból készül betöltéskor.

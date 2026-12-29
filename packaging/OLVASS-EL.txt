@@ -26,6 +26,15 @@ a tenyéren. A válaszútnál a sárga út rövidebb, a kék viszont a tenyérhe
 Aki a kör végén sokkal hátrébb áll a többieknél, kiválaszthatja a következő
 minijátékot, különben a gép sorsol a ritkábban játszottak közül.
 
+Néha egy játék ELFAJUL: egyetlen szabálya megváltozik. A próba előtt a
+kijelző és a telefon is kiírja, mi lett más.
+
+Minden éles kör után a biztonsági kamera lassítva visszajátssza a legcikibb
+pillanatot. A végén fotóalbum lesz belőlük, amit le is menthettek.
+
+Az ünneplésnél és a tábla fölött koppints a telefonodra, és trutyit dobsz
+a kijelzőre. A telefonod minden kör után orvosi leletet is ad.
+
 A játszma közepén mindig a NAGY CSATA jön: két csapat, három felvonás, ágyúval,
 íjjal és óriásszikével. A telefonod mindig az éppen soros fegyvert mutatja.
 
@@ -53,7 +62,8 @@ lehet. A kiesők a telefonjukról csapdát küldhetnek a többiek közé.
 Ha megszakad a telefon kapcsolata, egy percig megmarad a helyed.
 
 BILLENTYŰK A LAPTOPON
-Szóköz: indítás, tovább
+Szóköz: indítás, tovább, a visszajátszás átugrása
+A:      fotóalbum a végeredménynél
 Esc:    vissza a váróba, futó játszmából csak két gyors nyomásra
 B:      beállítások a váróban
 M:      némítás
@@ -84,9 +94,9 @@ Instabil lombik. Gurulj gyors egymásutánban az arany mintákra, és kerüld
 Zuhanórepülés. Tartsd nyomva a BAL vagy a JOBB gombot.
 Röntgen. Találd ki, mit nyelt le a szörny.
 Csontdaru. Építsd meg a legmagasabb tornyot.
-Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
-  5, a mozgó arany 9 pont. A bomba 4 pontot levon. Az első találat után
-  más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
+Gumikar. A színes fénycsíkod mutatja, melyik lényt kapnád el. Amikor jó
+  helyen jár, nyomd meg a KAPD EL! gombot. Mindegyik alá oda van írva,
+  mennyit ér: +1, +3, +5, az aranybogár +9, a bomba -4.
 Hol a béka? Kövesd az álarcot, majd tippelj az 1–4 gombokkal.
 Hörcsögkerék. Felváltva nyomd a BAL és JOBB gombot 80 lépésig.
 Kriokarate. A zöld sáv közepén nyomd meg az ÜSS! gombot.
@@ -95,20 +105,20 @@ Klóncsirke. Hátszélben célozz 45 fok fölé, ellenszélben alá.
 Sugármosoda. Súrold le az öt hullámban érkező foltokat. A zöldeket
   háromszor húzd át, a kijelzett szám a hátralévő rétegeket mutatja.
 Vágd ketté! Felezd el a négy kisorsolt tárgyat, majd vágd három
-  egyenlő részre a piócát. A mérlegeken összevethetitek a vágásokat.
+  egyenlő részre az utolsót. A mérlegeken összevethetitek a vágásokat.
 Pukivacsora. Minden ételnek más a pukija és a felhője. Hallgasd végig
   a sort, aztán 7 másodperc alatt add be az ételeket. A VISSZA gomb az
   utolsó tippet törli. Némítva is megy, a felhő alakja elárulja az ételt.
 
 BEÁLLÍTÁSOK
-A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. Alul a hat döntő
-közül is választhatsz. A külön döntőben mindenki 3 élettel rajtol.
+A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. Alul a nagy
+csatát és a hat döntőt is kipróbálhatod. A külön döntőben mindenki 3 élettel rajtol.
 Az Esc visszavisz a váróba. A JÁTÉKVÁLASZTÓBAN
 egyenként vagy témánként kapcsolhatod őket ki-be. A JOYSTICK NÉLKÜL csak
 azokat hagyja bent, amelyekhez nem kell botkormány. Legalább három maradjon.
 
 A BEÁLLÍTÁSOK gombbal vagy a B billentyűvel állíthatod be a pályahosszt,
-a gépi játékosok számát és ügyességét. A laptop böngészője megjegyzi őket.
+a gépi játékosok számát és ügyességét, és azt, hogy a játékok sosem, néha vagy mindig fajuljanak el. A laptop böngészője megjegyzi őket.
 
 RÖVID      Kb. 6 kör, legfeljebb 8. Csak az Agyszobába mentek be.
 KÖZEPES    Kb. 10 kör, legfeljebb 12. A gyomor vagy a száj is útba esik.

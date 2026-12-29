@@ -124,10 +124,12 @@ export function var3() {
       // Király.
       kvill = Math.max(0, kvill - dt * 5); dob = Math.max(0, dob - dt * 3.4);
       const uj = Math.max(0, ...s.labdak.map((l) => l.id)); if (uj > elozoLabda) { dob = 1; elozoLabda = uj; }
+      // A végső sugárnál lejjebb hajol, hogy a sugarak találkozása a felső sáv alatt látsszon.
+      const hajol = vegso ? 2.6 * smooth(s.t / 1.3) : robban ? 2.6 : 0;
       const no = vegso ? 1.25 + 0.05 * Math.sin(ctx.time * 20) : 1, kel = smooth((s.t - 0.2) / 1.4);
       kir.visible = !dij && rt < 2.7;
-      if (robban && rt > 0.45) { const u = clamp01((rt - 0.45) / 2.1); kir.position.set(15 * u, KIRALY.y + 14 * u - 5 * u * u, KIRALY.z - 27 * u); kir.rotation.z = -u * 16; kir.scale.setScalar(Math.max(0.02, 1.2 * (1 - u) ** 1.2)); }
-      else { kir.position.copy(KIRALY); if (s.sz === 'cim') kir.position.y += -7 * (1 - kel); kir.position.x += vegso ? 0.12 * Math.sin(ctx.time * 37) * s.sugar : 0; kir.rotation.z = 0.04 * Math.sin(ctx.time * 2.1); kir.scale.setScalar(no); }
+      if (robban && rt > 0.45) { const u = clamp01((rt - 0.45) / 2.1); kir.position.set(15 * u, KIRALY.y - hajol * (1 - u) + 14 * u - 5 * u * u, KIRALY.z - 27 * u); kir.rotation.z = -u * 16; kir.scale.setScalar(Math.max(0.02, 1.2 * (1 - u) ** 1.2)); }
+      else { kir.position.copy(KIRALY); kir.position.y -= hajol; if (s.sz === 'cim') kir.position.y += -7 * (1 - kel); kir.position.x += vegso ? 0.12 * Math.sin(ctx.time * 37) * s.sugar : 0; kir.rotation.z = 0.04 * Math.sin(ctx.time * 2.1); kir.scale.setScalar(no); }
       const lel = Math.sin(ctx.time * 3.1); test1.scale.set(1 + 0.025 * lel + 0.1 * dob, 1 - 0.03 * lel - 0.09 * dob, 1); korona.position.y = 2.35 + 0.35 * dob + 0.05 * lel; korona.rotation.z = 0.05 * Math.sin(ctx.time * 2.7); szaj.scale.set(1, vegso ? 1.7 : 0.45 + 1.2 * dob + 0.1 * lel, 1); kt.anyag.uniforms.villan.value = Math.max(kvill, robban && rt < 0.5 ? 0.8 : 0);
       for (const { g, o } of karok) g.rotation.z = o * (vegso ? 0.2 : 0.35 + 0.15 * lel + 1.2 * dob);
 
@@ -167,7 +169,7 @@ export function var3() {
       // A végső sugár: mindenki szála összefonódik, a végén a két erő találkozik.
       const er = smooth((s.t - 0.5) / 0.8); sug.visible = vegso && s.t > 0.4 || robban && rt < 0.5;
       if (sug.visible) {
-        const te = robban ? 1 : s.sugar; K.copy(KIRALY); K.y -= 0.6; K.z += 2.2; F.lerpVectors(GYUJT, K, robban ? 0.6 + 0.4 * clamp01(rt / 0.3) : 0.12 + 0.8 * te);
+        const te = robban ? 1 : s.sugar; K.copy(KIRALY); K.y -= 0.6 + hajol; K.z += 2.2; F.lerpVectors(GYUJT, K, robban ? 0.6 + 0.4 * clamp01(rt / 0.3) : 0.12 + 0.8 * te);
         fo.allit(GYUJT, F, (0.95 + 0.1 * Math.sin(ctx.time * 31)) * er); ellen.o.visible = !robban; ellen.allit(K, F, (0.9 + 0.1 * Math.sin(ctx.time * 27)) * er);
         for (const m of [fo.o.material, ellen.o.material] as ShaderMaterial[]) m.uniforms.ido.value = ctx.time;
         front.position.copy(F); front.position.z += 0.6; front.scale.setScalar(er * (1 + 0.12 * Math.sin(ctx.time * 41) + (robban ? 0.8 : 0))); tuskek.rotation.z = ctx.time * 3; burok.forEach((b, i) => b.scale.setScalar(1 + 0.1 * Math.sin(ctx.time * (23 + i * 9))));

@@ -31,7 +31,7 @@ export class Kamera {
   private jo: Pillanat | null = null;
   private keres: Pillanat | null = null;
   private utolso = 0;
-  /** Két felvétel közti idő ms-ban. Gyenge gépen nő, hogy a másolás sose vigye el a képkocka tizedénél többet. */
+  /** Két felvétel közti idő ms-ban. Gyenge gépen nő, hogy a másolás az idő hatodánál többet ne vigyen el, de egyetlen akadás ne ritkítsa meg hosszan a felvételt. */
   private koz = 1000 / SURU;
   private lejatszas: { t: number; kockak: Kocka[]; p: Pillanat; alairas: string; nev: string; vege: () => void } | null = null;
   private hallotta = false;
@@ -55,7 +55,7 @@ export class Kamera {
     // A vászon közepéből 16:9-es részt veszünk, bármilyen arányú is a képernyő.
     const s = Math.min(szinpad.width / W, szinpad.height / H), w = W * s, h = H * s;
     g.drawImage(szinpad, (szinpad.width - w) / 2, (szinpad.height - h) / 2, w, h, 0, 0, W, H);
-    this.koz = Math.max(1000 / SURU, this.koz * 0.9, 6 * (performance.now() - start));
+    this.koz = Math.max(1000 / SURU, this.koz * 0.6, Math.min(160, 6 * (performance.now() - start)));
     this.kor.push({ kep, at: now, hol: hol() });
     if (this.keres && now - this.keres.at > UTANA * 1000) this.megtart();
   }
@@ -97,8 +97,9 @@ export class Kamera {
   private itt = { x: 0.5, y: 0.5 };
 
   /** Lassítva visszajátssza a felvételt. `vege`: a végén, vagy ha átugorják. */
-  lejatszik(nev: string, vege: () => void): void {
-    this.lejatszas = { t: 0, kockak: this.kesz, p: this.jo!, alairas: this.felirat, nev, vege };
+  lejatszik(nev: string, nyugodt: boolean, vege: () => void): void {
+    // Kevesebb mozgást kérő gépen a visszatekerés villogása kimarad, a felvétel nem.
+    this.lejatszas = { t: nyugodt ? TEKER : 0, kockak: this.kesz, p: this.jo!, alairas: this.felirat, nev, vege };
     this.hallotta = false;
     this.itt = { x: 0.5, y: 0.5 };
     this.tv.hidden = false;

@@ -1,7 +1,7 @@
 import { CHARACTERS } from '../shared/characters.ts';
 
 /** Repülési idő mp-ben, és meddig marad a képernyőn: ünneplés alatt tovább, játék közben hamar lecsúszik, hogy látni lehessen. */
-const FLY = 0.24, MARAD = { kor: 3.4, bosszu: 1.7 }, MOST = 26, INK = '#10201f';
+const FLY = 0.24, MARAD = { kor: 3.4, tabla: 2, bosszu: 1.7 }, MOST = 14, FEJENKENT = 4, INK = '#10201f';
 interface Folt {
   slot: number; x: number; y: number; from: number; t: number; meret: number; marad: number;
   /** A folt széle: szögenként a sugár. */ szel: number[];
@@ -28,11 +28,14 @@ export class Trutyi {
     });
   }
   /** `x`, `y`: a cél a képernyő arányában. */
-  dob(slot: number, x: number, y: number, mikor: 'kor' | 'bosszu'): void {
-    if (this.foltok.length >= MOST) this.foltok.shift();
+  dob(slot: number, x: number, y: number, mikor: keyof typeof MARAD): void {
+    // Aki szaporán dobál, a saját régi foltját váltja le, így a kép sosem telik be.
+    const enyem = this.foltok.filter((f) => f.slot === slot);
+    if (enyem.length >= FEJENKENT) this.foltok.splice(this.foltok.indexOf(enyem[0]), 1);
+    else if (this.foltok.length >= MOST) this.foltok.shift();
     const agak = 8;
     this.foltok.push({
-      slot, x, y, from: x + veletlen(-0.25, 0.25), t: 0, meret: (mikor === 'kor' ? 0.105 : 0.066) * veletlen(0.85, 1.15), marad: MARAD[mikor], folt: false,
+      slot, x, y, from: x + veletlen(-0.25, 0.25), t: 0, meret: { kor: 0.105, tabla: 0.08, bosszu: 0.066 }[mikor] * veletlen(0.85, 1.15), marad: MARAD[mikor], folt: false,
       szel: Array.from({ length: agak * 2 }, (_, i) => (i % 2 ? veletlen(0.7, 0.86) : veletlen(0.92, 1.32))),
       csepp: Array.from({ length: 9 }, () => [veletlen(0, Math.PI * 2), veletlen(1.25, 2.1), veletlen(0.05, 0.16)]),
       csik: [-0.55, -0.1, 0.4].map((h) => [h + veletlen(-0.12, 0.12), veletlen(0.7, 2), veletlen(0.09, 0.17)]),

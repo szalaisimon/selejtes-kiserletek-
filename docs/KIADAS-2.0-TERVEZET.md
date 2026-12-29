@@ -7,7 +7,7 @@
 - **A nagy csata** - a játszma közepén mindig jön: két csapat, három felvonás. Hajócsata a savtengeren, sárkányvadászat íjjal, aztán a Savkirály várának ostroma. A végső sugarat mindenki együtt nyomja.
 - **Mind a 29 játék elfajulhat** - egyetlen szabály megváltozik, és amit eddig tudtál, az már nem elég. Beszappanozott tabletta, két lombik, hazudós lift, visszafelé sorolt pukik.
 - **Biztonsági kamera** - minden kör után lassítva láthatjátok a legcikibb pillanatot. Az este végén fotóalbum készül belőlük, és el is menthetitek.
-- **Trutyi** - koppints a telefonodra, és dobd tele a képernyőt. Aki kiesik, bosszúból játék közben is dobálhat.
+- **Trutyi** - koppints a telefonodra, és dobd tele a képernyőt. Néhány játékban a kieső bosszúból játék közben is dobálhat.
 - **Kórlap** - minden kör után orvosi lelet, a végén zárójelentés, diagnózissal és kezeléssel.
 - **Te döntöd el, mennyi legyen** - a Beállításokban a mutáció lehet sosem, néha vagy mindig, a Próba menüben pedig bármelyiket külön is kipróbálhatod.
 

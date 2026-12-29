@@ -109,7 +109,7 @@ trutyi.onsplat = (slot, x, y) => {
 function goo(slot: number, x: number, y: number) {
   if (document.hidden) return;
   // A tábla mondata és a pontok olvashatók maradnak: a képernyő szélére nem lehet célozni.
-  trutyi.dob(slot, 0.05 + 0.9 * x, 0.1 + 0.72 * y, match?.screen === 'play' ? 'bosszu' : 'kor');
+  trutyi.dob(slot, 0.05 + 0.9 * x, 0.1 + 0.72 * y, match?.screen === 'play' ? 'bosszu' : match?.screen === 'board' ? 'tabla' : 'kor');
 }
 /** A biztonsági kamera. Amíg a visszajátszás megy, az eredmény képernyője vár (`held`). */
 const kamera = new Kamera($('tv'), $('vetito') as HTMLCanvasElement);
@@ -181,10 +181,11 @@ function showMatch(next: MatchInfo) {
     kamera.leall(false);
   } else if (match?.screen === 'play' && eredmeny && next.result) {
     const elso = next.result.winners[0] ?? 0, van = kamera.zar(performance.now(), next.finale ? 'A döntő' : modeOf(next.mode).name, match.mutans, elso, !!next.board);
-    if (van && !document.hidden && !nyugodt.matches) {
+    if (van && !document.hidden) {
       held = next;
+      csatalap.draw(false, null, performance.now()); sound.hadidob(null);
       count(''); trutyi.clear(); sound.tape();
-      kamera.lejatszik(upper(nameOf(kamera.fo)), () => { const m = held; held = null; if (m) present(m); });
+      kamera.lejatszik(upper(nameOf(kamera.fo)), nyugodt.matches, () => { const m = held; held = null; if (m) present(m); });
       return;
     }
   }
@@ -210,7 +211,7 @@ function present(next: MatchInfo) {
   if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode || before.finalId !== next.finalId) {
     sound.screen(next);
     if (s === 'play') kamera.indul();
-    if (s === 'board' && (before?.screen === 'lobby' || before?.screen === 'final')) kamera.album.length = 0;
+    if (s === 'board' && before?.screen !== 'board' && (before?.screen === 'lobby' || before?.screen === 'final' || !next.board?.round)) kamera.album.length = 0;
     if (s === 'practice' || s === 'countdown' || s === 'play') trutyi.clear();
     mutacio(next, before);
     fotok(s === 'final');

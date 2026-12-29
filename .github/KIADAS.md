@@ -1,4 +1,12 @@
-## Újdonságok az 1.5.0-ban
+## Újdonságok az 1.5.1-ben
+
+- **A Páciens keze:** a felkapás is kap magyarázatot az elején, a taps és a söprés kikerült. Egy találat mindig egy életet visz.
+- **Billenő tálca:** legfeljebb három csapda van bent egyszerre, és elsötétül az a fél, amelyik le fog szakadni.
+- **Fagyasztó:** jobban látszik, merről jön a szél, és az elején nem fagysz meg olyan hamar, ha csak állsz.
+- **Nagymosás, Savtorony:** hosszabb a magyarázat az egymásra zuhanásnál és a bárdnál.
+- Bemelegítés közben nem látszik az „ÉLES" felirat.
+
+## Ami az 1.5.0-ban jött
 
 **Négy új döntő**, mindegyikben mást csinál a második gomb:
 - **A Páciens keze** - tartsd magadnál a cukorkát, és az utolsó pillanatban dobd másra.

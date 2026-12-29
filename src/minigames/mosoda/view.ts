@@ -13,7 +13,7 @@ import { HAB, MAG, PISZOK, SAR, TRUTYI, VIZ, cseppG, darab, habG, lep, rugo, sar
 /** Ennyi hab, lehulló kosz és csillanás él egyszerre egy autón. */
 const HABOK = 5, HULLIK = 6, CSILLOG = 3;
 /** Hol ül a galamb, amikor nem dolgozik. Csak egy galamb van: aki a táblán ül, az pottyant 8 mp-nél is. */
-const GALAMB = { x: 2.15, y: 5.42, z: -8.5 }, INDUL = 6900, VISSZA = 9900;
+const GALAMB = { x: 1.9, y: 4.86, z: -7.45 }, INDUL = 6900, VISSZA = 9900;
 /** Folt helye az autón. A telefonon ugyanez a rajz van. */
 const hely = (j: number) => [(stains[j][0] - 50) * 0.052, (53 - stains[j][1]) * 0.051] as const;
 
@@ -25,8 +25,8 @@ const csillag = (parent: Group, r = 0.5) => {
 function allas(root: Group, color: string) {
   const g = put(root, new Group());
   // Lapos, vizes állás alacsony peremmel. Elöl a tisztaság sávja: ez a játék egyetlen mérőszáma.
-  box(g, white, 0, 0.09, 0, 6.12, 0.18, 4.5, 0.09).receiveShadow = true;
-  const viz = box(g, '#bfe3f0', 0, 0.16, -0.12, 5.7, 0.08, 3.86, 0.04);
+  box(g, '#dbe4ea', 0, 0.09, 0, 6.12, 0.18, 4.5, 0.09).receiveShadow = true;
+  const viz = box(g, '#86bfd8', 0, 0.16, -0.12, 5.7, 0.08, 3.86, 0.04);
   viz.castShadow = false; viz.receiveShadow = true;
   const tocsa = [[-1.6, 0.9, 0.8], [1.5, 1.1, 1.05], [0.2, 1.45, 0.6]].map(([x, z, r]) => { const t = darab(g, cseppG, VIZ, x, 0.2, z); t.scale.set(r, 0.035, r * 0.5); return t; });
   box(g, color, -2.44, 0.45, -1.95, 1.24, 0.72, 1.16, 0.16);
@@ -78,7 +78,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
   // A kamera párja: art/labor/helyszin_mosoda.py.
   const shot: Shot = { x: 0, y: 2.9, z: 0, width: 23, height: 11.5, pitch: 30, fov: 21, tavol: 1 }, root = new Group();
   root.add(await backdrop('mosoda', shot), shadowCatcher(32, 22, 0, 0, 0));
-  const title = gauge(root, 0, 4.42, -7.45, 6.2, 1.02, 12);
+  const title = gauge(root, 0, 3.75, -7.45, 6.2, 1.02, 12);
 
   // Két álló, forgó kefe a mosóalagút két oldalán: lassan, a kép hátsó szélén pörögnek.
   const kefek = [-1, 1].map((s) => {
@@ -131,7 +131,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
         test.rotation.z = 0.06 + 0.1 * pulse((time * 0.5) % 3, 0, 0.3);
         test.scale.set(1 + 0.12 * fesz, 1 - 0.2 * fesz + 0.02 * Math.sin(time * 2.4), 1 + 0.12 * fesz);
       }
-      pigeon.scale.setScalar(repul ? 0.95 : 0.68);
+      pigeon.scale.setScalar(repul ? 0.95 : 0.62);
       fej.rotation.y = repul ? 0 : 0.5 * Math.sign(Math.sin(time * 0.9)) * smooth(Math.abs(Math.sin(time * 0.9)) * 4);
       fej.position.x = 0.59 + (repul ? 0 : 0.09 * pulse((time * 1.3) % 2, 0, 0.35));
       wings.forEach((w, j) => { w.rotation.x = (j ? 1 : -1) * (repul ? Math.sin(time * 22) * 0.95 : 0.25 - 0.9 * fesz); w.scale.z = repul ? 1 : 0.32 + 0.4 * fesz; });

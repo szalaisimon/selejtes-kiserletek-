@@ -26,6 +26,9 @@ a tenyéren. A válaszútnál a sárga út rövidebb, a kék viszont a tenyérhe
 Aki a kör végén sokkal hátrébb áll a többieknél, kiválaszthatja a következő
 minijátékot, különben a gép sorsol a ritkábban játszottak közül.
 
+A játszma közepén mindig a NAGY CSATA jön: két csapat, három felvonás, ágyúval,
+íjjal és óriásszikével. A telefonod mindig az éppen soros fegyvert mutatja.
+
 A fej előtt egy fog állja el az utat. Itt megállsz. A következő dobásodnak
 legalább ötösnek kell lennie, a ráadás nem számít. Ha elrontod, mindenkinek
 elég lesz a négyes, majd a hármas. Aki kitöri a fogat, testrészt kap és tovább

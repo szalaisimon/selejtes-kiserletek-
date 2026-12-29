@@ -27,12 +27,12 @@ const SAV = { be: -1.2, elso: 0.6, masodik: 1.6, ido: 10 };
 /** Ilyen gyorsan süllyed a torony az 1. szakaszban, és a 2. elején meg végén. Az első pár másodpercben áll. */
 const SULLYED = [0.34, 0.42, 0.7], NYUGI = 4;
 /** A csúcs helye a képen, és mekkora létszám szerint. A sav `ido` mp alatt ér föl alatta `sav` magasságig, aztán `vegso`-ig kúszik. */
-const CSUCS = { y: 5.4, sav: 3.4, ido: 20, vegso: 6.4, /** Ennyi mp-nél ér föl a végső szintre: így egy meccs sem húzódhat el. */ vegido: 75, w: [0, 0, 5.4, 6, 6.8, 7.6, 8.2] };
+const CSUCS = { y: 4.5, sav: 2.5, ido: 20, vegso: 5.6, /** Ennyi mp-nél ér föl a végső szintre: így egy meccs sem húzódhat el. */ vegido: 75, w: [0, 0, 5.4, 6, 6.8, 7.6, 8.2] };
 /** A csúcson ennyi mp után letörik egy-egy darab, és ennyi marad belőle. */
 const TORIK = { mp: [9, 17, 25, 33], marad: [0.78, 0.58, 0.42, 0.3] };
 /** A csúcs alatt lassan ide-oda járó polc: akit leütnek, annak ez az esélye. */
 const JARO = { w: 3.2, ki: 4.4, v: 0.55 };
-const VEDETT = 1.35;
+const VEDETT = 1.35, /** Ennél közelebb egymás mellett puhán széttolják egymást. */ TOL = 1.15;
 /** A kieső ennyi mp-enként dobhat, és minden további kieső ennyivel lassítja. */
 const BOSSZU = { alap: 7, tobb: 3 };
 
@@ -423,8 +423,8 @@ export class Torony implements Rules<DontoState> {
       if (dy > b.height || p.mod === 4 || q.mod === 4) continue;
       const csap = p.mod === 3;
       if (q.ved <= 0 && q.szunet <= 0 && Math.abs(dx) < (csap ? CSAP.x : FEJ.x) * k && dy > b.height * (csap ? 0.1 : 0.42) && a.vy < 0 && a.vy - b.vy < -3 && p.megall <= 0 && !p.at) { this.raesik(i, j, csap); continue; }
-      if (p.ved > 0 || q.ved > 0 || Math.abs(dx) > 1.05 * k || p.mod > 1 || q.mod > 1) continue;
-      const el = (1.05 * k - Math.abs(dx)) * 5 * dt * (dx < 0 ? 1 : -1);
+      if (p.ved > 0 || q.ved > 0 || Math.abs(dx) > TOL * k || p.mod > 1 || q.mod > 1) continue;
+      const el = (TOL * k - Math.abs(dx)) * 8 * dt * (dx < 0 ? 1 : -1);
       a.x += el; b.x -= el; this.fal(i); this.fal(j);
     }
   }

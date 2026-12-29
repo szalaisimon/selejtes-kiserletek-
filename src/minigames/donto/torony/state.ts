@@ -6,7 +6,7 @@
 /** A torony fele szélessége: itt van a két rugós oszlop. Ennyivel van egymás fölött két emelet. */
 export const FEL = 6.6, EMELET = 2.45;
 /** Eddig látszik a kép teteje, és e fölé a talpa senkinek sem mehet: aki siet, az itt várja be a többit. */
-export const TETO = 10.4, PLAFON = 8.7;
+export const TETO = 10.4, PLAFON = 8.4;
 /** Az esés gyorsulása, és hogy mekkora sebességgel dobja föl a polc, egy másik feje, egy telibe talált ZUHANÁS, a rugó és a gejzír. */
 export const G = 27, UGRAS = { polc: 14.1, fej: 17, talalat: 19, rugo: 21.5, gejzir: 20 };
 /** A legnagyobb vízszintes sebesség, és hogy milyen gyorsan veszi föl (1/mp). */

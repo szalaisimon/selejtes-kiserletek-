@@ -39,7 +39,9 @@ export class Karate extends Rounds<KarateState> {
     return this.phase !== 'count' || (this.t < -3 && korOf(this.parameter()) !== ORIAS) ? null : Math.ceil(-this.t);
   }
   spawn(i: number) {
-    return { x: lineup(this.arena, 3)[i], z: -5.4, angle: 0 };
+    // Kevesebb játékosnál szellősebb sor, a nézet ehhez nagyobb kezeket és tömböket rajzol.
+    const n = this.arena.actors.filter((_, j) => this.arena.playing(j)).length;
+    return { x: lineup(this.arena, Math.min(4.6, 15 / Math.max(1, n - 1)))[i], z: -5.4, angle: 0 };
   }
   protected parameter() {
     return this.terv[this.round];

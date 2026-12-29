@@ -2,6 +2,7 @@ import { CapsuleGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial
 import { COLORS } from '../../shared/protocol.ts';
 import { blue, box, cap, enamel, gauge, ink, mint, oval, put, rim, white, pulse } from '../asztal.ts';
 import { backdrop, block, shadowCatcher } from '../diszlet.ts';
+import { occluder } from '../premium.ts';
 import { Zapor, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Shot, View } from '../view.ts';
@@ -48,7 +49,7 @@ function kez(root: Group, color: string) {
   const csuklo = kapszula(0.7, 0.36, g);
   csuklo.rotation.z = Math.PI / 2;
   csuklo.position.set(0.78, 0, 0);
-  for (const [x, r, d, c] of [[1.18, 0.56, 0.24, color], [1.62, 0.6, 0.72, white], [2.2, 0.68, 0.62, white]] as const) {
+  for (const [x, r, d, c] of [[1.18, 0.56, 0.24, color], [1.62, 0.6, 0.72, white], [2.2, 0.68, 0.62, white], [2.74, 0.74, 0.6, white]] as const) {
     const m = cap(g, c, x, 0, 0, r, d);
     m.rotation.set(0, 0, Math.PI / 2);
   }
@@ -132,6 +133,10 @@ export async function loadKarate(): Promise<View<KarateState>> {
   const shot: Shot = { x: 0, y: 4.2, z: 0, width: 21, height: 11.8, pitch: 7, fov: 30, tavol: 1 }, root = new Group();
   root.add(await backdrop('karate', shot), shadowCatcher(23, 9, 0, 0, 2.6, 0.24), shadowCatcher(23, 3, 0, PADLO, -5.6, 0.26));
 
+  // A képen lévő kőalap és veranda takarja a szörnyeket, amikor lebuknak mögé.
+  occluder(root, 25.4, PADLO + 0.12, 0.6, 0, (PADLO + 0.12) / 2, -4.35);
+  occluder(root, 25.4, PADLO - 0.02, 5, 0, (PADLO - 0.02) / 2, -7);
+
   // Cégér az eresz alatt.
   const title = gauge(root, 0, 8.72, -4.6, 9.6, 1.12, 7);
   for (const s of [-1, 1]) cap(root, FA2, s * 4.2, 9.6, -4.8, 0.06, 1.2).rotation.x = 0;
@@ -195,12 +200,14 @@ export async function loadKarate(): Promise<View<KarateState>> {
       const egyedi = KOROK[kor], ota = t - UT;
       const tort = s.hits.some((n, i) => n > 0 && poses[i].shown);
       title(
-        t >= UT
-          ? s.round + 1 + '/10   ' + (tort ? 'RECCS!' : gumi ? 'BOING!' : 'A JÉG NYERT')
+        reveal && kor
+          ? egyedi.nev + '!   ' + (t < UT ? '' : tort ? 'RECCS!' : gumi ? 'BOING!' : 'A JÉG NYERT')
+          : t >= UT
+          ? s.round + 1 + '/10   ' + (tort ? 'RECCS!' : 'A JÉG NYERT')
           : kor && (szamol || s.phase === 'active')
             ? szamol ? egyedi.mit : egyedi.nev + '!   ' + Math.max(0, 3 - Math.floor(s.t)) + ' mp'
             : s.round + 1 + '/10   ' + (s.phase === 'active' ? '−196 °C   ' + Math.max(0, 3 - Math.floor(s.t)) + ' mp' : '−196 °C'),
-        kor && t < UT ? '#ffe9a8' : undefined
+        kor ? '#ffe9a8' : undefined
       );
 
       // A gong a leleplezés végén szól, és a következő menet elején cseng le.
@@ -219,13 +226,17 @@ export async function loadKarate(): Promise<View<KarateState>> {
         m.position.set(x + 0.45 * Math.sin(time * 0.8 + i), 10.6 - le, z);
       }
 
+      // Ritkább sornál nagyobb kezek és tömbök.
+      const sor = poses.filter((p) => p.shown).map((p) => p.x).sort((a, b) => a - b);
+      const koz = sor.length > 1 ? sor[1] - sor[0] : 4.6, nagyit = 1 + (0.22 * clamp01((koz - 3) / 1.6));
       const vesztes = poses.findIndex((p, i) => p.shown && !s.hits[i]);
-      const celok = poses.map((p, i) => (!p.shown || !s.hits[i] ? -1 : poses.findIndex((q, j) => q.shown && !s.hits[j] && Math.abs(q.x - p.x) < 3.1)));
+      const celok = poses.map((p, i) => (!p.shown || !s.hits[i] ? -1 : poses.findIndex((q, j) => q.shown && !s.hits[j] && Math.abs(q.x - p.x) < koz * 1.03)));
       poses.forEach((p, i) => {
         const h = helyek[i], { g, parna, screen, tombok, kez: k } = h;
         g.visible = parna.visible = p.shown;
         if (!p.shown) return;
         g.position.set(p.x, 0, BAK_Z);
+        g.scale.setScalar(nagyit);
         const n = s.hits[i], hideg = s.misses[i] >= 3, regi = hideg && !s.frozenNow[i];
         const hibazott = reveal && !regi && !n, hiba = s.misses[i] - (hibazott && !gumi && t < UT ? 1 : 0);
 
@@ -269,7 +280,7 @@ export async function loadKarate(): Promise<View<KarateState>> {
             kincs.rotation.set(0, 0, test.rotation.z);
             kincs.scale.setScalar(1);
           } else if (felso) {
-            const x1 = (ide ? ide.x * 0.86 : p.x * 0.86 + 0.95) - p.x, y1 = ide ? PADLO + (masodik ? 2.95 : 2.3) : PADLO + 0.32, z1 = (ide ? -5.2 : -4.5) - BAK_Z, er = tor - 0.85;
+            const x1_ = (ide ? ide.x * 0.86 : p.x * 0.86 + 0.95) - p.x, y1_ = ide ? PADLO + (masodik ? 2.95 : 2.3) : PADLO + 0.32, z1_ = (ide ? -5.2 : -4.5) - BAK_Z, x1 = x1_ / nagyit, y1 = y1_ / nagyit, z1 = z1_ / nagyit, er = tor - 0.85;
             kincs.position.set(x1 * a, alap + (y1 - alap) * a + 7.5 * a * (1 - a) + 0.3 * Math.abs(cseng(er, 15, 6)), z1 * a);
             kincs.rotation.set(0, 0, Math.PI * 4 * smooth(a));
             kincs.scale.setScalar(1.15 - 0.2 * Math.abs(cseng(er, 26, 8)));
@@ -284,15 +295,15 @@ export async function loadKarate(): Promise<View<KarateState>> {
         const teteje = BAK_Y + 2 * magas;
         for (const [j, mikor] of [UT, UT + ALL, UT + 2 * ALL + 0.03].entries()) {
           if (!(h.volt >= 0 && h.volt < mikor && t >= mikor) || regi) continue;
-          if (j === 0) szilank.burst(p.x, teteje, BAK_Z + 0.4, gumi ? 0 : n ? 5 : 7, '#e8f9ff', 4.5, 0.12, 0.05, 1.1);
-          else if (n >= j) szilank.burst(p.x, teteje - magas * (j - 0.5), BAK_Z + 0.5, orias ? 16 : 11, gumi ? '#f4b3c0' : j === 1 ? '#a6defb' : '#d5f2ff', 6.5, 0.2, 0.05, 1.0);
+          if (j === 0) szilank.burst(p.x, teteje * nagyit, BAK_Z + 0.4, gumi ? 0 : n ? 5 : 7, '#e8f9ff', 4.5, 0.12, 0.05, 1.1);
+          else if (n >= j) szilank.burst(p.x, (teteje - magas * (j - 0.5)) * nagyit, BAK_Z + 0.5, orias ? 16 : 11, gumi ? '#f4b3c0' : j === 1 ? '#a6defb' : '#d5f2ff', 6.5, 0.2, 0.05, 1.0);
         }
         h.volt = t;
 
         // A kéz. Várakozik, felemelkedik és remeg, lecsap, egy pillanatra megáll, aztán vagy átszakítja a tömböt, vagy visszapattan.
         const kesz = reveal && !regi, fel_ = kesz ? smooth(t / 0.3) : 0;
         const lecsap = kesz ? clamp01((t - CSAPAS.suhan) / (UT - CSAPAS.suhan)) ** 2 : 0;
-        const varo = teteje + 1.42 + 0.09 * Math.sin(time * 2.3 + i * 1.1), magasba = varo + 1.15, erint = teteje + 0.52;
+        const varo = teteje + 1.42 - 3.2 * (nagyit - 1) + 0.09 * Math.sin(time * 2.3 + i * 1.1), magasba = varo + 1.15, erint = teteje + 0.52;
         const remeg = kesz && t < CSAPAS.suhan ? 0.075 * smooth((t - 0.1) / 0.3) * Math.sin(t * 95 + i) : 0;
         let y = varo + (magasba - varo) * fel_, x = 0.1, dol = 0.1 + 0.05 * Math.sin(time * 1.7 + i), z = 0.1, hatra = 0;
         y += remeg * 0.6;
@@ -311,17 +322,17 @@ export async function loadKarate(): Promise<View<KarateState>> {
             if (vissza > 0) y += (varo - alj) * (1 - Math.exp(-7 * vissza) * Math.cos(11 * vissza));
             dol = 0.1 + 0.16 * le * (vissza > 0 ? Math.exp(-5 * vissza) : 1) + (vissza > 0.5 && n === 2 ? 0.2 * Math.sin((t - 1.4) * 15) * (1 - smooth((t - 1.8) / 0.3)) : 0);
           } else if (gumi) {
-            // A gumi elnyeli, aztán kilövi: a kéz pörögve felszáll, és elernyedve potyog vissza.
+            // A gumi elnyeli, aztán kilövi: a kéz kalimpálva felszáll, és elernyedve potyog vissza.
             const be = Math.min(1, megall / 0.1), ki = megall - 0.12;
             y = erint - 0.62 * Math.sin((be * Math.PI) / 2);
             if (ki > 0) {
               const u = clamp01(ki / 0.95);
               y = erint - 0.62 + (varo - erint + 0.62) * u + 9.5 * u * (1 - u) + 0.25 * cseng(ki - 0.95, 16, 6);
-              dol = -Math.PI * 2 * smooth(u * 1.08);
+              dol = 0.1 - 0.75 * Math.sin(Math.PI * u) + 0.22 * cseng(ki, 17, 2.5);
             }
           } else {
             // Koppanás: visszapattan, az egész kar zsibbad, a kéz megdagad és bekékül.
-            y = erint + (varo - 0.35 - erint) * (1 - Math.exp(-6.5 * megall) * Math.cos(13 * megall));
+            y = erint + (Math.max(varo - 0.35, erint + 0.1) - erint) * (1 - Math.exp(-6.5 * megall) * Math.cos(13 * megall));
             const zsibbad = Math.exp(-3.4 * megall) * Math.sin(megall * 62);
             dol = 0.1 + 0.3 * zsibbad - 0.35 * smooth(megall / 0.2);
             x += 0.12 * zsibbad;
@@ -360,15 +371,18 @@ export async function loadKarate(): Promise<View<KarateState>> {
           m.visible = fagy > 0.5;
         });
 
-        // A háttérben: térdelnek, a csapás alatt földig hajolnak, aztán felnéznek.
-        const hx = p.x * 0.86, hajol = regi ? 0 : reveal ? smooth(t / 0.2) * (1 - smooth((t - UT - 0.2) / 0.28)) : szamol ? 0 : pulse(s.t, 0, 0.7) * 0.6;
+        // A háttérben térdelnek. A kéz emelésekor lebuknak a veranda pereme mögé, és csak a törés után pattannak fel reagálni.
         const kacsa = !gumi && celok.includes(i) ? cseng(t - UT - ALL - 0.85, 24, 8) : 0, kacsas = !gumi && celok.includes(i) && t > UT + ALL + 0.85;
+        const hx = p.x * 0.86, hajol = !regi && s.phase === 'active' ? pulse(s.t, 0, 0.7) * 0.6 : 0, elo = t - UT - 0.3 - 0.03 * i;
+        const bukik = reveal ? smooth((t - 0.07) / 0.17) : 0, fent = elo > 0 ? 1 - Math.exp(-9 * elo) * Math.cos(15 * elo) : 0, lent = bukik * (1 - fent);
+        const ugrik = 0.28 * pulse(t, 0, 0.14);
         parna.position.set(hx, PADLO, -5.4);
-        p.node.position.set(hx, PADLO + 0.02 + (hibazott && !gumi ? 0.2 * pulse(ota, 0.02, 0.2) : 0), -5.4 + 0.25 * hajol);
+        p.node.position.set(hx, PADLO + 0.02 + ugrik - 3 * lent, -5.4 + 0.25 * hajol);
+        p.node.visible = lent < 0.95;
         p.node.scale.multiplyScalar(0.92);
-        p.node.scale.y *= 0.88 - 0.12 * hajol - 0.28 * kacsa;
+        p.node.scale.y *= 0.88 - 0.12 * hajol - 0.28 * kacsa + 0.5 * ugrik;
         p.node.rotation.set(1.05 * hajol, n && vesztes >= 0 && ota > 0.4 ? 0.55 * Math.sign(poses[vesztes].x - p.x) * smooth((ota - 0.4) / 0.3) : 0, 0);
-        p.floor = PADLO;
+        p.floor = lent > 0.1 ? null : PADLO;
         p.clip = regi ? 'Sad' : t < UT + 0.2 ? null : kacsas ? 'Dizzy' : fagy > 0 ? 'Fear' : n === 2 ? 'Win' : n ? 'Laugh' : ota < 0.75 ? 'Hit' : 'Sad';
 
         const pont = ertek(kor === CSEL ? CSEL : kor === DOB ? DOB : kor)[n];

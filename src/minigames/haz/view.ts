@@ -35,9 +35,10 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
   lid.traverse((o) => { o.castShadow = false; }); // A közelgő veszélyt az egyenletes sötétedés mutatja, nem egy ferde árnyék.
   lid.rotation.order = 'YXZ'; // Előbb tükröz, aztán dől.
   // Menetenként más színű a ház, és a tábla bemondja, milyen kedve van.
-  const falak = new Set<MeshStandardMaterial>(), HAZSZIN = ['#ffffff', '#ffd9b8', '#c9f2d6', '#ffd0e0', '#fff0a8'].map((c) => new Color(c)), falszin = new Map<MeshStandardMaterial, Color>();
-  for (const m of [...masks, part.haz_ures]) m.traverse((o) => { const a = (o as Mesh).material as MeshStandardMaterial | undefined; if (a?.name === 'zomanc' || a?.name === 'keramia') { if (!falszin.has(a)) falszin.set(a, a.color.clone()); falak.add(a); } });
-  const tabla = await nevtabla(root, RITMUSOK, 0.85, shot); tabla.node.position.set(0, 9, HINGE);
+  // A gyenge gépen a kijelző kicseréli a háló anyagát, ezért mindig a hálón éppen lévőt színezzük.
+  const HAZSZIN = ['#ffffff', '#ffc99c', '#b4efc8', '#ffc0d6', '#ffea8a'].map((c) => new Color(c)), falak: { mesh: Mesh; alap: Color }[] = [];
+  for (const m of [...masks, part.haz_ures]) m.traverse((o) => { if (!(o instanceof Mesh)) return; const a = o.material as MeshStandardMaterial; if (a.name === 'zomanc' || a.name === 'keramia') falak.push({ mesh: o, alap: a.color.clone() }); });
+  const tabla = await nevtabla(root, RITMUSOK, 0.85, shot); tabla.node.position.set(0, 0.9, 6);
   root.add(await backdrop('haz', shot), shadowCatcher(26, 15, 0, 0, 1), model);
 
   // Az egész lap elsötétül, csak ott világít, ahová ablak érkezik.
@@ -96,7 +97,7 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
         part.haz_ures.visible = !open;
         shut = 1;
       }
-      for (const a of falak) a.color.copy(falszin.get(a)!).multiply(HAZSZIN[round]);
+      for (const f of falak) (f.mesh.material as MeshStandardMaterial).color.copy(f.alap).multiply(HAZSZIN[round]);
       tabla.mutat(ritmus, phase === 'var' || (phase === 'fut' && t < 0.7), dt, time);
       const falling = step === 4, danger = falling ? 1 : step / 4;
 

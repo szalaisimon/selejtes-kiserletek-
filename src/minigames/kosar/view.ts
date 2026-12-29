@@ -18,13 +18,13 @@ interface Floater { node: Object3D; y: number; turn: number; dip: number; speed:
 
 /** Számkijelző a kosár elején: ennyi főt nyom. Mentazöld, ha könnyebb, korall, ha nehezebb. */
 async function numbers(): Promise<CanvasTexture[][]> {
-  await document.fonts.load('900 200px Tabla', '0123456789');
-  return ['#a8f0d2', '#ff9f8c', '#d9f2ff'].map((color) => Array.from({ length: 10 }, (_, n) => {
+  await document.fonts.load('900 200px Tabla', '-0123456789');
+  return ['#a8f0d2', '#ff9f8c', '#d9f2ff'].map((color) => Array.from({ length: 11 }, (_, n) => {
     const c = document.createElement('canvas'), g = c.getContext('2d')!;
     c.width = c.height = 128;
     g.fillStyle = '#0f2831'; g.fillRect(0, 0, 128, 128);
     g.font = '900 124px Tabla'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color;
-    g.fillText(String(n), 64, 70);
+    g.fillText(String(n - 1), 64, 70); // A lufi egyedül -1.
     const map = new CanvasTexture(c);
     map.colorSpace = SRGBColorSpace;
     return map;
@@ -56,7 +56,7 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
     hung.traverse((o) => { o.receiveShadow = true; });
     named[`lepcso_${name}`].position.y += BACK_ROW - 0.7; // A modell lépcsőjének teteje 0,7.
     // A tábla jobb oldalán, ugyanolyan dőlésben.
-    const box = new Group(), face = new MeshBasicMaterial({ map: digits[2][0], toneMapped: false }), shell = solid(new RoundedBoxGeometry(1.3, 1.3, 0.2, 3, 0.16), '#f6fafb'), glass = new Mesh(new PlaneGeometry(1.02, 1.02), face);
+    const box = new Group(), face = new MeshBasicMaterial({ map: digits[2][1], toneMapped: false }), shell = solid(new RoundedBoxGeometry(1.3, 1.3, 0.2, 3, 0.16), '#f6fafb'), glass = new Mesh(new PlaneGeometry(1.02, 1.02), face);
     glass.position.z = 0.115;
     box.add(shell, glass);
     box.position.set(1.75, -0.98, 2.75);
@@ -108,8 +108,8 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
           if (whole) r.whole.scale.set(1, Math.max(0.1, stretch), thin);
         });
         // A kijelző: szám és szín együtt mondja, melyik oldal a nehezebb. Változáskor nagyot dobban.
-        const code = suly[s] + 10 * (suly[0] === suly[1] ? 2 : s === heavy ? 1 : 0);
-        if (code !== b.shown) { if (b.shown >= 0 && code % 10 !== b.shown % 10) b.pulse = 1; b.shown = code; b.face.map = digits[Math.floor(code / 10)][Math.min(9, code % 10)]; }
+        const code = suly[s] + 1 + 20 * (suly[0] === suly[1] ? 2 : s === heavy ? 1 : 0);
+        if (code !== b.shown) { if (b.shown >= 0 && code % 20 !== b.shown % 20) b.pulse = 1; b.shown = code; b.face.map = digits[Math.floor(code / 20)][Math.min(10, code % 20)]; }
         b.pulse = Math.max(0, b.pulse - dt * 3);
         b.box.scale.setScalar(1 + 0.3 * Math.sin(b.pulse * Math.PI) * b.pulse + (phase === 'recseg' && s === heavy && popped ? 0.07 * Math.sin(time * 16) : 0));
         const under = y[s] < GOO;

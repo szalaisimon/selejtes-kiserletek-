@@ -150,6 +150,7 @@ test('kosár: a lufi eggyel könnyíti a kosarát, súllyal sosem keveredik, és
     const w = new Vilag(seed); w.setMode('kosar'); let elso = true;
     while (!w.done) {
       const s = w.extra() as Kos;
+      assert.ok(s.suly.every((n) => n >= -1 && n <= 9), 'a kijelző -1 és 9 között tud számot írni');
       if (s.phase === 'valt' && s.weights.length) {
         const l = s.weights[0].lufi; assert.ok(s.weights.every((x) => x.lufi === l)); if (elso) assert.ok(!l, 'az első menet mindig súly'); if (l) lufi++; else suly++;
         const { side } = s.weights[0], ul = s.where.filter((x) => x === (side ? 'jobb' : 'bal')).length; if (s.where.every((x) => x !== 'ugrik')) assert.equal(s.suly[side], ul + (l ? -1 : 1) * s.weights.length);

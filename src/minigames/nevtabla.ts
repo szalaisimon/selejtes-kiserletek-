@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, type Object3D } from 'three';
+import { BackSide, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, type Object3D } from 'three';
 import { INK, lettering } from './diszlet.ts';
 import { smooth } from './kozos.ts';
 import type { Shot } from './view.ts';
@@ -24,12 +24,13 @@ export async function nevtabla(root: Object3D, nevek: readonly string[], magas: 
 export interface Arckifejezes { nyit: number; szemold: number; gyors: number }
 /** Két nagy szem szemöldökkel, amit egy gépre lehet ragasztani: a kedvéből látszik, mire készül. */
 export function gepszem(root: Object3D, r: number) {
-  const node = new Group(), feher = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, emissive: '#ffffff', emissiveIntensity: 0.18 }), sotet = new MeshStandardMaterial({ color: INK, roughness: 0.25 }), heja = new MeshStandardMaterial({ color: '#8fc4e8', roughness: 0.4 });
+  const node = new Group(), feher = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, emissive: '#ffffff', emissiveIntensity: 0.18 }), sotet = new MeshStandardMaterial({ color: INK, roughness: 0.25 }), korvonal = new MeshBasicMaterial({ color: INK, side: BackSide, toneMapped: false }), heja = new MeshStandardMaterial({ color: '#8fc4e8', roughness: 0.4 });
   const golyo = new SphereGeometry(1, 28, 20), fedel = new SphereGeometry(1.06, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2);
   const szemek = [-1, 1].map((o) => {
-    const g = new Group(), b = new Mesh(golyo, feher), p = new Mesh(golyo, sotet), f = new Mesh(golyo, feher), h = new Mesh(fedel, heja), sz = new Mesh(new BoxGeometry(1.9, 0.34, 0.4), sotet);
+    const g = new Group(), b = new Mesh(golyo, feher), p = new Mesh(golyo, sotet), f = new Mesh(golyo, feher), h = new Mesh(fedel, heja), sz = new Mesh(new BoxGeometry(1.9, 0.34, 0.4), sotet), k = new Mesh(golyo, korvonal);
+    k.scale.setScalar(1.13);
     p.scale.set(0.5, 0.5, 0.24); f.scale.setScalar(0.14); b.castShadow = true;
-    g.add(b, p, f, h, sz); g.position.x = o * r * 1.12; g.scale.setScalar(r); node.add(g);
+    g.add(k, b, p, f, h, sz); g.position.x = o * r * 1.12; g.scale.setScalar(r); node.add(g);
     return { o, p, f, h, sz };
   });
   root.add(node);

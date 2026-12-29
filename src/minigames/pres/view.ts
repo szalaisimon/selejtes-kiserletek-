@@ -50,7 +50,7 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
   root.add(back, model, glow, shadowCatcher(24, 11, 0, GLASS, -1.4), ...spots, ...nyomok, ...szalak.flat(), loccs.mesh);
 
   const szem = gepszem(press, 0.62), tabla = await nevtabla(root, KEDVEK.map((k) => k.nev), 0.95, shot);
-  szem.node.position.set(0, 1.25, DEPTH / 2 + 0.12); tabla.node.position.set(0, 9.4, 3);
+  szem.node.position.set(0, 1.25, DEPTH / 2 + 0.12); tabla.node.position.set(0, 11, 6);
 
   const lapos = COLORS.map(() => 0);
   /** Visszapukkanás: túllendül, egy pillanatra hosszúra nyúlik. */

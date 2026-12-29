@@ -131,7 +131,7 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
       dY += (s.vihar - dY) * (1 - Math.exp(-8 * dt));
       const legf = poses.reduce((b, p, i) => (p.shown && s.szint[i] < 3 && (b < 0 || s.szint[i] > s.szint[b]) ? i : b), -1), cel = s.villam?.slot ?? legf;
       if (cel >= 0 && csapas > 0.5) nez = poses[cel].x;
-      const kesz = s.villam ? 1 - clamp01(s.villam.left / 0.85) : 0;
+      const kesz = s.villam ? 1 - clamp01(s.villam.left / 0.75) : 0;
       vihar.mutat(dY, nez, s.villam ? 0.4 + 0.6 * kesz : cel >= 0 && s.szint[cel] === 2 ? 0.25 : 0, csapas, time);
       villan.visible = csapas < 0.22; villan.material.opacity = 0.6 * (1 - csapas / 0.22);
 

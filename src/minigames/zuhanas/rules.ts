@@ -11,9 +11,9 @@ export const IDO = {
   /** Ütközés után ennyi ideig sérthetetlen, és ennyi hibátlan mp visz egy szinttel lejjebb. */
   ved: 1.4, gyogyul: 5.5,
   /** Ekkor indul lefelé a viharfelhő, és ilyen gyorsan jön. Így minden menetnek vége lesz. */
-  lejon: 24, ereszkedik: 0.85,
+  lejon: 19, ereszkedik: 1.1,
   /** Ennyi ideig célozza a villám, akit meg fog csapni. Egyszerre csak egyet, ezért mindig marad győztes. */
-  villam: 0.85,
+  villam: 0.75,
   /** Ennyi ideig rázza az áram ott, ahol eltalálta, utána pöndörödik fel a felhő tetejére. */
   raz: 0.75,
   /** A kiesett ennyi mp-enként dobhat csavart. */
@@ -89,7 +89,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     return this.phase === 'indul' ? 0.15 : 0.3 + 0.7 * clamp01(this.t / IDO.lejon);
   }
   /** Esési sebesség: folyamatosan gyorsul. */
-  private get tempo(): number { return 6 + 4.7 * clamp01(this.t / 26); }
+  private get tempo(): number { return 6 + 4.7 * clamp01(this.t / 22); }
   private get vihar(): number { return this.phase === 'megy' ? Math.max(LEGALJA, VIHAR - Math.max(0, this.t - IDO.lejon) * IDO.ereszkedik) : VIHAR; }
 
   spawn(slot: number): { x: number; z: number; angle: number } { return { x: this.alap?.[slot] ?? 0, z: 0, angle: 0 }; }
@@ -206,7 +206,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private palya(dt: number): void {
     this.gorget(dt);
     if ((this.kovSor -= dt) > 0) return;
-    const { rng } = this.arena, n = ++this.hanyadik, k = clamp01(this.t / 26);
+    const { rng } = this.arena, n = ++this.hanyadik, k = clamp01(this.t / 22);
     // A sorok távolsága egységben mért, így a gyorsulással sűrűbben jönnek.
     this.kovSor = (9 - 1.7 * k) / this.v;
     if (n % 5 === 0) { this.szelek.push({ id: ++this.id, y: ALUL + 3.8, dir: rng.chance(0.5) ? 1 : -1 }); }

@@ -49,6 +49,12 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 - A bemelegítés végét a `Match.warmed` jegyzi meg. Csak az új döntő törli: a próba újraindulása és az új ember nem, az éles rajt pedig mindig kihagyja.
 - Az újévi kiegészítők listája a `src/shared/kiegeszitok.ts`, a geometriájuk és figuránkénti helyük a `src/display/kiegeszitok.ts`. Mind a 12 darab betöltéskor készül, a csontokra kerül, és csak a láthatóságuk vált. A cilinder Monoklin a `mantle` csonton ül, mert az a fej lengő teteje.
 
+## Tűzijáték, szerencsemalac, jóslat
+
+- A telefon `raketa` üzenete a célt 0-1 közötti arányban küldi. A szerver csak a váróban és a végeredménynél (`Match.idle`) engedi át a kijelzőnek, telefononként legfeljebb 300 ms-onként. A rajz a `src/display/tuzijatek.ts` 2D-s vászna, amely üresen rejtve marad. Hogy ki kapott találatot, azt a kijelző dönti el (`Stage.struck`), és `talalat` üzenettel szól az érintett telefonnak. Pontot egyik sem ad.
+- A malac csak akkor repül, ha van itt csatlakozott ember. A lelőtt malacokat a kijelző számolja, oldalfrissítéskor elölről.
+- A jóslatok a `src/shared/joslat.ts` fájlban vannak, a végeredmény díjainak neve szerint. Új díjhoz jóslat is kell, ezt a `test/szilveszter.test.ts` ellenőrzi.
+
 ## Beállítások, útvonal és döntő
 
 - A váróban a Játékválasztó és a Próba nyitása közben a `choosing` üzenet miatt a VIP sem indíthat. A kijelző bontásakor a szerver is törli a zárolást.

@@ -11,6 +11,14 @@ html,body{background:#a9d6ef;color:var(--ink);font-size:max(14px,3vh);cursor:def
 #iris{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 52% 51%,transparent var(--hole),var(--iris,#521e27) calc(var(--hole) + 5vmax),var(--iris2,#160b17) calc(var(--hole) + 12vmax))}
 @media(prefers-reduced-motion:reduce){#iris{display:none}}
 #view{position:fixed;inset:0;width:100%;height:100%}
+#raketak{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.malac{position:fixed;z-index:4;transform:translate(-50%,-50%);padding:.9vh 2vh 1.1vh;background:var(--c);color:var(--ink);box-shadow:0 0 0 .5vh var(--ink);text-align:center;white-space:nowrap;pointer-events:none;font-size:3.4vh;animation:malac 2.4s ease-out both}
+.malac b{display:block;font-size:6.4vh}
+@keyframes malac{from{transform:translate(-50%,-50%) scale(.3) rotate(-12deg)}10%{transform:translate(-50%,-50%) scale(1.15) rotate(3deg)}16%,85%{transform:translate(-50%,-50%);opacity:1}to{transform:translate(-50%,-90%);opacity:0}}
+#fuzer{position:absolute;left:calc(min(37vw,72vh) + 5vh);right:0;top:18.5vh;width:calc(100% - min(37vw,72vh) - 5vh);height:auto}
+#fuzer path{fill:none;stroke:var(--ink);stroke-width:2}
+#fuzer circle{stroke:var(--ink);stroke-width:2;animation:pislog 2.4s steps(1) infinite}
+@keyframes pislog{0%{fill-opacity:1}67%{fill-opacity:.3}}
 section{position:fixed;inset:0;pointer-events:none}
 section button,section .sign{pointer-events:auto}
 /* Zománctábla */
@@ -343,8 +351,9 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
 </style>
 </head>
 <body>
-<canvas id="view"></canvas><div id="iris" hidden></div>
+<canvas id="view"></canvas><canvas id="raketak" hidden></canvas><div id="iris" hidden></div>
 <section id="lobby" hidden>
+  <svg id="fuzer" viewBox="0 0 600 36" aria-hidden="true"></svg>
   <div id="qr-sign" class="sign"><div>
     <h2>OLVASD BE!</h2>
     <canvas id="qr"></canvas>

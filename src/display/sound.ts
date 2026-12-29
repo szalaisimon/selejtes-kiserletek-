@@ -82,6 +82,15 @@ export const SOUNDS: Record<Effect, Recipe> = {
     tone(d, 0.5, glide(120, 62, 0.3), bump(0.01, 0.11), 1.5, 0.01);
     return close(d, 0.3);
   } },
+  // Papírtrombita: nádnyelv berreg egy kigördülő papírcsőben, a végén lekonyul.
+  duda: { level: -25, gap: 1.2, make: (rng) => {
+    const d = clip(0.95), f = (t: number) => (t < 0.62 ? glide(C4 * 1.05, C4 * 1.5, 0.12)(t) : glide(C4 * 1.5, C4 * 0.95, 0.22)(t - 0.62)) * (1 + 0.012 * Math.sin(TAU * 27 * t));
+    const env = (t: number) => Math.min(1, t / 0.03) * Math.min(1, Math.max(0, 0.86 - t) / 0.1) * (0.8 + 0.2 * Math.sin(TAU * 27 * t));
+    tone(d, 0.88, f, env, 3.5); tone(d, 0.88, (t) => 2.01 * f(t), (t) => 0.4 * env(t), 2);
+    breath(d, rng, 0.88, () => 900, 1, (t) => 0.2 * env(t));
+    for (let i = 0, a = 0; i < d.length; i++) d[i] = a += (d[i] - a) * 0.35;
+    return d;
+  } },
 };
 /** Ugyanaz a mag mindig ugyanazt adja, így amit lemértünk, az szól a gépen is. */
 export function sample(effect: Effect): Clip {
@@ -267,6 +276,10 @@ export class Sound {
   }
   /** Új alany pottyan a polcra. A `delay` az esés ideje. */
   join(_slot: number, delay: number): void { this.play('puff', delay); }
+  /** Papírtrombita: a játszma győztesének és a lelőtt szerencsemalacnak. */
+  horn(): void { this.play('duda', 0, true); }
+  /** Tűzijáték: indul, kinyílik, vagy eltalál valakit. */
+  rocket(what: 'indul' | 'nyilik' | 'talalt'): void { this.play(what === 'indul' ? 'suhan' : what === 'nyilik' ? 'pukk' : 'puff'); }
   /** A pálya változásai. Ami már az első képen így volt, az néma. */
   private reel=-1;
   /** A dob óráját követi. Átugráskor és késői csatlakozáskor sem marad ütemezett hang. */

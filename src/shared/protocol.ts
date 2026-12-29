@@ -34,6 +34,8 @@ export type PhoneMsg =
   | { t: 'start'; phase?: number }
   /** A figura két újévi kiegészítője közül választ. Csak látvány. */
   | { t: 'kieg'; n: Viselt }
+  /** Tűzijáték a váróban és a végeredménynél. A cél a képernyő arányában, 0-1. Csak látvány. */
+  | { t: 'raketa'; x: number; y: number }
   /** Másik alany választása a váróban. */
   | { t: 'choose'; slot: number }
   /** Válasz a pályán. `of`: melyik kérdésre, `n`: hányadik gomb, `at`: mint a `press`-nél. */
@@ -68,6 +70,8 @@ export interface PhoneScreen {
   kieg?: Viselt;
   place: number | null;
   gained: number;
+  /** Újévi jóslat, csak a játszma végeredményénél. */
+  joslat?: { ev: number; text: string };
   /** Csak a pálya képernyőjén van. */
   board: PhoneBoard | null;
 }
@@ -101,6 +105,8 @@ export const DEFAULT_OPTIONS: GameOptions = { length: 'kozepes', short: false, b
 export type DisplayMsg =
   /** Egy gombnyomás már látszik a képernyőn. */
   | { t: 'shown'; slot: number; seq: number }
+  /** Ezt a figurát eltalálta egy rakéta, vagy ő találta el a szerencsemalacot. A telefonja jelez. */
+  | { t: 'talalat'; slot: number }
   /** Indítás, illetve továbblépés, képernyőtől függően. */
   | { t: 'next' }
   | { t: 'lobby' }
@@ -117,9 +123,9 @@ const KOZOS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'a
 /** A Pukivacsora hangjai: itt a hang maga a feladvány, ezért egyik sem maradhat ki, és mind mindig ugyanúgy szól. */
 export type PukiHang = `${Sztar}-${Etel}`;
 export const PUKIK: readonly PukiHang[] = SZTAROK.flatMap((s) => ETELEK.map((e): PukiHang => `${s}-${e}`));
-/** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás.
+/** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás, `duda`: papírtrombita.
  *  A lista végén állnak, mert a hang véletlenje a sorszámból jön: így a régiek egy mintányit sem változnak. */
-const HELYI = ['brekeg', 'gong', 'dorges'] as const;
+const HELYI = ['brekeg', 'gong', 'dorges', 'duda'] as const;
 export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number];
 export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK, ...HELYI];
 
@@ -177,6 +183,7 @@ export type ToDisplay =
   | { t: 'net'; build: string; links: { name: string; url: string }[]; reached: boolean }
   | { t: 'players'; players: PlayerInfo[] }
   | ({ t: 'match' } & MatchInfo)
+  | { t: 'raketa'; slot: number; x: number; y: number }
   | {
     t: 'state'; /** A szakaszból hátralévő mp, vagy null, ha nincs időkorlát. */ left: number | null;
     figures: FigureState[]; items: (ItemState | null)[]; events: WorldEvent[]; sweeper: number | null;

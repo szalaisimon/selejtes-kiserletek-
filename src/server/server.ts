@@ -20,6 +20,8 @@ const TYPES: Record<string, string> = {
 
 /** Ennél frissebb képernyőt a házigazda sem ugrik át, így a dupla Szóköz nem nyel el egy eredményt vagy próbát. */
 const NEXT_GUARD = 0.7;
+/** Ennyi ms telik el egy telefon két rakétája között. */
+const RAKETA_MS = 300;
 /** Egy telefon másodpercenként legfeljebb 60-120 üzenetet küld, az akadás után torlódó is belefér. Ennyi fölött bontjuk. */
 const FLOOD = 1000;
 
@@ -49,6 +51,8 @@ interface Player {
   skews: number[];
   /** Az utoljára elküldött képernyő és sorszáma. */
   screen: string; rev: number;
+  /** Az utolsó rakétája. */
+  rocketAt?: number;
 }
 
 /** Itt nem a gyorsaság dönt: a tippelés végén 0,7 mp türelmi idő van a lassú wifinek. */
@@ -204,6 +208,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       socket.on('message', (raw) => attempt(() => {
         const msg = parse<DisplayMsg>(raw.toString());
         if (msg?.t === 'shown' && Number.isInteger(msg.slot)) toPhone(msg.slot, { t: 'shown', seq: msg.seq });
+        else if (msg?.t === 'talalat' && Number.isInteger(msg.slot) && match.idle) toPhone(msg.slot, { t: 'hit' });
         else if (msg?.t === 'next') match.next(NEXT_GUARD);
         else if (msg?.t === 'lobby') match.toLobby();
         else if (msg?.t === 'choosing' && socket.readyState === 1) {
@@ -266,6 +271,12 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       } else if (msg.t === 'decide') match.decide(slot, msg.of, msg.n, lateness(player, msg.at));
       else if (msg.t === 'ready') match.setReady(slot, msg.on === true);
       else if (msg.t === 'start') match.startBy(slot);
+      else if (msg.t === 'raketa') {
+        if (!match.idle || !Number.isFinite(msg.x) || !Number.isFinite(msg.y) || now() - (player.rocketAt ?? -Infinity) < RAKETA_MS) return;
+        player.rocketAt = now();
+        const unit = (v: number) => Math.min(1, Math.max(0, v));
+        toDisplays({ t: 'raketa', slot, x: unit(msg.x), y: unit(msg.y) });
+      }
       else if (msg.t === 'kieg') match.wear(slot, msg.n);
       else if (msg.t === 'ping') {
         if (Number.isFinite(msg.c)) { player.skews.push(now() - msg.c); if (player.skews.length > 20) player.skews.shift(); }

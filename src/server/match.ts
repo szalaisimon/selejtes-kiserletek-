@@ -5,6 +5,7 @@ import { Board } from '../game/palya.ts';
 import { course } from '../game/terv.ts';
 import { CHARACTERS } from '../shared/characters.ts';
 import { FINAL_IDS, PRACTICE_LIVES, type FinalId } from '../shared/dontok.ts';
+import { joslatEv, joslatok } from '../shared/joslat.ts';
 import type { Viselt } from '../shared/kiegeszitok.ts';
 import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
 import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
@@ -48,6 +49,8 @@ export class Match {
   /** A laptopon nyitva a játékválasztó. */
   private choosing = false;
   private result: RoundResult | null = null;
+  /** A végeredmény jóslatai, helyenként. */
+  private fortunes: (string | null)[] = [];
   /** Helyek, amelyeknek gazdája van (akkor is, ha épp megszakadt a kapcsolata). */
   private owners: readonly number[] = [];
   private online: readonly number[] = [];
@@ -128,7 +131,7 @@ export class Match {
   }
 
   /** Nem megy játszma: a váró vagy a végeredmény látszik. */
-  private get idle(): boolean { return this.screen === 'lobby' || this.screen === 'final'; }
+  get idle(): boolean { return this.screen === 'lobby' || this.screen === 'final'; }
   get live(): boolean { return this.screen === 'practice' || this.screen === 'play'; }
 
   /** A nyomva tartást visszaszámláláskor is megjegyezzük, hogy ne kelljen a rajtnál újra megnyomni. */
@@ -363,7 +366,7 @@ export class Match {
       place, gained: at(points, 0), score: seats.map((s) => s.score), totals: this.board ? this.board.parts.map((p) => p.length) : seats.map((s) => s.score),
       winners: place.flatMap((p, i) => (p === 1 ? [i] : [])),
     };
-    if (over) this.go('final');
+    if (over) { this.fortunes = joslatok(this.board!.state(), this.arrivals + this.round); this.go('final'); }
     else {
       if (this.board) { this.waiting = { place, playing }; this.party = CELEBRATE; }
       this.go('results');
@@ -387,12 +390,13 @@ export class Match {
 
   phone(slot: number): PhoneScreen {
     const controlling = this.live || this.screen === 'countdown';
-    const won = this.screen === 'final' && this.result?.winners.includes(slot);
+    const won = this.screen === 'final' && this.result?.winners.includes(slot), fortune = this.screen === 'final' && this.fortunes[slot];
     return {
       screen: this.screen, slot, taken: this.screen === 'lobby' ? this.owners.filter((s) => s !== slot) : [], controls: controlling ? this.world.controls(slot) : null, ready: this.isReady(slot),
       ...(this.idle ? { vip: { me: slot === this.vip, name: this.vip === null ? null : this.names(this.vip), here: this.vip !== null && !this.away(this.vip), busy: this.choosing } } : {}),
       ...(this.screen === 'lobby' ? { kieg: this.kieg[slot] } : {}),
       place: won ? 1 : this.result?.place[slot] ?? null, gained: (this.screen === 'final' ? this.result?.totals[slot] : this.result?.score[slot]) ?? 0,
+      ...(fortune ? { joslat: { ev: joslatEv(new Date()), text: fortune } } : {}),
       board: this.screen === 'board' ? this.board!.phone(slot, this.names) : null,
     };
   }

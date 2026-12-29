@@ -84,6 +84,8 @@ Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kaps
 
 A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fújjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egy nagy, álló küzdőtéren magatoktól pattogtok a sav fölött, egymás fejére zuhantok, oldalról pedig savágyúk lőnek. A **Nagymosásban** a forgó dobban futtok, és a szappan, amit a többiek alá dobsz, körbeér hozzád is, közben egy mosólabda gurul és pattog köztetek. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
 
+**Szilveszteri extrák.** A váróban és a végeredménynél a telefonra koppintva rakétát lőhetsz a laptop képernyőjére. Eltalálhatod vele a győztest, vagy az időnként átrepülő szerencsemalacot. A játszma végén mindenki kap egy újévi jóslatot a telefonjára. Ezek pontot nem érnek.
+
 <table>
 <tr>
 <td width="50%"><img src="docs/kepek/lombik.jpg" alt="Instabil lombik"><br><b>Instabil lombik</b><br>Szedd sorozatban az aranyat, kerüld a savat, és fröccsents a többiekre.</td>

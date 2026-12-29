@@ -14,6 +14,7 @@ import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type DisplayMsg, type M
 import { pictogram } from './pictograms.ts';
 import { Sound } from './sound.ts';
 import { Stage, type Frame } from './stage.ts';
+import { Tuzijatek } from './tuzijatek.ts';
 import { BoardLabels } from './palyafelirat.ts';
 import { rehearse } from './palyaproba.ts';
 
@@ -64,6 +65,35 @@ let socket: WebSocket;
 const send = (m: DisplayMsg) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
 const modeOf = (id: string) => (id === FINALE.id ? FINALE : MODES.find((m) => m.id === id) ?? MODES[0]);
 const nameOf = (i: number) => players[i]?.name || CHARACTERS[i].name;
+const rockets = new Tuzijatek($('raketak') as HTMLCanvasElement);
+rockets.onburst = (x, y) => {
+  const hit = stage.struck(x, y);
+  sound.rocket(hit < 0 ? 'nyilik' : 'talalt');
+  if (hit >= 0) send({ t: 'talalat', slot: hit });
+};
+/** Ki hány szerencsemalacot lőtt le ezen az estén. Nem ér pontot, csak dicsőséget. */
+const pigs: number[] = SLOTS.map(() => 0);
+rockets.onpig = (slot, x, y) => {
+  pigs[slot]++;
+  sound.horn();
+  send({ t: 'talalat', slot });
+  const e = el('malac big', '<b></b><span></span>', slot);
+  text(e.children[0], 'SZERENCSEMALAC!');
+  text(e.children[1], `${upper(nameOf(slot))}${pigs[slot] > 1 ? ` · MÁR ${pigs[slot]} DARAB` : ''}`);
+  e.style.left = `${Math.min(innerWidth * 0.84, Math.max(innerWidth * 0.16, x))}px`;
+  e.style.top = `${y}px`;
+  document.body.append(e);
+  setTimeout(() => e.remove(), 2400);
+};
+/** A telefon felületén kijelölt pont a képernyőn. A váróban a csatlakozási tábla melletti részre céloznak. */
+function rocket(slot: number, x: number, y: number) {
+  if (document.hidden) return;
+  const lobby = match?.screen === 'lobby', from = lobby ? 0.42 : 0.03;
+  rockets.launch(slot, from + (0.97 - from) * x, lobby ? 0.2 + 0.62 * y : 0.08 + 0.72 * y);
+  sound.rocket('indul');
+}
+/** Díszlövés a győztes két oldalán, az ő jelével. */
+function salute(slots: number[]) { [[0.07, 0.24], [0.43, 0.2], [0.08, 0.5], [0.42, 0.48]].forEach(([x, y], i) => rockets.launch(slots[i % slots.length], x, y, 0.8, 0.7 + i * 0.35)); setTimeout(() => { if (match?.screen === 'final') sound.horn(); }, 1300); }
 const table = new BoardLabels($('tabla'), slot => stage.boardHead(slot), slot => ({ human: !!players[slot]?.human, online: !!players[slot]?.online }));
 
 // --- Kapcsolat a szerverrel ---
@@ -89,10 +119,12 @@ function connect() {
         }
       }
       tick();
-    } else if (msg.t === 'match') showMatch(msg);
+    } else if (msg.t === 'raketa') rocket(msg.slot, msg.x, msg.y);
+    else if (msg.t === 'match') showMatch(msg);
     else if (msg.t === 'players') {
       // A polcra pottyanás ideje a színpad `lineup` esését követi.
       if (match?.screen === 'lobby') for (const p of msg.players) if (p.human && !players[p.slot]?.human) sound.join(p.slot, 0.6);
+      for (const p of msg.players) if (p.human && !players[p.slot]?.human) pigs[p.slot] = 0; // Új ember nem örököl malacot.
       players = msg.players;
       if (match?.screen === 'board' && match.board) table.draw(match.board, nameOf);
       drawPlayers();
@@ -127,6 +159,8 @@ function showMatch(next: MatchInfo) {
   hide(screens.results, !results);
   if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode || before.finalId !== next.finalId) {
     sound.screen(next);
+    if (s !== 'lobby' || before?.screen === 'final') rockets.clear();
+    if (s === 'final' && next.result?.winners.length) salute(next.result.winners);
     if (s !== 'lobby') { closePicker(); hide($('options'), true); }
     if (!screens.practice.hidden) {
       $('picto').innerHTML = pictogram(mode.id);
@@ -215,6 +249,9 @@ function tick() {
     drawScores();
   }
 }
+
+// Fényfüzér a váróban, a hat játékos színeivel.
+$('fuzer').innerHTML = `<path d="${Array.from({ length: 6 }, (_, i) => `M${i * 100} 6q50 34 100 0`).join('')}"/>` + Array.from({ length: 24 }, (_, i) => { const u = (i % 4 + 0.5) / 4; return `<circle cx="${(i >> 2) * 100 + u * 100}" cy="${11 + 68 * u * (1 - u)}" r="6" fill="${CHARACTERS[i % 6].color}" style="animation-delay:${-(i % 3) * 0.8}s"/>`; }).join('');
 
 // --- Cédulák ---
 const labels = SLOTS.map((i) => { const e = el('tag', '', i); $('labels').append(e); return e; });
@@ -546,6 +583,8 @@ function frame(now: number) {
   previous = now;
   // A sorsoló lapja eltakarja a táblát. Gyenge gépen a felesleges 3D-kép a pörgéstől venné el az időt.
   if (match?.screen !== 'board' || !table.covering) stage.render(frameState, Math.min(0.034, Math.max(0, (performance.now() - stateAt) / 1000)), fresh, dt);
+  const calm = match?.screen === 'lobby' || match?.screen === 'final';
+  rockets.step(dt, calm && players.some((p) => p.human && p.online) ? (match!.screen === 'lobby' ? 0.36 : -0.08) : null);
   const iris = $('iris');
   hide(iris, !stage.aperture);
   if (stage.aperture) iris.style.setProperty('--hole', (84-96*stage.aperture).toFixed(2)+'vmax');

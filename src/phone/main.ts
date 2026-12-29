@@ -191,10 +191,34 @@ function show(next: PhoneScreen) {
   $('line').textContent = next.screen === 'final' ? (next.place === 1 ? 'Te vagy a legkevésbé selejtes.' : `${next.gained} testrésszel zártál. A tudomány köszöni.`) + (vip?.me ? '' : ' ' + wait)
     : results ? `${next.gained} pont` : !vip?.me ? 'Válassz egy figurát! ' + wait
       : vip.busy ? 'A laptopon épp játékot választanak. Utána indíthatsz.' : 'Te vagy a VIP. Válassz figurát, és ha mindenki itt van, tartsd nyomva az INDÍTÁS gombot.';
+  const { joslat } = next;
+  $('card').classList.toggle('vege', next.screen === 'final');
+  $('joslat').hidden = !joslat;
+  if (joslat) { $('joslat').firstElementChild!.textContent = `JÓSLAT · ${joslat.ev}`; $('joslat').lastElementChild!.textContent = joslat.text; }
+  $('celozz').hidden = !canShoot();
+  $('celozz').textContent = lobby ? 'Koppints: rakéta!' : next.place === 1 ? 'Koppints, és lövöldözz vissza!' : 'Koppints, és lődd meg a győztest!';
   $('vib').hidden = results || !navigator.vibrate;
   startBig.hidden = !vip?.me || vip.busy;
   label(startBig, next.screen === 'final' ? 'MÉG EGYET? TARTSD NYOMVA!' : 'INDÍTÁS · TARTSD NYOMVA!');
 }
+
+// --- Tűzijáték: a kártya felső része a laptop képernyőjét jelenti, oda száll a rakéta, ahová koppintasz ---
+const canShoot = () => screen?.screen === 'lobby' || screen?.screen === 'final';
+let shotAt = 0;
+onContact($('who'), 'down', (e) => {
+  const now = performance.now();
+  if (!canShoot() || now - shotAt < 320) return; // A szerver sem enged sűrűbbet.
+  shotAt = now;
+  const r = $('who').getBoundingClientRect(), card = $('card').getBoundingClientRect(), spark = document.createElement('i');
+  send({ t: 'raketa', x: +((e.clientX - r.left) / r.width).toFixed(3), y: +((e.clientY - r.top) / r.height).toFixed(3) });
+  buzz(15);
+  spark.className = 'szikra';
+  spark.style.left = `${e.clientX - card.left}px`;
+  spark.style.top = `${e.clientY - card.top}px`;
+  $('card').append(spark);
+  spark.animate?.([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 320, easing: 'ease-out' });
+  setTimeout(() => spark.remove(), 300);
+});
 
 // --- A Páciens: egyszerre mindig csak egy kérdés van. A szövegek készen jönnek. ---
 let asked = '', askedAt = 0;

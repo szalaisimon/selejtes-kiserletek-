@@ -42,6 +42,15 @@ input::placeholder{color:#8d9996}
 #place{font-size:40vh;font-size:min(60vw,40vh);line-height:.95}
 #vib{position:absolute;right:env(safe-area-inset-right);top:env(safe-area-inset-top);padding:16px;background:none;font:700 16px Szoveg,sans-serif;text-decoration:underline;text-underline-offset:4px}
 
+/* Tűzijáték: a kártya felső része a célzófelület. */
+#who{touch-action:none}
+#celozz{position:absolute;left:env(safe-area-inset-left);top:env(safe-area-inset-top);padding:16px;font-size:16px;pointer-events:none}
+.szikra{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border:5px solid var(--ink);border-radius:50%;pointer-events:none}
+#joslat{max-width:340px;margin:2vh auto 0;padding:10px 14px 12px;background:var(--ink);color:var(--c)}
+#joslat b{font:900 24px/1 Tabla,"Arial Narrow",sans-serif;letter-spacing:.04em}
+#joslat p{margin:5px 0 0;font-size:18px;line-height:1.25;color:var(--enamel)}
+.vege #place{font-size:28vh;font-size:min(48vw,28vh)}
+
 /* A Páciens: fent a kérdés, középen nagy gombok, alul amid van. */
 #tabla{background:var(--c);display:flex;flex-direction:column}
 #cim{padding:18px 16px 0;font-size:30px;font-size:min(44px,11vw);text-align:center}
@@ -142,6 +151,8 @@ input::placeholder{color:#8d9996}
   #extras{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));margin:0;width:15vw;flex-direction:column;gap:6px}
   #extras button{flex:none;height:clamp(48px,18vh,76px)}
   #place{font-size:56vh}
+  .vege #place{font-size:44vh}
+  #joslat{margin-left:0}
   #text{max-width:46vw;text-align:left}
   #start-big{height:64px;margin-bottom:12px}
   #kerdes:not(.racs){flex-direction:row}
@@ -215,8 +226,9 @@ input::placeholder{color:#8d9996}
   <div id="who">
     <div id="badge"><img id="face" alt=""></div>
     <div id="place" class="big" hidden></div>
-    <div id="text"><div id="vip" class="big" hidden>VIP</div><div id="name-big" class="big"></div><div id="line"></div></div>
+    <div id="text"><div id="vip" class="big" hidden>VIP</div><div id="name-big" class="big"></div><div id="line"></div><div id="joslat" hidden><b></b><p></p></div></div>
   </div>
+  <div id="celozz"></div>
   <div id="faces"></div>
   <div id="extras" hidden></div>
   <button id="vib" type="button" hidden>Rezgésteszt</button>

@@ -1,11 +1,12 @@
-## Újdonságok az 1.8.0-ban
+## Újdonságok az 1.9.0-ban: szilveszteri kiadás
 
-- **Folyamatos sorsolás** - a kártyadob minden gépen simán pörög, akkor is, ha a Windowsban az akkumulátorkímélő kikapcsolja az animációkat.
-- **Egyetlen bemelegítés** - a döntő bemelegítése csak a próbában megy le, egyszer. Élesben azonnal indul a játék.
-- **Savtorony újratervezve** - nagy, álló küzdőtér, ahol van hely pattogni. A letört polcok visszanőnek, két oldalról pedig savágyúk lőnek, előre jelezve.
-- **Nagymosás új csapdája** - a mérges mosólabda. Ha gurul, ugord át, ha pattan, fuss át alatta. Az óriászokni is gyakrabban jön.
+- **Tűzijáték a telefonról** - a váróban és a végeredménynél koppints a telefonodra, és a rakétád oda száll a laptopon, ahová céloztál. A figurád jele nyílik ki belőle.
+- **Lődd meg a győztest!** - a rakétával bárkit eltalálhatsz. Megszédül, kormot köp, és a telefonja is jelez. A győztes visszalőhet.
+- **Szerencsemalac** - néha átrepül a képernyőn egy malac, szájában négylevelű lóherével. Aki lelövi, annak papírtrombita szól. Pontot nem ér, csak dicsőséget.
+- **Újévi jóslat** - a játszma végén mindenki kap egyet a telefonjára, aszerint, hogy miben tűnt ki aznap este.
+- **Ünnepi váró** - fényfüzér lóg a polc fölött, a győztest pedig díszlövés és papírtrombita köszönti.
 
-Az 1.7.0 szilveszteri újdonságai is benne vannak: VIP-indítás, újévi kiegészítők, szorosabb döntő, új csapatok a kötélhúzásban.
+A játékok szabályai és pontozása nem változtak.
 
 ## Melyiket töltsd le?
 

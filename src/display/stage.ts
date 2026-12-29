@@ -640,7 +640,7 @@ export class Stage {
         a.root.visible = true;
         a.root.position.set(right - 0.8 - (rest.length - 1 - sad) * 0.88, 1.2 - 0.333 * tall, 0);
         a.root.rotation.set(0, -0.35, 0);
-        this.play(a, sad === rest.length - 1 || i % 2 ? 'Sad' : 'Laugh');
+        if (this.time >= a.busyUntil) this.play(a, sad === rest.length - 1 || i % 2 ? 'Sad' : 'Laugh');
         this.pose(a, dt);
         a.root.scale.multiplyScalar(0.46);
         return;
@@ -650,7 +650,7 @@ export class Stage {
       const row = n > 3 ? at % 2 : 0, col = n > 3 ? at >> 1 : at, cols = n > 3 ? Math.ceil((n - row) / 2) : n;
       a.root.position.set((col - (cols - 1) / 2) * (n === 3 ? 2 : 2.7) * size, n > 3 ? row * 1.25 : (1 - size) * 1.1, n > 3 ? -row * 0.8 : 0);
       a.root.rotation.y = 0.12;
-      this.play(a, 'Win');
+      if (this.time >= a.busyUntil) this.play(a, 'Win');
       this.pose(a, dt);
       a.root.scale.multiplyScalar(size);
     });
@@ -762,6 +762,26 @@ export class Stage {
     }
     out.project(this.camera);
     return out.set((out.x + 1) / 2 * innerWidth, (1 - out.y) / 2 * innerHeight, 0);
+  }
+
+  /** Rakéta robbant a képernyő e pontján, a váróban vagy a végeredménynél. Akit eltalált, megszédül, és kormot köp. A helyét adja vissza, vagy -1-et. */
+  struck(x: number, y: number): number {
+    if (this.view.kind !== 'winner' && this.view.kind !== 'shelf') return -1;
+    let best = -1, near = 1;
+    this.actors.forEach((a, i) => {
+      if (!a.root.visible) return;
+      const { x: px, y: py, z: pz } = a.root.position, tall = 2.3 * a.root.scale.y;
+      const at = (h: number) => { spot.set(px, py + h, pz).project(this.camera); return [(spot.x + 1) / 2 * innerWidth, (1 - spot.y) / 2 * innerHeight]; };
+      const [cx, cy] = at(tall / 2), [, top] = at(tall), far = Math.hypot(x - cx, y - cy) / ((cy - top) * 1.15);
+      if (far < near) { near = far; best = i; }
+    });
+    if (best < 0) return -1;
+    const a = this.actors[best], { x: px, y: py, z: pz } = a.root.position, size = a.root.scale.y;
+    this.once(a, 'Hit', 0.45);
+    a.squash = 0.4;
+    this.particles.burst(px, py + 1.2 * size, pz + 0.6, 12, '#2b2f33', 5 * size);
+    this.stars[this.nextStar++ % this.stars.length].pop(px, py + 1.6 * size, pz + 0.8);
+    return best;
   }
 
   /** Egy figura feje a pályán, képpontban. */

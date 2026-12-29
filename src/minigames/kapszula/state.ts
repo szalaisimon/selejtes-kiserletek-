@@ -1,6 +1,6 @@
 export interface Point { x: number; z: number }
-/** Sávonként ugyanott sodródó savfolt a tálca közepéhez képest. `r`: 0-1, amíg nő, még ártalmatlan. */
-export interface Folt extends Point { r: number }
+/** Minden tálcán ugyanott sodródó savfolt a tálca közepéhez képest. `r`: 0-1, csak 1-nél árt. `fogy`: épp felszárad. */
+export interface Folt extends Point { r: number; fogy: boolean }
 export interface KapszulaState {
   kind: 'kapszula';
   centers: Point[];
@@ -16,5 +16,7 @@ export interface KapszulaState {
   sor: number[];
   kaba: boolean[];
 }
+/** Eddig gurulhat a gömb közepe a tálca közepétől, és ennyire vannak egymástól a tálcák. */
+export const FALX = 4.4, FALZ = 3.65, KOZX = 10.9, KOZZ = 9.4;
 /** A folt sugara, és ennyi mp alatt ér földet a fröccsenés, illetve ennyi mp-ig marad ott. */
-export const SAV = 0.8, ESIK = 0.9, MARAD = 5.5;
+export const SAV = 0.7, ESIK = 0.9, MARAD = 5.5;

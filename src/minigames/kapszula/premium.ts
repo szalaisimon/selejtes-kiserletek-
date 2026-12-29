@@ -4,7 +4,7 @@ import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { bubble, glow } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
 import { ARANY, elemek } from './elemek.ts';
-import type { KapszulaState } from './state.ts';
+import { FALX, FALZ, type KapszulaState } from './state.ts';
 
 const R = 0.8;
 const box = <T extends Path>(p: T, w: number, d: number, r: number): T => {
@@ -13,15 +13,15 @@ const box = <T extends Path>(p: T, w: number, d: number, r: number): T => {
   return p;
 };
 /** Négy fő alatt a négytálcás, fölötte a hattálcás rázógép képe látszik, mindkettő a saját kamerájával. */
-const FOUR: Shot = { x: -4.75, y: 0, z: -0.35, width: 34.9, height: 19.62, pitch: 62, fov: 20, tavol: 18 / 19.62 };
-const SIX: Shot = { x: 0, y: 0, z: -0.35, width: 38.5, height: 21.67, pitch: 62, fov: 20, tavol: 20.25 / 21.67 };
+const FOUR: Shot = { x: -5.45, y: 0, z: -0.35, width: 39.1, height: 22, pitch: 62, fov: 20, tavol: 20.2 / 22 };
+const SIX: Shot = { x: 0, y: 0, z: -0.35, width: 41.9, height: 23.57, pitch: 62, fov: 20, tavol: 22.05 / 23.57 };
 
 export async function loadPremium(): Promise<View<KapszulaState>> {
   const root = new Group(), shot: Shot = { ...FOUR };
   const [four, six] = await Promise.all([backdrop('kapszula4', FOUR, 'premium'), backdrop('kapszula6', SIX, 'premium')]);
-  root.add(four, six, shadowCatcher(30, 17, 0, 0, 0, 0.42));
-  const frame = box(new Shape(), 4.69, 4.04, 1.1);
-  frame.holes.push(box(new Path(), 4.5, 3.85, 0.95));
+  root.add(four, six, shadowCatcher(34, 20, 0, 0, 0, 0.36));
+  const frame = box(new Shape(), FALX + 0.99, FALZ + 0.99, 1.1);
+  frame.holes.push(box(new Path(), FALX + 0.8, FALZ + 0.8, 0.95));
   const rim = new ShapeGeometry(frame, 10), ball = new SphereGeometry(R, 36, 24), seam = new TorusGeometry(R * 0.985, 0.035, 8, 44), ring = new TorusGeometry(0.72, 0.06, 8, 36), core = new SphereGeometry(0.34, 20, 14);
   const dishes = COLORS.map((color) => {
     const g = new Group();
@@ -34,6 +34,7 @@ export async function loadPremium(): Promise<View<KapszulaState>> {
     shell.renderOrder = 5;
     for (const a of [0, Math.PI / 2]) { const t = new Mesh(seam, band); t.rotation.y = a; t.castShadow = true; roll.add(t); }
     const goal = new Group(), halo = glow(goal, ARANY, 3.1), sample = new Mesh(core, new MeshStandardMaterial({ color: ARANY, emissive: '#d99a00', emissiveIntensity: 0.55, roughness: 0.15 }));
+    halo.material.depthTest = false; halo.material.opacity = 0.6; // A tálca lapja ne vágja ketté.
     const mark = new Mesh(ring, new MeshBasicMaterial({ color: ARANY, toneMapped: false }));
     mark.rotation.x = Math.PI / 2;
     mark.position.y = 0.07;
@@ -44,7 +45,7 @@ export async function loadPremium(): Promise<View<KapszulaState>> {
   });
   const extra = elemek(root);
   return {
-    root, shot, premium: true, shadows: true, background: '#b4e0d2',
+    root, shot, premium: true, shadows: true, background: '#d6d0e6',
     reset() { for (const d of dishes) d.since = 9; },
     handle(e, { particles, poses }) {
       if (e.type !== 'score') return;
@@ -78,7 +79,7 @@ export async function loadPremium(): Promise<View<KapszulaState>> {
         d.halo.position.y = d.sample.position.y = 0.62 + Math.sin(time * 5) * 0.12;
         // Minél többet ér most a sorozat, annál jobban izzik a következő arany.
         d.mark.scale.setScalar((0.86 + 0.16 * s.sor[i]) * (1 + Math.sin(time * 6) * 0.08));
-        d.halo.scale.setScalar(1.7 + 1.1 * s.sor[i]);
+        d.halo.scale.setScalar(1.5 + 0.8 * s.sor[i]);
         p.clip = s.kaba[i] ? 'Dizzy' : Math.hypot(figures[i].vx, figures[i].vz) > 1.2 ? 'Run' : 'Idle';
         p.floor = null;
         p.node.position.y = 0.16;

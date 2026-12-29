@@ -1,17 +1,27 @@
 import { hiba, lassu, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
-import { ESIK, MARAD, SAV, type Folt, type KapszulaState, type Point } from './state.ts';
+import { ESIK, FALX, FALZ, KOZX, KOZZ, MARAD, SAV, type Folt, type KapszulaState, type Point } from './state.ts';
 
 export const HOSSZ = 45;
 /** Ennyi mp-en belül kell jönnie a következő aranynak, hogy a sorozat nőjön, és legfeljebb ennyit ér. */
 export const SOROZAT = 1.7, LEGTOBB = 3;
-/** Ekkor bukkan elő az első, a második és a harmadik sodródó savfolt. */
-export const FOLTOK = [3, 16, 30];
+/** Ekkor bukkan elő először a két sodródó savfolt. Mindegyik ennyi ideig marad, felszárad, és rövid szünet után máshol nő újra. */
+export const FOLTOK = [3, 14];
+export const FOLT = { no: 1.2, el: 7, fogy: 0.6, szunet: 1.2 };
 /** A lila minta: először ekkor jön, utána ilyen sűrűn, és ennyi ideig várja, hogy valaki elérje. */
 export const LILA = { elso: 8, koz: 8.5, el: 5 };
 /** Savban: ennyi ideig szédül, utána ennyi ideig védett. */
 export const KABA = 0.8, VEDETT = 1.4;
-const FALX = 3.7, FALZ = 3.05, FOG = 0.84, NO = 1.2;
+const FOG = 0.84;
+/** Ennyire kell megközelíteni egy folt közepét, hogy megmarjon. */
+export const MAR = SAV + 0.32;
+/**
+ * Ekkora rés marad mindig a savak és a fal, illetve a két sodródó folt közt. Így a szabad hely sosem szakad ketté: a fal mentén körbe lehet menni,
+ * és mivel a két folt nem ér össze, a fröccsenéssel együtt sem zárhatnak körbe semmit.
+ */
+export const RES = 0.45;
+const SZELX = FALX - MAR - RES, SZELZ = FALZ - MAR - RES, TAVOL = 2 * MAR + RES;
+const arto = (s: Folt) => s.r >= 1 && !s.fogy;
 const tav = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Mindenki a saját tálcáján gurul ugyanazon a pályán. Arany: pont, sorozatban több. Sav: mínusz. Lila: aki először éri el, savat fröccsent a többiekre. */
@@ -20,7 +30,7 @@ export class Kapszula implements Rules<KapszulaState> {
   private readonly route: Point[] = [{ x: 0, z: 0 }];
   private readonly index: number[];
   private readonly react: number[];
-  private readonly sav: (Folt & { vx: number; vz: number; kor: number })[] = [];
+  private readonly sav: (Folt & { vx: number; vz: number; kor: number; n: number })[] = [];
   private readonly froccs: (Point & { t: number } | null)[];
   private lila: (Point & { left: number }) | null = null;
   private kovLila = LILA.elso;
@@ -40,7 +50,7 @@ export class Kapszula implements Rules<KapszulaState> {
     const slots = arena.actors.map((_, i) => i).sort((a, b) => Number(arena.playing(b)) - Number(arena.playing(a)));
     this.centers = arena.actors.map((_, i) => {
       const n = slots.indexOf(i);
-      return { x: (Math.floor(n / 2) - 1) * 9.5, z: n % 2 ? 4.1 : -4.1 };
+      return { x: (Math.floor(n / 2) - 1) * KOZX, z: (n % 2 ? 0.5 : -0.5) * KOZZ };
     });
     this.index = arena.actors.map(() => 1);
     this.react = arena.actors.map(() => 0);
@@ -54,7 +64,18 @@ export class Kapszula implements Rules<KapszulaState> {
     this.extend();
   }
 
-  private hely(): Point { return { x: this.arena.rng.range(-3.3, 3.3), z: this.arena.rng.range(-2.7, 2.7) }; }
+  private hely(): Point { return { x: this.arena.rng.range(-FALX + 0.4, FALX - 0.4), z: this.arena.rng.range(-FALZ + 0.35, FALZ - 0.35) }; }
+  /** Hely egy új foltnak: a másiktól biztosan elég messze, és ha lehet, nem a játékosokon és nem a következő aranyukon. A sarkok közt mindig van szabad. */
+  private foltHely(ne: readonly Point[]): Point {
+    const { rng } = this.arena;
+    let best: Point = { x: 0, z: 0 }, most = -Infinity;
+    for (let n = 0; n < 40; n++) {
+      const h = n < 4 ? { x: n % 2 ? SZELX : -SZELX, z: n < 2 ? SZELZ : -SZELZ } : { x: rng.range(-SZELX, SZELX), z: rng.range(-SZELZ, SZELZ) };
+      const baj = Math.min(0, ...this.sav.map((f) => tav(h, f) - TAVOL)), room = baj * 100 + Math.min(1.2, ...ne.map((p) => tav(h, p) - MAR));
+      if (room > most) { most = room; best = h; }
+    }
+    return best;
+  }
   /** Minden játékos ugyanazokat a koordinátákat kapja a saját tálcáján. */
   private extend() {
     const last = this.route[this.route.length - 1];
@@ -72,7 +93,7 @@ export class Kapszula implements Rules<KapszulaState> {
   /** Ami most árt a helyen, a tálca közepéhez képest. */
   private veszely(i: number): Point[] {
     const f = this.froccs[i];
-    return [...this.sav.filter((s) => s.r >= 1), ...(f && f.t >= ESIK ? [f] : [])];
+    return [...this.sav.filter(arto), ...(f && f.t >= ESIK ? [f] : [])];
   }
 
   bot(i: number, dt: number) {
@@ -87,7 +108,7 @@ export class Kapszula implements Rules<KapszulaState> {
     x = x / d * near; z = z / d * near;
     // Ha az útjába esik egy folt, a közelebbi oldalán kerüli meg. Ha már benne van a közelében, elhúzódik.
     const f = this.froccs[i], gond = szint(this.arena, i, 0.45, 0.85, 1), el = SAV + 0.75;
-    for (const v of [...this.sav, ...(f ? [f] : [])]) {
+    for (const v of [...this.sav.filter((s) => !s.fogy), ...(f ? [f] : [])]) {
       const dx = v.x - me.x, dz = v.z - me.z, t = Math.hypot(dx, dz) || 1, h = Math.hypot(x, z) || 1, elore = (dx * x + dz * z) / h;
       if (t < el) { x -= dx / t * 1.1 * gond; z -= dz / t * 1.1 * gond; }
       const mellett = (dx * z - dz * x) / h;
@@ -131,7 +152,7 @@ export class Kapszula implements Rules<KapszulaState> {
         this.ad(i, points);
       }
       if (this.lila && tav(this.lila, me) <= FOG) elerte.push(i);
-      const bele = this.ved[i] ? undefined : this.veszely(i).find((s) => tav(s, me) < SAV + 0.32);
+      const bele = this.ved[i] ? undefined : this.veszely(i).find((s) => tav(s, me) < MAR);
       if (bele) this.megmar(i, bele, me);
     });
     // Ha ketten ugyanakkor érik el a lilát, sorsolás dönt.
@@ -152,17 +173,28 @@ export class Kapszula implements Rules<KapszulaState> {
     this.arena.emit({ type: 'hit', slot: i, cue: 'loccs' });
   }
   private foltok(dt: number): void {
-    const { rng } = this.arena;
-    if (this.sav.length < FOLTOK.length && this.time >= FOLTOK[this.sav.length]) {
+    const { rng, actors, playing } = this.arena;
+    const uj = () => {
+      const ne = actors.flatMap((p, i) => (playing(i) ? [{ x: p.x - this.centers[i].x, z: p.z - this.centers[i].z }, this.route[this.index[i]]] : []));
       const a = rng.range(0, Math.PI * 2), v = 1 + 0.35 * this.sav.length;
-      this.sav.push({ ...this.hely(), r: 0, kor: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v });
-    }
-    for (const s of this.sav) {
-      s.kor += dt; s.r = Math.min(1, s.kor / NO);
-      if (s.r < 1) continue; // Amíg nő, egy helyben figyelmeztet.
+      return { ...this.foltHely(ne), r: 0, fogy: false, kor: 0, vx: Math.cos(a) * v, vz: Math.sin(a) * v };
+    };
+    FOLTOK.forEach((mikor, n) => { if (this.time >= mikor && this.time - dt < mikor) this.sav.push({ ...uj(), n }); });
+    for (const s of [...this.sav]) {
+      s.kor += dt;
+      const veg = FOLT.no + FOLT.el;
+      if (s.kor >= veg + FOLT.fogy + FOLT.szunet) { this.sav.splice(this.sav.indexOf(s), 1); this.sav.push({ ...uj(), n: s.n }); continue; }
+      s.fogy = s.kor >= veg;
+      s.r = s.fogy ? Math.max(0, 1 - (s.kor - veg) / FOLT.fogy) : Math.min(1, s.kor / FOLT.no);
+      if (!arto(s)) continue; // Amíg nő, egy helyben figyelmeztet.
+      const { x, z } = s, masik = this.sav.find((o) => o !== s);
       s.x += s.vx * dt; s.z += s.vz * dt;
-      if (Math.abs(s.x) > FALX - 0.1) { s.x = Math.sign(s.x) * (FALX - 0.1); s.vx *= -1; }
-      if (Math.abs(s.z) > FALZ - 0.1) { s.z = Math.sign(s.z) * (FALZ - 0.1); s.vz *= -1; }
+      if (Math.abs(s.x) > SZELX) { s.x = Math.sign(s.x) * SZELX; s.vx = -Math.sign(s.x) * Math.abs(s.vx); }
+      if (Math.abs(s.z) > SZELZ) { s.z = Math.sign(s.z) * SZELZ; s.vz = -Math.sign(s.z) * Math.abs(s.vz); }
+      const d = masik ? tav(s, masik) : Infinity;
+      if (masik && d < TAVOL) { // Lepattan a másikról.
+        const v = Math.hypot(s.vx, s.vz); s.x = x; s.z = z; s.vx = (x - masik.x) / d * v; s.vz = (z - masik.z) / d * v;
+      }
     }
     this.froccs.forEach((f, i) => { if (f && (f.t += dt) > MARAD) this.froccs[i] = null; });
     if (this.lila) { if ((this.lila.left -= dt) <= 0) this.lila = null; }
@@ -173,7 +205,7 @@ export class Kapszula implements Rules<KapszulaState> {
       this.arena.emit({ type: 'cue', slot: -1, cue: 'csipp' });
     }
   }
-  /** Mindenki más tálcájára savat loccsant: oda, ahol nem áll, és nem is a következő aranyára. */
+  /** Mindenki más tálcájára savat loccsant: oda, ahol nem áll, nem is a következő aranyára, és a fal mellett ott is marad út. */
   private froccsent(by: number): void {
     this.lila = null;
     this.ad(by, 1);
@@ -181,8 +213,9 @@ export class Kapszula implements Rules<KapszulaState> {
     this.arena.actors.forEach((p, i) => {
       if (i === by || !this.arena.playing(i)) return;
       const c = this.centers[i], me = { x: p.x - c.x, z: p.z - c.z }, cel = this.route[this.index[i]];
-      let best = this.hely(), most = -1;
-      for (let n = 0; n < 8; n++) { const h = this.hely(), room = Math.min(tav(h, me) - 1.6, tav(h, cel) - SAV - 0.9, 0.5); if (room > most) { most = room; best = h; } }
+      const hova = () => ({ x: this.arena.rng.range(-SZELX, SZELX), z: this.arena.rng.range(-SZELZ, SZELZ) });
+      let best = hova(), most = -9;
+      for (let n = 0; n < 12; n++) { const h = hova(), room = Math.min(tav(h, me) - 1.6, tav(h, cel) - SAV - 0.9, 0.5); if (room > most) { most = room; best = h; } }
       this.froccs[i] = { ...best, t: 0 };
     });
   }
@@ -192,7 +225,7 @@ export class Kapszula implements Rules<KapszulaState> {
     const r = (n: number) => Math.round(n * 100) / 100;
     return {
       kind: 'kapszula', centers: this.centers, targets: this.centers.map((_, i) => this.target(i)),
-      sav: this.sav.map((s) => ({ x: r(s.x), z: r(s.z), r: r(s.r) })), froccs: this.froccs.map((f) => f && { x: r(f.x), z: r(f.z), t: r(f.t) }),
+      sav: this.sav.map((s) => ({ x: r(s.x), z: r(s.z), r: r(s.r), fogy: s.fogy })), froccs: this.froccs.map((f) => f && { x: r(f.x), z: r(f.z), t: r(f.t) }),
       lila: this.lila && { x: r(this.lila.x), z: r(this.lila.z), left: r(this.lila.left) }, sor: this.sor, kaba: this.kaba.map((k) => k > 0),
     };
   }

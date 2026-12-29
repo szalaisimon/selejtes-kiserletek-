@@ -1,186 +1,180 @@
 import {
-  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector3, type Object3D, type Texture,
+  CanvasTexture, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, type BufferGeometry, type Material, type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLORS } from '../../shared/protocol.ts';
-import { bubble, glow } from '../premium.ts';
+import { enamel, put, white } from '../asztal.ts';
+import { bevonat, csontvaz } from '../donto/kellek.ts';
+import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Shot, View } from '../view.ts';
-import { ALUL, DARALO, FAL, VASTAG, type ZuhanasState } from './state.ts';
+import { EG, fujo, taj, ulofelho, viharfelho, villam } from './eg.ts';
+import { ALUL, FAL, SZEL, VALL, VASTAG, VIHAR, type ZuhanasState } from './state.ts';
 
-/** A háttércsempék mérete egységben: art/labor/ujak.py. */
-const HATSO = -4.2, MAG = 16, MELY = 20, DB = 26;
-const m4 = new Matrix4(), q = new Quaternion(), v = new Vector3(), s3 = new Vector3();
+const DB = 26, GOMOLY = 160, m4 = new Matrix4(), q = new Quaternion(), v3 = new Vector3(), s3 = new Vector3();
+/** Ennyi ideig rázza az áram: addig váltakozik a csontváz és a kormos figura. */
+const RAZ = 0.75;
 
-async function tile(name: string): Promise<Texture> {
-  const t = await new TextureLoader().loadAsync(`/premium/${name}.webp`);
-  t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
-  return t;
+/** Puha korong, világos ég előtt is látszó fényudvarnak. */
+function udvar(): CanvasTexture {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 128;
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, a] of [[0, 0.95], [0.35, 0.6], [0.65, 0.2], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${a})`);
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
-/** Átmenetes sötétítés: `stops` alulról felfelé, áttetszőség szerint. */
-function shade(w: number, h: number, stops: [number, number][], color = '12,34,44'): Mesh {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!;
-  c.width = 4; c.height = 256;
-  const r = g.createLinearGradient(0, 256, 0, 0);
-  for (const [at, a] of stops) r.addColorStop(at, `rgba(${color},${a})`);
-  g.fillStyle = r; g.fillRect(0, 0, 4, 256);
-  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
-  return new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
-}
-/** Sárga-fekete csíkozás. */
-function hazard(): Texture {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!;
-  c.width = c.height = 64;
-  g.fillStyle = '#ffd21f'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#17252b';
-  for (const d of [-64, 0, 64]) { g.beginPath(); g.moveTo(d, 64); g.lineTo(d + 32, 64); g.lineTo(d + 96, 0); g.lineTo(d + 64, 0); g.fill(); }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; return t;
+/** Kék-krém ferde csíkozás a gátakra. */
+function csikos(): CanvasTexture {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 64;
+  g.fillStyle = EG.gat; g.fillRect(0, 0, 64, 64); g.fillStyle = '#dfe5e6';
+  for (const d of [-64, 0, 64]) { g.beginPath(); g.moveTo(d, 64); g.lineTo(d + 22, 64); g.lineTo(d + 86, 0); g.lineTo(d + 64, 0); g.fill(); }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1, 1); return t;
 }
 
-/** Zuhanás a szellőzőaknában. A fal, az akadályok és a csíkok együtt futnak felfelé, a figurák helyben kapálóznak. */
+/** Zuhanás a felhők közt. A folyosó és az akadályok együtt futnak felfelé, a figurák helyben kapálóznak, fölöttük jön a vihar. */
 export async function loadZuhanas(): Promise<View<ZuhanasState>> {
-  const root = new Group(), [back, wall] = await Promise.all([tile('akna'), tile('aknaoldal')]);
-  const shot: Shot = { x: 0, y: -0.75, z: 0, width: 21.6, height: 18.4, pitch: 0, fov: 30 };
-  // Az akna: hátfal és a két, a kameráig futó oldalfal.
-  back.repeat.set(1, 3); wall.repeat.set(1, 4);
-  const hat = new Mesh(new PlaneGeometry(26, MAG * 3), new MeshBasicMaterial({ map: back, toneMapped: false, color: '#8299a6' }));
-  hat.position.set(0, 0, HATSO);
-  root.add(hat);
-  for (const k of [-1, 1]) {
-    const m = new Mesh(new PlaneGeometry(MELY, MAG * 4), new MeshBasicMaterial({ map: wall, toneMapped: false, color: k < 0 ? '#c2d2d9' : '#9fb4be' }));
-    m.position.set(k * (FAL + 0.25), 0, HATSO + MELY / 2);
-    m.rotation.y = -k * Math.PI / 2;
-    root.add(m);
-    // Sarokárnyék a hátfalon.
-    const a = shade(MAG * 3, 3.4, [[0, 0.5], [1, 0]]); a.rotation.z = k * Math.PI / 2; a.position.set(k * (FAL - 1.4), 0, HATSO + 0.03); root.add(a);
-  }
-  // Lent sötétből jönnek az akadályok, fent a daráló árnyéka van.
-  const mely = shade(60, 14, [[0, 0.88], [0.3, 0.55], [1, 0]]); mely.position.set(0, -9.4, HATSO + 0.1); mely.renderOrder = 1; root.add(mely);
-  const elol = shade(60, 6, [[0, 0.75], [1, 0]]); elol.position.set(0, -9.4, 2.4); elol.renderOrder = 20; root.add(elol);
+  const root = new Group(), shot: Shot = { x: 0, y: -0.35, z: 0, width: 21.6, height: 19.4, pitch: 0, fov: 30 };
+  const eg = taj(root), vihar = viharfelho(root);
+  const inst = (g: BufferGeometry, m: Material, n: number, arnyek = true) => { const o = new InstancedMesh(g, m, n); o.frustumCulled = false; o.castShadow = arnyek; root.add(o); return o; };
+  const feny = udvar(), halo = (color: string, size: number, parent: Object3D = root) => { const m = put(parent, new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map: feny, color, transparent: true, depthWrite: false, toneMapped: false }))); m.position.z = -0.7; return m; };
 
-  // Akadályok: a hosszuk soronként más, ezért a közepük nyúlik, a végük nem.
-  const ink = new MeshStandardMaterial({ color: '#23424f', roughness: 0.32, metalness: 0.25 }), csik = hazard(), veg = new MeshStandardMaterial({ map: csik, roughness: 0.4 }), steel = new MeshStandardMaterial({ color: '#dfe8ec', roughness: 0.3, metalness: 0.55 });
-  csik.repeat.set(4, 1);
-  const inst = (g: ConstructorParameters<typeof InstancedMesh>[0], m: ConstructorParameters<typeof InstancedMesh>[1], n: number) => { const o = new InstancedMesh(g, m, n); o.frustumCulled = false; o.castShadow = true; root.add(o); return o; };
-  const cso = inst(new CylinderGeometry(VASTAG, VASTAG, 1, 28).rotateZ(Math.PI / 2), ink, DB), gallér = inst(new CylinderGeometry(VASTAG + 0.17, VASTAG + 0.17, 0.62, 28).rotateZ(Math.PI / 2), veg, DB * 2), perem = inst(new TorusGeometry(VASTAG + 0.1, 0.08, 8, 28).rotateY(Math.PI / 2), steel, DB * 2);
-  const polc = inst(new RoundedBoxGeometry(1, VASTAG * 1.5, 2, 2, 0.08), ink, DB), el = inst(new BoxGeometry(1, 0.34, 0.06), veg, DB), sarok = inst(new RoundedBoxGeometry(0.34, VASTAG * 1.9, 2.15, 2, 0.1), steel, DB * 2);
+  // Akadályok: a hosszuk soronként más, ezért a közepük nyúlik, a rajtuk lévő díszek nem. Semmi sem lóg túl a hitboxon.
+  const sotet = enamel(EG.gat), vil = enamel('#e8e6dc');
+  const hajo = inst(new CylinderGeometry(VASTAG, VASTAG, 1, 28).rotateZ(Math.PI / 2), sotet, DB), abroncs = inst(new TorusGeometry(VASTAG, 0.055, 8, 28).rotateY(Math.PI / 2), vil, DB * 5), ablak = inst(new CylinderGeometry(0.15, 0.15, 0.1, 20).rotateX(Math.PI / 2), vil, DB * 5, false);
+  const csik = csikos(), gerenda = inst(new RoundedBoxGeometry(1, VASTAG * 1.9, 0.76, 2, 0.1), new MeshStandardMaterial({ map: csik, roughness: 0.3 }), GOMOLY), gomoly = inst(new SphereGeometry(1, 20, 14), enamel(EG.gat2), GOMOLY);
+  // A rés két széle: pulzáló piros gömb fehér gallérral, a résben lefelé mutató nyilak.
+  const gomb = inst(new SphereGeometry(0.5, 24, 16), new MeshStandardMaterial({ color: EG.piros, emissive: '#ff2414', emissiveIntensity: 0.9, roughness: 0.2 }), DB * 2), galler = inst(new TorusGeometry(0.44, 0.13, 10, 28).rotateY(Math.PI / 2), enamel(white), DB * 2);
+  const izzas = inst(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: feny, color: '#ff4436', transparent: true, depthWrite: false, toneMapped: false, opacity: 0.8 }), DB * 2, false);
+  const nyilS = new Shape(); [[-0.55, 0.3], [0, -0.12], [0.55, 0.3], [0.55, 0.02], [0, -0.4], [-0.55, 0.02]].forEach(([x, y], i) => (i ? nyilS.lineTo(x, y) : nyilS.moveTo(x, y)));
+  const nyil = inst(new ShapeGeometry(nyilS), new MeshBasicMaterial({ color: '#ff5a4a', transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }), DB * 2, false);
 
-  // Csíkok: ettől érződik a sebesség.
-  const vonal = new InstancedMesh(new PlaneGeometry(0.05, 1), new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }), 60);
-  vonal.frustumCulled = false; root.add(vonal);
-  const csikok = Array.from({ length: 60 }, (_, i) => ({ x: (Math.random() * 2 - 1) * FAL, y: Math.random() * 22 - 11, z: i % 3 ? -2.5 - Math.random() : 1.5 + Math.random() * 2, h: 0.8 + Math.random() * 1.8 }));
+  // Kevés, halvány csík: ettől érződik a sebesség.
+  const vonal = inst(new PlaneGeometry(0.06, 1), new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), 26, false);
+  const csikok = Array.from({ length: 26 }, (_, i) => ({ x: (Math.random() * 2 - 1) * FAL, y: Math.random() * 24 - 12, z: -2.5 - Math.random() * 2, h: 0.8 + (i % 5) * 0.35 }));
 
-  // Ventilátorok a falon, és a levegő, amit fújnak.
-  const lapat = new RoundedBoxGeometry(0.16, 1.7, 0.62, 2, 0.07).translate(0, 0.95, 0), rotor = mergeGeometries([0, 1, 2, 3].map((k) => lapat.clone().rotateY(0.6).rotateX(k * Math.PI / 2)))!;
-  const fans = Array.from({ length: 3 }, () => {
-    const g = new Group(), haz = new Mesh(new CylinderGeometry(2.1, 2.1, 0.7, 40, 1, true).rotateZ(Math.PI / 2), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, side: 2 })), kar = new Mesh(new TorusGeometry(2.1, 0.16, 10, 44).rotateY(Math.PI / 2), veg), r = new Mesh(rotor, new MeshStandardMaterial({ color: '#46c0ee', roughness: 0.3 })), agy = new Mesh(new SphereGeometry(0.42, 20, 14), steel);
-    g.add(haz, kar, r, agy); g.visible = false; root.add(g);
-    return { g, r, kar };
-  });
-  const szel = new InstancedMesh(new PlaneGeometry(1.6, 0.07), new MeshBasicMaterial({ color: '#e9fbff', transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }), 54);
-  szel.frustumCulled = false; root.add(szel);
+  const fujok = Array.from({ length: 3 }, () => fujo(root));
+  const szel = inst(new RoundedBoxGeometry(1.7, 0.09, 0.05, 1, 0.02), new MeshBasicMaterial({ color: '#8fb4cb', transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }), 54, false);
 
-  // Nehezék: fül és test. Zölden dereng, mert ez jó.
-  const sulyG = mergeGeometries([new CylinderGeometry(0.42, 0.62, 0.86, 28).toNonIndexed(), new TorusGeometry(0.24, 0.085, 8, 24).translate(0, 0.62, 0).toNonIndexed()])!;
-  const sulyok = Array.from({ length: 4 }, () => { const g = new Group(), m = new Mesh(sulyG, new MeshStandardMaterial({ color: '#36c777', roughness: 0.28, metalness: 0.35, emissive: '#0f7a3f', emissiveIntensity: 0.5 })); glow(g, '#5dffa0', 3); m.castShadow = true; g.add(m); g.visible = false; root.add(g); return { g, m }; });
-  // Csavar: hatlapú fej és menet.
+  // Nehezék: fül és test, rajta lefelé nyíl. Zölden dereng, mert ez jó.
+  const sulyG = mergeGeometries([new CylinderGeometry(0.42, 0.66, 0.9, 28).toNonIndexed(), new TorusGeometry(0.25, 0.09, 8, 24).translate(0, 0.64, 0).toNonIndexed()])!;
+  const sulyok = Array.from({ length: 4 }, () => { const g = put(root, new Group()), m = new Mesh(sulyG, new MeshStandardMaterial({ color: '#35b277', roughness: 0.28, metalness: 0.1 })), n = put(g, new Mesh(new ShapeGeometry(nyilS), new MeshBasicMaterial({ color: '#ffffff', toneMapped: false })), 0, -0.02, 0.72); n.scale.setScalar(0.6); halo('#53d99a', 3, g); m.castShadow = true; g.add(m); g.visible = false; return g; });
   const csavarG = mergeGeometries([new CylinderGeometry(0.4, 0.4, 0.26, 6).translate(0, 0.42, 0), new CylinderGeometry(0.17, 0.17, 0.85, 14), ...[0, 1, 2, 3].map((k) => new TorusGeometry(0.18, 0.045, 6, 16).rotateX(Math.PI / 2).translate(0, 0.12 - k * 0.15, 0))].map((g) => g.toNonIndexed()))!;
-  const csavarok = Array.from({ length: 10 }, () => { const m = new Mesh(csavarG, steel); m.castShadow = true; m.visible = false; root.add(m); return m; });
+  const csavarok = Array.from({ length: 10 }, () => { const m = put(root, new Mesh(csavarG, enamel('#3c4a5c'))); m.castShadow = true; m.visible = false; return m; });
 
-  // A daráló: két egymás felé forgó, tüskés henger egy csíkos gerendán.
-  const daralo = new Group(), tuske = new ConeGeometry(0.24, 0.62, 8), dark = new MeshStandardMaterial({ color: '#33505c', roughness: 0.35, metalness: 0.45 });
-  const hengerek = [-0.75, 1.35].map((z, k) => {
-    const g = new Group(), test = new Mesh(new CylinderGeometry(0.62, 0.62, 2 * FAL + 0.4, 28).rotateZ(Math.PI / 2), dark), fog = new InstancedMesh(tuske, steel, 26 * 5);
-    let n = 0;
-    for (let i = 0; i < 26; i++) for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i * 0.7; q.setFromAxisAngle(v.set(1, 0, 0), a); fog.setMatrixAt(n++, m4.compose(v.set(-FAL + 0.4 + i * 0.77, Math.cos(a) * 0.85, Math.sin(a) * 0.85), q, s3.set(1, 1, 1))); }
-    fog.castShadow = test.castShadow = true; fog.frustumCulled = false;
-    g.add(test, fog); g.position.set(0, 0.75, z); daralo.add(g);
-    return { g, dir: k ? 1 : -1 };
-  });
-  const gerenda = new Mesh(new RoundedBoxGeometry(2 * FAL + 0.6, 1.3, 4.6, 3, 0.2), new MeshStandardMaterial({ color: '#f3f7f8', roughness: 0.35 })), szalagM = csik.clone(); szalagM.repeat.set(26, 1);
-  gerenda.position.set(0, 2.15, 0.2);
-  const szalag = new Mesh(new PlaneGeometry(2 * FAL + 0.2, 0.62), new MeshStandardMaterial({ map: szalagM, roughness: 0.4 })); szalag.position.set(0, 2.15, 2.52);
-  daralo.add(gerenda, szalag);
-  const lampak = [-1, 1].map((k) => { const m = new Mesh(new SphereGeometry(0.4, 20, 14), new MeshStandardMaterial({ color: '#ff5a48', emissive: '#ff2a1a', emissiveIntensity: 1, roughness: 0.2 })); m.position.set(k * (FAL - 1.2), 1.5, 2.6); const h = glow(m, '#ff4a35', 4); daralo.add(m); return { m, h }; });
-  root.add(daralo);
-
-  // A kiesettek buborékban lebegnek a daráló előtt.
-  const buborek = COLORS.map((c) => { const m = new Mesh(new SphereGeometry(1.12, 32, 22), bubble(c)); m.renderOrder = 6; m.visible = false; root.add(m); return m; });
-  const veszely = COLORS.map(() => { const h = glow(root, '#ff3b2a', 4.4); h.renderOrder = -1; h.visible = false; return h; });
-  const hold = COLORS.map(() => ({ x: 0, z: 0, szedul: 0, orul: 0 }));
-  let fut = 0, dY = DARALO, regi = -1;
+  // Villám: jel a legfelső szinten lévők feje fölött, a célzott fölött megnő, aztán a nagy lecsap.
+  const jelek = COLORS.map(() => villam(root)), nagyok = COLORS.map(() => villam(root)), csontok = COLORS.map((c) => csontvaz(root, c)), ulok = COLORS.map((c) => ulofelho(root, c)), korom = bevonat(root, '#1d1a26', shot.pitch);
+  const villan = halo('#fffbe0', 60); villan.position.set(0, 2, 3); villan.visible = false; villan.renderOrder = 8; villan.material.depthTest = false;
+  const hold = COLORS.map(() => ({ x: 0, z: 0, szedul: 0, orul: 0, ki: 99, kx: 0, ky: 0 }));
+  let fut = 0, dY = VIHAR, regi = -1, csapas = 9, nez = 0;
   const hide = (o: Object3D[], from: number) => { for (let i = from; i < o.length; i++) o[i].visible = false; };
+  const ujra = () => { dY = VIHAR; csapas = 9; for (const h of hold) { h.szedul = h.orul = h.z = 0; h.ki = 99; } };
 
   return {
-    root, shot, premium: true, shadows: true, background: '#12222c',
-    reset() { fut = 0; dY = DARALO; regi = -1; for (const h of hold) h.szedul = h.orul = h.z = 0; },
+    root, shot, premium: true, shadows: true, background: EG.kozep,
+    reset() { fut = 0; regi = -1; ujra(); },
     handle(e, { poses, particles }) {
       const p = poses[e.slot];
       if (!p) return;
       if (e.type === 'hit') { hold[e.slot].szedul = 0.55; particles.burst(p.x, p.y + 0.9, 0.6, 10, '#ffffff', 6); particles.burst(p.x, p.y + 0.9, 0.6, 6, COLORS[e.slot], 5); }
-      if (e.type === 'safe') { hold[e.slot].orul = 0.9; particles.burst(p.x, p.y + 0.9, 0.6, 12, '#69f0a0', 5); }
-      if (e.type === 'out') for (const c of [COLORS[e.slot], '#ffd21f', '#ffffff', COLORS[(e.slot + 2) % 6]]) particles.burst(p.x, dY - 0.2, 1.2, 12, c, 8);
+      if (e.type === 'safe') { hold[e.slot].orul = 0.9; particles.burst(p.x, p.y + 0.9, 0.6, 12, '#69d3a0', 5); }
+      if (e.type === 'out') { Object.assign(hold[e.slot], { ki: 0, kx: p.x, ky: p.y }); csapas = 0; for (const c of [COLORS[e.slot], EG.villam, '#ffffff']) particles.burst(p.x, p.y + 0.9, 1.2, 9, c, 8); }
     },
-    update(s, { poses, figures, time, dt, particles }) {
-      if (s.menet !== regi) { regi = s.menet; dY = DARALO; }
-      const ahead = s.v * dt;
-      fut += ahead;
-      back.offset.y = -(fut / MAG) % 1; wall.offset.y = -(fut / MAG) % 1;
-      // Az akadályok: a sáv vége csíkos gallér, így messziről látszik, hol a rés.
-      let nc = 0, nc2 = 0, np = 0, np2 = 0;
-      const put = (o: InstancedMesh, n: number, x: number, y: number, z: number, w = 1) => o.setMatrixAt(n, m4.makeScale(w, 1, 1).setPosition(x, y, z));
-      for (const sor of s.sorok) for (const [x, w] of sor.tomb) {
-        if (nc >= DB || np >= DB) break;
-        const ends = [-1, 1].filter((k) => Math.abs(x + k * w) < FAL - 0.6);
-        if (sor.fajta === 'cso') { put(cso, nc++, x, sor.y, 0, 2 * w); for (const k of ends) { put(gallér, nc2, x + k * (w - 0.31), sor.y, 0); put(perem, nc2++, x + k * (w - 0.66), sor.y, 0); } }
-        else { put(polc, np, x, sor.y, 0, 2 * w); put(el, np++, x, sor.y, 1.04, 2 * w - 0.3); for (const k of ends) put(sarok, np2++, x + k * (w - 0.17), sor.y, 0); }
-      }
-      cso.count = nc; gallér.count = perem.count = nc2; polc.count = el.count = np; sarok.count = np2;
-      for (const o of [cso, gallér, perem, polc, el, sarok]) o.instanceMatrix.needsUpdate = true;
+    update(s, { poses, figures, time, dt }) {
+      if (s.menet !== regi) { regi = s.menet; ujra(); }
+      fut += s.v * dt; csapas += dt;
+      eg(fut, time);
 
-      const nyul = 0.4 + s.v * 0.11;
-      csikok.forEach((c, i) => { c.y += s.v * (c.z > 0 ? 1.7 : 1.25) * dt; if (c.y > 11) { c.y = ALUL - 1; c.x = (Math.random() * 2 - 1) * FAL; } vonal.setMatrixAt(i, m4.makeScale(1, c.h * nyul, 1).setPosition(c.x, c.y, c.z)); });
+      const n = { hajo: 0, abroncs: 0, ablak: 0, gerenda: 0, gomoly: 0, gomb: 0, nyil: 0 };
+      const rak = (o: InstancedMesh, i: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => { if (i < o.instanceMatrix.count) o.setMatrixAt(i, m4.compose(v3.set(x, y, z), q.identity(), s3.set(sx, sy, sz))); };
+      const luktet = 0.5 + 0.5 * Math.sin(time * 5);
+      for (const sor of s.sorok) {
+        if (sor.y > dY + 1.4) continue; // A vihar már elnyelte.
+        const tomb = [...sor.tomb].sort((a, b) => a[0] - b[0]), y = sor.y;
+        for (const [x, w] of tomb) {
+          // Belül a felhőfolyosóba ér, nem lóg a levegőben.
+          if (sor.fajta === 'cso') {
+            rak(hajo, n.hajo++, x, y, 0, 2 * w);
+            const db = Math.floor((w - 0.55) / 0.8);
+            for (let k = -db; k <= db; k++) if (k % 2) rak(abroncs, n.abroncs++, x + k * 0.8, y, 0); else rak(ablak, n.ablak++, x + k * 0.8, y, VASTAG);
+          } else if (sor.id % 2) { const db = Math.max(1, Math.round(2 * w / 1.1)), l = 2 * w / db; for (let k = 0; k < db; k++) rak(gerenda, n.gerenda++, x - w + (k + 0.5) * l, y, 0, l * 1.04); }
+          else { const db = Math.max(1, Math.round(2 * w / 0.62)), l = 2 * w / db; for (let k = 0; k < db; k++) { const r = 0.45 + 0.05 * Math.sin(k * 2.4 + sor.id); rak(gomoly, n.gomoly++, x - w + (k + 0.5) * l, y + 0.05 * Math.sin(k * 1.9), (k % 2) * 0.16, r, r, r); } }
+        }
+        // A rések: a tömbök közti hely, a falnál is.
+        let from = -SZEL - VALL;
+        for (const [a, b] of [...tomb.map(([x, w]) => [x - w, x + w]), [SZEL + VALL, 0]]) {
+          if (a - from > 1.4) {
+            for (const [x, o] of [[from, -1], [a, 1]]) { const i = n.gomb++, k = 1 + 0.1 * luktet; rak(gomb, i, x + o * 0.38, y, 0.1, k, k, k); rak(galler, i, x + o * 0.72, y, 0.1); rak(izzas, i, x + o * 0.38, y, 0.75, 2.1 + 0.6 * luktet, 2.1 + 0.6 * luktet); }
+            for (let k = 0; k < 2; k++) rak(nyil, n.nyil++, (from + a) / 2, y + 0.75 - k * 0.62 - 0.3 * ((time * 1.6) % 1), -0.9, 1 + 0.2 * (1 - k), 1.1);
+          }
+          from = Math.max(from, b);
+        }
+      }
+      for (const [o, i] of [[hajo, n.hajo], [abroncs, n.abroncs], [ablak, n.ablak], [gerenda, n.gerenda], [gomoly, n.gomoly], [gomb, n.gomb], [galler, n.gomb], [izzas, n.gomb], [nyil, n.nyil]] as const) { o.count = Math.min(i, o.instanceMatrix.count); o.instanceMatrix.needsUpdate = true; }
+
+      const nyul = 0.4 + s.v * 0.12;
+      csikok.forEach((c, i) => { c.y += s.v * 1.15 * dt; if (c.y > 11) { c.y = ALUL - 1; c.x = (Math.random() * 2 - 1) * FAL; } rak(vonal, i, c.x, c.y, c.z, 1, c.h * nyul); });
       vonal.instanceMatrix.needsUpdate = true;
 
       let nf = 0; szel.count = 0;
       for (const f of s.szelek.slice(0, 3)) {
-        const o = fans[nf]; o.g.visible = true; o.g.position.set(-f.dir * (FAL - 0.15), f.y, 0); o.r.rotation.x += dt * 26 * f.dir;
-        for (let i = 0; i < 18; i++) { const t = (time * 1.5 + i * 0.137 + nf) % 1, x = -f.dir * FAL + f.dir * t * 2 * FAL; szel.setMatrixAt(szel.count++, m4.makeScale(0.5 + 1.4 * Math.sin(t * Math.PI), 1, 1).setPosition(x, f.y + ((i * 0.618) % 1 - 0.5) * 3.6, 0.7)); }
+        const o = fujok[nf]; o.node.visible = true; o.node.position.set(-f.dir * (FAL - 0.1), f.y, -0.2); o.node.scale.x = f.dir; o.mutat(time);
+        for (let i = 0; i < 18; i++) { const t = (time * 1.1 + i * 0.137 + nf) % 1, x = f.dir * (-FAL + 1.4 + t * (2 * FAL - 1.4)); rak(szel, szel.count++, x, f.y + ((i * 0.618) % 1 - 0.5) * 3.6, -0.8, 0.3 + 1.2 * Math.sin(t * Math.PI)); }
         nf++;
       }
-      hide(fans.map((f) => f.g), nf); szel.instanceMatrix.needsUpdate = true;
-      s.sulyok.slice(0, 4).forEach((o, i) => { const { g, m } = sulyok[i]; g.visible = true; g.position.set(o.x, o.y, 0); m.rotation.set(0.15, time * 2, 0.2 * Math.sin(time * 4)); g.scale.setScalar(1.05 + 0.08 * Math.sin(time * 7)); });
-      hide(sulyok.map((o) => o.g), s.sulyok.length);
+      hide(fujok.map((f) => f.node), nf); szel.instanceMatrix.needsUpdate = true;
+      s.sulyok.slice(0, 4).forEach((o, i) => { const g = sulyok[i]; g.visible = true; g.position.set(o.x, o.y, 0); g.rotation.z = 0.14 * Math.sin(time * 4 + i); g.scale.setScalar(1.05 + 0.08 * Math.sin(time * 7)); });
+      hide(sulyok, s.sulyok.length);
       s.csavarok.slice(0, 10).forEach((o, i) => { const m = csavarok[i]; m.visible = true; m.position.set(o.x, o.y, 0.3); m.rotation.set(time * 6, 0, time * 9 + o.id); });
       hide(csavarok, s.csavarok.length);
 
-      dY += (s.daralo - dY) * (1 - Math.exp(-8 * dt));
-      daralo.position.y = dY;
-      const baj = s.phase === 'megy' && s.szint.some((n, i) => n === 2 && poses[i].shown), jon = s.daralo < DARALO - 0.05;
-      for (const h of hengerek) h.g.rotation.x += dt * h.dir * (baj || jon ? 9 : 4.5);
-      const villog = baj || jon ? 0.5 + 0.5 * Math.sin(time * 14) : 0.15;
-      for (const l of lampak) { (l.m.material as MeshStandardMaterial).emissiveIntensity = 0.3 + 2.4 * villog; l.h.material.opacity = 0.15 + 0.8 * villog; }
-      if (jon && Math.random() < dt * 20) particles.burst((Math.random() * 2 - 1) * FAL, dY + 0.3, 1, 2, '#ffe479', 4);
+      // A vihar arra néz, akit céloz, különben a legfelső játékosra.
+      dY += (s.vihar - dY) * (1 - Math.exp(-8 * dt));
+      const legf = poses.reduce((b, p, i) => (p.shown && s.szint[i] < 3 && (b < 0 || s.szint[i] > s.szint[b]) ? i : b), -1), cel = s.villam?.slot ?? legf;
+      if (cel >= 0 && csapas > 0.5) nez = poses[cel].x;
+      const kesz = s.villam ? 1 - clamp01(s.villam.left / 0.75) : 0;
+      vihar.mutat(dY, nez, s.villam ? 0.4 + 0.6 * kesz : cel >= 0 && s.szint[cel] === 2 ? 0.25 : 0, csapas, time);
+      villan.visible = csapas < 0.22; villan.material.opacity = 0.6 * (1 - csapas / 0.22);
 
       poses.forEach((p, i) => {
-        const h = hold[i], f = figures[i], ki = s.szint[i] === 3, ny = s.phase === 'vege' && !ki;
-        h.szedul -= dt; h.orul -= dt;
-        buborek[i].visible = p.shown && ki; veszely[i].visible = p.shown && s.szint[i] === 2 && s.phase === 'megy';
+        const h = hold[i], f = figures[i], ki = s.szint[i] === 3, ny = s.phase === 'vege' && !ki, fogva = s.fogva.includes(i), celzott = s.villam?.slot === i;
+        h.szedul -= dt; h.orul -= dt; h.ki = ki ? h.ki + dt : 99;
+        const raz = p.shown && ki && h.ki < RAZ, jel = jelek[i], nagy = nagyok[i], cs = csontok[i], ulo = ulok[i];
         p.ring = false; p.floor = null;
-        if (!p.shown) return;
-        // A magasság a kijelzőn is simán követi a szintet.
+        jel.visible = p.shown && !ki && s.phase === 'megy' && (celzott || (s.szint[i] === 2 && !fogva) || fogva);
+        nagy.visible = p.shown && ki && h.ki < 0.42; cs.node.visible = false;
+        ulo.visible = p.shown && ki && !raz;
+        if (!p.shown) { korom.mutat(poses, i, 0); return; }
         // Akik épp átbújnak egymáson, azok közül az egyik elöl, a másik hátul megy el.
         const masik = ki ? -1 : poses.findIndex((o, j) => j !== i && o.shown && s.szint[j] === s.szint[i] && Math.abs(o.x - p.x) < 1.3);
-        h.z += ((s.vedett[i] ? 1.1 : masik < 0 ? 0 : i < masik ? 0.6 : -0.6) - h.z) * (1 - Math.exp(-14 * dt));
-        p.node.position.z = ki ? 2.6 : h.z;
+        h.z += ((fogva || celzott ? 2.6 : s.vedett[i] ? 1.1 : masik < 0 ? 0 : i < masik ? 0.6 : -0.6) - h.z) * (1 - Math.exp(-14 * dt));
+        p.node.position.z = ki ? 4.5 : h.z;
         h.x += (Math.max(-0.5, Math.min(0.5, -f.vx * 0.045)) - h.x) * (1 - Math.exp(-12 * dt));
-        p.node.rotation.z = ki || ny ? 0 : h.x + 0.05 * Math.sin(time * 9 + i * 2);
-        const cel: Clip = ny ? 'Win' : ki ? (s.toltes[i] > 1.6 ? 'Laugh' : 'Idle') : s.phase === 'indul' ? 'Wave' : h.szedul > 0 ? 'Hit' : h.orul > 0 ? 'Win' : s.szint[i] === 2 ? 'Fear' : 'Fall';
-        p.clip = cel;
-        // Sérülés után villog.
-        if (s.vedett[i] && !ki && s.phase === 'megy' && h.orul <= 0) p.node.visible = Math.sin(time * 34) > -0.35;
-        p.node.scale.multiplyScalar(ki ? 0.62 : 0.86);
-        if (ki) { p.node.position.y += 0.25; buborek[i].position.set(p.x, p.node.position.y + 0.62, 2.6); buborek[i].scale.setScalar(1 + 0.03 * Math.sin(time * 5 + i)); }
-        veszely[i].position.set(p.x, p.y + 0.9, -0.8); veszely[i].material.opacity = 0.35 + 0.35 * Math.sin(time * 12);
+        p.node.rotation.z = ki || ny ? 0 : fogva || celzott ? 0.12 * Math.sin(time * 38) : h.x + 0.05 * Math.sin(time * 9 + i * 2);
+        p.clip = (ny ? 'Win' : raz ? 'Hit' : ki ? (h.ki < 2.2 ? 'Dizzy' : s.toltes[i] > 1.6 ? 'Laugh' : 'Idle') : s.phase === 'indul' ? 'Wave' : fogva || celzott ? 'Fear' : h.szedul > 0 ? 'Hit' : h.orul > 0 ? 'Win' : s.szint[i] === 2 ? 'Fear' : 'Fall') satisfies Clip;
+        if (s.vedett[i] && !ki && !fogva && s.phase === 'megy' && h.orul <= 0) p.node.visible = Math.sin(time * 34) > -0.35; // Sérülés után villog.
+        p.node.scale.multiplyScalar(ki && !raz ? 0.74 : 0.86);
+
+        if (jel.visible) {
+          // A célzott jele megnő, gyorsuló ütemben lüktet, és a feje fölé ereszkedik.
+          const k = celzott ? 1.15 + 0.75 * smooth(kesz) + 0.2 * Math.sin(time * (18 + 22 * kesz)) : fogva ? 0.8 : 0.72 + 0.08 * Math.sin(time * 6);
+          jel.scale.set(k * 1.25, k * 1.25, 1); jel.position.set(p.x + (celzott ? 0 : 0.62), p.y + (celzott ? 2.15 : 1.75), h.z + 1.6); jel.rotation.z = 0.15 * Math.sin(time * (celzott ? 31 : 4));
+        }
+        if (nagy.visible) {
+          const le = clamp01(h.ki / 0.06), tol = Math.max(dY + 2.2, h.ky + 5), ig = h.ky + 1.95, mag = (tol - ig) * le;
+          nagy.position.set(h.kx + (h.ki < 0.24 ? 0.18 * Math.sin(time * 70) : 0), tol - mag / 2, 5.3); nagy.scale.set(4.2 * (1 - smooth((h.ki - 0.24) / 0.18)) + 0.01, mag * 1.05 + 0.01, 1.4);
+        }
+        if (raz) {
+          // Átvilágít az áram: csontváz és kormos figura váltakozik.
+          const csont = Math.floor(h.ki * 11) % 2 === 0;
+          cs.node.visible = csont; p.node.visible = !csont;
+          cs.node.position.set(p.x + 0.07 * Math.sin(time * 90), p.y + 0.05, 4.5); cs.node.scale.setScalar(0.78); cs.integet(h.ki);
+        }
+        const ero = !ki ? 0 : h.ki < 2.4 ? 1 : 1 - 0.62 * smooth((h.ki - 2.4) / 0.8);
+        if (ulo.visible) { const k = smooth((h.ki - RAZ) / 0.25); ulo.position.set(p.x, p.y + 0.05 + 0.06 * Math.sin(time * 2 + i), 3.9); ulo.scale.setScalar(Math.max(0.01, k)); }
+        // A pislogó szem a figura elé kerül, ezért a bevonat a kirajzolt mélységet kapja.
+        const { z } = p; p.z = p.node.position.z;
+        korom.mutat(poses, i, p.node.visible ? ero : 0, h.ki, p.y - (raz ? 0.15 : 0.32));
+        p.z = z;
       });
     },
   };

@@ -4,7 +4,7 @@ import { zsele } from '../formak.ts';
 import { smooth } from '../kozos.ts';
 import { glow } from '../premium.ts';
 import type { ViewContext } from '../view.ts';
-import { ESIK, MARAD, SAV, type KapszulaState } from './state.ts';
+import { ESIK, MARAD, SAV, type Folt, type KapszulaState } from './state.ts';
 
 /** A minták és a sav színe: arany a jó, lila a támadás, zöld a veszély. Mindkét grafikai nézet ugyanezt mutatja. */
 export const ARANY = '#ffcf33', LILA = '#c763ff', ZOLD = '#8fe01f';
@@ -34,7 +34,7 @@ export function elemek(root: Object3D) {
         let r = 0, warn = 0;
         if (p.shown && d) {
           if (own) { r = f!.t < ESIK ? 0 : SAV * 1.12 * Math.min(1, (f!.t - ESIK) / 0.12) * smooth((MARAD - f!.t) / 0.35); warn = f!.t < ESIK ? SAV * 1.12 : 0; }
-          else { const grow = (d as { r: number }).r; r = grow < 1 ? SAV * 0.55 * grow : SAV * 1.12; warn = grow < 1 ? SAV * 1.12 : 0; }
+          else { const { r: grow, fogy } = d as Folt; r = fogy ? SAV * 1.12 * smooth(grow) : grow < 1 ? SAV * 0.55 * grow : SAV * 1.12; warn = grow < 1 && !fogy ? SAV * 1.12 : 0; }
         }
         const x = c.x + (d?.x ?? 0), z = c.z + (d?.z ?? 0), w = 1 + 0.06 * Math.sin(time * 4 + n);
         put(tocsa, n, x, 0.03, z, r * w, r * 0.24, r * (2 - w));

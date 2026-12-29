@@ -10,7 +10,7 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { KezBot } from './bot.ts';
 import {
-  BARD, bardHely, bardZ, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, kozepe, MAROK_R, nezoHely, NEZO, RENGES_V, ROBBAN, SODOR, SOPOR_X, SOPOR_Y, szelek, TALBAN, talX, TAPS_Z, TELIK, TENYER, TU_R, ZSINOR,
+  BARD, bardHely, bardZ, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, kozepe, MAROK_R, nezoHely, NEZO, RENGES_V, ROBBAN, SODOR, SOPOR_X, SOPOR_Y, soporV, szelek, TALBAN, talX, TAPS_Z, TELIK, TENYER, TU_R, ZSINOR,
   type Baj, type Bomba, type Cukor, type Keze, type KezMod, type KezState, type Parna, type Tu,
 } from './state.ts';
 
@@ -30,13 +30,13 @@ const LECKEK: readonly Lecke[] = [
   { id: 'bomba', cim: 'BOMBA', mit: 'Fuss ki a körből, vagy DOBD el, ha mellette állsz!', mp: 5.2 },
 ];
 /** A rajt utáni óra. A próba csak a nyugodt első szakaszig megy. */
-const ELES = { elso: 1.5, szakasz: [0, 16, 32, 47] };
+const ELES = { elso: 1.5, szakasz: [0, 15, 29, 42] };
 const PROBA = { elso: 1.5, szakasz: [0, 99, 99, 99], vege: 15 };
 /** Szakaszonként legfeljebb ennyi veszély lehet egyszerre a takarón. */
 const EGYSZERRE = [1, 2, 2, 2];
 /** Ezek a mozdulatok számítanak veszélynek. */
 const TAMAD: ReadonlySet<KezMod> = new Set(['emel', 'csel', 'csap', 'nyul', 'fog', 'tart', 'hajit', 'soprok', 'sopor', 'tapsk', 'taps']);
-/** Hajrában e fölött minden találat két élet. */
+/** A 3. szakasztól e fölött egy találat két életet visz, a kétszerese fölött hármat. */
 export const DUPLA = 3;
 /** Ennyit les ütés előtt, [legalább, legfeljebb]. */
 const TURELEM = [[2, 3.4], [1.7, 3], [1.3, 2.5], [0.7, 1.5]];
@@ -245,6 +245,8 @@ export class Kez implements Rules<DontoState> {
 
   // ------------------------------------------------------------------- az ágy
 
+  /** 0-1: a hajrá közepétől nő. */
+  private get duh(): number { return this.szakasz === 4 ? clamp01((this.t - this.terv.szakasz[3] - 10) / 18) : 0; }
   private get szel(): [number, number] { return szelek(this.szakasz, this.ol); }
   private epit(): void {
     const [a, b] = this.szel, x = (a + b) / 2, w = b - a, fal = (fx: number, fz: number, fw: number, fd: number) => ({ shape: 'box' as const, x: fx, z: fz, w: fw, d: fd, top: 40, height: 60 });
@@ -381,7 +383,7 @@ export class Kez implements Rules<DontoState> {
     if (p.ved > 0 || this.talalt.has(i) || this.lives[i] <= 0) return false;
     this.talalt.add(i);
     if (!this.bemutato.fut) this.elvitt[kulcs] = (this.elvitt[kulcs] ?? 0) + 1;
-    p.ved = VEDETT; p.csik = 0;
+    p.ved = VEDETT - 0.6 * this.duh; p.csik = 0;
     this.kiejt(i);
     this.ujBaj(i, baj);
     if (baj !== 'tal') this.arena.emit({ type: 'hit', slot: i, cue: baj === 'lufi' ? 'puki' : 'puff' });
@@ -393,8 +395,8 @@ export class Kez implements Rules<DontoState> {
     const { arena, talalt } = this;
     if (!talalt.size) return;
     if (!arena.practice && !this.bemutato.fut) {
-      // Hajrában duplán veszít, akinek még sok az élete: így a hosszú meccs is véget ér, de az utolsó háromból mindig csak egy megy el egyszerre.
-      for (const i of talalt) this.lives[i] -= this.szakasz === 4 && this.lives[i] > DUPLA ? 2 : 1;
+      // A második kéz érkezésétől többet veszít, akinek még sok az élete (4-6: kettőt, 7-től hármat): így a hosszú meccs is véget ér, de az utolsó háromból mindig csak egy megy el egyszerre.
+      for (const i of talalt) this.lives[i] -= this.szakasz >= 3 ? Math.min(3, Math.max(1, Math.ceil(this.lives[i] / DUPLA))) : 1;
       if (!this.maradt().length) for (const i of talalt) this.lives[i] = 1;
       for (const i of talalt) if (!this.lives[i]) {
         const p = this.szemely[i];
@@ -546,7 +548,8 @@ export class Kez implements Rules<DontoState> {
 
   private kezet(h: Kez_, dt: number): void {
     const { rng, actors } = this.arena, n = this.kezek.indexOf(h), o = n ? 1 : -1, volt = h.k;
-    h.k += dt;
+    // Hosszú hajrában egyre dühösebb: gyorsabban emel, de a lecsapás és a megállás ideje nem változik.
+    h.k += dt * (h.m === 'emel' || h.m === 'vissza' || h.m === 'nyul' ? 1 + 0.6 * this.duh : 1);
     const c = this.figyel(h), atlep = (m: number) => volt < m && h.k >= m;
     const kovet = (g: number) => { const f = 1 - Math.exp(-g * dt), v = this.bele(c.x, c.z, 0.7); h.tx += (v.x - h.tx) * f; h.tz += (v.z - h.tz) * f; };
     switch (h.m) {
@@ -564,8 +567,8 @@ export class Kez implements Rules<DontoState> {
         if (!this.elok().length || (sajat && sajat.h < 0 && this.cukor.length > h.cukor)) { h.var = 0.15; return; }
         // A bárdok közé nem nyúl be.
         if (this.bard !== null && h.tz + TENYER.z > bardZ(this.bard + 1) - 0.4) { h.var = 0.15; return; }
-        // Egyszerre csak az egyik kéz üthet, és csak ha nincs már elég veszély.
-        if (this.kezek.some((q) => q !== h && TAMAD.has(q.m)) || this.veszely() >= EGYSZERRE[this.szakasz - 1]) { h.var = 0.2; return; }
+        // Egyszerre csak az egyik kéz üthet, és csak ha nincs már elég veszély. Hajrában mindkettő csaphat, más csapda viszont akkor már nem jön.
+        if (this.kezek.some((q) => q !== h && TAMAD.has(q.m) && !(this.szakasz === 4 && (q.m === 'emel' || q.m === 'csap' || q.m === 'csel'))) || this.veszely() >= EGYSZERRE[this.szakasz - 1]) { h.var = 0.2; return; }
         this.tamad(h);
         return;
       }
@@ -598,7 +601,7 @@ export class Kez implements Rules<DontoState> {
         return;
       case 'vissza':
         this.megy(h, o * 2.4 + h.tx * 0.5, 3.9, -4.4, 6.5, dt);
-        if (h.k >= IDO.vissza) { this.valt(h, 'les'); h.a = -1; const [a, b] = TURELEM[this.szakasz - 1]; h.var = rng.range(a, b) * (this.kezek.length > 1 && n ? 1.2 : 1) * (this.szakasz === 4 ? 1 - 0.55 * clamp01((this.t - this.terv.szakasz[3]) / 30) : [1.7, 1.7, 1.7, 1.25][this.maradt().length] ?? 1); }
+        if (h.k >= IDO.vissza) { this.valt(h, 'les'); h.a = -1; const [a, b] = TURELEM[this.szakasz - 1]; h.var = rng.range(a, b) * (this.kezek.length > 1 && n ? 1.2 : 1) * (this.szakasz === 4 ? 1 - 0.7 * clamp01((this.t - this.terv.szakasz[3]) / 22) : [1.7, 1.7, 1.7, 1.25, 1][this.maradt().length] ?? 0.7); }
         return;
       case 'nyul':
         kovet(13);
@@ -679,7 +682,7 @@ export class Kez implements Rules<DontoState> {
         return;
       case 'sopor': {
         const [a, b] = this.szel;
-        h.x += h.a * (7 + 7 * clamp01(h.k / 0.35)) * dt; h.y = 0.55;
+        h.x += h.a * soporV(h.k) * dt; h.y = 0.55;
         for (const i of this.elok()) {
           const q = actors[i];
           if (Math.abs(q.x - h.x) > (q.z > h.tz - 2.7 ? SOPOR_X : SOPOR_X * 0.6) + q.radius * 0.4 || q.y > SOPOR_Y || q.y < -0.5) continue;
@@ -772,11 +775,11 @@ export class Kez implements Rules<DontoState> {
   // ---------------------------------------------------------------- a csapdák
 
   private kiad(): void {
-    const { rng } = this.arena, k = this.szakasz, hajra = clamp01((this.t - this.terv.szakasz[3]) / 30);
+    const { rng } = this.arena, k = this.szakasz, hajra = clamp01((this.t - this.terv.szakasz[3]) / 22);
     if (this.veszely() >= EGYSZERRE[k - 1]) { this.kovetkezo = this.t + 0.3; return; }
-    if (!this.sorban.length) this.sorban = rng.shuffle<Csapda>(k === 1 ? ['tu', 'bomba'] : k === 4 ? ['tu', 'bomba', 'bomba'] : ['tu', 'bomba', 'bard']);
+    if (!this.sorban.length) this.sorban = rng.shuffle<Csapda>(k === 1 ? ['tu', 'bomba'] : k === 4 ? ['tu', 'bomba', 'bomba', 'bomba'] : ['tu', 'bomba', 'bard']);
     this.dob(this.sorban.pop()!);
-    this.kovetkezo = this.t + [5.5, 4.6, 3.8, 3.1 - 1.3 * hajra][k - 1];
+    this.kovetkezo = this.t + [5.5, 4.6, 3.8, 2.8 - 1.6 * hajra][k - 1] * (k > 1 && this.maradt().length > 4 ? 0.75 : 1);
   }
   dob(c: Csapda): void {
     const { rng, actors } = this.arena, elok = this.elok(), id = ++this.id;

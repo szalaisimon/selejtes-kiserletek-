@@ -39,7 +39,7 @@ function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
 /** A 3. szakaszba ugrik: a jobb szárny lent, két kéz lesben. */
 function harmadik(n: number, elet = 5) {
   const g = game(n, { elet });
-  g.r.t = 31.99; g.r.szakasz = 2; g.r.ol = 1;
+  g.r.t = 28.99; g.r.szakasz = 2; g.r.ol = 1;
   g.fut(3.2, () => { for (let i = 0; i < n; i++) g.allj(i, -7 + i * 1.7, -3.5); });
   assert.equal(g.r.szakasz, 3);
   return g;
@@ -250,7 +250,7 @@ test('Bárdok: előbb leereszkednek, elölről pásztáznak; köztük át lehet 
 });
 
 test('Söprés: a korláttól a leszakadt oldal felé visz; aki átugorja, megússza', () => {
-  const { r, w, fut, allj } = harmadik(3);
+  const { r, w, fut, allj } = harmadik(3, 3);
   allj(0, -2, 1); allj(1, -2, 3); allj(2, -7.2, -4);
   r.tamad(r.kezek[0], 'sopor');
   const elo = fut(IDO.soprok - 0.03, () => { allj(2, -7.2, -4); w.actors[2].y = 6; });
@@ -258,33 +258,33 @@ test('Söprés: a korláttól a leszakadt oldal felé visz; aki átugorja, megú
   let ugrott = false;
   const e = fut(1.2, () => { const h = r.kezek[0]; w.actors[2].place(-7, 6, -4); if (!ugrott && h.m === 'sopor' && w.actors[1].x - h.x < 3.9) { ugrott = true; w.press(1, 'jump', 1); } });
   assert.deepEqual(talalat(e), [0]);
-  assert.deepEqual(r.lives.slice(0, 2), [4, 5]);
+  assert.deepEqual(r.lives.slice(0, 2), [2, 3]);
 });
 
 test('Taps: a sáv előre látszik; aki kilép belőle, megússza, aki benne marad, papírrá lapul', () => {
-  const { r, w, fut, allj } = harmadik(3);
+  const { r, w, fut, allj } = harmadik(3, 3);
   allj(0, -3, 0); allj(1, -5, 0); allj(2, -7, 4);
   const c = r.cukor[0]; Object.assign(c, { h: 0 }); r.szemely[0].kezben = 9;
   r.tamad(r.kezek[0], 'taps');
   assert.deepEqual(r.kezek.map((h) => h.m), ['tapsk', 'tapsk']);
   const e = fut(IDO.tapsk + IDO.taps + 0.1, (t) => { r.szemely[0].csik = 0; allj(0, -3, 0); if (t > IDO.tapsk - 0.7) w.setMove(1, 0, 1); });
   assert.deepEqual(talalat(e), [0]);
-  assert.ok(w.actors[1].z > TAPS_Z && r.lives[1] === 5);
+  assert.ok(w.actors[1].z > TAPS_Z && r.lives[1] === 3);
 });
 
 test('Leesés a lecsúszott oldalon: egy élet, aztán az ágytálból védetten repül vissza', () => {
-  const { r, w, fut, allj } = harmadik(2);
+  const { r, w, fut, allj } = harmadik(2, 3);
   allj(0, -4, 0); allj(1, HASAD + 0.9, 0); w.actors[1].grounded = false;
   const e = fut(0.6);
   assert.equal(e.filter((v) => v.type === 'fell').length, 1);
-  assert.equal(r.lives[1], 4);
+  assert.equal(r.lives[1], 2);
   fut(3);
   const a = w.actors[1];
-  assert.ok(a.grounded && a.x < HASAD && a.x > -FEL_X && r.lives[1] === 4);
+  assert.ok(a.grounded && a.x < HASAD && a.x > -FEL_X && r.lives[1] === 2);
 });
 
 test('Hajrá: gyógyulás nincs, a tele csík rengést küld; aki ugrik, megússza', () => {
-  const { r, w, fut, allj, add } = harmadik(3);
+  const { r, w, fut, allj, add } = harmadik(3, 3);
   r.szakasz = 4; r.t = 60;
   allj(0, -3, 0); allj(1, -7, 0); allj(2, 1, 0);
   add(0); r.szemely[0].csik = 0.99; r.cukor.length = 1; for (const h of r.kezek) h.m = 'faj';
@@ -292,7 +292,7 @@ test('Hajrá: gyógyulás nincs, a tele csík rengést küld; aki ugrik, megúss
   const e = fut(2, (t) => { for (const h of r.kezek) h.k = 0; const g = r.renges; if (g && g.r > 0 && !elso) elso = t; if (!ugrott && g && g.r > 2.4) { ugrott = true; w.press(1, 'jump', 1); } });
   assert.ok(elso > 0.6, 'van idő felkészülni: ' + elso);
   assert.deepEqual(talalat(e), [2]);
-  assert.deepEqual(r.lives.slice(0, 3), [5, 5, 3]);
+  assert.deepEqual(r.lives.slice(0, 3), [3, 3, 2]);
   assert.equal((w.extra() as DontoState).rush, true);
 });
 
@@ -389,10 +389,10 @@ test('Egyszerre legfeljebb két veszély van a takarón, az első szakaszban csa
   }
 });
 
-test('Hajrá: három élet fölött duplán fáj, de háromról mindig csak egy megy el', () => {
-  for (const [elet, marad] of [[5, 3], [4, 2], [3, 2], [1, 0]]) {
+test('A második kéz érkezésétől három élet fölött többet visz a találat, de háromról mindig csak egy megy el', () => {
+  for (const [elet, marad] of [[8, 5], [5, 3], [4, 2], [3, 2], [1, 0]]) {
     const { r, fut, allj } = game(3, { elet });
-    r.szakasz = 4; r.ol = 1; r.t = 50; r.lives[1] = r.lives[2] = 5; r.epit();
+    r.szakasz = 4; r.ol = 1; r.t = 45; r.lives[1] = r.lives[2] = 5; r.epit();
     allj(0, -4, 0); allj(1, -7, 4); allj(2, -7, -4);
     r.bomba = [bomba(-3.6, 0, 0.05)];
     fut(0.1);

@@ -2,7 +2,7 @@ import type { Actor } from '../../../game/actor.ts';
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { bardZ, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, MAROK_R, RENGES_V, ROBBAN, SOPOR_X, szelek, TAPS_Z, TENYER, TU_R, type Keze, type KezState } from './state.ts';
+import { bardZ, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, MAROK_R, RENGES_V, ROBBAN, SOPOR_X, soporV, szelek, TAPS_Z, TENYER, TU_R, type Keze, type KezState } from './state.ts';
 
 /** Ennyi irányba néz körül, mielőtt elindul. */
 const IRANY = 12;
@@ -61,8 +61,11 @@ export class KezBot {
 
     // Ugrani kell: söprés és rengés.
     if (a.grounded) {
-      for (const [n, h] of s.kezek.entries()) if (h.m === 'sopor' && this.tudja('s' + n + Math.round((this.ido - h.k) * 2))) {
-        const kozel = (a.x - h.x) * h.a - SOPOR_X - a.radius * 0.5, v = 7 + 7 * Math.min(1, h.k / 0.35);
+      for (const [n, h] of s.kezek.entries()) {
+        // A dobolásból már tudja, hogy söpörni fog.
+        const lat = h.m === 'soprok' || h.m === 'sopor' ? this.tudja('s' + n) : (this.latta.delete('s' + n), false);
+        if (h.m !== 'sopor' || !lat) continue;
+        const kozel = (a.x - h.x) * h.a - SOPOR_X - a.radius * 0.5, v = soporV(h.k);
         if (kozel > -0.3 && kozel / Math.max(2, v - a.vx * h.a) < 0.15 + this.elter * 0.6) { nyom('jump'); return; }
       }
       if (s.renges && s.renges.by !== slot && this.tudja('r' + s.renges.by)) {

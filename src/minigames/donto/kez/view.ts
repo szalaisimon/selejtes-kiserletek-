@@ -323,7 +323,7 @@ export function kez(): View<DontoState> {
       rengGy.visible = rengK.visible = !!t.renges && t.renges.r > 0;
       if (t.renges && rengGy.visible) { const g = t.renges; rengGy.position.set(g.x, 0.3, g.z); rengK.position.set(g.x, 0.95, g.z);
         // A gyűrű szélessége a sugarától függetlenül nagyjából állandó: kívül ott jár, ahol a szabály méri.
-        rengGy.scale.setScalar(g.r + 0.3); rengK.scale.setScalar(g.r + 0.3); rengM.color.set(COLORS[g.by]); rengM.opacity = 0.55 * (1 - smooth((g.r - 9) / 6)); rengB.opacity = 1.6 * rengM.opacity; }
+        rengGy.scale.setScalar(g.r + 0.3); rengK.scale.setScalar(g.r + 0.3); rengM.color.set(COLORS[g.by]); rengM.opacity = 0.55 * (1 - smooth((g.r - 4) / 5)); rengB.opacity = 1.6 * rengM.opacity; }
 
       // ------------------------------------------------------ játékosok
       const eltol = poses.map(() => 0);
@@ -391,7 +391,7 @@ export function kez(): View<DontoState> {
       simit(bal, jobb, k >= 3 ? t.ol : 0, time);
       // -------------------------------------------- felirat és rázkódás
       const mp = Math.ceil(t.valt), utes2 = t.kezek.some((h) => h.m === 'emel' || h.m === 'csap' || h.m === 'csel'), markol = t.kezek.some((h) => h.m === 'nyul' || h.m === 'fog'), csippent = t.kezek.some((h) => h.m === 'csip' || h.m === 'pocok');
-      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : celGy.visible ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `MÉG EGY DARAB LECSÚSZIK: ${mp}`, '#ffc27a'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : markol ? ['FEL AKAR KAPNI! DOBD EL!', '#ffb9a8'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8']  : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : s.bemutato ? [FINALS.kez, '#d9efe0'] : k === 4 ? [s.t % 8 < 4 ? 'TELE CSÍK: RENGÉS A TÖBBIEKRE' : 'HAJRÁ: 3 FÖLÖTT DUPLÁN VESZÍTESZ', '#ffe3a8'] : ['TARTSD, AZTÁN DOBD MÁSRA!', '#d9efe0'];
+      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : celGy.visible ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `MÉG EGY DARAB LECSÚSZIK: ${mp}`, '#ffc27a'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : markol ? ['FEL AKAR KAPNI! DOBD EL!', '#ffb9a8'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8']  : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : s.bemutato ? [FINALS.kez, '#d9efe0'] : k > 2 && s.t % 8 < 4 && s.lives.some((n) => n > 3) ? ['3 ÉLET FÖLÖTT TÖBBET VESZÍTESZ!', '#ffe3a8'] : k === 4 ? ['TELE CSÍK: RENGÉS A TÖBBIEKRE', '#ffe3a8'] : ['TARTSD, AZTÁN DOBD MÁSRA!', '#d9efe0'];
       felirat(szo, szin);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.5;

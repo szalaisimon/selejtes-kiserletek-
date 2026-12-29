@@ -15,6 +15,8 @@ export const TENYER = { x: 1.95, z: 2.5 };
 export const MAROK_R = 1.7, HUPPAN_R = 1.9, TU_R = 1.35, BOMBA_R = 0.5, ROBBAN = 2.6, SODOR = 3.9;
 /** Taps: ennyire széles sávot fog be. Söprés: ennyire széles és ilyen magas a laposan csúszó tenyér. */
 export const TAPS_Z = 1.9, SOPOR_X = 1.6, SOPOR_Y = 0.8;
+/** Nekilendül: így a korlátnál állónak is van ideje ugrani. */
+export const soporV = (k: number) => 5 + 7.5 * clamp01(k / 0.5);
 /** Ennyi mp alatt telik meg a csík, ha végig nála a cukorka. */
 export const TELIK = 4.4;
 /** A kéz mozdulatainak hossza, mp. A `zar` alatt már nem követi a cukorkát: ennyi idő van hozzávágni valakihez. */

@@ -111,6 +111,54 @@ export const SOUNDS: Record<Effect, Recipe> = {
     breath(d, rng, 0.46, glide(700, 2200, 0.4), 1.6, (t) => 0.5 * swell(0.46)(t));
     return modes(d, [[C4, 0.6, 0.02], [C5 * 1.5, 0.25, 0.01]], 0.003, 0.48);
   } },
+  // Csatakürt: két hosszú, nyers fúvás kvintre emelkedve, sok felhanggal.
+  kurt: { level: -22, gap: 1.5, make: (rng) => {
+    const d = clip(2.1);
+    for (const [at, len, f0] of [[0, 0.62, C3 * 0.75], [0.6, 1.35, C3 * 1.122]] as const) {
+      const f = (t: number) => f0 * (1 - 0.09 * Math.exp(-t / 0.05)) * (1 + 0.006 * Math.sin(TAU * 5.5 * t)), env = (t: number) => Math.min(1, t / 0.06) * Math.min(1, Math.max(0, len - t) / 0.22) * (0.8 + 0.2 * Math.min(1, t / 0.3));
+      for (const [n, ero] of [[1, 0.6], [2, 0.75], [3, 0.6], [4, 0.4], [5, 0.26], [6, 0.16]] as const) tone(d, len, (t) => n * f(t), (t) => ero * env(t) * Math.min(1, 0.35 + t / (0.05 * n)), 1.1, at);
+      breath(d, rng, len, () => 640, 0.8, (t) => 0.16 * env(t), at);
+    }
+    return close(d, 0.2);
+  } },
+  // Ágyú: torkolati csattanás, mély lökés, elguruló visszhang.
+  agyu: { level: -23, gap: 0.12, make: (rng) => {
+    const d = tone(clip(0.95), 0.6, glide(150, 46, 0.16), bump(0.004, 0.11), 2.2);
+    breath(d, rng, 0.25, glide(1900, 320, 0.09), 0.7, (t) => 0.95 * bump(0.003, 0.03)(t));
+    breath(d, rng, 0.85, glide(420, 150, 0.6), 0.8, (t) => 0.4 * bump(0.03, 0.17)(t), 0.03);
+    return close(d, 0.2);
+  } },
+  // Elpendülő húr és egy suhanás.
+  ij: { level: -27, gap: 0.09, make: (rng) => {
+    const d = modes(clip(0.42), [[196, 0.9, 0.06], [294, 0.4, 0.045], [588, 0.22, 0.02]], 0.002);
+    tone(d, 0.16, glide(330, 180, 0.06), bump(0.003, 0.03), 1.6);
+    return breath(d, rng, 0.3, glide(1500, 3200, 0.2), 1.5, (t) => 0.42 * swell(0.28)(t), 0.02);
+  } },
+  // Penge penge ellen: hideg, nem harmonikus csengés éles éllel.
+  csatt: { level: -26, gap: 0.1, make: (rng) => {
+    const d = modes(clip(0.8), [[1180, 0.8, 0.14], [1873, 0.55, 0.11], [2710, 0.42, 0.08], [3890, 0.24, 0.05], [640, 0.3, 0.05]], 0.0015);
+    return close(breath(d, rng, 0.09, glide(5200, 2400, 0.05), 0.9, (t) => 0.7 * bump(0.002, 0.012)(t)), 0.25);
+  } },
+  // Töltődő sugár: egyre magasabb, egyre gyorsabban lüktető zengés.
+  sugar: { level: -24, gap: 2, make: (rng) => {
+    const len = 2.6, d = clip(2.8), env = (t: number) => Math.min(1, t / 0.5) * Math.min(1, Math.max(0, len - t) / 0.25) * (0.72 + 0.28 * Math.sin(TAU * (4 + 5 * t) * t));
+    for (const [n, ero] of [[1, 0.7], [1.005, 0.6], [2, 0.42], [3.01, 0.25]] as const) tone(d, len, (t) => n * C3 * (0.75 + 1.25 * (t / len) ** 1.6), (t) => ero * env(t), 2);
+    return breath(d, rng, len, glide(300, 2600, len), 1.2, (t) => 0.5 * (t / len) * env(t));
+  } },
+  // Nagy robbanás: csattanás, mellkasi dörej, lehulló törmelék.
+  bumm: { level: -21, gap: 0.22, make: (rng) => {
+    const d = tone(clip(1.7), 1, glide(118, 34, 0.35), bump(0.006, 0.2), 2.4);
+    breath(d, rng, 0.35, glide(2600, 380, 0.14), 0.6, (t) => bump(0.003, 0.05)(t));
+    breath(d, rng, 1.6, glide(520, 120, 1.1), 0.7, (t) => 0.65 * bump(0.03, 0.3)(t), 0.03);
+    for (let i = 0; i < 9; i++) { const at = 0.35 + i * 0.11 + rng.range(0, 0.06); breath(d, rng, 0.06, () => rng.range(500, 1500), 1.5, (t) => rng.range(0.1, 0.2) * bump(0.002, 0.014)(t), at); }
+    return close(d, 0.3);
+  } },
+  // Sárkány: két elhangolt torok hördülése, amely üvöltésbe nyílik, aztán leesik.
+  sarkany: { level: -21, gap: 1.6, make: (rng) => {
+    const len = 1.75, d = clip(2), f = (t: number) => 74 * (1 + 1.5 * Math.sin(Math.PI * Math.min(1, t / 1.5)) ** 2) * (1 + 0.05 * Math.sin(TAU * 23 * t)), env = (t: number) => Math.min(1, t / 0.12) * Math.min(1, Math.max(0, len - t) / 0.5) * (0.7 + 0.3 * Math.sin(TAU * (31 + 6 * Math.sin(TAU * 1.3 * t)) * t));
+    for (const [n, ero] of [[1, 0.6], [1.03, 0.5], [2, 0.6], [3.05, 0.5], [4.1, 0.34], [6, 0.2]] as const) tone(d, len, (t) => n * f(t), (t) => ero * env(t), 1.6);
+    return close(breath(d, rng, len, (t) => 480 + 900 * Math.sin(Math.PI * Math.min(1, t / 1.5)), 0.9, (t) => 0.75 * env(t)), 0.3);
+  } },
 };
 /** Ugyanaz a mag mindig ugyanazt adja, így amit lemértünk, az szól a gépen is. */
 export function sample(effect: Effect): Clip {
@@ -124,7 +172,7 @@ export const FX_SOUNDS: { [K in `${ElementKind}-${ElementEvent['type']}`]?: Effe
   'bumper-hit': 'pukk', 'rugo-launch': 'hopp', 'hordo-boom': 'pukk', 'akna-boom': 'pukk', 'fureszlap-hit': 'puff', 'gozfuvoka-launch': 'suhan',
 };
 
-const PRIORITY: readonly Effect[] = ['mutans', 'szalag', 'cuppan', 'dobb', 'dorges', 'ki', 'gong', 'ding', 'brekeg', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
+const PRIORITY: readonly Effect[] = ['sarkany', 'kurt', 'sugar', 'bumm', 'agyu', 'csatt', 'ij', 'mutans', 'szalag', 'cuppan', 'dobb', 'dorges', 'ki', 'gong', 'ding', 'brekeg', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
 /** Két egyforma hosszúságú felvétel fájlonként. Lásd art/hang.py. */
 export const PAIRS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'ajto', 'hopp', 'csipp'] as const;
 /** Ezek a feladvány részei, nem kísérőhangok: megkerülik a ritkítást. */

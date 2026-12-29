@@ -8,6 +8,7 @@ import type { WorldEvent } from './protocol.ts';
  */
 interface Jatek { /** A kör nyertesének. */ jo: readonly string[]; /** Aki leghátul végzett. */ rossz: readonly string[]; /** Ezt a betegséget kapja, akinek ez ment a legrosszabbul. */ kor: string }
 export const LELETEK: Readonly<Record<string, Jatek>> = {
+  csata: { jo: ['Hadvezéri alkat. A lábujjai is vigyázzban állnak.', 'A páciens hőstettéről dal készül. Fúvós hangszerre.'], rossz: ['A páciens a vesztes oldalon állt, de legalább jól állt neki.', 'Savval mosott vitéz. Harminc fokon, kíméletesen.'], kor: 'Heveny harci láz' },
   pres: { jo: ['Idegei acélból vannak. A többi része sajnos nem.', 'A páciens hajszálnyira volt a palacsintától, és élvezte.'], rossz: ['A páciens két dimenzióban is jól érzi magát.', 'Az új magassága négy milliméter. Lekvárral kérjük.'], kor: 'Heveny kilapulás' },
   lift: { jo: ['Diszkréten szivárgott, senki sem gyanakodott rá.', 'A hasa lapos, a lelkiismerete kevésbé.'], rossz: ['A lift azóta is szellőzik.', 'A páciens hangos volt, büszke és teljesen egyedül.'], kor: 'Liftben kitörő szélvihar' },
   haz: { jo: ['Mindig ott állt, ahol az ablak. Gyanús.', 'A páciens könyöke önálló életet él, és nyert.'], rossz: ['Ráesett egy ház. A ház jól van.', 'A páciens falnak ment, aztán a fal is a páciensnek.'], kor: 'Krónikus ablakhiány' },

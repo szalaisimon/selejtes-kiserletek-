@@ -1,9 +1,10 @@
 import {
-  backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, startLives, PAGES, PALMS, PARTS, EVENT_TIME, ROOM_CHANCE, walkTime,
+  backward, basePlan, forward, type Plan, CSATA_IDO, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, startLives, PAGES, PALMS, PARTS, EVENT_TIME, ROOM_CHANCE, walkTime,
   type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Room, type RoomEvent, type RoomEventKind, type Route,
 } from '../shared/palya.ts';
 import {FINAL_IDS,type FinalId} from '../shared/dontok.ts';
 import { phoneText } from '../shared/palyaszoveg.ts';
+import { CSATA } from '../shared/modes.ts';
 import { MAX_PLAYERS } from '../shared/protocol.ts';
 import type { Rng } from './rng.ts';
 
@@ -31,6 +32,8 @@ export class Board {
   route: Route[] = each(() => [null, null]);
   wakers: number[] = [];
   previousFinal?:FinalId;
+  /** Ez után a kör után jön a nagy csata. `null`: ebben a játszmában nincs. */
+  csata: number | null = null;
   over = false;
   chosen: string | null = null;
   readonly stats: BoardStats[] = each(noStats);
@@ -164,6 +167,7 @@ export class Board {
       case 'ut': this.travel(slot!); break;
       case 'lepes': this.land(slot!, human); break;
       case 'valasztas': break;
+      case 'csata':
       case 'sorsolas': this.done = true; break;
       case 'kijarat':this.enter('agy',BOARD.agy);break;
       case 'agy':
@@ -269,6 +273,10 @@ export class Board {
     else if (this.lastRoll) {
       this.chooser = null; this.over = true;
       if(this.plan.rooms.length)this.enter('kijarat',1.25);else this.enter('agy',BOARD.agy);
+    } else if (this.round === this.csata) {
+      // Félidő: nincs sorsolás és választás, mindig ugyanaz a nagy csata jön.
+      this.chooser = null; this.offer = [CSATA.id]; this.chosen = CSATA.id;
+      this.enter('csata', CSATA_IDO);
     } else {
       this.chooser = this.eligible.length >= 2 ? this.trailing(human) : null;
       if (this.chooser === null) this.draw();

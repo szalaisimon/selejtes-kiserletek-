@@ -139,9 +139,10 @@ const KOZOS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'a
 export type PukiHang = `${Sztar}-${Etel}`;
 export const PUKIK: readonly PukiHang[] = SZTAROK.flatMap((s) => ETELEK.map((e): PukiHang => `${s}-${e}`));
 /** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás, `duda`: papírtrombita,
+ *  `kurt`: csatakürt, `agyu`: ágyúlövés, `ij`: íjhúr pendül, `csatt`: kard csendül, `sugar`: a végső sugár feltöltődik, `bumm`: nagy robbanás, `sarkany`: sárkányüvöltés,
  *  `mutans`: valami bugyogva elfajzik, `cuppan`: trutyi csapódik a képernyőre, `szalag`: a biztonsági kamera visszateker.
  *  A lista végén állnak, mert a hang véletlenje a sorszámból jön: így a régiek egy mintányit sem változnak. */
-const HELYI = ['brekeg', 'gong', 'dorges', 'duda', 'mutans', 'cuppan', 'szalag'] as const;
+const HELYI = ['brekeg', 'gong', 'dorges', 'duda', 'mutans', 'cuppan', 'szalag', 'kurt', 'agyu', 'ij', 'csatt', 'sugar', 'bumm', 'sarkany'] as const;
 export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number];
 export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK, ...HELYI];
 

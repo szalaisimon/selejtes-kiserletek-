@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import { Vector3 } from 'three';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
-import { FAMILIES, FINALE, MODES } from '../shared/modes.ts';
+import { CSATA, FAMILIES, FINALE, MODES } from '../shared/modes.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { PARTS } from '../shared/palya.ts';
 import { awards } from '../shared/palyaszoveg.ts';
@@ -66,7 +66,7 @@ let match: MatchInfo | null = null;
 let players: PlayerInfo[] = [];
 let socket: WebSocket;
 const send = (m: DisplayMsg) => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m)); };
-const modeOf = (id: string) => (id === FINALE.id ? FINALE : MODES.find((m) => m.id === id) ?? MODES[0]);
+const modeOf = (id: string) => (id === FINALE.id ? FINALE : id === CSATA.id ? CSATA : MODES.find((m) => m.id === id) ?? MODES[0]);
 const nameOf = (i: number) => players[i]?.name || CHARACTERS[i].name;
 const rockets = new Tuzijatek($('raketak') as HTMLCanvasElement);
 rockets.onburst = (x, y) => {
@@ -496,6 +496,14 @@ const gameButtons = MODES.map((m) => {
   return b;
 });
 $('start').onclick = $('more').onclick = (e) => { (e.currentTarget as HTMLElement).blur(); next(); };
+// A nagy csata a játszma közepén magától jön, itt külön is kipróbálható.
+{
+  const b = document.createElement('button');
+  b.className = 'csata';
+  b.innerHTML = `<img loading="lazy" alt="" src="/palyak/jatek-csata.jpg"><span>${upper(CSATA.name)}</span>`;
+  b.onclick = () => { b.blur(); send({ t: 'pick', id: CSATA.id }); };
+  $('final-list').append(b);
+}
 // A döntő külön próbálható, így sosem kerül a minijátékok sorsolásába.
 for (const finalId of FINAL_IDS) {
   const b = document.createElement('button');

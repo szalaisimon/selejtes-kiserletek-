@@ -9,6 +9,8 @@ export function displayTime(s: ExtraState, ahead: number): ExtraState {
     case 'mosoda':
     case 'kerek':
       return s.t > 0 ? { ...s, t: s.t + ahead } : s;
+    case 'csata':
+      return { ...s, t: s.t + ahead, ora: s.ora + ahead };
     case 'puki':
       return { ...s, t: s.t + ahead, mult: s.mult + ahead };
     case 'vagas':

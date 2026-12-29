@@ -66,6 +66,7 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
       return { title: b.palmed.length ? 'TENYÉR' : 'TESTRÉSZ', text: award(b,i,name) };
     case 'valasztas': return { title: 'FELZÁRKÓZÁS', text: `${name(b.chooser!)} lemaradt a többiektől, ezért most választhat játékot.` };
     case 'sorsolas': return { title: b.finalDraw?'DÖNTŐPÁLYA':b.chooser === null ? 'SORSOLÁS' : 'KIVÁLASZTVA', text: 'Nézd a kijelzőt!' };
+    case 'csata': return { title: 'A NAGY CSATA!', text: 'Két csapat, három felvonás. Nézd a kijelzőt!' };
     case 'kijarat':return {title:'MEGMOZDULT!',text:'Ezt most ki nyomta meg?'};
     case 'agy': return { title: 'JÖN A DÖNTŐ!', text: (b.wakers.length ? `${name(b.wakers[0])} ért elsőként az agyhoz, ezért két plusz életet kap.${b.wakers.length > 1 ? ` ${list(b.wakers.slice(1).map(name))} később ért oda, ezért ${b.wakers.length > 2 ? 'egy-egy' : 'egy'} plusz életet kap.` : ''}` : 'Lejátszottátok az utolsó kört, ezért a döntő akkor is elindul, ha senki sem érte el az agyat.') + ' ' + CLOSE };
   }

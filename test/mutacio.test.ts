@@ -167,9 +167,9 @@ describe('a játszmában', () => {
 describe('leletek', () => {
   const mind = [...Object.values(LELETEK).flatMap((l) => [...l.jo, ...l.rossz])];
   test('minden játéknak van győztes-, vesztes- és betegségszövege, ismétlés nélkül', () => {
-    assert.deepEqual(Object.keys(LELETEK).sort(), MODES.map((m) => m.id).sort());
+    assert.deepEqual(Object.keys(LELETEK).sort(), ['csata', ...MODES.map((m) => m.id)].sort());
     assert.equal(new Set(mind).size, mind.length);
-    assert.equal(new Set(Object.values(LELETEK).map((l) => l.kor)).size, MODES.length);
+    assert.equal(new Set(Object.values(LELETEK).map((l) => l.kor)).size, MODES.length + 1);
     for (const s of mind) { assert.match(s, /^[A-ZÁÉÍÓÖŐÚÜŰ].*[.!]$/, s); assert.ok(s.length <= 62, `${s.length}: ${s}`); }
     for (const s of [...mind, ...Object.values(KEPALAIRAS).flat()]) assert.doesNotMatch(s, /\u2014/);
   });

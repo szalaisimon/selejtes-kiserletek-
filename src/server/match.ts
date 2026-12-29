@@ -2,12 +2,13 @@ import { RoundFlow } from '../game/phases.ts';
 import { Rng } from '../game/rng.ts';
 import { placePoints, placings } from '../game/scoring.ts';
 import { Board } from '../game/palya.ts';
+import { CSATA_KOR } from '../shared/palya.ts';
 import { course } from '../game/terv.ts';
 import { CHARACTERS } from '../shared/characters.ts';
 import { FINAL_IDS, PRACTICE_LIVES, type FinalId } from '../shared/dontok.ts';
 import { joslatEv, joslatok } from '../shared/joslat.ts';
 import type { Viselt } from '../shared/kiegeszitok.ts';
-import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
+import { CSATA, FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
 import { feljegyez, lelet, ujKarton, ures, zarojelentes, type Karton, type Kortortenet, type Zarojelentes } from '../shared/lelet.ts';
 import { MUTACIOK } from '../shared/mutaciok.ts';
 import { DEFAULT_OPTIONS, GYAKRAN, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
@@ -230,6 +231,7 @@ export class Match {
     const plan = course(this.rng, this.options.length ?? 'kozepes');
     this.board = new Board(this.rng,plan.rounds,plan.start,plan);
     this.board.previousFinal=this.lastFinal;
+    this.board.csata = CSATA_KOR[this.options.length ?? 'kozepes'];
     this.round = 0;
     this.faults = 0;
     this.sima = 0;
@@ -266,7 +268,7 @@ export class Match {
   pick(id: string, finalId?: FinalId, mutans = false): boolean {
     if (!this.pickable) return false;
     if (finalId !== undefined && (id !== FINALE.id || !FINAL_IDS.includes(finalId))) return false;
-    if (id !== FINALE.id && !MODES.some((m) => m.id === id)) return false;
+    if (id !== FINALE.id && id !== CSATA.id && !MODES.some((m) => m.id === id)) return false;
     this.board = null;
     this.waiting = null;
     this.round = 0;
@@ -351,7 +353,7 @@ export class Match {
 
   private begin(id: string): void {
     const mode = findMode(id)!, finale = id === FINALE.id;
-    if (this.board && !finale) {
+    if (this.board && !finale && id !== CSATA.id) {
       this.played.set(id, (this.played.get(id) ?? 0) + 1);
       this.lastFamily = mode.family;
       this.lastGame = id;

@@ -32,9 +32,11 @@ import { loadKarate } from './karate/view.ts';
 import { loadCsirke } from './csirke/view.ts';
 import { loadMosoda } from './mosoda/view.ts';
 import { loadVagas } from './vagas/view.ts';
+import { loadCsata } from './csata/view.ts';
 import { loadPuki } from './puki/view.ts';
 
 export const VIEWS: Record<RulesId, (load: Load) => Promise<View<any>>> = {
+  csata: loadCsata,
   beka: loadBeka,
   kerek: loadKerek,
   karate: loadKarate,

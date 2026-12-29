@@ -118,10 +118,14 @@ export const walkAt = (t: number, steps: number): number => Math.max(0, Math.min
 export const walkTime = (paths: readonly (readonly number[])[], phase: 'lepes' | 'tusszentes' = 'lepes') => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + (phase === 'lepes' ? SETTLE : SNEEZE_SETTLE) : 0; };
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
-export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'mutet' | 'tusszentes' | 'esemeny' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'kijarat' | 'agy';
+export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'mutet' | 'tusszentes' | 'esemeny' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'csata' | 'kijarat' | 'agy';
 export const PAGES = 4;
 /** Szerver és kijelző ugyanazt az idővonalat használja. */
 export const DRAW = { preview: 1.8, spin: 4.2, result: 2.5 };
+/** Ennyi ideig jelenti be a kijelző a félidei nagy csatát. */
+export const CSATA_IDO = 5.6;
+/** Hányadik kör után jön a nagy csata: nagyjából a játszma felénél. */
+export const CSATA_KOR: Record<Length, number> = { rovid: 3, kozepes: 5, hosszu: 6 };
 export const DRAW_TIME = DRAW.preview + DRAW.spin + DRAW.result;
 /** Egy testrész gazdát cserél. `from` null: a pályáról jött, `to` null: elveszett. */
 export interface Gain { part: Part; to: number | null; from: number | null }

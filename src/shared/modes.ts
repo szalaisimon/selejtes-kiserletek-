@@ -160,6 +160,11 @@ export const FINALE: Mode = { id: 'donto', name: 'Selejtező', verb: 'MARADJ EGY
     leiras: 'Húzd az ujjad a telefonon, fuss ki a prés alól, és az UGRÁS gombbal ugord át a rudat és a trutyit. A lehulló testrész egy életet ad, kiesés után szavazhatsz a gépekre, és az utolsó túlélő nyer.', seconds: 150, arena: null, score: 'sajat', items: 0,
   rules: 'donto', hideClock: true, controls: { stick: true, buttons: [JUMP] } };
 
+/** A játszma közepén mindig ez jön: a nagy csata. Külön áll, így nem sorsolható, nem zárható ki, és nem is fajulhat el. A gombokat felvonásonként a szabályok adják. */
+export const CSATA: Mode = { id: 'csata', name: 'A nagy csata', verb: 'CSATÁRA!', hint: 'Két legénység, három felvonás: ágyú, íj, kard. A végén mindenki együtt dönti le a királyt!',
+  leiras: 'Két csapat csatázik három felvonásban, a telefonod mindig az aktuális fegyvert mutatja: a hajón tartsd nyomva az ágyút, a sárkánynál húzd hátra az íjat, a várnál üsd vissza a golyót. Minden megnyert felvonás pontot ér, az ostrom duplán számít, és a győztes csapat minden tagja első.', seconds: 190, arena: null, score: 'sajat', items: 0,
+  rules: 'csata', hideClock: true, controls: { stick: true, buttons: [HOLD] } };
+
 /** A felhasználói próba után kivett játékok. Nem választhatók, a kijelző sem tölti be őket; a közös mechanikák tesztjei futnak rajtuk. */
 const OLD: readonly Omit<Mode, 'leiras'>[] = [
   { id: 'reaktor', name: 'Túltöltött reaktor', verb: 'ENGEDD EL IDŐBEN!', hint: 'Minél tovább tartod, annál több pont. Az utolsó dupláz. Aki késik, repül.', seconds: 45, arena: null, score: 'sajat', items: 0,
@@ -196,7 +201,7 @@ const OLD: readonly Omit<Mode, 'leiras'>[] = [
     rules: 'szallitas', controls: { stick: true, buttons: [] } },
 ];
 export const OLD_MODES: readonly Mode[] = OLD.map((m) => ({ ...m, leiras: m.hint }));
-export const findMode = (id: string): Mode | undefined => (id === FINALE.id ? FINALE : MODES.find((m) => m.id === id)) ?? OLD_MODES.find((m) => m.id === id);
+export const findMode = (id: string): Mode | undefined => (id === FINALE.id ? FINALE : id === CSATA.id ? CSATA : MODES.find((m) => m.id === id)) ?? OLD_MODES.find((m) => m.id === id);
 
 /** Öt-hat játékosnál kisebb a mozgó bábuk helyigénye és az ütközési sugaruk. */
 export function playerScale(id: string, count: number): number {

@@ -14,7 +14,7 @@ import type { ExtraState, RulesId } from '../minigames/index.ts';
 import type { Clip, Pose, Shot, View as GameView, ViewContext } from '../minigames/view.ts';
 import { backdrop, cutout, fixedCamera, OVERSCAN } from '../minigames/diszlet.ts';
 import { VIEWS } from '../minigames/views.ts';
-import { FINALE, MODES, type Mode } from '../shared/modes.ts';
+import { CSATA, FINALE, MODES, type Mode } from '../shared/modes.ts';
 import type { BoardState } from '../shared/palya.ts';
 import { COLORS, MAX_PLAYERS, type FigureState, type ItemState, type WorldEvent } from '../shared/protocol.ts';
 import { Blasts, flat, IceView, Particles, shield, vignette } from './effects.ts';
@@ -63,7 +63,7 @@ interface ArenaView {
 const BACKGROUNDS: Partial<Record<ArenaId, string>> = { labor: '#112721', menza: '#1a1410', huto: '#0a1826' };
 const ARENA_FILES: Partial<Record<ArenaId, string>> = { labor: 'arena', menza: 'menza', huto: 'huto' };
 /** Csak azt töltjük be, amit valamelyik választható játék használ. */
-const PLAYED = [...MODES, FINALE];
+const PLAYED = [...MODES, CSATA, FINALE];
 const USED_ARENAS = (Object.keys(ARENA_FILES) as ArenaId[]).filter((id) => PLAYED.some((m) => m.arena === id));
 const SWEEPS = PLAYED.some((m) => m.sweeper);
 

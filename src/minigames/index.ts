@@ -63,14 +63,17 @@ import { Mosoda, type MosodaState } from './mosoda/rules.ts';
 import { Vagas, type VagasState } from './vagas/rules.ts';
 import { Puki } from './puki/rules.ts';
 import type { PukiState } from './puki/state.ts';
+import { Csata } from './csata/rules.ts';
+import type { CsataState } from './csata/state.ts';
 
-export type ExtraState = PukiState | VagasState | MosodaState | CsirkeState | KarateState | KerekState | BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
+export type ExtraState = CsataState | PukiState | VagasState | MosodaState | CsirkeState | KarateState | KerekState | BekaState | GumikarState | ZuhanasState | RontgenState | CsontdaruState | KapszulaState | KabelState | MutagenState | SzkennerState | DefibState | CsurigState | CsempeState | LombikState | FutoszalagState | KiomlottState
   | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
 export type RulesId = ExtraState['kind'];
 
 /** Minden döntőnek saját szabálya van. */
 const DONTOK: Record<FinalId, new (arena: Arena) => Rules<DontoState>> = { szalag: Donto, kez: Kez, fagyaszto: Fagyaszto, torony: Torony, mosas: Mosas, talca: Talca };
 export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
+  csata: (a) => new Csata(a),
   beka: (a) => new Beka(a),
   kerek: (a) => new Kerek(a),
   karate: (a) => new Karate(a),

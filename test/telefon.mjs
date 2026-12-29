@@ -175,10 +175,10 @@ try {
   await check('tartás közben másik játék jön: elengedi, és az új gomb működik', async () => {
     await touch('touchStart', 1, ...pad); await wait(100);
     host({ t: 'pick', id: 'kar' }); await wait(300);
-    assert.deepEqual(sent.filter((m) => m.t === 'release'), [{ t: 'release', action: 'hold' }]);
+    assert.deepEqual(sent.filter((m) => m.t === 'release').map(({ at, ...m }) => ({ ...m, at: typeof at })), [{ t: 'release', action: 'hold', at: 'number' }]);
     await touch('touchEnd', 1);
     await touch('touchStart', 1, ...pad); await wait(50); await touch('touchEnd', 1); await wait(50);
-    assert.deepEqual(sent.filter((m) => m.t === 'release').at(-1), { t: 'release', action: 'jump' });
+    assert.equal(sent.filter((m) => m.t === 'release').at(-1).action, 'jump');
   });
 
   // A Korongban kieséskor eltűnik a kar. Itt állandó kar kell a szakadás tesztjéhez.

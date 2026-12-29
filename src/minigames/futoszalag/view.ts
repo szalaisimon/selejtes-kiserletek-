@@ -5,12 +5,13 @@ import { egybe, kozosAnyag, puhaFolt, Sok, vaszon } from '../kiomlott/sok.ts';
 import { Kedv, Rugo, Zapor } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
+import { ujEtel } from './etelek.ts';
 import { allomas, FEL_X, HOSSZ, pont, RETEG, SUGAR, SZALAG_SZEL, SZALAG_Y, SZEK_Y, targyS, TARGYAK, ULES, YAW, type FutoszalagState } from './state.ts';
 
 /** Az art/labor/futoszalag.py `KUKA` és `HELY` értékei. */
 const KUKA = { x: 7.4, z: -10.6 }, HELY = [[-1, 0.5], [0, 0.5], [1, 0.5], [-0.5, -0.5], [0.5, -0.5]];
-/** Egy réteg vastagsága a szendvicsben, a `TARGYAK` sorrendjében, végül a kenyéré. */
-const VASTAG = [0.28, 0.25, 0.17, 0.26, 0.22, 0.24, 0.24, 0.95, 0.34], KENYER = 0.28;
+/** Egy réteg vastagsága a szendvicsben, a `TARGYAK` sorrendjében. */
+const VASTAG = [0.28, 0.25, 0.17, 0.26, 0.22, 0.24, 0.24, 0.95, 0.34, 0.3, 0.27, 0.26, 0.23, 0.33], KENYER = 0.28;
 /** A tálca közepe ennyire van a szalag közepétől, és ilyen magasan. */
 const TALCA = 1.68, TALCA_Y = 0.68;
 /** Egy elkapott tárgy ennyi mp alatt ér a tálcára. */
@@ -85,7 +86,9 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
   // Magasról, sarkosan: ugyanezek a számok az art/labor/futoszalag.py `KAMERA` értékei.
   const shot: Shot = { x: 0, y: 0.9, z: 0.2, width: 25.5, height: 15.6, pitch: 55, yaw: YAW, fov: 26, tavol: 1 };
   const root = new Group(), [back, model] = await Promise.all([backdrop('futoszalag', shot), load('labor/futoszalag')]);
-  const nevek = TARGYAK.map((t) => `t_${t}` as const), db = parts(model, ...nevek, 'kenyer', 'talca', 'szek', 'recept', 'pipa', 'fogo', 'kez');
+  const kesz = (['sajt', 'paradicsom', 'salata', 'tojas', 'szalonna', 'hal', 'gomba', 'szem', 'eger'] as const).map((t) => `t_${t}` as const), nevek = TARGYAK.map((t) => `t_${t}` as const);
+  const uj = { t_fank: ujEtel('fank'), t_avokado: ujEtel('avokado'), t_polipkar: ujEtel('polipkar'), t_zokni: ujEtel('zokni'), t_kolbasz: ujEtel('kolbasz') };
+  const db = { ...parts(model, ...kesz, 'kenyer', 'talca', 'szek', 'recept', 'pipa', 'fogo', 'kez'), ...uj };
   const anyag = kozosAnyag(), sok = (n: keyof typeof db, max: number, arnyek = true, melyik?: (a: string) => boolean) => { const { tomor, uveg } = egybe(db[n], false, melyik); return new Sok([tomor, uveg], anyag, max, arnyek); };
   // A `festheto` anyagú rész a játékos színét kapja, a többi a sajátját.
   const festett = (n: keyof typeof db) => new Festett(sok(n, 6, true, (a) => a.startsWith('festheto')), sok(n, 6, true, (a) => !a.startsWith('festheto')));

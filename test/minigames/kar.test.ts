@@ -5,6 +5,8 @@ import type { KarState } from '../../src/minigames/kar/state.ts';
 import { World } from '../../src/server/world.ts';
 import { MODES } from '../../src/shared/modes.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { World as Vilag } from '../../src/server/world.ts';
+import { PROGRAMOK, type KarState as Ka } from '../../src/minigames/kar/state.ts';
 
 // A közös kieséses menetek (pontozás, három menet, visszaszámlálás) és a kar hullámzása: kieses.test.ts.
 const DT = 1 / 60, LIMIT = MODES.find((m) => m.id === 'kar')!.seconds;
@@ -54,7 +56,7 @@ describe('söprögető', () => {
   });
   test('hajszál: aki épp a kar fölött húzza el a lábát, arról jelzés megy; aki magasan, arról nem', () => {
     for (const [y, n] of [[HEIGHT + 0.1, 1], [HEIGHT + 0.9, 0]] as const) {
-      const g = game(5, 2); until(g, () => g.state().phase === 'megy' && Math.abs(g.state().speed) > 1);
+      const g = game(6, 2); until(g, () => g.state().phase === 'megy' && Math.abs(g.state().speed) > 1);
       let safe = 0, last = 9;
       for (let i = 0; i < 60 * 20; i++) {
         for (const s of [0, 1]) { const a = g.w.actors[s]; a.y = s ? 4 : y; a.vy = 0; }
@@ -86,4 +88,14 @@ describe('söprögető', () => {
     g.w.seats[1].out = true; g.w.step(DT); g.w.step(DT); assert.equal(g.state().phase, 'vege');
     until(g, () => g.w.done);
   });
+});
+
+test('söprögető: az első menet az alapprogram, a többi más, és a CIKCAKK tényleg többször fordul meg', () => {
+  const fordul = PROGRAMOK.map(() => 0), menet = PROGRAMOK.map(() => 0);
+  for (let seed = 1; seed <= 30; seed++) {
+    const w = new Vilag(seed); w.setMode('kar'); const sor: number[] = []; let elozo = 0;
+    while (!w.done) { const s = w.extra() as Ka; if (sor.at(-1) !== s.program) { sor.push(s.program); menet[s.program]++; elozo = 0; } if (s.speed && Math.sign(s.speed) === -elozo) fordul[s.program]++; if (s.speed) elozo = Math.sign(s.speed); w.step(1 / 60); }
+    assert.equal(sor[0], 0); assert.equal(new Set(sor).size, sor.length);
+  }
+  assert.ok(menet.every((n) => n > 5), `${menet}`); assert.ok(fordul[2] / menet[2] > 2 * fordul[0] / menet[0], `${fordul} ${menet}`);
 });

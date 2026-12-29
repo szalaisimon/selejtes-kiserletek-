@@ -4,6 +4,8 @@ import { FULL } from '../../src/minigames/kieses.ts';
 import { blast, GEYSER, type KorongState } from '../../src/minigames/korong/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { World as Vilag } from '../../src/server/world.ts';
+import { blast as kor, type KorongState as Ko } from '../../src/minigames/korong/state.ts';
 
 // A közös kieséses menetek (pontozás, három menet, visszaszámlálás) és a buborék: kieses.test.ts.
 const DT = 1 / 60;
@@ -79,4 +81,17 @@ describe('korong: gombok és helycsere', () => {
     const g = game(9, 3); until(g, () => g.state().r < 3, () => { hold(g, 0, 0, 0); hold(g, 1, 1.7, 0); hold(g, 2, -1.7, 0); for (const i of [0, 1, 2]) g.w.actors[i].guard = 1; });
     g.w.resetSlot(4); g.w.step(DT); assert.ok(far(g, 4) < g.state().r - 0.5, `${far(g, 4)} ${g.state().r}`);
   });
+});
+
+test('korong: a gejzír az első menetben középen tör fel, később vándorol, és mindig marad mellette hely', () => {
+  let vandor = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const w = new Vilag(seed); w.setMode('korong'); let menet = 1, elozo = 'indul';
+    while (!w.done) {
+      const s = w.extra() as Ko; if (s.phase === 'indul' && elozo === 'vege') menet++; elozo = s.phase;
+      if (s.phase === 'megy' && s.g >= 0) { const d = Math.hypot(s.gx, s.gz); if (menet === 1) assert.equal(d, 0); else if (d > 0.8) vandor++; assert.ok(kor(s.r) - d < s.r - 1, `${s.r} ${d}`); }
+      w.step(1 / 60);
+    }
+  }
+  assert.ok(vandor > 100, `${vandor}`);
 });

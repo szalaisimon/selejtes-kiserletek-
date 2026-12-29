@@ -1,8 +1,9 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { flight, guess, windText } from './flight.ts';
+import { flight, guess, kibont, MADARAK, windText } from './flight.ts';
 
 /** A telefon is csak azt mutatja, amit a kijelző: merre fúj a szél, milyen szögben állsz, és nagyjából hova érhetsz. */
-export const szog: Factory = ({ duration, param: wind, saved }, submit, color) => {
+export const szog: Factory = ({ duration, param, saved }, submit, color) => {
+  const { wind, madar } = kibont(param);
   let angle = saved[0] ?? 45;
   return {
     read: (ms) => angle + '°   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
@@ -20,12 +21,14 @@ export const szog: Factory = ({ duration, param: wind, saved }, submit, color) =
       c.fillStyle = white;
       c.font = '900 6px Tabla';
       c.fillText(windText(wind), 4, 6);
+      c.textAlign = 'right';
+      c.fillText(MADARAK[madar].nev, 96, 6);
       c.fillStyle = color;
       c.textAlign = 'right';
       c.fillStyle = '#87ada9';
       c.fillRect(4, 30, 92, 0.5);
       // Kezdeti irány, aztán széttartó legyező: a vége széles sáv, nem egy pont.
-      const g = guess(angle, wind, ms / 1000), f = flight(angle, wind), end = Math.max(1, f.meters);
+      const g = guess(angle, wind, ms / 1000, madar), f = flight(angle, wind, madar), end = Math.max(1, f.meters);
       const edge = (to: number, back: boolean) => {
         for (let n = 0; n <= 24; n++) { const t = ((back ? 24 - n : n) * f.duration) / 24, k = t / f.duration; c.lineTo(6 + Math.max(0, f.x(t) + (to - end) * k * k) * 0.8, 30 - f.y(t) * 0.55); }
       };

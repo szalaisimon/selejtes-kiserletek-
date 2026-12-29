@@ -3,7 +3,7 @@ import { hiba } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { kez, terv } from './bot.ts';
 import { elteres, ertekel, legkozelebb, median, pont, PONTOS } from './ritmus.ts';
-import { AGY, IRANY, UTEM, type DefibState, type Ekg } from './state.ts';
+import { AGY, IRANY, MENETEK, RITMUSOK, SANTA, UTEM, type DefibState, type Ekg } from './state.ts';
 
 /** Szakaszok hossza mp-ben. `rajz`: ennyi idő alatt fut végig az EKG, utána jár a pont. */
 export const TIMING = { be: 1.4, elso: 0.5, farok: 0.75, ertek: 4.2, rajz: 1.7, vege: 1.2, /** Ennyi ideig látszik a DUPLA! az utolsó menet előtt. */ dupla: 1.4 };
@@ -28,6 +28,7 @@ export class Defib implements Rules<DefibState> {
   /** A menet mind a 16 üteme, a `t` óráján. */
   beats: number[] = [];
   private db = 0;
+  private ritmus = 0;
   private readonly nyomas: number[][];
   /** Amit az állandó késésükről tudunk. `null`: még semmit. */
   private readonly kesik: (number | null)[];
@@ -96,15 +97,17 @@ export class Defib implements Rules<DefibState> {
   }
 
   state(): DefibState {
-    return { kind: 'defib', phase: this.phase, t: Math.round(this.since * 100) / 100, n: this.n, db: this.db, ekg: this.ekg };
+    return { kind: 'defib', phase: this.phase, t: Math.round(this.since * 100) / 100, n: this.n, db: this.db, ekg: this.ekg, ritmus: this.ritmus };
   }
 
   private valt(phase: DefibState['phase']): void { this.phase = phase; this.since = 0; }
 
   private kezd(): void {
     const { rng } = this.arena, koz: number[] = [];
-    if (this.n === 2 || this.arena.mutans) { const rovid = rng.range(0.33, 0.38), hosszu = rng.range(0.82, 0.96); for (let i = 1; i < 2 * UTEM; i++) koz.push(i % 2 ? rovid : hosszu); }
-    else { const p = this.n ? rng.range(0.5, 0.58) : rng.range(0.84, 0.98); for (let i = 1; i < 2 * UTEM; i++) koz.push(p); }
+    this.ritmus = this.arena.mutans ? SANTA : rng.pick(MENETEK[this.n]);
+    // Ami a mintában ugyanakkora, az a menetben is végig ugyanakkora.
+    const { koz: minta } = RITMUSOK[this.ritmus], u = rng.next(), mp = minta.map(([a, b]) => a + (b - a) * u);
+    for (let i = 1; i < 2 * UTEM; i++) koz.push(mp[(i - 1) % mp.length]);
     this.t = 0; this.db = 0; this.ekg = null; this.paid = false; this.vesztes = []; this.razva = 0;
     // Előbb a köz kerekedik lépésre, így az ütemek egyenletesek maradnak.
     this.beats = [kerek(this.elo + TIMING.be + TIMING.elso)];

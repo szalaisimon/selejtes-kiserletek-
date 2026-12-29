@@ -314,7 +314,7 @@ test('Hibátlan reakcióval, egymás bántása nélkül az első két szakaszban
 test('2-6 játékos: mindig egyetlen győztes marad, sok élettel sem húzódik el', () => {
   for (const [elet, max] of [[3, 85], [6, 100], [9, 115]]) for (let n = 2; n <= 6; n++) {
     let ossz = 0;
-    const N = 5;
+    const N = 40; // Öt meccs átlaga minden negyedik magkészletnél 40 mp alá esett, pedig a hosszú távú átlag 44 mp fölött van.
     for (let seed = 0; seed < N; seed++) {
       const { w } = game(n, { bot: true, elet, seed: seed * 7919 + n + elet });
       let k = 0;

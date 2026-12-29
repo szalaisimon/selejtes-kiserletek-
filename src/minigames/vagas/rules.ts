@@ -2,7 +2,7 @@ import { award, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
 import { area, clip, measure } from './area.ts';
-import { csomag, labels, shape, type Polygon } from './shape.ts';
+import { csomag, HOSSZUAK, labels, shape, type Polygon } from './shape.ts';
 export type Result = { i: number; v: number[]; sizes: number[]; perfect: boolean; points: number; error: number };
 export interface VagasState extends Clock {
   kind: 'vagas';
@@ -29,8 +29,8 @@ export class Vagas extends Rounds<VagasState> {
   private paid = 0;
   constructor(arena: Arena) {
     super(arena);
-    const pool = labels.map((_, i) => i).filter((i) => i !== 4);
-    this.deck = [...arena.rng.shuffle(pool).slice(0, 4), 4];
+    const pool = labels.map((_, i) => i).filter((i) => !HOSSZUAK.includes(i));
+    this.deck = [...arena.rng.shuffle(pool).slice(0, 4), arena.rng.pick(HOSSZUAK)];
     this.prepare();
   }
   private get harmad() {
@@ -44,7 +44,7 @@ export class Vagas extends Rounds<VagasState> {
     this.object = shape(this.deck[this.round], this.angle);
     this.order = [];
     this.paid = 0;
-    // A szike iránya játékosonként eltérő. A pióca két vágása párhuzamos.
+    // A szike iránya játékosonként eltérő. A záró tárgy két vágása párhuzamos.
     const directions = this.arena.rng.shuffle([-66, -41, -15, 8, 39, 68]);
     this.targets = this.arena.actors.map((_, i) => {
       const angle = (directions[i] * Math.PI) / 180;

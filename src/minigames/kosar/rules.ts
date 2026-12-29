@@ -13,7 +13,8 @@ export const TIMING = { enter: 1.1, /** Az utolsó menet előtt ennyivel tovább
 const GRAVITY = 42, SUNK = -8, PEEK = GOO - 1.15;
 
 type Side = 0 | 1;
-interface Load { side: Side; /** A választás alatt esett ki valaki, és ez a súly pótolja. */ late: boolean }
+interface Load { side: Side; /** A választás alatt esett ki valaki, és ez a súly pótolja. */ late: boolean; /** Súly helyett lufi: eggyel könnyebb tőle a kosár. */ lufi?: boolean }
+const nyom = (l: Load): number => (l.lufi ? -1 : 1);
 interface Seat {
   /** Ebben a kosárban ül, vagy ebbe ugrik. */
   side: Side;
@@ -130,7 +131,7 @@ export class Kosar implements Rules<KosarState> {
     return {
       kind: 'kosar', phase: this.phase, t: r(this.t), tilt: Math.round(this.tilt * 1000) / 1000, y: [r(this.y[0]), r(this.y[1])], down: this.down, suly: this.counts(),
       where, kesz: this.seats.map((s, i) => (this.phase === 'valt' && this.arena.playing(i) && s.want !== null ? '1' : '0')).join(''),
-      weights: this.loads.map((l) => ({ side: l.side, h: r(this.height(l)) })),
+      weights: this.loads.map((l) => ({ side: l.side, h: r(this.height(l)), lufi: !!l.lufi })),
     };
   }
 
@@ -138,7 +139,7 @@ export class Kosar implements Rules<KosarState> {
     if (this.phase !== 'valt' || this.seats[slot].want !== null) return;
     this.wait[slot] -= dt;
     if (this.wait[slot] > 0) return;
-    const { rng } = this.arena, load = [0, 1].map((side) => this.loads.filter((l) => l.side === side).length), { side } = this.seats[slot];
+    const { rng } = this.arena, load = [0, 1].map((side) => this.loads.filter((l) => l.side === side).reduce((s, l) => s + nyom(l), 0)), { side } = this.seats[slot];
     // Súly nélkül az az oldal számít könnyebbnek, ahol most kevesebben ülnek.
     const people = this.counts(), light: Side = load[0] !== load[1] ? (load[0] < load[1] ? 0 : 1) : people[0] < people[1] ? 0 : 1, other: Side = light ? 0 : 1, temper = this.tempers[slot];
     // A nehezebb oldal ritkán jön be, de akkor sokat ér. A botok inkább a könnyebbre húznak: ezt lehet kihasználni.
@@ -169,8 +170,10 @@ export class Kosar implements Rules<KosarState> {
   private plan(): void {
     const { rng } = this.arena, people = this.people(), most = people === 2 ? 1 : Math.max(0, Math.min(3, people - 3)), fits = [0, 1, 2, 3].filter((n) => n <= most && (n + people) % 2 === 1);
     const n = this.round % 2 === 0 && this.round ? fits[fits.length - 1] ?? 0 : fits[0] ?? 0, side: Side = rng.chance(0.5) ? 1 : 0;
+    // Az első menet után, ha csak egy dolog jön, néha lufi az: ugyanaz a fejtörő a másik oldalról. A súly + lufi páros sosem keveredik.
+    const lufis = this.round > 0 && n === 1 && people > 2 && rng.chance(0.5);
     // Titkos súly: a választás alatt semmi sem látszik, csak az ugrás után zuhan le (`lock`).
-    this.loads = this.arena.mutans ? [] : Array.from({ length: n }, () => ({ side, late: false }));
+    this.loads = this.arena.mutans ? [] : Array.from({ length: n }, () => ({ side, late: false, lufi: lufis }));
   }
   private people(): number { return this.seats.filter((_, i) => this.arena.playing(i)).length; }
 
@@ -188,7 +191,7 @@ export class Kosar implements Rules<KosarState> {
       s.hop = 1;
       this.cue('hopp', i);
     });
-    const total = [0, 1].map((side) => this.loads.filter((l) => l.side === side).length + this.seats.filter((s, i) => this.arena.playing(i) && s.side === side).length);
+    const total = [0, 1].map((side) => this.loads.filter((l) => l.side === side).reduce((s, l) => s + nyom(l), 0) + this.seats.filter((s, i) => this.arena.playing(i) && s.side === side).length);
     this.heavy = total[1] > total[0] ? 1 : 0;
   }
 
@@ -203,7 +206,7 @@ export class Kosar implements Rules<KosarState> {
   /** Mennyit nyom most a két kosár: aki a levegőben van, az akkor, amikor leér. */
   private counts(): [number, number] {
     const n: [number, number] = [0, 0];
-    for (const l of this.loads) if (this.height(l) < 0.1 || this.phase === 'zuhan') n[l.side]++;
+    for (const l of this.loads) if (this.height(l) < 0.1 || this.phase === 'zuhan') n[l.side] += nyom(l);
     this.seats.forEach((s, i) => { if (this.arena.playing(i) && s.air >= 1) n[s.side]++; });
     return n;
   }

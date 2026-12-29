@@ -1,7 +1,7 @@
 import type { Action } from '../../shared/protocol.ts';
 import { award, beaten, lassu, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
-import type { Signal, SzkennerState } from './state.ts';
+import { PROGRAMOK, type Signal, SzkennerState } from './state.ts';
 
 /** Ennyi mp-ig nem baj, ha a piros kezdetén még le van nyomva a gomb: ennyit késhet az elengedés a wifin. Ezalatt senki sem jut előbbre. */
 export const TURELEM = 0.12;
@@ -14,6 +14,8 @@ export class Szkenner implements Rules<SzkennerState> {
   private red = 0;
   private elapsed = 0;
   private heat = 1;
+  private readonly programok: number[];
+  private hanyadik = 0;
   private readonly lanes: number[];
   private readonly out: boolean[];
   private readonly delay: number[];
@@ -27,18 +29,21 @@ export class Szkenner implements Rules<SzkennerState> {
     this.out = arena.actors.map(() => false);
     this.delay = arena.actors.map(() => 0);
     this.stop = [...this.delay];
+    this.programok = [0, ...arena.rng.shuffle([1, 2, 3])];
     this.green();
   }
+  private get program() { return PROGRAMOK[this.programok[this.heat - 1]] ?? PROGRAMOK[0]; }
 
   spawn(i: number) { return { x: -10, z: this.lanes[i], angle: Math.PI / 2 }; }
 
   private green() {
     this.signal = 'green';
-    this.left = this.arena.rng.range(1.35, 2.3);
+    const { zold, valt, sarga } = this.program;
+    this.left = this.arena.rng.range(...(valt && this.hanyadik++ % 2 ? valt : zold));
     this.delay.forEach((_, i) => {
       this.delay[i] = this.arena.rng.range(0.1, 0.45) * lassu(this.arena, i);
       const [korai, keso] = szint(this.arena, i, [0.05, 1.27], [0.22, 1.14], [0.5, 1.03]);
-      this.stop[i] = this.arena.rng.range(korai, keso);
+      this.stop[i] = this.arena.rng.range(korai, keso) * sarga / 0.9;
     });
   }
 
@@ -68,7 +73,7 @@ export class Szkenner implements Rules<SzkennerState> {
       switch (this.signal) {
         case 'finish':
           if (++this.heat > 3) { this.done = true; return; }
-          this.elapsed = 0;
+          this.elapsed = this.hanyadik = 0;
           this.out.fill(false);
           a.actors.forEach((_, i) => a.revive(i));
           this.green();
@@ -76,13 +81,13 @@ export class Szkenner implements Rules<SzkennerState> {
         case 'green':
           this.signal = 'amber';
           // Bolond lámpa: a sárga hossza kiszámíthatatlan, de emberi reakcióidőnél sosem rövidebb.
-          this.left = a.mutans ? a.rng.range(0.6, 1.5) : 0.9;
+          this.left = a.mutans ? a.rng.range(0.6, 1.5) : this.program.sarga;
           break;
         case 'amber':
           if (a.mutans && a.rng.chance(0.3)) { this.green(); break; }
           this.signal = 'red';
           this.red = 0;
-          this.left = a.rng.range(1, 1.85);
+          this.left = a.rng.range(...this.program.piros);
           break;
         case 'red': this.green(); break;
       }
@@ -115,6 +120,7 @@ export class Szkenner implements Rules<SzkennerState> {
   }
 
   state(): SzkennerState {
-    return { kind: 'szkenner', signal: this.signal, heat: Math.min(this.heat, 3), out: [...this.out] };
+    return { kind: 'szkenner', signal: this.signal, heat: Math.min(this.heat, 3), out: [...this.out],
+      program: this.programok[Math.min(2, this.heat - (this.signal === 'finish' ? 0 : 1))] };
   }
 }

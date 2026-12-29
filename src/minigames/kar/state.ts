@@ -1,4 +1,12 @@
+/** A keverő programjai: menetenként más. `tart`: ennyiszer hosszabb ideig jár egy tempóban, `all`: megállás után ennyi mp-cel jöhet a következő, ekkora eséllyel, `vissza`: ilyen eséllyel fordul meg, `kulonbseg`: ennyivel tér el egymástól a gyors és a lassú. */
+export const PROGRAMOK = [
+  { nev: 'ALAPKEVERÉS', tart: 1, all: 9, esely: 0.6, vissza: 0.65, kulonbseg: 1 },
+  { nev: 'HABVERÉS', tart: 0.45, all: 12, esely: 0.5, vissza: 0.65, kulonbseg: 1.2 },
+  { nev: 'CIKCAKK', tart: 0.7, all: 4.5, esely: 0.95, vissza: 1, kulonbseg: 0.85 },
+  { nev: 'LASSÚ TŰZ', tart: 1.5, all: 7, esely: 0.4, vissza: 0.4, kulonbseg: 0.55 },
+] as const;
 export interface KarState {
+  /** A `PROGRAMOK` sorszáma. */ program: number;
   kind: 'kar'; phase: 'indul' | 'megy' | 'vege'; t: number;
   /** A kar állása, radián, és a sebessége, radián/mp. Negatív: visszafelé forog. */
   angle: number; speed: number;

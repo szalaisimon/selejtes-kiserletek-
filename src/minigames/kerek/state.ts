@@ -32,11 +32,12 @@ export interface Tortenik {
   /** Ennyivel előbb szól, ha nem a szokásos idővel. */
   jel?: number;
 }
-const MUSOR: Tortenik['mi'][][] = [
+/** Futamonként több műsor is van, a `mag` választ közülük. Vakon váltogatni egyikben sem lehet: csere mindig jön. */
+const MUSOR: Tortenik['mi'][][][] = [
   // Az első futam ismerkedés: egyetlen csere, dupla olyan hosszú jelzéssel.
-  ['csere'],
-  ['csere', 'banan', 'csere'],
-  ['csere', 'csel', 'banan', 'csere'],
+  [['csere']],
+  [['csere', 'banan', 'csere'], ['banan', 'csere', 'csere'], ['csere', 'csel', 'csere'], ['banan', 'csere', 'csel']],
+  [['csere', 'csel', 'banan', 'csere'], ['csel', 'csere', 'banan', 'csere'], ['csere', 'banan', 'csere', 'banan'], ['banan', 'csere', 'csel', 'csere'], ['csere', 'csere', 'csel', 'csere']],
 ];
 /** Banánhullám: ezt a jelzőbitet a `mag` hordozza, így a telefon is ugyanazt a műsort számolja ki. */
 export const HULLAM = 0x8000000;
@@ -46,7 +47,8 @@ export function musor(mag: number, round: number): Tortenik[] {
   let s = (mag ^ (round * 7919)) >>> 0;
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) >>> 8) / 0x1000000;
   rnd();
-  const hullam = mag >= HULLAM, [elso, ...tobbi]: Tortenik['mi'][] = hullam ? ['banan', 'banan', 'csere', 'banan', 'banan'] : MUSOR[round % 3];
+  const valasztek = MUSOR[round % 3], valasztott = valasztek[Math.floor(rnd() * valasztek.length)];
+  const hullam = mag >= HULLAM, [elso, ...tobbi]: Tortenik['mi'][] = hullam ? ['banan', 'banan', 'csere', 'banan', 'banan'] : [...valasztott];
   for (let i = tobbi.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [tobbi[i], tobbi[j]] = [tobbi[j], tobbi[i]];

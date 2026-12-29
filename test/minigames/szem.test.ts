@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { BUFFER, FEINT, JUMP, RUSH, TIMING, type Szem } from '../../src/minigames/szem/rules.ts';
-import { FULL, type Eye, type SzemState } from '../../src/minigames/szem/state.ts';
+import { ALMOS, FULL, GYOGY, IDEGES, SIMA, type Eye, type SzemState } from '../../src/minigames/szem/state.ts';
 import { Rng } from '../../src/game/rng.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
@@ -83,7 +83,7 @@ describe('szemdekázás', () => {
       assert.ok(g.w.done && t < TIMING.limit + TIMING.end + 0.2 && t < 60 && t - Math.min(first, t) < 31, `${seed}: ${t} ${first}`);
       wait += t - Math.min(first, t); if (g.s.win.length > 1) tie++; if (g.s.pose.filter((p) => p !== 'ures' && p !== 'ki').length === 1) alone++; assert.ok(g.s.win.every((i) => g.s.pose[i] !== 'ki'), 'a győztes a kihirdetés alatt kidőlt');
       const outs = events.filter((e) => e.type === 'out').map((e) => e.slot), scores = g.w.seats.map((s) => s.score);
-      outs.forEach((slot, n) => { assert.equal(scores[slot], n); assert.equal(g.s.eaten[slot], FULL); });
+      outs.forEach((slot, n) => { assert.ok(scores[slot] === n || scores[slot] === n - 1, 'aki egyszerre dől ki, holtversenyes'); assert.equal(g.s.eaten[slot], FULL); });
       assert.ok(g.s.win.length && g.s.win.every((i) => scores[i] === Math.max(...scores))); assert.ok(g.w.actors.every((a) => Number.isFinite(a.x + a.y + a.angle)));
       total += t;
     }
@@ -141,4 +141,18 @@ describe('szemdekázás', () => {
     assert.ok(start > 0 && start <= RUSH.latest + 0.1); assert.equal(events.filter((e) => e.slot === -1 && e.cue === 'ding').length, 1);
     assert.ok(late === 9 || late < 0.8);
   });
+});
+
+test('szemdekázás: az első szem sima, utána álmos, ideges és gyógyszem is jön, és aki a gyógyszemet eltalálja, kiköp egyet', () => {
+  const volt = new Set<number>(); let gyogyult = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    const g = game(seed, 4); let elso = -1, elott = g.s;
+    until(g, () => false, () => {
+      const s = g.s; for (const e of s.eyes) if (e.phase === 'cso') { if (elso < 0) elso = e.fajta; volt.add(e.fajta); }
+      s.eaten.forEach((n, i) => { if (n < elott.eaten[i]) { gyogyult++; assert.equal(n, elott.eaten[i] - 1); assert.ok(elott.eyes.some((e) => e.fajta === GYOGY && e.to === i)); } });
+      elott = s;
+    });
+    assert.equal(elso, SIMA);
+  }
+  assert.deepEqual([...volt].sort(), [SIMA, ALMOS, IDEGES, GYOGY]); assert.ok(gyogyult > 5, `${gyogyult}`);
 });

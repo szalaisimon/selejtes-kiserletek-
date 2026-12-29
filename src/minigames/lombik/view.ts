@@ -2,11 +2,11 @@ import { playerScale } from '../../shared/modes.ts';
 import { Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { shield } from '../../display/effects.ts';
 import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
-import { backdrop, INK, parts, shadowCatcher } from '../diszlet.ts';
+import { backdrop, INK, lettering, parts, shadowCatcher } from '../diszlet.ts';
 import { derenges, folyadek, Kedv, Lotty, Rugo, uveg, Zapor } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
-import { OSZLOP_MAGAS, ROBBANAS, ROPUL, SUGAR, YAW, type LombikState } from './state.ts';
+import { LOMBIKOK, ORIAS, OSZLOP_MAGAS, PEZSGO, ROBBANAS, RUGOS, ROPUL, SUGAR, YAW, type LombikState } from './state.ts';
 
 /** A figura feje fölött ennyivel viszi a lombikot. */
 const FEJ = 2.3;
@@ -43,7 +43,12 @@ export async function loadLombik(load: Load): Promise<View<LombikState>> {
   // Korom: a figura saját hálója még egyszer, sötéten, ugyanazon a csontvázon. A mi gyökerünkben van, ezért más játékban nem látszik.
   const korom = COLORS.map(() => ({ anyag: new MeshBasicMaterial({ color: '#14191c', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), halo: [] as Object3D[], most: 0 }));
   const loccs = new Zapor(56, 'csepp', 1.5), szilank = new Zapor(28, 'szilank', 1), kedv = new Kedv(COLORS.length), bumm = COLORS.map(() => 9);
-  let kesz = false;
+  // Az égő fölött egy tábla bemondja, milyen lombik jön.
+  const tabla = new Group(), lap = new Mesh(new RingGeometry(0, 1, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: '#ffffff', toneMapped: false })), keret = new Mesh(lap.geometry, new MeshBasicMaterial({ color: INK, toneMapped: false }));
+  const nevek = await Promise.all(LOMBIKOK.map((f) => lettering(f.nev, 1.15, INK)));
+  keret.position.z = -0.03; nevek.forEach((m) => { m.position.z = 0.03; m.visible = false; }); tabla.add(keret, lap, ...nevek);
+  tabla.rotation.set(-shot.pitch * Math.PI / 180, w, 0, 'YXZ'); tabla.position.set(0, OSZLOP_MAGAS + 4.4, 0); tabla.visible = false; tabla.renderOrder = 20; root.add(tabla);
+  let kesz = false, tablaT = 0;
   root.add(back, model, shadowCatcher(2 * SUGAR + 0.6, 2 * SUGAR + 0.6), ...lombikok.flatMap((l) => (l.node === lombik ? [l.gyuru, l.hullam, l.feny] : [l.node, l.gyuru, l.hullam, l.feny])), ...bubbles, loccs.mesh, szilank.mesh);
 
   const hely = new Vector3(), pitch = shot.pitch * Math.PI / 180, hatra = new Vector3(-Math.sin(w) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(w) * Math.cos(pitch));
@@ -83,6 +88,12 @@ export async function loadLombik(load: Load): Promise<View<LombikState>> {
       }
       utana += dt; fustol -= dt; loccs.update(dt); szilank.update(dt);
       for (let i = 0; i < bumm.length; i++) bumm[i] += dt; nagy = s.n === ROBBANAS - 1;
+      // A robbanás után és a lombik röpte alatt látszik, amíg mindenki elolvassa.
+      const kint = s.phase === 'be' || s.phase === 'jon' || (s.phase === 'megy' && s.t < 0.7) || (s.phase === 'bumm' && s.t > 0.9 && s.n < ROBBANAS - 1);
+      tablaT = Math.max(0, Math.min(1, tablaT + (kint ? dt : -dt) / 0.18)); tabla.visible = tablaT > 0;
+      nevek.forEach((m, i) => { m.visible = i === s.fajta; });
+      const szeles = (nevek[s.fajta].geometry.parameters.width + 0.8) / Math.SQRT2; lap.scale.set(szeles, 1.5 / Math.SQRT2, 1); keret.scale.set(szeles + 0.16, 1.72 / Math.SQRT2, 1);
+      tabla.scale.setScalar(smooth(tablaT) * (1 + 0.03 * Math.sin(time * 5)) + 0.001);
       const forro = s.forro, rezeg = 0.015 + 0.075 * forro * forro;
       // Lassan gyorsuló, puha lüktetés. A fázist gyűjtjük, különben a gyorsuláskor ugrálna.
       utem += dt * (5 + 9 * forro);
@@ -103,7 +114,7 @@ export async function loadLombik(load: Load): Promise<View<LombikState>> {
           l.at.x += (p.x - l.at.x) * k; l.at.z += (p.z - l.at.z) * k; l.at.y += (p.y + FEJ * size - l.at.y) * k;
           if (l.ota < 0.3) l.at.y += 5.5 * dt * Math.cos(l.ota / 0.3 * Math.PI) * 2;
         }
-        const r = repul ? 0 : rezeg, pulz = size * (nagy ? NAGY : 1) * (1 + 0.3 * forro + 0.075 * forro * Math.sin(utem)), nyom = l.nyom.fele(0, dt);
+        const r = repul ? 0 : rezeg, pulz = size * (nagy ? NAGY : 1) * (s.fajta === ORIAS ? 1.45 : 1) * (1 + 0.3 * forro + 0.075 * forro * Math.sin(utem)), nyom = l.nyom.fele(0, dt) + (s.fajta === RUGOS ? 0.2 * Math.sin(time * 9 + n) : 0);
         l.node.position.set(l.at.x + r * Math.sin(time * 73 + n), l.at.y + r * Math.abs(Math.sin(time * 61)), l.at.z + r * Math.cos(time * 67 + n));
         l.node.rotation.set(repul ? 0 : r * 1.6 * Math.sin(time * 47), repul ? time * 9 : p.angle, repul ? time * 7 * (1 - clamp01(s.t / ROPUL)) : r * 1.6 * Math.cos(time * 53));
         l.node.scale.set(pulz * (1 - 0.5 * nyom), pulz * (1 + nyom), pulz * (1 - 0.5 * nyom));
@@ -118,7 +129,8 @@ export async function loadLombik(load: Load): Promise<View<LombikState>> {
         // A leve a gazdájáé: futás közben kicsap, és ahogy forrósodik, forr és alulról izzik.
         l.lotty.update(l.node.position.x, l.node.position.z, dt);
         l.le.szin.set(COLORS[g.slot]);
-        l.le.forr = forro; l.le.izzas = 0.75 * forro * (0.85 + 0.15 * Math.sin(utem));
+        if (s.fajta === PEZSGO && Math.random() < dt * 26) particles.burst(l.node.position.x, l.node.position.y + 1.9 * pulz, l.node.position.z, 1, '#ffffff', 5);
+        l.le.forr = s.fajta === PEZSGO ? Math.max(0.75, forro) : forro; l.le.izzas = 0.75 * forro * (0.85 + 0.15 * Math.sin(utem));
         // A gömb közepe elfordulva is a helyén: onnan mérve áll vízszintesen a szint.
         hely.set(0, GOMB * pulz, 0).applyEuler(l.node.rotation).add(l.node.position);
         l.le.allit(hely.x, hely.y + (SZINT - GOMB) * pulz, hely.z, l.lotty.x.x, l.lotty.z.x, pulz, time);

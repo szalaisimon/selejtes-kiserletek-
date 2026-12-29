@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Csontdaru } from '../../src/minigames/csontdaru/rules.ts';
-import { DOL, ESES, ROVAS, type CsontdaruState } from '../../src/minigames/csontdaru/state.ts';
+import { ARANY, DARABOK, DOL, ESES, ROVAS, type CsontdaruState } from '../../src/minigames/csontdaru/state.ts';
 import { IDO as R, VALASZ } from '../../src/minigames/rontgen/rules.ts';
 import { CSOPORTOK, ertek, HOSSZ, KOROK, TARGYAK, type RontgenState } from '../../src/minigames/rontgen/state.ts';
 import { ELERHETO, FUT, IDO, MENETEK, res } from '../../src/minigames/zuhanas/rules.ts';
-import { SZEL, SZINTEK, VALL, VIHAR, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
+import { FAJTAK, SZEL, SZINTEK, VALL, VIHAR, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
 import { stat } from 'node:fs/promises';
@@ -100,7 +100,7 @@ describe('röntgen', () => {
   const start = (n = 2) => { const g = game<RontgenState>('rontgen', n); g.until(() => g.s().phase === 'kerdes'); return g; };
   const jo = (s: RontgenState) => s.targyak.map((t) => s.valaszok.indexOf(t));
   test('minden tárgynak van neve és képe, és egy csoportban négy különböző van', async () => {
-    assert.equal(CSOPORTOK.length, KOROK); assert.deepEqual(new Set(CSOPORTOK.flat()), new Set(Object.keys(TARGYAK)));
+    assert.ok(CSOPORTOK.length >= 2 * KOROK); for (const c of CSOPORTOK) assert.equal(new Set(c).size, 4); assert.equal(CSOPORTOK.flat().length, Object.keys(TARGYAK).length); assert.deepEqual(new Set(CSOPORTOK.flat()), new Set(Object.keys(TARGYAK)));
     for (const id of [...Object.keys(TARGYAK), 'test', 'bordak']) assert.ok((await stat(`public/premium/rtg-${id}.webp`)).size > 1000, id);
   });
   test('a korai jó tipp többet ér, a rossz semmit, és nem lehet meggondolni', () => {
@@ -123,13 +123,18 @@ describe('röntgen', () => {
 });
 
 describe('csontdaru', () => {
-  const start = (n = 2) => { const g = game<CsontdaruState>('csontdaru', n); g.run(0.5); return { ...g, r: g.w.rules as unknown as Csontdaru }; };
+  const start = (n = 2) => { const g = game<CsontdaruState>('csontdaru', n), b = g.w.rules as unknown as { sor: number[]; tornyok: { jon: number }[] }; b.sor.fill(0); b.tornyok.forEach((t) => { t.jon = 0; }); g.run(0.5); return { ...g, r: g.w.rules as unknown as Csontdaru }; };
   type G = ReturnType<typeof start>;
   /** Addig vár, amíg a daru ennyire van a torony tetejétől, aztán ejt. */
   const ejt = ({ w, s, until, run }: G, slot: number, d: number) => { const t = () => s().tornyok[slot]!, cel = () => t().csont.at(-1)! + t().billeg + d; until(() => !t().esik && Math.abs(t().daru - cel()) < 0.06); const e = [...(w.press(slot, 'tap', 1), []), ...run(ESES + 0.03)]; run(0.8); return e; };
   test('a pontos ejtés magasít, sorozatot számol és kiegyenesít; a ferde csak magasít', () => {
     const g = start(); ejt(g, 0, 0.7); const a = g.s().tornyok[0]!; assert.equal(a.csont.length, 2); assert.equal(a.sor, 0); assert.ok(a.csont[1] > 0.45);
     ejt(g, 0, 0); ejt(g, 0, 0); const b = g.s().tornyok[0]!; assert.equal(b.csont.length, 4); assert.equal(b.sor, 2); assert.ok(b.csont.at(-1)! < a.csont[1]);
+  });
+  test('ötféle darab jön, mindenkinek ugyanabban a sorrendben, és a pontosan ejtett aranycsont kettőt ér', () => {
+    const g = start(), b = g.w.rules as unknown as { tornyok: { jon: number }[] }; b.tornyok[0].jon = b.tornyok[1].jon = ARANY; ejt(g, 0, 0); assert.deepEqual(g.s().tornyok[0]!.fajta, [0, ARANY, ARANY]); assert.equal(g.s().tornyok[0]!.sor, 1);
+    ejt(g, 1, 0.7); assert.deepEqual(g.s().tornyok[1]!.fajta, [0, ARANY], 'ferdén csak egyet');
+    for (let seed = 1; seed <= 10; seed++) { const w = new World(seed); w.setMode('csontdaru'); const { sor } = w.rules as unknown as { sor: number[] }; assert.ok(new Set(sor).size === DARABOK.length); for (let i = 0; i < sor.length; i += 6) assert.ok(sor.slice(i, i + 6).filter((x) => x === ARANY).length === 1); for (let i = 0; i < 1500; i++) { w.step(DT); for (const t of (w.extra() as CsontdaruState).tornyok) assert.ok(!t || t.fajta.length === t.csont.length); } }
   });
   test('a mellé ejtett csont elvész, és nem lehet esés közben újat dobni', () => {
     const g = start(); g.until(() => Math.abs(g.s().tornyok[0]!.daru) > 1.6); g.w.press(0, 'tap', 1); g.w.press(0, 'tap', 2); g.run(1); const t = g.s().tornyok[0]!; assert.equal(t.csont.length, 1); assert.equal(t.melle, 1);
@@ -158,4 +163,12 @@ describe('csontdaru', () => {
   test('a legmagasabb torony nyer, a leghosszabb pontos sorozat egy ráadás pont', () => {
     const g = start(3); ejt(g, 0, 0); ejt(g, 0, 0); ejt(g, 1, 0.5); ejt(g, 1, 0.4); ejt(g, 1, -0.6); g.until(() => g.w.done); assert.deepEqual(g.w.seats.slice(0, 3).map((x) => x.score), [2, 2, 0]);
   });
+});
+
+test('zuhanas: minden menetben más napszak és más két akadály jön, három menet alatt mind a hat sorra kerülhet', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const w = new World(seed); w.setMode('zuhanas'); const nap = new Set<number>(), fajta: Set<string>[] = [];
+    while (!w.done) { const s = w.extra() as ZuhanasState; nap.add(s.napszak); (fajta[s.menet] ??= new Set()); s.sorok.forEach((o) => fajta[s.menet].add(o.fajta)); w.step(1 / 60); }
+    assert.equal(nap.size, 3); fajta.forEach((f) => assert.ok(f.size <= 2)); const mind = fajta.flatMap((f) => [...f]); assert.equal(new Set(mind).size, mind.length); mind.forEach((f) => assert.ok((FAJTAK as readonly string[]).includes(f)));
+  }
 });

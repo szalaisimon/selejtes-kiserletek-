@@ -90,6 +90,7 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
   for (const [m, y, o] of [[disk, 0.016, 1], [zone, 0.02, 2]] as const) { m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = o; m.visible = false; }
   root.add(gush.node, zone, disk);
   let grown = -1;
+  const hol = { x: 0, z: 0 };
   root.add(back, model, bed, surface(back, shot), ...rings, ...[...flying, ...blown].map((b) => b.node));
   const duck = { y: kacsa.position.y, turn: kacsa.rotation.y }, drop = csepp.position.y;
   let r0 = FULL;
@@ -97,7 +98,7 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
     root, shot, background: '#e3edf3', shadows: true,
     reset() { grown = -1; last = []; cseppek.clear(); viz.clear(); kedv.reset(); vizben.fill(9); nevet.fill(0); for (const h of hoki) h.ide(0); },
     handle(e: WorldEvent) { if (e.type === 'hit' && e.by !== undefined) nevet[e.by] = 1.4; },
-    update({ phase, r, t, b: shots, l: loads, g }: KorongState, { poses, figures, particles, time, dt }: ViewContext) {
+    update({ phase, r, t, b: shots, l: loads, g, gx, gz }: KorongState, { poses, figures, particles, time, dt }: ViewContext) {
       IDO.value = time; cseppek.update(dt); viz.update(dt);
       r0 += (r - r0) * Math.min(1, dt * (phase === 'megy' ? 30 : 8));
       const k = Math.max(0.01, r0 / FULL), melting = phase === 'megy' && t > SHRINK.after;
@@ -126,15 +127,15 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
       if (swells) {
         // Előbb csak bugyog, aztán egyre gyorsabban nő és remeg. A karika végig ott mutatja a határt, ahol tényleg lök.
         const wob = (0.03 + 0.07 * g) * Math.sin(time * (10 + 12 * g)), size = reach * (0.16 + 0.62 * g * g);
-        gush.node.position.y = size * 0.45;
+        gush.node.position.set(gx, size * 0.45, gz); zone.position.x = disk.position.x = gx; zone.position.z = disk.position.z = gz; hol.x = gx; hol.z = gz;
         gush.node.scale.set(size * (1 + wob), size * (1 - wob), size * (1 + wob));
         zone.scale.setScalar(reach); disk.scale.setScalar(reach * g);
         zone.material.opacity = 0.5 + 0.4 * g * (0.5 + 0.5 * Math.sin(time * (6 + 6 * g)));
         disk.material.opacity = 0.08 + 0.16 * g;
-        if (Math.random() < dt * (6 + 22 * g)) particles.puff(0, 0, reach * 0.7, '#ffffff', 5);
+        if (Math.random() < dt * (6 + 22 * g)) particles.puff(gx, gz, reach * 0.7, '#ffffff', 5);
       } else if (grown > 0.85 && phase === 'megy') {
-        for (const [n, power] of [[34, 13], [22, 8], [14, 5]]) particles.burst(0, 1, 0, n, '#ffffff', power);
-        cseppek.burst(0, 1.2, 0, 34, '#a4ddf8', Math.min(7, r * 1.3), 0.26, 0.02, 1.2);
+        for (const [n, power] of [[34, 13], [22, 8], [14, 5]]) particles.burst(hol.x, 1, hol.z, n, '#ffffff', power);
+        cseppek.burst(hol.x, 1.2, hol.z, 34, '#a4ddf8', Math.min(7, r * 1.3), 0.26, 0.02, 1.2);
       }
       grown = g;
 
@@ -170,7 +171,7 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
         const all = p.shown && !f.air && !f.stunned && Math.hypot(f.vx, f.vz) < 0.8;
         vizben[i] = swims ? (was ? vizben[i] + dt : 0) : 9; nevet[i] -= dt;
         const cel: Clip | null = swims ? (nevet[i] > 0 ? 'Laugh' : vizben[i] < 1.3 ? 'Dizzy' : phase === 'vege' || vizben[i] < 3.4 ? 'Sad' : 'Idle')
-          : phase === 'vege' && p.y > -0.1 ? 'Win' : hangs ? 'Fall' : !all ? null : swells && g > 0.35 && Math.hypot(p.x, p.z) < reach + 0.3 ? 'Fear' : phase === 'indul' && t < 1.4 ? 'Wave' : 'Idle';
+          : phase === 'vege' && p.y > -0.1 ? 'Win' : hangs ? 'Fall' : !all ? null : swells && g > 0.35 && Math.hypot(p.x - gx, p.z - gz) < reach + 0.3 ? 'Fear' : phase === 'indul' && t < 1.4 ? 'Wave' : 'Idle';
         p.clip = cel ? kedv.valt(i, cel, dt, swims ? 0 : 6) : (kedv.valt(i, 'Run', dt), null);
         if (hangs && !swims) p.node.rotation.z = 0.16 * Math.sin(time * 19 + i); else p.node.rotation.z = 0;
         if (!swims) return;

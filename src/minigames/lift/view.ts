@@ -6,7 +6,8 @@ import { Kedv } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { backdrop, disc, ENAMEL, fixedCamera, INK, OVERSCAN, parts, plain, shadowCatcher } from '../diszlet.ts';
 import type { Clip, Load, Pose, Shot, View, ViewContext } from '../view.ts';
-import { DOOR, ROW_Z, SCOLD, SCOLD_LENGTH, type LiftState } from './state.ts';
+import { nevtabla } from '../nevtabla.ts';
+import { DOOR, JARATOK, ROW_Z, SCOLD, SCOLD_LENGTH, type LiftState } from './state.ts';
 
 const GAS = '#a3bd62';
 /** A figurák bőre és hasa, a modellek csúcsszíneiből. */
@@ -138,6 +139,7 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
   const ground = shadowCatcher(15.3, 5.2, 0, 0, 0, 0.32);
   root.add(shaft, wall, mask, ground, cabin, shout, ...clouds, ...paunches, ...stamps.map((o) => o.sprite));
 
+  const tabla = await nevtabla(root, JARATOK.map((j) => j.nev), 0.62, shot); tabla.node.position.set(0, 5.6, 1.6);
   const tint = new Color();
   const bellies = Array.from({ length: 6 }, () => new Spring(0.6, 190, 9)), looks = Array(6).fill(0), puffs = Array(6).fill(0), leans = Array(6).fill(0);
   const ears = new Spring(0, 260, 14), needle = new Spring(1, 420, 24);
@@ -161,9 +163,10 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
   return {
     root, shot, background: '#d9efe8', shadows: true,
     reset() { kedv.reset(); bellies.forEach((b) => { b.x = 0.6; b.v = 0; }); looks.fill(0); puffs.fill(0); leans.fill(0); yaw = Math.PI; point = dim = 0; needle.x = 1; needle.v = 0; ears.x = ears.v = 0; },
-    update({ phase, t, round, loud, floor, belly, gas, caught, near, laugh }: LiftState, { poses, time, dt }: ViewContext) {
+    update({ phase, t, round, loud, floor, belly, gas, caught, near, laugh, jarat }: LiftState, { poses, time, dt }: ViewContext) {
       if (!rigs.length) rigs = poses.map((p) => new Rig(p.node));
       restore();
+      tabla.mutat(jarat, phase === 'be' && t > (round ? 0.9 : 0) || (phase === 'megy' && t < 0.5 && floor > 1 && loud < 1), dt, time);
       const scold = phase === 'szidas', moving = phase === 'megy' ? loud : 0, quiet = phase === 'csend' || phase === 'ajto' || scold, flying = phase === 'repul';
       const k = flying ? t / DOOR.out : 0, back = phase === 'be' && round > 0;
       if (flying) lost = caught;

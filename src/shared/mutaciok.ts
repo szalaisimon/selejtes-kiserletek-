@@ -31,6 +31,6 @@ export const MUTACIOK: Readonly<Record<string, Mutacio>> = {
   karate: { nev: 'CIRKUSZI ELŐADÁS', mit: 'Egyetlen sima jégtömb sincs: minden körben gumi, óriástömb, csel vagy dobszó jön.' },
   csirke: { nev: 'GYORSTÜZELÉS', mit: 'Öt dobás lesz, de mindegyikre csak négy másodperced van célozni.' },
   mosoda: { nev: 'SÁRBIRKÓZÁS', mit: 'Minden kocsi egyenesen a sárgödörből jön, ezért szinte minden foltot háromszor kell átsúrolni.' },
-  vagas: { nev: 'HARMADOLÓS', mit: 'Most nemcsak a piócát, hanem mindent két vonallal, három egyenlő részre kell vágni.' },
+  vagas: { nev: 'HARMADOLÓS', mit: 'Most nemcsak az utolsót, hanem mindent két vonallal, három egyenlő részre kell vágni.' },
   puki: { nev: 'VISSZAFELÉ', mit: 'A sort fordítva kell megadnod: az utolsó pukival kezdd, és az elsővel fejezd be.' },
 };

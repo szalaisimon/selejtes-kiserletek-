@@ -6,7 +6,7 @@ import { backdrop, INK, lettering, parts } from '../diszlet.ts';
 import { folyadek, forgas, Kedv, Lotty, Rugo, uveg as uvegbol, Zapor, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
-import { CSOVEK, HELY, LOMBIK, OSZTAS, SKALA, sugar, SZAJ, YAW, type CsurigState } from './state.ts';
+import { CSOVEK, HELY, LEVEK, LOMBIK, OSZTAS, SKALA, sugar, SZAJ, YAW, type CsurigState } from './state.ts';
 
 /** A lé alja, és a hab teteje üres, illetve csordultig telt lombiknál. */
 const LE = 1.02, HAB0 = 1.75, HAB1 = SZAJ.y - 0.05;
@@ -57,6 +57,9 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
   // Az utolsó lombik duplán számít: ez ott áll a mérőcsövek fölött, amíg tart.
   const dupla = await lettering('DUPLA!', 1.15, INK), tabla = new Mesh(new BoxGeometry(3.3, 1.25, 0.12), lapos('#ffffff')), cimke = new Group();
   dupla.position.z = 0.08; cimke.add(tabla, dupla); cimke.position.set(CSOVEK.x, CSOVEK.alja + CSOVEK.h + 1.35, CSOVEK.z + 0.35); cimke.visible = false;
+  // Címke a lombik hasán: mi van benne.
+  const nevek = await Promise.all(LEVEK.map((l) => lettering(l.nev, 0.8, INK))), matrica = new Group(), papir = new Mesh(new BoxGeometry(3.1, 0.95, 0.06), lapos('#ffffff')), szegely = new Mesh(new BoxGeometry(3.26, 1.11, 0.04), lapos(INK));
+  nevek.forEach((m) => { m.position.z = 0.06; }); szegely.position.z = -0.02; matrica.add(szegely, papir, ...nevek); matrica.position.set(0, 2.15, 3.42); matrica.renderOrder = 6;
   // Hányadik lombik: három lámpa a fűtőkosáron.
   const lampak = [-0.62, 0, 0.62].map((x) => { const m = new Mesh(new CircleGeometry(0.17, 24), lapos('#ffffff')); m.position.set(x, 0.62, 3.75); return m; });
 
@@ -83,7 +86,7 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
     return { node, k, t, cso, jel, iksz, omlo, ont: 9, melle: false, folyo, szint: new Rugo(0, 1.5, 0.28), dol: new Rugo(0, 2.4, 0.42), feny: 0, volt: 0, esik: 0, hely: -1, bukas: 9 };
   });
   kancso.visible = talp.visible = false;
-  root.add(back, uveg, model, foly, sapka, loccs.mesh, habcsepp.mesh, dugo, cimke, ...lampak);
+  root.add(back, uveg, model, foly, sapka, loccs.mesh, habcsepp.mesh, dugo, cimke, matrica, ...lampak);
 
   const m4 = new Matrix4(), hol = new Vector3(), irany3 = new Vector3(), nyujt = new Vector3(), forgat = new Quaternion(), FEL = new Vector3(0, 1, 0);
   const gombot = (o: InstancedMesh, i: number, x: number, y: number, z: number, r: number) => { o.setMatrixAt(i, m4.makeScale(r, r, r).setPosition(x, y, z)); };
@@ -144,6 +147,9 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
         foly.instanceMatrix.needsUpdate = true;
       }
 
+      nevek.forEach((m, i) => { m.visible = i === s.le; });
+      matrica.scale.setScalar(s.phase === 'uj' ? Math.min(1, s.t * 5) * (1 + 0.3 * Math.exp(-s.t * 4)) : 1); matrica.position.x = uveg.position.x;
+      le.szin.set(LEVEK[s.le].szin);
       cimke.visible = s.n === LOMBIK - 1;
       cimke.scale.setScalar(s.phase === 'uj' ? Math.min(1, s.t * 5) * (1 + 0.25 * Math.exp(-s.t * 4)) : 1);
 

@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import type { View } from '../view.ts';
-import type { SzkennerState } from './state.ts';
+import { PROGRAMOK, type SzkennerState } from './state.ts';
 
 /** A műszer fotójához illesztett kamera és az optikák képpontjai. */
 const W = 1672, H = 941, pitch = 51.8, height = 22.4, width = height * W / H;
@@ -63,7 +63,8 @@ function instrument(image: HTMLImageElement, root: Group) {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = '900 57px Tabla, sans-serif';
     c.shadowBlur = 14; c.shadowColor = color; c.fillStyle = color;
-    c.fillText(`${s.heat}/3  ·  ${label}`, 842, 217, 313);
+    // Két futam közt a kijelző bemondja, milyen lámpa jön.
+    c.fillText(s.signal === 'finish' && s.heat < 3 ? `JÖN: ${PROGRAMOK[s.program].nev}` : `${s.heat}/3  ·  ${label}`, 842, 217, 313);
     c.restore();
     for (let lane = 0; lane < 6; lane++) {
       const [x, y] = eyes[lane], i = lanes[lane];

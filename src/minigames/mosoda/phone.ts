@@ -1,7 +1,8 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { initial, percent, stains, vehicles, wave } from './state.ts';
+import { FENYEZES, foltok, initial, kibont, percent, vehicles, wave } from './state.ts';
 /** Csak az áthúzás mos. Álló ujjal, kopogtatással vagy a folt szélét súrolva nem fogy a kosz. */
-export const sikalas: Factory = ({ duration, saved, round, param: kosz }, submit, color) => {
+export const sikalas: Factory = ({ duration, saved, param: kosz }, submit, color) => {
+  const stains = foltok(kosz), { kocsi } = kibont(kosz);
   const start = initial(kosz),
     dirt = saved.length ? saved.slice(3) : start.slice();
   const travel = stains.map(() => 0);
@@ -57,9 +58,9 @@ export const sikalas: Factory = ({ duration, saved, round, param: kosz }, submit
       c.fillStyle = white;
       c.font = '900 7px Tabla';
       c.textAlign = 'center';
-      c.fillText(wave(ms) || vehicles[round], 50, 15);
+      c.fillText(wave(ms) || vehicles[kocsi], 50, 15);
       const tiszta = percent(dirt, kosz),
-        car = ['#f8fcff', '#ffc2ac', '#bbdaef'][round];
+        car = FENYEZES[kocsi];
       const lap = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
         c.fillStyle = fill;
         c.beginPath();
@@ -70,29 +71,57 @@ export const sikalas: Factory = ({ duration, saved, round, param: kosz }, submit
       // Tisztaság: ugyanaz a sáv, mint a kijelzőn.
       lap(10, 18.5, 80, 4, 2, '#2b4442');
       if (tiszta) lap(10, 18.5, Math.max(4, 0.8 * tiszta), 4, 2, tiszta === 100 ? '#a4f3cd' : color);
-      if (round === 2) {
-        lap(12, 31, 60, 30, 13, car);
-      } else lap(6, 29, 70, 34, 7, car);
+      if (kocsi === 2) lap(12, 31, 60, 30, 13, car);
+      else lap(6, 29, 70, 34, 7, car);
       lap(5, 46, 90, 20, 8, car);
       c.save();
       c.globalAlpha = 0.34 * (1 - tiszta / 100);
       lap(5, 46, 90, 20, 8, '#a98e7a');
       c.restore();
       lap(50, 33, 17, 13, 3, '#5d8296');
-      if (round === 2) lap(27, 33, 18, 13, 3, '#5d8296');
-      if (round === 0) {
+      if (kocsi === 2 || kocsi === 4) lap(27, 33, 18, 13, 3, '#5d8296');
+      if (kocsi === 0) {
         lap(22, 34, 6, 16, 1, '#dc877b');
         lap(17, 39, 16, 6, 1, '#dc877b');
       }
-      if (round === 1) {
+      if (kocsi === 1) {
         c.strokeStyle = white;
         c.lineWidth = 1.8;
         c.strokeRect(10, 33, 33, 11);
         for (let i = 16; i < 43; i += 6) c.strokeRect(i, 33, 0.4, 11);
       }
-      if (round < 2) {
+      if (kocsi < 2) {
         lap(50, 25, 7, 5, 2, '#90ccf3');
         lap(58, 25, 7, 5, 2, '#f4a594');
+      }
+      if (kocsi === 3) {
+        for (let i = 0; i < 6; i++) lap(9 + i * 6, 31, 6, 7, 2.4, i % 2 ? white : '#ff8fb0');
+        c.fillStyle = '#e0a45c';
+        c.beginPath();
+        c.moveTo(19, 27);
+        c.lineTo(33, 27);
+        c.lineTo(26, 38);
+        c.fill();
+        dot(26, 25, 6, '#ffb3cd');
+      }
+      if (kocsi === 4) lap(9, 33, 15, 13, 3, '#5d8296');
+      if (kocsi === 5) {
+        for (const [i, d] of [[20, -1], [58, 1]]) {
+          c.fillStyle = '#ffe9a8';
+          c.beginPath();
+          c.moveTo(i - 5, 30);
+          c.lineTo(i + 5 * d, 21);
+          c.lineTo(i + 5, 30);
+          c.fill();
+        }
+        c.fillStyle = white;
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          c.moveTo(13 + i * 5, 37);
+          c.lineTo(15.5 + i * 5, 44);
+          c.lineTo(18 + i * 5, 37);
+        }
+        c.fill();
       }
       lap(6, 55, 88, 4, 1, color);
       // A szeme a sugarat nézi, tisztán boldogan összecsukja.
@@ -170,7 +199,7 @@ export const sikalas: Factory = ({ duration, saved, round, param: kosz }, submit
         c.fillStyle = white;
         c.font = '900 5px Tabla';
         c.fillText(
-          percent(dirt, round) === 100
+          percent(dirt, kosz) === 100
             ? 'PATYOLAT!'
             : dirt.some((q, i) => q && stains[i][2] <= ms)
               ? 'SÚROLD ÁT A FOLTOKAT!'

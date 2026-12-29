@@ -6,6 +6,8 @@ export interface KapszulaState {
   centers: Point[];
   /** Az arany minták. */
   targets: Point[];
+  /** Helyenként a mostani utáni arany, a tálca közepéhez képest: halványan már látszik, így lehet tervezni. */
+  kov: Point[];
   /** Mindenki tálcáján ugyanott, a tálca közepéhez képest. */
   sav: Folt[];
   /** Helyenként a mások által fröccsentett folt, a tálca közepéhez képest. `t`: mióta, mp. `null`: nincs. */

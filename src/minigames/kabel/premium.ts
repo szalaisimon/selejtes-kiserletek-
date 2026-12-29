@@ -5,13 +5,15 @@ import { glow, lcd, lit, occluder } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
 import type { KabelState } from './state.ts';
 
+/** A buborékok színe és fénye a háromféle lében. */
+const LEVEK = [['#e6ff9a', '#a8e020'], ['#e6c0ff', '#a03ae0'], ['#ffd07a', '#ff5a10']];
 const BLUE = '#55dcff', PINK = '#ff86bd', ACID = '#c9ff4f', TOP = 0.2, SURFACE = -1.06, LONG = 20.4, SEGMENTS = 100, BUBBLES = 18;
 
 /** Fortyogó sav: lassan kavargó világos erek és fény. */
 const acid = () => new ShaderMaterial({
-  uniforms: { time: { value: 0 } },
+  uniforms: { time: { value: 0 }, le: { value: 0 } },
   vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `uniform float time; varying vec2 p;
+  fragmentShader: `uniform float time; uniform float le; varying vec2 p;
     void main() {
       vec2 q = p * 1.5; float t = time;
       for (int i = 0; i < 3; i++) { q += .55 * vec2(sin(q.y * 1.3 + t), cos(q.x * 1.5 - t * .8)); }
@@ -19,7 +21,10 @@ const acid = () => new ShaderMaterial({
       vec2 rim = smoothstep(vec2(0.), vec2(.35), vec2(1.86, 5.02) - abs(p));
       vec3 c = mix(vec3(.2, .5, .015), vec3(.46, .88, .05), .5 + .5 * sin(q.x + q.y * .6));
       c = mix(c, vec3(.9, 1., .5), vein * .75);
-      gl_FragColor = vec4(mix(vec3(.8, 1., .35), c, rim.x * rim.y), 1.);
+      vec4 k = vec4(mix(vec3(.8, 1., .35), c, rim.x * rim.y), 1.);
+      // Ugyanaz a fortyogás más lével: lila szörp vagy láva.
+      if (le > 1.5) k.rgb = vec3(min(1., k.g * 1.15), k.r * .62, k.b * .15); else if (le > .5) k.rgb = vec3(k.r * .95 + .12, k.b * .55 + k.r * .12, k.g * .95);
+      gl_FragColor = k;
       #include <colorspace_fragment>
     }`,
 });
@@ -83,18 +88,18 @@ export async function loadPremium(): Promise<View<KabelState>> {
   const hands = COLORS.map((): [Vector3, Vector3] => [new Vector3(), new Vector3()]);
   /** A tenyér elölről és felülről fekszik rá a kábelre. */
   const palm = new Vector3(0, 0.27, 0.22);
-  let sparks = 0, offset = 0, flow = 0, shake = 0, pull = 0;
+  let sparks = 0, offset = 0, flow = 0, shake = 0, pull = 0, tolt = 0;
   return {
     root, shot, premium: true, shadows: true, background: '#b4e0d2',
     reset() { sparks = offset = 0; for (const s of splash) s.since = 9; },
     update(s, { time, dt, poses, particles }) {
-      const win = s.winner, text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? 'HÚZD!' : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
+      const win = s.winner, text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? s.tul ? 'DUPLÁT ÉR!' : 'HÚZD!' : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
       offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));
       // Alul az erőmérő: a mutató ugyanott jár, ahol a fényjelző.
       const dial = Math.round(offset * 60);
       sign.draw([s.heat, text, s.swap === null && s.remaining, dial].join(), (c, w, h) => {
         lit(c, `${s.heat}/3`, w * 0.1, h * 0.36, h * 0.36, '#8feaff', w * 0.18);
-        lit(c, text, w * 0.5, h * 0.36, h * 0.56, !win ? '#f2fdff' : win < 0 ? BLUE : PINK, w * 0.58);
+        lit(c, text, w * 0.5, h * 0.36, h * 0.56, !win ? s.tul ? '#ffe450' : '#f2fdff' : win < 0 ? BLUE : PINK, w * 0.58);
         if (win === null && s.swap === null) lit(c, `${s.remaining} mp`, w * 0.9, h * 0.36, h * 0.36, s.remaining <= 3 ? '#ff6a55' : '#8feaff', w * 0.18);
         c.shadowBlur = 0;
         for (let k = -12; k <= 12; k++) {
@@ -108,7 +113,9 @@ export async function loadPremium(): Promise<View<KabelState>> {
       // A húzás ereje simán követi a szervert, a sav és a kábel pedig a saját tempójában halad: egyik sem ugrik.
       pull += (s.tension - pull) * (1 - Math.exp(-5 * dt));
       flow += dt * (0.45 + 0.35 * pull); shake += dt * (3 + 12 * pull);
-      pool.material.uniforms.time.value = flow;
+      pool.material.uniforms.time.value = flow; pool.material.uniforms.le.value = s.le;
+      bubbles.material.color.set(LEVEK[s.le][0]); bubbles.material.emissive.set(LEVEK[s.le][1]);
+      tolt += ((s.tul ? 1 : 0) - tolt) * (1 - Math.exp(-10 * dt));
       for (let j = 0; j < BUBBLES; j++) {
         const life = (time * (0.45 + 0.06 * (j % 5)) + j * 0.37) % 1, turn = Math.floor(time * (0.45 + 0.06 * (j % 5)) + j * 0.37), size = life < 0.9 ? 0.05 + 0.2 * life * (0.6 + 0.4 * (j % 3)) : 0;
         matrix.makeScale(size, size * 0.8, size).setPosition(Math.sin(37 * j + turn * 2.3) * 1.5, SURFACE, Math.sin(11 * j + turn * 5.1) * 4.4);
@@ -117,13 +124,13 @@ export async function loadPremium(): Promise<View<KabelState>> {
       bubbles.instanceMatrix.needsUpdate = true;
       cable.mesh.visible = mark.visible = win === null && s.swap === null;
       cable.mesh.position.set(1.9 * offset, 0.92, 0);
-      cable.mesh.material.emissiveIntensity = 0.12 + 0.5 * pull;
+      cable.mesh.material.emissiveIntensity = 0.12 + 0.5 * pull + tolt * (1 + 0.5 * Math.sin(time * 26)); cable.mesh.material.emissive.set(tolt > 0.3 ? '#ffd23a' : '#5fd8ff');
       cable.bend(shake, pull);
       mark.position.set(2.45 * offset, 0.92 - 0.16 * (1 - pull), 0);
       light.material.opacity = 0.5 + 0.3 * pull;
-      light.scale.setScalar(3.4 + 1.2 * pull + 0.1 * Math.sin(time * 6));
+      light.scale.setScalar(3.4 + 2.6 * tolt + 1.2 * pull + 0.1 * Math.sin(time * 6));
       sparks -= dt;
-      if (sparks <= 0 && s.tension > 0.38 && win === null) {
+      if (sparks <= 0 && (s.tension > 0.38 || s.tul) && win === null && s.swap === null) {
         particles.burst(mark.position.x, 1.5, 0, 3, '#ffe479', 3);
         sparks = 0.17;
       }

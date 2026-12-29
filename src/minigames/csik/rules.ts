@@ -3,7 +3,7 @@ import type { Arena, Rules } from '../rules.ts';
 import { clamp01, hiba, lassu, smooth } from '../kozos.ts';
 import { choose, dropAim, FRONT, HIT, preyAim, SPEED, TEMPERS, TURN, wrap, type Course, type Temper } from './bot.ts';
 import { Trail } from './nyom.ts';
-import { CROWN, dropX, dropZ, FINALE, FLIGHT, FREE, HALF_X, HALF_Z, MAX_DROPS, pack, rim, SECONDS, type CsikState, type Mark } from './state.ts';
+import { ALAKOK, ARANY, ARANY_NO, ARANY_PONT, ESO, CROWN, dropKind, dropX, dropZ, FINALE, FLIGHT, FREE, HALF_X, HALF_Z, MAX_DROPS, pack, rim, SECONDS, type CsikState, type Mark } from './state.ts';
 
 export const TIMING = { be: 0.5, dead: 2, guard: 1.4 };
 /** Kezdő hossz, és ennyivel nő egy csepptől. */
@@ -38,6 +38,11 @@ export class Csik implements Rules<CsikState>, Course {
   readonly trails: Trail[];
   readonly drops: number[] = Array(MAX_DROPS).fill(0);
   private nextDrop = 0;
+  /** Az alakok sorrendje, hányadiknál tart, és ami még hátravan a mostaniból. */
+  private readonly alakok: number[];
+  private eso = 0;
+  private hull: { x: number; z: number; mi: number }[] = [];
+  private esik = 0;
   /** A pontok, amiket ez a kör osztott: ebből látszik, kié a korona, és mennyi ömölhet ki valakiből. */
   private readonly points: number[];
   private lastKing = -1;
@@ -45,6 +50,7 @@ export class Csik implements Rules<CsikState>, Course {
 
   constructor(private readonly arena: Arena) {
     const { rng, actors } = arena, first = rng.int(0, 2);
+    this.alakok = rng.shuffle(ALAKOK.map((_, i) => i));
     this.marks = actors.map(() => 'ures');
     this.points = actors.map(() => 0);
     this.trails = actors.map(() => new Trail());
@@ -108,6 +114,7 @@ export class Csik implements Rules<CsikState>, Course {
       // Gong, amikor a korona új fejre kerül.
       const { king } = this;
       if (king >= 0 && king !== this.lastKing) { this.lastKing = king; this.arena.emit({ type: 'cue', slot: king, cue: 'ding' }); }
+      this.rajzol(dt);
       this.nextDrop -= dt;
       if (this.nextDrop <= 0) {
         let free = 0;
@@ -215,9 +222,10 @@ export class Csik implements Rules<CsikState>, Course {
       }
       if (i < 0) continue;
       this.drops[k] = 0;
-      this.trails[i].want += GROW * (this.arena.mutans ? TURBO.grow : 1);
-      this.score(i, DROP_POINTS);
-      this.arena.emit({ type: 'cue', slot: i, cue: 'pukk' });
+      const arany = dropKind(n) === ARANY;
+      this.trails[i].want += GROW * (this.arena.mutans ? TURBO.grow : 1) * (arany ? ARANY_NO : 1);
+      this.score(i, arany ? ARANY_PONT : DROP_POINTS);
+      this.arena.emit(arany ? { type: 'score', slot: i, points: ARANY_PONT, cue: 'ding' } : { type: 'cue', slot: i, cue: 'pukk' });
     }
   }
 
@@ -284,6 +292,22 @@ export class Csik implements Rules<CsikState>, Course {
       if (room > most) { most = room; bx = x; bz = z; }
     }
     this.drop(at, bx, bz, FREE);
+  }
+  /** Cseppeső: cseppenként kirajzol egy alakot, a közepére aranycsepp kerül. Ha betelt a tálca, ami nem fér, kimarad. */
+  private rajzol(dt: number): void {
+    const { rng } = this.arena;
+    const kes = this.t - ESO.elso - this.eso * ESO.minden;
+    if (kes > 1) this.eso++;
+    else if (kes >= 0 && this.t < SECONDS - 4) {
+      const { pont } = ALAKOK[this.alakok[this.eso++ % ALAKOK.length]], x = rng.range(-1, 1) * (HALF_X - 6.2), z = rng.range(-1, 1) * (HALF_Z - 5.3);
+      this.hull = [...pont.map(([a, b]) => ({ x: x + a * ESO.mag, z: z + b * ESO.mag, mi: FREE })), { x, z, mi: ARANY }];
+      this.arena.emit({ type: 'cue', slot: -1, cue: 'hopp' });
+    }
+    this.esik -= dt;
+    if (!this.hull.length || this.esik > 0) return;
+    this.esik = ESO.koz;
+    const p = this.hull.shift()!, at = this.drops.indexOf(0);
+    if (at >= 0) this.drop(at, Math.max(INSET - HALF_X, Math.min(HALF_X - INSET, p.x)), Math.max(INSET - HALF_Z, Math.min(HALF_Z - INSET, p.z)), p.mi);
   }
   private drop(at: number, x: number, z: number, kind: number): void {
     rim(x, z, this.edge);

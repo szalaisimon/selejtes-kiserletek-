@@ -23,9 +23,12 @@ export const allomas = (k: number, n: number) => (k + (n % 2 ? 0 : 0.5)) * HOSSZ
 /** Ilyen messze ül a figura a szalag közepétől. */
 export const ULES = 3.35, SZEK_Y = 0.5;
 
-/** Ami a szalagon jöhet. Az első hét étel, a recept ezekből áll; a két utolsó sosem kell senkinek. */
-export const TARGYAK = ['sajt', 'paradicsom', 'salata', 'tojas', 'szalonna', 'hal', 'gomba', 'szem', 'eger'] as const;
-export const ETEL = 7, SZEM = 7, EGER = 8;
+/** Ami a szalagon jöhet. A szem és az egér sosem kell senkinek, a többi étel. */
+export const TARGYAK = ['sajt', 'paradicsom', 'salata', 'tojas', 'szalonna', 'hal', 'gomba', 'szem', 'eger', 'fank', 'avokado', 'polipkar', 'zokni', 'kolbasz'] as const;
+export const SZEM = 7, EGER = 8;
+export const ETELEK = TARGYAK.map((_, i) => i).filter((i) => i !== SZEM && i !== EGER);
+/** Menetenként ennyi étel van az étlapon, a két menet étlapja legalább félig más. */
+export const ETLAP = 7;
 /** Ennyi rétegből áll egy recept. */
 export const RETEG = 5;
 

@@ -1,6 +1,10 @@
-export const vehicles = ['MENTŐ', 'TŰZOLTÓ', 'FŐORVOS'];
+/** Hat kocsiból három áll be egy meccsen, sorsolt sorrendben. */
+export const vehicles = ['MENTŐ', 'TŰZOLTÓ', 'FŐORVOS', 'FAGYIS', 'ISKOLABUSZ', 'SZÖRNYFURGON'];
+/** A fényezés színe tisztán, a telefonon és a kijelzőn ugyanaz. */
+export const FENYEZES = ['#f8fcff', '#ffb7a4', '#bbdaef', '#ffd3e2', '#ffd76a', '#c3a6ee'];
+export const MENETEK = 3, LAPOK = 12;
 /** A harmadik koordináta a becsapódás ideje. A még le nem esett foltok sehol sem törölhetők. */
-export const stains = [
+const helyek = [
   [19, 56, 0],
   [34, 56, 0],
   [49, 59, 0],
@@ -29,11 +33,25 @@ export const stains = [
 ];
 /** Sárbirkózás: ennyivel koszosabb menetnek számít. */
 export const SAR = 3;
-export const initial = (round: number): number[] =>
-  stains.map((_, j) => (j === 12 ? 1 : (j * 7 + round * 5) % 12 < 6 + round ? 3 : 1));
+/** A telefonnak küldött egyetlen szám: a kosz foka, melyik kocsi, és melyik foltrend. */
+export const csomag = (fok: number, kocsi: number, lap: number) => fok + 10 * kocsi + 100 * lap;
+export const kibont = (param: number) => ({ fok: param % 10, kocsi: Math.floor(param / 10) % 10, lap: Math.floor(param / 100) });
+/** Hová és mikor csapódik a kosz ebben a menetben. A helyek nagyjából állandók, de hogy melyik mikor kerül sorra, azt a foltrend keveri. A galambé fix. */
+export function foltok(param: number): number[][] {
+  const { lap } = kibont(param), szoroz = [1, 5, 7, 11][lap % 4], idok = helyek.filter((_, j) => j !== 12).map((h) => h[2]);
+  return helyek.map(([x, y, at], j) => {
+    if (j === 12 || !lap) return [x, y, at];
+    const k = j > 12 ? j - 1 : j;
+    return [x + ((j * 7 + lap * 3) % 5) - 2, y + ((j * 3 + lap) % 3) - 1, idok[(k * szoroz + lap * 5) % 24]];
+  });
+}
+export const DARAB = helyek.length;
+export const initial = (param: number): number[] => {
+  const { fok, lap } = kibont(param);
+  return helyek.map((_, j) => (j === 12 ? 1 : ((j + lap) * 7 + fok * 5) % 12 < 6 + fok ? 3 : 1));
+};
 export const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-const totals = Array.from({ length: vehicles.length + SAR }, (_, r) => sum(initial(r)));
-export const percent = (v: number[], round: number) => Math.round(100 * (1 - sum(v) / totals[round]));
+export const percent = (v: number[], param: number) => Math.round(100 * (1 - sum(v) / sum(initial(param))));
 export const wave = (ms: number) =>
   ms >= 8000 && ms < 8750
     ? 'LÉGIPOSTA!'

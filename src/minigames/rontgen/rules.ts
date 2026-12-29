@@ -86,7 +86,7 @@ export class Rontgen implements Rules<RontgenState> {
     this.phase = 'keszul'; this.t = 0;
     if (this.ketto) {
       // Két tárgy két csoportból, és mindkettőnek van egy hasonmása a válaszok között.
-      const b = rng.shuffle([...CSOPORTOK[this.csoportok[(this.kor + 1) % KOROK]]]);
+      const b = rng.shuffle([...CSOPORTOK[this.csoportok[(this.kor + 1) % CSOPORTOK.length]]]);
       this.targyak = [a[0], b[0]];
       this.valaszok = rng.shuffle([a[0], a[1], b[0], b[1]]);
     } else { this.targyak = [a[0]]; this.valaszok = rng.shuffle(a); }

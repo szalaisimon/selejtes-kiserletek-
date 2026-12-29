@@ -6,6 +6,10 @@ export interface MutagenState {
   counts: number[];
   remaining: number;
   result: number;
+  /** A padlón lévő ajándék. `fajta`: 0 óriásecset, 1 festékbomba. `t`: mióta, `left`: meddig van még ott. */
+  bomba: { x: number; z: number; fajta: number; t: number; left: number } | null;
+  /** Kinél van most az óriásecset. */
+  nagy: boolean[];
 }
 
 export function owner(paint: string, index: number) {

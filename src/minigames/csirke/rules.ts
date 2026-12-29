@@ -1,4 +1,4 @@
-import { flight, optimum } from './flight.ts';
+import { csomag, flight, MADARAK, optimum } from './flight.ts';
 export { flight } from './flight.ts';
 import { beaten, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
@@ -6,6 +6,8 @@ import type { Arena } from '../rules.ts';
 export interface CsirkeState extends Clock {
   kind: 'csirke';
   wind: number;
+  /** Melyik madár repül: a `MADARAK` sorszáma. */
+  madar: number;
   angles: number[];
   distances: number[];
   /** Ennyi mp van célozni. */
@@ -19,12 +21,17 @@ export class Csirke extends Rounds<CsirkeState> {
   protected live = true;
   private wind = 0;
   private target = 45;
+  private readonly madarak: number[];
   private distances: number[] = [];
   constructor(arena: Arena) {
     super(arena);
     // Gyorstüzelés: több dobás, kevesebb idő.
     if (arena.mutans) { this.seconds = 4; this.rounds = 5; }
+    this.madarak = arena.rng.shuffle(MADARAK.map((_, i) => i));
     this.prepare();
+  }
+  private get madar() {
+    return this.madarak[this.round % MADARAK.length];
   }
   spawn(i: number) {
     return {
@@ -35,14 +42,14 @@ export class Csirke extends Rounds<CsirkeState> {
   }
   protected prepare() {
     let w: number;
-    do w = this.arena.rng.int(-15, 15);
+    do w = Math.max(-15, Math.min(15, Math.round(this.arena.rng.int(-15, 15) * MADARAK[this.madar].szel)));
     while (w === 0 || w === this.wind); // Szélcsendben a 45° mindig jó lenne.
     this.wind = w;
     this.target = optimum(w);
     this.distances = [];
   }
   protected parameter() {
-    return this.wind;
+    return csomag(this.wind, this.madar);
   }
   protected valid(v: number[]) {
     return v.length === 1 && Number.isInteger(v[0]) && v[0] >= 10 && v[0] <= 80;
@@ -54,7 +61,7 @@ export class Csirke extends Rounds<CsirkeState> {
   }
   protected settle() {
     this.cue('suhan');
-    this.distances = this.answers.map((v) => (v ? flight(v[0], this.wind).meters : -1));
+    this.distances = this.answers.map((v) => (v ? flight(v[0], this.wind, this.madar).meters : -1));
   }
   step(dt: number) {
     const before = this.t;
@@ -72,6 +79,7 @@ export class Csirke extends Rounds<CsirkeState> {
       ...this.clock(),
       kind: 'csirke',
       wind: this.wind,
+      madar: this.madar,
       angles: this.answers.map((v, i) => v?.[0] ?? this.preview[i]?.[0] ?? 45),
       distances: this.distances,
       ido: this.seconds,

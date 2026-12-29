@@ -8,6 +8,7 @@ import type { Arena } from '../../src/minigames/rules.ts';
 import { World } from '../../src/server/world.ts';
 import { findMode } from '../../src/shared/modes.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { minta, SZAKASZ, SZAKASZOK } from '../../src/minigames/kiomlott/state.ts';
 
 const DT = 1 / 60;
 /** Az első `humans` helyen ember ül, aki csak azt nyomja, amit a teszt. */
@@ -176,3 +177,12 @@ describe('kiomlott: Kiömlött!', () => {
 });
 /** Ugyanabban a lépésben estek ki: ilyenkor az eddigi előnyük dönt, nem az események sorrendje. */
 const events2 = (scores: number[], a: number, b: number) => Math.abs(scores[a] - scores[b]) === 1;
+
+test('kiömlött: a szakaszok kapuval kezdődnek, mind az öt minta előkerül, és a minták a várt sorokat adják', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((k) => minta(4, k, 4, false)), [TELE, TELE, TELE, 0, 0, 0]);
+  assert.deepEqual([0, 1, 2].map((k) => minta(1, k, 4, false)), [1, 3, 7]); assert.deepEqual([0, 1].map((k) => minta(3, k, 4, false)), [5, 10]);
+  for (let n = 1; n <= 6; n++) for (let mi = 1; mi < SZAKASZOK.length; mi++) for (let k = 0; k < SZAKASZ; k++) { const m = minta(mi, k, n, k > 2); assert.ok(m === 0 || m === TELE || (m > 0 && m < 2 ** n - 1), `${n} ${mi} ${m}`); }
+  const volt = new Set<number>();
+  for (let seed = 1; seed <= 8; seed++) { const w = new World(seed); w.setMode('kiomlott'); while (!w.done) { const s = w.extra() as KiomlottState; if (s.kapu) volt.add(s.kapu.mi); w.step(1 / 60); } }
+  assert.equal(volt.size, SZAKASZOK.length);
+});

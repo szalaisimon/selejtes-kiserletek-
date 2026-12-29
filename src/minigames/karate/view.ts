@@ -7,7 +7,7 @@ import { Zapor, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Shot, View } from '../view.ts';
 import type { KarateState } from './rules.ts';
-import { CSAPAS, CSEL, DOB, ertek, GUMI, KOROK, ORIAS } from './state.ts';
+import { CSAPAS, ertek, GUMI, INGA, KOROK, LEBEG, ORIAS } from './state.ts';
 
 /** A veranda padlója, itt térdelnek a szörnyek. A Blender-jelenetben `PAD`. */
 const PADLO = 4, BAK_Z = 2.1, BAK_Y = 0.74, TOMB = 0.86;
@@ -85,7 +85,8 @@ const FELEK = [fel(-1), fel(1)];
 const anyagok = () => {
   const jeg = zsele('#74cbff', { atlatszo: 0.7, feny: 0.9 }), csel = zsele('#c3b2f2', { atlatszo: 0.74, feny: 0.9 }), dob = zsele('#8fe0cb', { atlatszo: 0.72, feny: 0.9 }), orias = zsele('#5fb2ee', { atlatszo: 0.76, feny: 1 });
   const gumi = enamel('#f4b3c0');
-  return [jeg, gumi, orias, csel, dob];
+  const lebeg = zsele('#ffdf86', { atlatszo: 0.72, feny: 0.9 }), inga = zsele('#ff9fb6', { atlatszo: 0.74, feny: 0.9 });
+  return [jeg, gumi, orias, csel, dob, lebeg, inga];
 };
 type Anyagok = ReturnType<typeof anyagok>;
 
@@ -256,6 +257,10 @@ export async function loadKarate(): Promise<View<KarateState>> {
           test.position.set(0, BAK_Y + (alap - BAK_Y) * (1 - (felso ? nyom * 0.5 : 0)) - (magas * lapul) / 2 + (1 - erkezik) * 6.5, 0);
           test.scale.set(sx * (1 + 0.35 * lapul), sy * (1 - lapul), sx * (1 + 0.35 * lapul));
           test.rotation.z = hibazott && felso && !gumi ? 0.09 * cseng(ota, 30, 8) : 0;
+          // A lebegő jég a bak fölött úszik, az ingás oldalra ring, amíg le nem csap a kéz.
+          const el = reveal ? 1 - smooth(t / 0.3) : erkezik;
+          if (kor === LEBEG) test.position.y += el * (0.26 + 0.14 * Math.sin(time * 2.6 + i)) * (1 + 0.4 * j);
+          if (kor === INGA) { test.position.x = el * 0.3 * Math.sin(time * 3.4) * (j ? 1 : 0.4); test.rotation.z += el * -0.1 * Math.sin(time * 3.4) * (j ? 1 : 0.4); }
           ep.material = anyag[kor];
           der.visible = !gumi;
           butyok.visible = gumi;
@@ -385,7 +390,7 @@ export async function loadKarate(): Promise<View<KarateState>> {
         p.floor = lent > 0.1 ? null : PADLO;
         p.clip = regi ? 'Sad' : t < UT + 0.2 ? null : kacsas ? 'Dizzy' : fagy > 0 ? 'Fear' : n === 2 ? 'Win' : n ? 'Laugh' : ota < 0.75 ? 'Hit' : 'Sad';
 
-        const pont = ertek(kor === CSEL ? CSEL : kor === DOB ? DOB : kor)[n];
+        const pont = ertek(kor)[n];
         screen(
           kacsas ? 'HÁP!' : regi || (s.frozenNow[i] && t >= FAGY) ? 'JÉG!' : t >= UT ? (n ? '+' + pont : gumi ? 'BOING!' : 'AU!') : 'HIBA  ' + hiba + '/3',
           hideg && t !== -1 && t >= FAGY ? blue : regi ? blue : t >= UT && n ? mint : white

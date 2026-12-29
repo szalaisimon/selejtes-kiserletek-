@@ -3,7 +3,7 @@ import { MAX_INPUT_DELAY, type Action, type Effect } from '../../shared/protocol
 import { award, clamp01, hiba } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { ATLAG, Fej, type Ugyesseg } from './bot.ts';
-import { allomas, EGER, ETEL, HOSSZ, pont, RETEG, SZEK_Y, SZEM, targyS, ULES, type FutoszalagState } from './state.ts';
+import { allomas, EGER, ETELEK, ETLAP, HOSSZ, pont, RETEG, SZEK_Y, SZEM, targyS, ULES, type FutoszalagState } from './state.ts';
 
 export const MENETEK = 2;
 export const TIMING = { be: 1.15, ki: 0.5, bir: 4, vege: 2.6, indul: 0.35, rossz: 1, eger: 2, csap: 0.38, /** Ennyi ideig látszik a DUPLA! a második menet előtt. */ dupla: 1.4, /** Aki kész, ilyen sűrűn ehet le valamit a szalagról. */ falat: 2.5 };
@@ -37,6 +37,8 @@ export class Futoszalag implements Rules<FutoszalagState> {
   private readonly csap: number[];
   private kesz: number[];
   private falat: number[];
+  private readonly etelek: number[];
+  private etlap: number[] = [];
   private readonly fej: Fej[];
   private jo = -1;
   private rossz = -1;
@@ -49,6 +51,7 @@ export class Futoszalag implements Rules<FutoszalagState> {
     this.var = actors.map(() => 0);
     this.csap = actors.map(() => 9);
     this.fej = actors.map((_, i) => { const h = hiba(arena, i); return new Fej(rng, { slip: ugyes.slip * h, kihagy: ugyes.kihagy * h, teved: ugyes.teved * h }); });
+    this.etelek = rng.shuffle([...ETELEK]);
     this.ujMenet();
   }
 
@@ -76,12 +79,14 @@ export class Futoszalag implements Rules<FutoszalagState> {
   }
 
   private ujMenet(): void {
-    const { rng, actors, playing } = this.arena, etelek = Array.from({ length: ETEL }, (_, i) => i);
+    const { rng, actors, playing } = this.arena;
+    // A pakli elejéről, aztán a végéről: így minden étel sorra kerül egy meccsen.
+    const etelek = this.etlap = this.menet % 2 ? this.etelek.slice(0, ETLAP) : this.etelek.slice(-ETLAP);
     // Menetenként újra leülnek: aki közben jött, most kap helyet, aki elment, annak a helye nem marad üresen.
     const order = rng.shuffle(actors.map((_, i) => i).filter(playing));
     this.n = Math.max(1, order.length);
     this.all = actors.map((_, i) => order.indexOf(i));
-    this.kell = actors.map((_, i) => (this.all[i] < 0 ? [] : rng.shuffle(etelek).slice(0, RETEG)));
+    this.kell = actors.map((_, i) => (this.all[i] < 0 ? [] : rng.shuffle([...etelek]).slice(0, RETEG)));
     this.reteg = actors.map(() => []);
     this.hiba = actors.map(() => 0);
     this.kesz = actors.map(() => 0);
@@ -102,7 +107,7 @@ export class Futoszalag implements Rules<FutoszalagState> {
     if (this.n > 3) jon.push(EGER, SZEM); else jon.push(rng.chance(0.5) ? EGER : SZEM); // Keveseknél ennyi étel mellett a kettő már sok volna.
     // Egérinvázió: kettővel több egér, de mindenkinek így is jön egy hiányzója.
     if (this.arena.mutans) for (let n = 0; n < 2 && jon.length < db; n++) jon.push(EGER);
-    while (jon.length < db) jon.push(nyitva.length && rng.chance(0.9) ? rng.pick(this.kell[rng.pick(nyitva)]) : rng.int(0, ETEL - 1));
+    while (jon.length < db) jon.push(nyitva.length && rng.chance(0.9) ? rng.pick(this.kell[rng.pick(nyitva)]) : rng.pick(this.etlap));
     this.targy = rng.shuffle(jon.slice(0, db));
     this.lep('be');
     this.szol('ajto');

@@ -5,6 +5,7 @@ import { backdrop, ENAMEL, INK, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { hex, lcd, lit } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
+import { bomba } from './bomba.ts';
 import { CELLS, COLS, ROWS, TILE, owner, percent, type MutagenState } from './state.ts';
 
 /**
@@ -62,12 +63,18 @@ export async function loadPremium(): Promise<View<MutagenState>> {
   // Az eredménylap mindig a figurák előtt van.
   chart.mesh.renderOrder = 60;
   chart.mesh.material.depthTest = false;
-  const splat = COLORS.map(() => 0);
+  const splat = COLORS.map(() => 0), ajandek = bomba(root);
   let prev = '';
   return {
     root, shot, premium: true, shadows: true, background: '#b4e0d2',
     reset() { splat.fill(0); prev = ''; chart.clear(); },
-    update(s, { nameOf, poses, figures, time, particles }) {
+    handle(e, { particles, poses }) {
+      if (e.type !== 'safe') return;
+      const p = poses[e.slot]; particles.burst(p.x, 0.8, p.z, 26, COLORS[e.slot], 9); particles.burst(p.x, 0.8, p.z, 10, '#ffffff', 7);
+    },
+    update(s, ctx) {
+      const { nameOf, poses, figures, time, particles } = ctx;
+      ajandek(s, ctx);
       if (s.paint !== prev) {
         for (let k = 0; k < CELLS; k++) cells[k] = owner(s.paint, k);
         map.needsUpdate = true;

@@ -24,6 +24,8 @@ export class Korong implements Rules<KorongState> {
   /** A gejzír: ennyi mp múlva kezd dagadni, illetve ha már dagad, mióta. */
   private next = 0;
   private swell = -1;
+  private hol = { x: 0, z: 0 };
+  private menet = 0;
 
   constructor(private readonly arena: Arena) {
     this.game = new Kieses(arena, POOL, () => this.restart(), arena.actors.filter((_,i) => arena.playing(i)).length >= 5 ? 7.05 : FULL);
@@ -33,7 +35,7 @@ export class Korong implements Rules<KorongState> {
     this.want = arena.actors.map(() => 0);
     this.restart();
   }
-  private restart(): void { this.swell = -1; this.next = this.arena.rng.range(...GEYSER.first); this.want.fill(0); }
+  private restart(): void { this.menet++; this.swell = -1; this.next = this.arena.rng.range(...GEYSER.first); this.want.fill(0); }
   /** Talpon van a tablettán. Akinek a helyére menet közben ült be valaki, az még a vízben van. */
   private up(slot: number): boolean { return this.arena.inPlay(slot) && this.game.up(slot) && !this.game.parked(slot); }
 
@@ -57,7 +59,8 @@ export class Korong implements Rules<KorongState> {
     if (this.wait[slot] > 0) return;
     this.wait[slot] = rng.range(0.2, 0.42) * lassu(arena, slot);
     // Dagad a közép: a széle felé húzódik, a vakmerőbb később.
-    if (this.swell > GEYSER.swell * (0.2 + 0.35 * nerve) && own < blast(game.radius) + 0.35) { const k = own > 0.2 ? 1 / own : 0; arena.steer(slot, k ? me.x * k : Math.sin(slot), k ? me.z * k : Math.cos(slot)); return; }
+    const gx0 = me.x - this.hol.x, gz0 = me.z - this.hol.z, gd = Math.hypot(gx0, gz0);
+    if (this.swell > GEYSER.swell * (0.2 + 0.35 * nerve) && gd < blast(game.radius) + 0.35) { const k = gd > 0.2 ? 1 / gd : 0; arena.steer(slot, k ? gx0 * k : Math.sin(slot), k ? gz0 * k : Math.cos(slot)); return; }
     if (left < 1.7 - 0.7 * nerve) { arena.steer(slot, -me.x / own, -me.z / own); return; }
 
     if (this.foe[slot] < 0 || !this.up(this.foe[slot]) || rng.chance(0.12)) this.foe[slot] = this.pick(slot);
@@ -109,6 +112,9 @@ export class Korong implements Rules<KorongState> {
       this.next -= dt;
       if (this.next > 0 || game.radius < GEYSER.least) return;
       this.swell = 0;
+      // A második menettől bárhol feltörhet, de sosem olyan szélen, hogy ne maradjon mellette hely.
+      const a = arena.rng.range(-Math.PI, Math.PI), tav = this.menet > 1 ? game.radius * arena.rng.range(0.12, 0.42) : 0;
+      this.hol = { x: Math.sin(a) * tav, z: Math.cos(a) * tav };
       arena.emit({ type: 'cue', slot: -1, cue: 'loccs' });
       return;
     }
@@ -119,10 +125,10 @@ export class Korong implements Rules<KorongState> {
     arena.emit({ type: 'cue', slot: -1, cue: 'pukk' });
     const zone = blast(game.radius);
     arena.actors.forEach((a, i) => {
-      const d = Math.hypot(a.x, a.z), w = d > 0.05 ? Math.atan2(a.x, a.z) : arena.rng.range(-Math.PI, Math.PI);
+      const x = a.x - this.hol.x, z = a.z - this.hol.z, d = Math.hypot(x, z), w = d > 0.05 ? Math.atan2(x, z) : arena.rng.range(-Math.PI, Math.PI);
       if (!this.up(i) || a.guard > 0 || a.y > 1.6 || d > zone) return;
       // Mindenki nagyjából a `reach` körig repül: a teljes tablettán épp a peremig, a kisebbről már le.
-      const push = (GEYSER.reach - d) * 2.6 / a.mass;
+      const push = Math.max(1.4, GEYSER.reach - d - Math.max(0, this.hol.x * Math.sin(w) + this.hol.z * Math.cos(w))) * 2.6 / a.mass;
       a.angle = Math.atan2(-Math.sin(w), -Math.cos(w));
       a.knock(Math.sin(w) * push, GEYSER.lift, Math.cos(w) * push, GEYSER.stun, 0.4, 0.05);
       arena.emit({ type: 'hit', slot: i, cue: 'pukk' });
@@ -138,7 +144,7 @@ export class Korong implements Rules<KorongState> {
     const { phase, t, radius } = this.game;
     const cm = (v: number) => Math.round(v * 100) / 100;
     return {
-      kind: 'korong', phase, t: cm(t), r: cm(radius), g: this.swell < 0 ? -1 : cm(this.swell / GEYSER.swell), b: [], l: this.arena.actors.map(() => -1),
+      kind: 'korong', phase, t: cm(t), r: cm(radius), g: this.swell < 0 ? -1 : cm(this.swell / GEYSER.swell), gx: cm(this.hol.x), gz: cm(this.hol.z), b: [], l: this.arena.actors.map(() => -1),
     };
   }
 }

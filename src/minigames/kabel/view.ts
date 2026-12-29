@@ -38,7 +38,7 @@ export async function loadKabel(): Promise<View<KabelState>> {
     },
     update(s, { time, dt, poses, particles }) {
       const win = s.winner;
-      const text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? `HÚZD!   ·   ${s.remaining} mp` : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
+      const text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? `${s.tul ? 'DUPLÁT ÉR!' : 'HÚZD!'}   ·   ${s.remaining} mp` : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
       sign.label(`${s.heat}/3   ·   ${text}`, !win ? '#efffff' : win < 0 ? blue : pink);
       bubbles.forEach((b, j) => b.position.set(Math.sin(37 * j) * 1.6, -1.3 + ((time + j / 3) % 1) * 0.57, (j - 7) * 0.64));
       offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));

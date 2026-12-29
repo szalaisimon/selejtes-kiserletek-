@@ -14,9 +14,13 @@ export interface LombikState {
   /** Hányadik robbanás jön, 0-tól. Az utolsó duplán kormoz. */ n: number;
   /** Kinél vannak a lombikok (`jon` alatt: kihez repülnek), és mennyi ideje. */
   lombik: { slot: number; ota: number }[];
+  /** Milyen lombik jön: a `LOMBIKOK` sorszáma. */ fajta: number;
   /** Mennyire forró, 0-1: ennyire remeg és fütyül. Nem árulja el a robbanás pillanatát. */ forro: number;
   /** Helyenként mennyi korom ült rá, 0-5, -1: üres hely. */ korom: number[];
   /** Helyenként még ennyi mp-ig nem kaphatja meg. */ ved: number[];
 }
 /** Ennyi robbanásból áll a játék. */
 export const ROBBANAS = 4;
+/** A négy robbanás négyféle lombik, meccsenként más sorrendben. Rugós: aki kapja és aki adja, az is felpattan. Pezsgő: minden átadás rövidíti a kanócát. Óriás: messzebbről is át lehet adni. */
+export const LOMBIKOK = [{ nev: 'SIMA LOMBIK' }, { nev: 'RUGÓS LOMBIK' }, { nev: 'PEZSGŐ LOMBIK' }, { nev: 'ÓRIÁSLOMBIK' }] as const;
+export const RUGOS = 1, PEZSGO = 2, ORIAS = 3;

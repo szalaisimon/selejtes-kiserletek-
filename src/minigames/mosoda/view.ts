@@ -7,7 +7,7 @@ import { glow } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
 import { auto } from './auto.ts';
 import type { MosodaState } from './rules.ts';
-import { initial, percent, stains, vehicles, wave } from './state.ts';
+import { foltok as rend, initial, kibont, percent, vehicles, wave } from './state.ts';
 import { HAB, MAG, PISZOK, SAR, TRUTYI, VIZ, cseppG, darab, habG, lep, rugo, sarG, sugar, trutyiG } from './viz.ts';
 
 /** Ennyi hab, lehulló kosz és csillanás él egyszerre egy autón. */
@@ -15,6 +15,7 @@ const HABOK = 5, HULLIK = 6, CSILLOG = 3;
 /** Hol ül a galamb, amikor nem dolgozik. Csak egy galamb van: aki a táblán ül, az pottyant 8 mp-nél is. */
 const GALAMB = { x: 1.9, y: 4.86, z: -7.45 }, INDUL = 6900, VISSZA = 9900;
 /** Folt helye az autón. A telefonon ugyanez a rajz van. */
+let stains = rend(0);
 const hely = (j: number) => [(stains[j][0] - 50) * 0.052, (53 - stains[j][1]) * 0.051] as const;
 
 const csillag = (parent: Group, r = 0.5) => {
@@ -102,6 +103,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
   for (const d of [-1, 1]) oval(test, '#ffa384', -0.1, -0.62, 0.26 * d, 0.25, 0.1, 0.11);
   const wings = [-1, 1].map((s) => { const w = put(test, new Group(), -0.14, 0.13, s * 0.4); oval(w, '#c9dae5', 0, 0, s * 0.42, 0.59, 0.16, 0.8); return w; });
 
+  let kosz = 0;
   return {
     root, shot, shadows: true, premium: true, background: '#e9eef3',
     reset() {
@@ -109,10 +111,11 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
     },
     update(s, { poses, time, dt }) {
       const reveal = s.phase === 'reveal', megy = s.phase === 'active';
-      const ms = reveal ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)), start = initial(s.kosz);
+      const ms = reveal ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)), start = initial(s.kosz), { kocsi } = kibont(s.kosz);
+      if (s.kosz !== kosz) { kosz = s.kosz; stains = rend(kosz); }
       const results = s.wash.map((v, i) => (poses[i].shown ? percent(v.slice(3), s.kosz) : 101));
       const worst = Math.min(...results), allClean = worst === 100;
-      title(reveal ? (allClean ? 'PATYOLAT!' : 'ÖBLÍTÉS') : wave(ms) || `${s.round + 1}/3 · ${vehicles[s.round]} · ${Math.ceil((12000 - ms) / 1000)} mp`);
+      title(reveal ? (allClean ? 'PATYOLAT!' : 'ÖBLÍTÉS') : wave(ms) || `${s.round + 1}/3 · ${vehicles[kocsi]} · ${Math.ceil((12000 - ms) / 1000)} mp`);
       const dolgozik = megy && ms < 11900;
       kefek.forEach((k, j) => { k.rotation.y += (j ? -1 : 1) * dt * (dolgozik ? 1.7 : 0.5); });
 
@@ -204,7 +207,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
         kasztni.rotation.set(0.05 * elvezi * Math.sin(time * 9), 0, dol + 0.022 * elvezi * Math.sin(time * 13));
         car.rotation.y = szegyen ? -0.12 : 0;
         kerekek.forEach((c, j) => { c.scale.set(1 + 0.12 * Math.max(0, -q), 1 - 0.1 * Math.max(0, -q), 1); c.rotation.z = buszke ? -orul * 3 * (orul < 1.4 ? 1 : 0) : 0.05 * elvezi * Math.sin(time * 13 + j); });
-        w.fest(s.round, w.mutat);
+        w.fest(kocsi, w.mutat);
         w.lampak.forEach((l, j) => (l.emissiveIntensity = buszke ? 0.9 * +(Math.sin(time * 11 + j * Math.PI) > 0) : 0.12));
 
         // --- Arc: a sugarat követi, mosás közben hunyorog, tüsszentés előtt felhúzza a szemhéját, a végén büszke vagy szégyelli magát.

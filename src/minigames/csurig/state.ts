@@ -11,12 +11,20 @@ export const HELY = [[-7.7, 8.7, 0.1], [-4.75, 9.2, -1.2], [-1.6, 9.65, -2.9], [
 /** Négy főnél a két középső és a két szélső közti helyeken állnak, kettőnél középen. */
 export const ULES: readonly (readonly number[])[] = [[], [2], [2, 3], [1, 2, 3], [1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]];
 
+/** Meccsenként három különböző lé a négyből. `csal`: ennyivel mutat többet vagy kevesebbet a hab, `lassu`: ilyen gyorsan követi, ami bent van. Aki megjegyzi, melyik hogyan habzik, okosabban tölt. */
+export const LEVEK = [
+  { nev: 'KÉK SAV', szin: '#4cc6f4', csal: [-0.04, 0.03], koveti: 3.2 },
+  { nev: 'KÓLA', szin: '#b0603c', csal: [0.05, 0.13], koveti: 4.6 },
+  { nev: 'MÉZ', szin: '#ffb629', csal: [-0.14, -0.07], koveti: 1.7 },
+  { nev: 'TRUTYI', szin: '#86d94a', csal: [-0.1, 0.1], koveti: 2.6 },
+] as { nev: string; szin: string; csal: [number, number]; koveti: number }[];
 export interface CsurigState {
   kind: 'csurig';
   /** `uj`: üres lombik jön, `megy`: jár a jelölő, `forr`: a hab megemelkedik, és eldől, `kifut`, `zar`: senki sem mert tölteni, `vege`. */
   phase: 'uj' | 'megy' | 'forr' | 'kifut' | 'zar' | 'vege';
   /** Mióta tart a szakasz, mp. */ t: number;
   /** Hányadik lombik, 0-tól. */ n: number;
+  /** Melyik lé van benne: a `LEVEK` sorszáma. */ le: number;
   /** A jelölő helye a skálán, 0 - 12,5. */ jel: number;
   /** Nagyjából meddig áll a hab, 0-1. Szándékosan pontatlan. */ hab: number;
   /** Mennyire nyugtalan, 0-1. */ ideg: number;

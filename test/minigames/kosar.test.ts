@@ -5,6 +5,8 @@ import { GOO, type KosarState } from '../../src/minigames/kosar/state.ts';
 import { Rng } from '../../src/game/rng.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { World as Vilag } from '../../src/server/world.ts';
+import type { KosarState as Kos } from '../../src/minigames/kosar/state.ts';
 
 const DT = 1 / 60;
 function game(seed: number, players = 4, humans = 0) {
@@ -140,4 +142,22 @@ describe('két kosár', () => {
       assert.equal(rounds, ROUNDS); assert.ok(frames / 60 > 40 && frames / 60 <= 60, `${players} fő: ${frames / 60} mp`);
     }
   });
+});
+
+test('kosár: a lufi eggyel könnyíti a kosarát, súllyal sosem keveredik, és holtpont vele sincs', () => {
+  let lufi = 0, suly = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const w = new Vilag(seed); w.setMode('kosar'); let elso = true;
+    while (!w.done) {
+      const s = w.extra() as Kos;
+      assert.ok(s.suly.every((n) => n >= -1 && n <= 9), 'a kijelző -1 és 9 között tud számot írni');
+      if (s.phase === 'valt' && s.weights.length) {
+        const l = s.weights[0].lufi; assert.ok(s.weights.every((x) => x.lufi === l)); if (elso) assert.ok(!l, 'az első menet mindig súly'); if (l) lufi++; else suly++;
+        const { side } = s.weights[0], ul = s.where.filter((x) => x === (side ? 'jobb' : 'bal')).length; if (s.where.every((x) => x !== 'ugrik')) assert.equal(s.suly[side], ul + (l ? -1 : 1) * s.weights.length);
+      }
+      if (s.phase === 'zuhan') { elso = false; assert.notEqual(s.down[0], s.down[1]); }
+      w.step(1 / 60);
+    }
+  }
+  assert.ok(lufi > 500 && suly > 500, `${lufi} ${suly}`);
 });

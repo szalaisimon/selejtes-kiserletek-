@@ -5,7 +5,7 @@ import { backdrop, plain } from '../diszlet.ts';
 import { Kedv, Rugo, Zapor, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../view.ts';
-import { dropKind, dropX, dropZ, FREE, MAX_DROPS, type CsikState, type Mark } from './state.ts';
+import { ARANY, dropKind, dropX, dropZ, FREE, MAX_DROPS, type CsikState, type Mark } from './state.ts';
 import { Ribbon } from './szalag.ts';
 
 /** Fenéken csúszik, hátradőlve: így felülről is az arca látszik. */
@@ -68,7 +68,7 @@ export async function loadCsik(): Promise<View<CsikState>> {
   const drops = new InstancedMesh(puddle, zsele('#ffffff', { atlatszo: 0.95 }), MAX_DROPS);
   drops.instanceMatrix.setUsage(DynamicDrawUsage);
   drops.frustumCulled = false;
-  const tints = [...COLORS, NEUTRAL].map((c, i) => new Color(c).multiplyScalar(i === FREE ? 1 : 0.94));
+  const tints = [...COLORS, NEUTRAL, '#ffc400'].map((c, i) => new Color(c).multiplyScalar(i >= FREE ? 1 : 0.94));
   for (let i = 0; i < MAX_DROPS; i++) drops.setColorAt(i, tints[FREE]);
   const blobs = Array.from({ length: MAX_DROPS }, (_, i) => ({ code: 0, x: 0, z: 0, size: new Rugo(0, 2.6, 0.32), to: -1, spin: i * 2.4, ugrik: 1, y: 0 }));
 
@@ -167,7 +167,7 @@ export async function loadCsik(): Promise<View<CsikState>> {
           if (b.ugrik >= 1) { b.size.ide(0); trails[b.to].gulp(); guy[b.to].bite = 1; loccs.burst(x, 0.45, z, 3, COLORS[b.to], 2.6, 0.13, 0, 1.6); }
         } else if (b.size.x > 0) b.size.ide(Math.max(0, b.size.x - 7 * dt));
         // Nyugalomban is reng: hol szélesebb, hol magasabb, mint a kocsonya.
-        const reng = 0.07 * Math.sin(time * 5.2 + b.spin * 3) + nyul, r = BIG * Math.max(0, b.size.x), wide = r * (1 - 0.6 * reng);
+        const reng = 0.07 * Math.sin(time * 5.2 + b.spin * 3) + nyul, arany = dropKind(b.code) === ARANY, r = BIG * (arany ? 1.75 + 0.12 * Math.sin(time * 6) : 1) * Math.max(0, b.size.x), wide = r * (1 - 0.6 * reng);
         matrix.compose(place.set(x, 0.012 + b.y, z), quat.setFromAxisAngle(up, b.spin), size.set(wide, r * 0.85 * (1 + reng), wide));
         drops.setMatrixAt(k, matrix);
       }

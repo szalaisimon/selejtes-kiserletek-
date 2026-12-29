@@ -5,6 +5,7 @@ import { RADIUS, SPEED, TURNS, type Haz } from '../../src/minigames/haz/rules.ts
 import { FAR, HINGE, LAPOK, moves, NEAR, PLACES, ROUNDS, SIDE, spots, TALL, W, WALL, within, type HazState } from '../../src/minigames/haz/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { RITMUSOK } from '../../src/minigames/haz/state.ts';
 
 const DT = 1 / 60;
 /** `humans` ember (0-tól), a többi hely bot, `players` fölött üres. */
@@ -161,4 +162,12 @@ describe('dől a ház: teljes játék', () => {
       }
     }
   });
+});
+
+test('dől a ház: öt menet alatt mind a négy ritmus előkerül, és aki meggondolja magát, tényleg visszaemelkedik', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const w = new World(seed); w.setMode('haz'); const sor: number[] = []; let csucs = 0, vissza = false;
+    while (!w.done) { const s = w.extra() as HazState; sor[s.round] = s.ritmus; if (s.phase === 'fut' && s.ritmus === 2) { csucs = Math.max(csucs, s.fall); if (s.step === 3 && s.fall < csucs - 0.2) vissza = true; } w.step(1 / 60); }
+    assert.equal(sor.length, ROUNDS); assert.equal(sor[0], 0); assert.equal(new Set(sor).size, RITMUSOK.length); assert.ok(vissza);
+  }
 });

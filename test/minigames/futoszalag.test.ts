@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Futoszalag, KESZ, MENETEK, SOROZAT, SZORZO, TIMING } from '../../src/minigames/futoszalag/rules.ts';
-import { allomas, EGER, HOSSZ, pont, RETEG, targyS, type FutoszalagState } from '../../src/minigames/futoszalag/state.ts';
+import { allomas, EGER, ETELEK, ETLAP, HOSSZ, pont, RETEG, SZEM, targyS, type FutoszalagState } from '../../src/minigames/futoszalag/state.ts';
 import { World } from '../../src/server/world.ts';
 import { findMode } from '../../src/shared/modes.ts';
 
@@ -206,5 +206,15 @@ describe('futoszalag: Futószalag', () => {
   test('a hurok zárt, a kifelé mutató irány egységnyi, és az állomások egyenlő távra vannak', () => {
     for (let s = 0; s < HOSSZ; s += 0.1) { const a = pont(s), b = pont(s + 0.1); assert.ok(Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - 0.1) < 0.002); assert.ok(Math.abs(Math.hypot(a.nx, a.nz) - 1) < 1e-9); }
     for (const n of [2, 3, 4, 5, 6]) for (let k = 0; k < n; k++) assert.ok(Math.abs(allomas(k + 1, n) - allomas(k, n) - HOSSZ / n) < 1e-9);
+  });
+  test('tizenkét étel van, menetenként hét az étlapon, és egy meccsen mind sorra kerülhet', () => {
+    assert.equal(ETELEK.length, 12); const osszes = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const menetek = [new Set<number>(), new Set<number>()];
+      play(game(seed, 5), (s) => { for (const k of [...s.kell.flat(), ...s.targy]) if (k >= 0 && k !== EGER && k !== SZEM) menetek[s.menet - 1].add(k); });
+      for (const m of menetek) { assert.ok(m.size <= ETLAP && m.size >= RETEG, `${m.size}`); m.forEach((k) => osszes.add(k)); }
+      assert.ok([...menetek[1]].filter((k) => !menetek[0].has(k)).length >= 3, 'a második menet étlapja más');
+    }
+    assert.deepEqual([...osszes].sort((a, b) => a - b), ETELEK);
   });
 });

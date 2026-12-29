@@ -6,6 +6,8 @@ import { SCOLD, SCOLD_LENGTH } from '../../src/minigames/lift/state.ts';
 import { World } from '../../src/server/world.ts';
 import { MODES } from '../../src/shared/modes.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { World as Vilag } from '../../src/server/world.ts';
+import { JARATOK, type LiftState as Li } from '../../src/minigames/lift/state.ts';
 
 const DT = 1 / 60;
 /** `humans` ember (0-tól), a többi hely bot, `players` fölött üres. */
@@ -156,4 +158,14 @@ describe('lift: teljes játék', () => {
     }
   });
   test('azonos mag pontosan azonos játékot ad', () => { const play = () => { const g = game(42); finish(g); return scores(g).join(); }; assert.equal(play(), play()); });
+});
+
+test('lift: a két út két különböző járat, meccsenként más, és az expressz sosem az első', () => {
+  const par = new Set<string>();
+  for (let seed = 1; seed <= 30; seed++) {
+    const w = new Vilag(seed); w.setMode('lift'); const sor: number[] = [];
+    while (!w.done) { const s = w.extra() as Li; sor[s.round] = s.jarat; w.step(1 / 60); }
+    assert.notEqual(sor[0], sor[1]); assert.ok(JARATOK[sor[0]].meg >= 0); par.add(sor.join());
+  }
+  assert.ok(par.size >= 5, `${par.size}`);
 });

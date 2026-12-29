@@ -2,6 +2,7 @@ import { BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, 
 import { box, cap, enamel, ink, oval, put, rim, white } from '../asztal.ts';
 import { plain } from '../diszlet.ts';
 import { felirat, ossze } from '../donto/torony/diszlet.ts';
+import { egybe } from '../kiomlott/sok.ts';
 import { FAL } from './state.ts';
 
 /** Halvány, világos délelőtt. Sötét csak a vihar és az akadály, telített csak a játékos és a rések piros fénye. */
@@ -9,6 +10,12 @@ export const EG = {
   fent: '#b9d8e8', kozep: '#d6e9f1', lent: '#f8ecdc', felho: '#fbfaf6', felho2: '#e4eef3', messze: '#e3eff4', krem: '#f4ead9', barack: '#efcdb2', levendula: '#cfc6dc', kek: '#a9c4d3',
   gat: '#4d6076', gat2: '#6b8096', vihar: '#46506c', vihar2: '#5a6582', vihar3: '#363f59', villam: '#ffd84a', piros: '#ff3b2e',
 };
+/** A három napszak: az ég színe fentről lefelé, a nap két korongja, és a három felhőszín. Mind világos, hogy a sötét akadály mindig elüssön tőle. */
+const EGEK = [
+  { eg: [EG.fent, EG.kozep, '#ecece2', EG.lent], nap: ['#f7eede', '#fff8e8'], felho: [EG.felho, EG.felho2, EG.messze] },
+  { eg: ['#c9b4d8', '#f2b9b0', '#ffc890', '#ffe0a0'], nap: ['#ffd98a', '#fff3c4'], felho: ['#fff0e2', '#f7cdbb', '#f5c4bb'] },
+  { eg: ['#9fd6d2', '#c6e8dc', '#e6f3dc', '#fbe6ee'], nap: ['#fbd9e4', '#fff1f5'], felho: ['#f8fcfa', '#d3ebe6', '#dcf0ea'] },
+];
 /** A fehér felhők anyaga kicsit magától is világít, így egyszerűsített fénynél sem szürkül be. */
 const puhak = new Map([EG.felho, EG.felho2, EG.messze].map((c) => [enamel(c) as Material, new MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.3, roughness: 0.5 })]));
 const arnyektalan = <O extends Object3D>(g: O): O => { g.traverse((o) => { o.castShadow = o.receiveShadow = false; if (o instanceof Mesh) o.material = puhak.get(o.material as Material) ?? o.material; }); return g; };
@@ -26,7 +33,16 @@ export function taj(root: Object3D) {
   const g = new PlaneGeometry(110, 62, 1, 3), szin = [EG.fent, EG.fent, EG.kozep, EG.kozep, '#ecece2', '#ecece2', EG.lent, EG.lent].map((c) => new Color(c));
   g.setAttribute('color', new Float32BufferAttribute(szin.flatMap((c) => [c.r, c.g, c.b]), 3));
   put(root, new Mesh(g, new MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 0, 0, -52);
-  for (const [r, c, z] of [[8, '#f7eede', -51], [5.4, '#fff8e8', -50.8]] as const) put(root, new Mesh(new CircleGeometry(r, 48), plain(c)), -9, -5, z);
+  const nap = [[8, -51], [5.4, -50.8]].map(([r, z]) => put(root, new Mesh(new CircleGeometry(r, 48), new MeshBasicMaterial({ toneMapped: false })), -9, -5, z));
+  let most = -1;
+  /** Átfesti az eget. A felhők közös anyagát színezi, ezért nem kerül semmibe. */
+  const fest = (n: number) => {
+    most = n;
+    const e = EGEK[n], cs = e.eg.flatMap((c) => { const { r, g, b } = new Color(c); return [r, g, b, r, g, b]; }), at = g.getAttribute('color') as Float32BufferAttribute;
+    (at.array as Float32Array).set(cs); at.needsUpdate = true;
+    nap.forEach((m, i) => { m.material.color.set(e.nap[i]); m.position.y = [-5, -7.5, 5][n]; });
+    [EG.felho, EG.felho2, EG.messze].forEach((c, i) => { const m = puhak.get(enamel(c)) as MeshStandardMaterial; m.color.set(e.felho[i]); m.emissive.set(e.felho[i]); });
+  };
 
   // Messze: nagyon halvány, nagyon lassú. `v`: a zuhanás ekkora részével emelkedik.
   const lebeg: { node: Object3D; x: number; y: number; z: number; v: number; kor: number }[] = [];
@@ -69,7 +85,8 @@ export function taj(root: Object3D) {
     c.position.x = 0; arnyektalan(ossze(c)); darabok.push({ node: c, n });
   }
   const kor = (n: number, k: number) => ((n % k) + k) % k;
-  return (fut: number, time: number) => {
+  return (fut: number, time: number, napszak: number) => {
+    if (napszak !== most) fest(napszak);
     for (const l of lebeg) l.node.position.set(l.x + 0.5 * Math.sin(time * 0.15 + l.y), kor(l.y + fut * l.v, l.kor) - l.kor / 2, l.z);
     hajo.rotation.z = 0.03 * Math.sin(time * 0.5); erny.rotation.z = 0.1 * Math.sin(time * 0.8);
     for (const d of darabok) d.node.position.y = kor(d.n * H + fut, 4 * H) - 2 * H;
@@ -140,4 +157,17 @@ export function fujo(root: Object3D) {
   const szaj = rim(node, EG.gat2, 1.05, -0.3, 0.35, 0.3, 0.12); szaj.rotation.y = Math.PI / 2;
   node.visible = false; arnyektalan(node);
   return { node, mutat(time: number) { const k = 1 + 0.07 * Math.sin(time * 9); fej.scale.set(1 / k, k, 1); for (const p of pofa) p.scale.set(0.5 * k, 0.48 * k, 0.4); szaj.scale.setScalar(1 + 0.12 * Math.sin(time * 9 + 1)); } };
+}
+
+/** Három további akadály, mind sötét és a `VASTAG` hitboxba fér: varjúcsapat, ruhaszárító kötél és zuhanó zongorák. Egy-egy darab közepe az origó. */
+export function akadalyok() {
+  const V = '#46566e', V2 = '#33415a', K = '#6b8096';
+  const uj = (rajz: (g: Group) => void) => { const g = new Group(); rajz(g); return egybe(g).tomor!; };
+  return {
+    varju: uj((g) => { oval(g, V, 0, 0, 0, 0.44, 0.3, 0.3); oval(g, V2, 0.36, 0.14, 0.12, 0.22, 0.21, 0.21); const cs = put(g, new Mesh(new ConeGeometry(0.08, 0.3, 10), enamel('#ffb45e')), 0.62, 0.1, 0.14); cs.rotation.z = -Math.PI / 2; oval(g, white, 0.42, 0.19, 0.3, 0.08, 0.08, 0.05); oval(g, ink, 0.45, 0.19, 0.34, 0.035, 0.035, 0.03); box(g, V2, -0.46, 0.03, 0, 0.3, 0.1, 0.26, 0.04); }),
+    szarny: uj((g) => oval(g, V2, 0, 0.17, 0, 0.2, 0.26, 0.07)),
+    ing: uj((g) => { box(g, V, 0, -0.06, 0, 0.5, 0.6, 0.14, 0.06); for (const o of [-1, 1]) { const u = box(g, V, o * 0.31, 0.12, 0, 0.26, 0.22, 0.13, 0.05); u.rotation.z = o * -0.5; oval(g, '#ffd98a', o * 0.17, 0.3, 0.08, 0.05, 0.1, 0.05); } for (const y of [0.08, -0.08, -0.24]) oval(g, white, 0, y, 0.08, 0.035, 0.035, 0.02); }),
+    gatya: uj((g) => { box(g, K, 0, 0.16, 0, 0.56, 0.2, 0.14, 0.05); for (const o of [-1, 1]) { box(g, K, o * 0.15, -0.14, 0, 0.24, 0.52, 0.13, 0.05); oval(g, '#ffd98a', o * 0.2, 0.3, 0.08, 0.05, 0.1, 0.05); } oval(g, '#ff9db1', 0.14, 0.02, 0.08, 0.07, 0.07, 0.02); }),
+    zongora: uj((g) => { box(g, V2, 0, 0.1, 0, 0.98, 0.64, 0.5, 0.07); box(g, V, 0, -0.14, 0.34, 0.98, 0.14, 0.32, 0.04); box(g, white, 0, -0.05, 0.4, 0.88, 0.06, 0.2, 0.02); for (let i = 0; i < 7; i++) if (i % 4 !== 3) box(g, ink, -0.36 + i * 0.12, 0, 0.36, 0.05, 0.05, 0.12, 0.01); for (const o of [-1, 1]) cap(g, V, o * 0.4, -0.3, 0.36, 0.05, 0.12); box(g, '#ffd98a', 0, 0.2, 0.26, 0.4, 0.05, 0.02, 0.01); }),
+  };
 }

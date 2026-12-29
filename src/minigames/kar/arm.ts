@@ -1,6 +1,6 @@
 import type { Rng } from '../../game/rng.ts';
 import { smooth } from '../kozos.ts';
-import { TOP } from './state.ts';
+import { PROGRAMOK, TOP } from './state.ts';
 
 const TURN = Math.PI * 2;
 /**
@@ -58,11 +58,13 @@ export class Arm {
   private gain = 0;
   /** A kiesettek kérték a fordulást: a következő megállás után biztosan visszafelé indul. */
   private forced = false;
+  private program: (typeof PROGRAMOK)[number] = PROGRAMOK[0];
 
   constructor(private readonly rng: Rng, /** Hol állnak a még talpon lévők, radián. */ private readonly standing: () => number[], private readonly bolond = false) {}
 
   /** `behind`: aki mögött indul, ahhoz ér oda utoljára. */
-  reset(behind: number): void {
+  reset(behind: number, program = 0): void {
+    this.program = PROGRAMOK[program];
     this.dir = this.rng.chance(0.5) ? 1 : -1;
     this.angle = behind + this.dir * (TOUCH + 0.06);
     this.speed = this.time = this.sinceStop = 0;
@@ -106,7 +108,7 @@ export class Arm {
         this.stage = 'jelez';
         this.left = TEMPO.warn;
         this.want = dir * RUSH.top;
-      } else if (!this.fast && (this.bolond ? this.sinceStop > BOLOND.every && rng.chance(0.85) : this.sinceStop > 9 && this.time > 9 && rng.chance(0.6))) {
+      } else if (!this.fast && (this.bolond ? this.sinceStop > BOLOND.every && rng.chance(0.85) : this.sinceStop > this.program.all && this.time > this.program.all && this.time < this.after - 2.5 && rng.chance(this.program.esely))) {
         this.brake();
       } else {
         this.fast = !this.fast;
@@ -124,7 +126,7 @@ export class Arm {
       this.left = this.long = Math.abs(this.want) > Math.abs(this.speed) ? TEMPO.up : TEMPO.down;
     } else if (this.stage === 'valt') {
       this.speed = this.from + (this.want - this.from) * smooth(1 - this.left / this.long);
-      if (this.left <= 0) this.hold(this.fast ? rng.range(1.6, 2.8) : rng.range(1.2, 2.2));
+      if (this.left <= 0) this.hold((this.fast ? rng.range(1.6, 2.8) : rng.range(1.2, 2.2)) * this.program.tart);
     } else if (this.stage === 'fekezni' || this.stage === 'fekez') {
       const rest = this.stopAt;
       if (this.stage === 'fekezni' && rest <= this.speed ** 2 / (2 * TEMPO.brake)) this.stage = 'fekez';
@@ -133,7 +135,7 @@ export class Arm {
       if (this.stage === 'fekez' && rest < 0.004) { this.speed = 0; this.stage = 'all'; this.left = TEMPO.rest; }
     } else if (this.stage === 'all') {
       // Félidőben már látszik, merre indul tovább.
-      if (!this.want && this.left < TEMPO.warn) { told = true; if (this.forced || rng.chance(0.65)) this.dir = -dir; this.forced = false; this.fast = false; this.want = this.dir * this.pace(); }
+      if (!this.want && this.left < TEMPO.warn) { told = true; if (this.forced || rng.chance(this.program.vissza)) this.dir = -dir; this.forced = false; this.fast = false; this.want = this.dir * this.pace(); }
       if (this.left <= 0) { this.stage = 'ujra'; this.sinceStop = 0; }
     } else if (this.stage === 'ujra') {
       this.speed += this.dir * TEMPO.brake * dt;
@@ -152,11 +154,11 @@ export class Arm {
   /** Mennyi idő múlva teszi meg ezt az utat, ha a mostani ütemben gyorsul tovább. */
   eta(way: number): number { return way / Math.max(0.05, Math.abs(this.speed) + this.gain * way / Math.max(0.5, Math.abs(this.speed)) / 2); }
 
-  private hold(seconds: number): void { this.stage = 'tart'; this.left = seconds; this.want = this.speed; }
+  private hold(seconds: number): void { this.stage = 'tart'; this.left = this.time < this.after ? Math.min(seconds, Math.max(0.3, this.after - this.time)) : seconds; this.want = this.speed; }
   /** A következő tempó. Mindkét szélsőérték lassan nő. */
   private pace(): number {
     const grown = this.time * 0.15, x = this.rng.range(0.92, 1.08);
-    return Math.max(SLOW, Math.min(TOP, (this.fast ? 2.5 + grown * 1.25 : 1.35 + grown * 0.75) * x));
+    return Math.max(SLOW, Math.min(TOP, (this.fast ? 1.95 + 0.55 * this.program.kulonbseg + grown * 1.25 : 1.9 - 0.55 * this.program.kulonbseg + grown * 0.75) * x));
   }
   /** Mekkora út van az első olyan résig, amelyik legalább `least` radiánra van: két játékos között középen. */
   private gap(least: number): number {

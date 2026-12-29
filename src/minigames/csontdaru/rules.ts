@@ -1,7 +1,7 @@
 import type { Action } from '../../shared/protocol.ts';
 import { award, beaten, lineup, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
-import { DOL, ESES, FENT, HOSSZ, KOZ, PONTOS, ROVAS, type CsontdaruState, type Torony } from './state.ts';
+import { ARANY, DOL, ESES, FENT, HOSSZ, KOZ, PONTOS, ROVAS, type CsontdaruState, type Torony } from './state.ts';
 
 export const UNNEP = 2.6;
 /** A daru kilengése, és egy teljes lengés ideje: a torony tetejével együtt gyorsul, de a csúcsnál megáll. */
@@ -11,18 +11,21 @@ export const lenges = (magas: number): number => Math.max(1.5, 3 - 0.07 * magas)
 export const BUNTI = { melle: 0.7, dol: 1.3, romba: 2.2 };
 /** A pontos ejtés ennyiszeresére húzza egyenesebbre az egész tornyot. */
 export const EGYENES = 0.72;
-interface Sajat extends Torony { fazis: number; var: number; bot: number }
+interface Sajat extends Torony { hozott: number; fazis: number; var: number; bot: number }
 
 /** Mindenki a saját tornyát építi: a lengő daruról egyetlen gombbal ejti a csontokat. A legmagasabb nyer. */
 export class Csontdaru implements Rules<CsontdaruState> {
   private readonly tornyok: Sajat[];
   private t = 0;
   private fizetve = false;
+  /** Milyen darabok jönnek egymás után. Mindenkinek ugyanaz a sor, és minden hatban van egy arany. */
+  private readonly sor: number[];
 
   constructor(private readonly arena: Arena) {
-    const hely = lineup(arena, KOZ);
+    const hely = lineup(arena, KOZ), { rng } = arena;
+    this.sor = Array.from({ length: 6 }, () => rng.shuffle([rng.int(0, 3), rng.int(1, 3), rng.int(0, 3), 0, rng.int(0, 3), ARANY])).flat();
     // Mindenkinek máshol tart a daruja, így nem lehet a szomszédot utánozni.
-    this.tornyok = arena.actors.map((_, i) => ({ x: hely[i], csont: [0], daru: 0, esik: null, billeg: 0, sor: 0, leghosszabb: 0, melle: 0, ledolt: 0, rovas: 0, romba: 0, fazis: arena.rng.range(0, Math.PI * 2), var: 0.4, bot: 0 }));
+    this.tornyok = arena.actors.map((_, i) => ({ x: hely[i], csont: [0], fajta: [0], jon: this.sor[0], hozott: 0, daru: 0, esik: null, billeg: 0, sor: 0, leghosszabb: 0, melle: 0, ledolt: 0, rovas: 0, romba: 0, fazis: arena.rng.range(0, Math.PI * 2), var: 0.4, bot: 0 }));
     this.tornyok.forEach((_, i) => this.ujTerv(i));
   }
 
@@ -82,27 +85,30 @@ export class Csontdaru implements Rules<CsontdaruState> {
   private leer(i: number, w: Sajat): void {
     const x = w.esik!.x, d = x - this.teto(w), { arena } = this;
     w.esik = null;
+    const mi = w.jon;
+    w.jon = this.sor[++w.hozott % this.sor.length];
     if (Math.abs(d) > FENT) {
       w.melle++; w.sor = 0; w.var = BUNTI.melle;
       if (++w.rovas < ROVAS) { arena.emit({ type: 'drop', slot: i, cue: 'puff' }); return; }
       // Aki célzás nélkül nyomkod, az mindent elveszít: csak az alap marad.
-      w.csont = [0]; w.rovas = 0; w.romba++; w.var = BUNTI.romba;
+      w.csont = [0]; w.fajta = [0]; w.rovas = 0; w.romba++; w.var = BUNTI.romba;
       arena.emit({ type: 'boom', slot: i, cue: 'pukk' });
       return;
     }
     if (Math.abs(d) <= PONTOS) {
       // Pontos: rápattan az előzőre, és az egész torony kiegyenesedik egy kicsit.
-      w.csont.push(w.csont[w.csont.length - 1]);
+      // Az arany ilyenkor kettőt ér: rögtön nő rajta még egy.
+      for (let n = mi === ARANY ? 2 : 1; n > 0; n--) { w.csont.push(w.csont[w.csont.length - 1]); w.fajta.push(mi); }
       w.csont = w.csont.map((c) => Math.round(c * EGYENES * 1000) / 1000);
       w.sor++; w.leghosszabb = Math.max(w.leghosszabb, w.sor); w.var = 0.3; w.rovas = 0;
-      arena.emit({ type: 'deliver', slot: i, cue: w.sor > 2 ? 'ding' : 'pont' });
+      arena.emit({ type: 'deliver', slot: i, cue: w.sor > 2 || mi === ARANY ? 'ding' : 'pont' });
       return;
     }
-    w.csont.push(Math.round((w.csont[w.csont.length - 1] + d) * 1000) / 1000);
+    w.csont.push(Math.round((w.csont[w.csont.length - 1] + d) * 1000) / 1000); w.fajta.push(mi);
     w.sor = 0; w.var = 0.4;
     if (Math.abs(w.csont[w.csont.length - 1]) <= DOL) { w.rovas = Math.max(0, w.rovas - 1); arena.emit({ type: 'land', slot: i, cue: 'puff' }); return; }
     // Túl ferde: a felső három lecsúszik, de az alap mindig megmarad.
-    w.csont = w.csont.slice(0, Math.max(1, w.csont.length - 3)).map((c) => Math.round(c * 0.85 * 1000) / 1000);
+    w.csont = w.csont.slice(0, Math.max(1, w.csont.length - 3)).map((c) => Math.round(c * 0.85 * 1000) / 1000); w.fajta.length = w.csont.length;
     w.ledolt++; w.var = BUNTI.dol;
     arena.emit({ type: 'boom', slot: i, cue: 'pukk' });
   }
@@ -111,7 +117,7 @@ export class Csontdaru implements Rules<CsontdaruState> {
     const r = (n: number) => Math.round(n * 1000) / 1000;
     return {
       kind: 'csontdaru', t: r(this.t), vege: this.t >= HOSSZ,
-      tornyok: this.tornyok.map((w, i) => (this.arena.playing(i) ? { x: w.x, csont: w.csont, daru: r(w.daru), esik: w.esik && { x: r(w.esik.x), k: r(w.esik.k) }, billeg: r(w.billeg), sor: w.sor, leghosszabb: w.leghosszabb, melle: w.melle, ledolt: w.ledolt, rovas: w.rovas, romba: w.romba } : null)),
+      tornyok: this.tornyok.map((w, i) => (this.arena.playing(i) ? { x: w.x, csont: w.csont, fajta: w.fajta, jon: w.jon, daru: r(w.daru), esik: w.esik && { x: r(w.esik.x), k: r(w.esik.k) }, billeg: r(w.billeg), sor: w.sor, leghosszabb: w.leghosszabb, melle: w.melle, ledolt: w.ledolt, rovas: w.rovas, romba: w.romba } : null)),
     };
   }
 }

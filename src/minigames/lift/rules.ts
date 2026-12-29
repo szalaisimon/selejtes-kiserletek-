@@ -1,7 +1,7 @@
 import type { Controls } from '../../shared/modes.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { award, beaten, clamp01, lassu, lineup } from '../kozos.ts';
-import { AGAIN, DOOR, ENTER, gapOf, ROW_Z, SCOLD, SCOLD_LENGTH, type LiftState } from './state.ts';
+import { JARATOK, AGAIN, DOOR, ENTER, gapOf, ROW_Z, SCOLD, SCOLD_LENGTH, type LiftState } from './state.ts';
 
 /** A második menet ugyanaz, csak gyorsabb és több benne a csel. A `slow`: ennyi idő alatt hal el a zaj az első, illetve az utolsó megállásnál, minden megállás ravaszabb az előzőnél. */
 export const TRIPS = [
@@ -39,6 +39,7 @@ export class Lift implements Rules<LiftState> {
   /** Hajszálon múlt: a csendben hallatszott még egy utolsó szusszanása. Az ellenőr felé kapja a fejét, de nem talál semmit. */
   private near = -1;
   private spots: number[] = [];
+  private readonly jaratok: number[];
   /** 0 gyáva, 1 vakmerő. Mindig van mindkettőből, hogy a játékosnak legyen kit kihasználnia. */
   private nerve: number[];
   /** Ennél kisebb zajnál engedi el a bot a gombot, és ennyi mp múlva mozdul az ujja. */
@@ -57,6 +58,10 @@ export class Lift implements Rules<LiftState> {
     this.limit = actors.map(() => 0.5);
     this.delay = actors.map(() => 0.3);
     this.fear = actors.map(() => 0);
+    this.jaratok = rng.shuffle([0, 1, 2, 3]);
+    // Az expressz csak a második út lehet: az elsőn kell a több megállás, hogy mindenki belejöjjön.
+    if (this.jaratok[0] === 2) this.jaratok.push(this.jaratok.shift()!);
+    if (this.jaratok[1] !== 2 && rng.chance(0.2)) this.jaratok[1] = 2;
     this.seats();
     this.begin();
   }
@@ -76,7 +81,8 @@ export class Lift implements Rules<LiftState> {
     if (this.phase === 'megy' && this.floor === this.trip.stops) return this.t < 0.5 ? 0 : null;
     return this.phase === 'be' && this.t >= this.ready - 4 ? Math.max(1, Math.ceil(this.ready - this.t)) : null;
   }
-  private get trip() { return TRIPS[Math.min(this.round, TRIPS.length - 1)]; }
+  private get trip() { const t = TRIPS[Math.min(this.round, TRIPS.length - 1)], j = JARATOK[this.jarat]; return { ...t, stops: t.stops + (this.arena.mutans ? 0 : j.meg), tricks: t.tricks + j.csel }; }
+  private get jarat(): number { return this.jaratok[Math.min(this.round, TRIPS.length - 1)]; }
   private get leg(): Leg { return this.legs[this.legs.length - this.floor]; }
 
   private get loud(): number {
@@ -128,7 +134,7 @@ export class Lift implements Rules<LiftState> {
 
   state(): LiftState {
     const r = (n: number) => Math.round(n * 100) / 100;
-    return { kind: 'lift', phase: this.phase, t: r(this.t), round: this.round, loud: r(this.loud), floor: this.floor, stops: this.trip.stops,
+    return { kind: 'lift', phase: this.phase, t: r(this.t), round: this.round, loud: r(this.loud), floor: this.floor, jarat: this.jarat, stops: this.trip.stops,
       belly: this.belly.map(r), gas: this.gas.map(r), caught: this.phase === 'szidas' || this.phase === 'repul' || this.phase === 'ajto' ? this.caught : [], near: this.near,
       laugh: this.phase === 'szidas' ? this.belly.flatMap((b, i) => (b >= 0 && !this.caught.includes(i) && this.arena.holding(i) ? [i] : [])) : [] };
   }
@@ -148,7 +154,8 @@ export class Lift implements Rules<LiftState> {
     this.caught = [];
     this.fear.fill(0);
     this.belly = this.belly.map((b) => (b < 0 ? -1 : 1));
-    this.legs = Array.from({ length: stops }, (_, i) => ({ slow: slow[0] + (slow[1] - slow[0]) * i / (stops - 1), run: rng.range(run[0], run[1]), hush: rng.range(hush[0], hush[1]), tricks: [] }));
+    const j = this.arena.mutans ? { megy: 1, halk: 1, csend: 1 } : JARATOK[this.jarat];
+    this.legs = Array.from({ length: stops }, (_, i) => ({ slow: (slow[0] + (slow[1] - slow[0]) * i / (stops - 1)) * j.halk, run: Math.max(1.1, rng.range(run[0], run[1]) * j.megy), hush: rng.range(hush[0], hush[1]) * j.csend, tricks: [] }));
     // Az első megállás mindig igazi, abból tanulják meg a szabályt.
     for (const leg of rng.shuffle(this.legs.slice(this.round ? 0 : 1)).slice(0, this.arena.mutans ? stops : tricks)) {
       const at = rng.range(0.9, leg.run - 0.3), depth = rng.range(0.2, 0.45);

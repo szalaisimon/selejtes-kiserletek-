@@ -8,13 +8,16 @@ export const VIHAR = 7.3, ALUL = -11;
 /** A figura félmagassága és félszélessége, meg egy akadály félmagassága. */
 export const TEST = 0.72, VALL = 0.48, VASTAG = 0.42;
 
-/** Egy sor akadály. `tomb`: a zárt darabok [x közepe, félszélesség]. `fajta`: hogyan nézzen ki, léghajó vagy gát. */
-export interface Sor { id: number; y: number; fajta: 'cso' | 'polc'; tomb: [number, number][] }
+/** Egy sor akadály. `tomb`: a zárt darabok [x közepe, félszélesség]. `fajta`: hogyan nézzen ki, a `FAJTAK` egyike: mind ugyanakkora. */
+export const FAJTAK = ['cso', 'gerenda', 'gomoly', 'varju', 'ruha', 'zongora'] as const;
+/** Minden menetben más napszak van: délelőtt, naplemente, hajnal. */
+export const NAPSZAKOK = 3;
+export interface Sor { id: number; y: number; fajta: (typeof FAJTAK)[number]; tomb: [number, number][] }
 /** Fújó felhő az egyik szélen, vízszintesen fúj. `dir`: merre, 1 jobbra. */
 export interface Szel { id: number; y: number; dir: 1 | -1 }
 export interface Targy { id: number; x: number; y: number }
 export interface ZuhanasState {
-  kind: 'zuhanas'; phase: 'indul' | 'megy' | 'vege'; menet: number; t: number;
+  kind: 'zuhanas'; phase: 'indul' | 'megy' | 'vege'; menet: number; t: number; napszak: number;
   /** Esési sebesség: ennyivel jönnek felfelé a dolgok, egység/mp. */
   v: number;
   /** A viharfelhő aljának magassága. */

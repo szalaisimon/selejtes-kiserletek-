@@ -1,12 +1,12 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SphereGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, SphereGeometry } from 'three';
 import { shield } from '../../display/effects.ts';
 import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
-import { backdrop, parts, shadowCatcher } from '../diszlet.ts';
+import { backdrop, INK, lettering, parts, plain, shadowCatcher } from '../diszlet.ts';
 import { hompolygo, Kedv, Zapor, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { egybe, kozosAnyag, puhaFolt, Sok, vaszon } from './sok.ts';
-import { ESIK, FEL, HULLAM_Z, savX, TELE, type KiomlottState, type Sor } from './state.ts';
+import { SZAKASZOK, ESIK, FEL, HULLAM_Z, savX, TELE, type KiomlottState, type Sor } from './state.ts';
 
 const TRUTYI = '#7fd8c6', FEHER = new Color('#ffffff');
 const AKADALY = ['a_ceruza', 'a_kemcso', 'a_sav', 'm_vonalzo', 'm_polc', 'm_sav'] as const;
@@ -96,6 +96,13 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
   const bubbles = COLORS.map(() => { const b = shield(); b.material.color.set('#ffffff'); b.material.opacity = 0.55; return b; });
   root.add(...bubbles, back, sav, shadowCatcher(2 * FEL + 1.6, 24, 0, 0.05, -4), hullam.mesh, loccs.mesh, ...ideje.flatMap((i) => i.halok));
 
+  // Kapu a szakaszok elején: két oszlop és fölöttük a felirat. Átfutnak alatta, és mielőtt a kamera elé érne, felcsapódik.
+  const kapu = new Group(), feher = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.45 }), csikos = [plain('#ffb4a2'), plain('#ffd27a'), plain('#a9d8ff'), plain('#c9b6ff'), plain('#ffb8d9')], tabla = new Mesh(new BoxGeometry(1, 1.9, 0.3), csikos[0]), hatter = new Mesh(new BoxGeometry(1, 2.2, 0.2), plain(INK));
+  const kiirva = await Promise.all(SZAKASZOK.map((n) => lettering(n, 1.25, INK)));
+  for (const o of [-1, 1]) { const m = new Mesh(new BoxGeometry(0.55, 5.4, 0.55), feher); m.position.set(o * (FEL + 0.9), 2.7, 0); m.castShadow = true; kapu.add(m); }
+  tabla.position.set(0, 5.6, 0); tabla.scale.x = 2 * FEL + 2.4; hatter.position.set(0, 5.6, -0.1); hatter.scale.x = 2 * FEL + 2.7;
+  kiirva.forEach((m) => { m.position.set(0, 5.6, 0.18); }); kapu.add(hatter, tabla, ...kiirva); kapu.visible = false; root.add(kapu);
+
   const szinek = COLORS.map((c) => new Color(c)), halvany = szinek.map((c) => c.clone().lerp(FEHER, 0.22)), dol = COLORS.map(() => 0), botlik = COLORS.map(() => 0), orom = COLORS.map(() => 0), elnyelt = COLORS.map(() => 9), nyelv: number[] = [];
   let ut = 0, lok = 0, konfetti = 0, utolso: KiomlottState | null = null;
 
@@ -133,6 +140,13 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
 
       for (const i of ideje) i.kezd();
       for (const o of s.sorok) sor(o, s.n, Math.max(12, s.v), time);
+      const kz = s.kapu ? ut - s.kapu.s : 99, kn = s.kapu ? smooth((kz + 2.8 + 3.3 * Math.max(12, s.v) + 1) / 5) : 0;
+      kapu.visible = kn > 0 && kz < 3.2;
+      if (kapu.visible && s.kapu) {
+        const fel = clamp01((kz + 1.5) / 4.5);
+        kapu.position.set(0, 11 * fel * fel, kz); kapu.rotation.x = -0.9 * fel; kapu.scale.set(1, kn, 1);
+        kiirva.forEach((m, i) => { m.visible = i === s.kapu!.mi; }); tabla.material = csikos[s.kapu.mi];
+      }
       for (const o of szelen) {
         const z = ((ut + o.s) % KOR) - MESSZE, k = smooth((z + MESSZE) / 16);
         if (z > 13) continue;

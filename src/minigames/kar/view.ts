@@ -4,8 +4,10 @@ import { Kedv, Rugo } from '../formak.ts';
 import { roundCatcher } from '../korong/view.ts';
 import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
-import { RADIUS, SCALE, TABLE_Y, TOP, type KarState } from './state.ts';
+import { gepszem, nevtabla, type Arckifejezes } from '../nevtabla.ts';
+import { PROGRAMOK, RADIUS, SCALE, TABLE_Y, TOP, type KarState } from './state.ts';
 
+const ARCOK: Arckifejezes[] = [{ nyit: 0.8, szemold: 0, gyors: 0 }, { nyit: 1.2, szemold: 0.35, gyors: 8 }, { nyit: 0.95, szemold: -0.35, gyors: 2 }, { nyit: 0.42, szemold: 0.05, gyors: 0 }];
 /** Ennyi radián hosszú csíkot húz maga után. */
 const TAIL = 1.9;
 /** A kar mögött halványuló csíkok: 0 szögnél a kar +z felé áll, a csík -x felől követi. */
@@ -48,6 +50,9 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
   kar.rotation.order = 'YXZ';
   const billen = new Rugo(0, 2.6, 0.13), kedv = new Kedv(COLORS.length), lent = COLORS.map(() => 9), nevet = COLORS.map(() => 0);
   let elozo = 0;
+  // A kar közepén ül egy szempár: a kedvéből látszik a program, és mindig arra néz, amerre forog.
+  const szem = gepszem(root, 0.5), tabla = await nevtabla(root, PROGRAMOK.map((p) => p.nev), 1.25, shot);
+  szem.node.position.set(0, 2.35, 0); szem.node.rotation.y = shot.yaw! * Math.PI / 180; tabla.node.position.set(0, 9.6, 0);
   let shown = 0, level = 0, mark = 0, sign = 1;
   return {
     root, shot, background: '#dfeeea', shadows: true,
@@ -59,7 +64,7 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
       if (e.type === 'hit') { billen.lok(0.9); lent.forEach((l, i) => { if (i !== e.slot && l > 3 && l < 90) nevet[i] = 1.6; }); }
       if (e.type === 'land' && p && p.y < -1) particles.burst(p.x, TABLE_Y + 0.1, p.z, 7, '#ffffff', 4);
     },
-    update({ phase, angle, speed, want, rush, votes }: KarState, { poses, figures, dt, time, particles }: ViewContext) {
+    update({ phase, angle, speed, want, rush, votes, program }: KarState, { poses, figures, dt, time, particles }: ViewContext) {
       // Két állapot között is simán forog. A menet elején a helyére fordul.
       shown += speed * dt;
       const gap = Math.atan2(Math.sin(angle - shown), Math.cos(angle - shown));
@@ -68,6 +73,8 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
       kar.rotation.y = shown;
       kar.rotation.x = Math.max(-0.05, Math.min(0.012, -Math.abs(billen.fele(0, dt)) * 0.6 + 0.004 * Math.sin(time * 9) * Math.min(1, Math.abs(speed))));
       iranytu.rotation.y = shown;
+      szem.mutat(rush && phase === 'megy' ? { nyit: 1.3, szemold: -0.5, gyors: 11 } : ARCOK[program], Math.sign(want || speed) * 0.7, -0.3, dt, time);
+      tabla.mutat(program, phase === 'indul' || (phase === 'megy' && level * TOP < 0.35), dt, time);
 
       const pace = Math.abs(speed), next = phase === 'megy' ? Math.abs(want) : 0, ease = Math.min(1, dt * 9);
       level += (pace / TOP - level) * ease;

@@ -2,7 +2,8 @@
 export type Where = 'ures' | 'bal' | 'jobb' | 'ugrik' | 'zuhan';
 
 /** Egy súly egy főnek számít. `h`: ennyivel van a helye fölött, 0: leért. Egy oldalon a később jövő a korábbi tetejére kerül. */
-export interface Weight { side: 0 | 1; h: number }
+/** `lufi`: nem súly, hanem hőlégballon: ennyivel könnyebb lesz tőle a kosár. */
+export interface Weight { side: 0 | 1; h: number; lufi: boolean }
 
 export interface KosarState {
   kind: 'kosar';

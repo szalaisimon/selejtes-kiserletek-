@@ -44,5 +44,5 @@ A sima körök szabályai, a tábla és a döntők nem változtak.
 | Kriokarate | CIRKUSZI ELŐADÁS | Egyetlen sima jégtömb sincs: minden körben gumi, óriástömb, csel vagy dobszó jön. |
 | Klóncsirke | GYORSTÜZELÉS | Öt dobás lesz, de mindegyikre csak négy másodperced van célozni. |
 | Sugármosoda | SÁRBIRKÓZÁS | Minden kocsi egyenesen a sárgödörből jön, ezért szinte minden foltot háromszor kell átsúrolni. |
-| Vágd ketté! | HARMADOLÓS | Most nemcsak a piócát, hanem mindent két vonallal, három egyenlő részre kell vágni. |
+| Vágd ketté! | HARMADOLÓS | Most nemcsak az utolsót, hanem mindent két vonallal, három egyenlő részre kell vágni. |
 | Pukivacsora | VISSZAFELÉ | A sort fordítva kell megadnod: az utolsó pukival kezdd, és az elsővel fejezd be. |

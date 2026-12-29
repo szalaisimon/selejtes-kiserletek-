@@ -289,6 +289,12 @@ export class Sound {
     }
     if (fresh && b.phase === 'agy') this.play('ajto');
     if (fresh && b.phase === 'lepes') this.play('suhan');
+    if (fresh && b.phase === 'esemeny' && b.event) {
+      const organ = b.event.organ;
+      if (organ === 'gyomor') { this.play('puff', 1.3); this.play('pukk', 3); this.play('loccs', 3.3); }
+      else if (organ === 'szaj') { this.play('loccs', 1.4); this.play('puff', 2.5); }
+      else { this.play('csipp', 1.4); this.play('puff', 2.7); }
+    }
   }
   /** Koppan a kocka a tálcán. */
   knock(force: number): void { if (force > 0.42) this.play('tikk'); }

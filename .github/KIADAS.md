@@ -1,4 +1,11 @@
-## Újdonságok az 1.5.2-ben
+## Újdonságok az 1.6.0-ban
+
+**A Páciens belseje három igazi, külön hely lett, saját meglepetéssel:**
+- **Gyomor** - úszó ételeken vezet az út a savtóban. **Böff!** Egy buborék felkap, és két mezővel arrébb pottyant.
+- **Száj** - az alsó fogsoron lépkedtek a nyelv előtt, ami időnként odaragaszt valaki mellé.
+- **Agy** - idegsejteken másztok fölfelé. Egy rossz gondolat bárkivel helyet cseréltethet.
+
+Mindhárom szobát a hosszú játszmában látjátok, a rövidben csak az Agyat.
 
 **Két döntő teljesen új játékot kapott:**
 - **Savtorony** - magadtól pattogsz fölfelé a sav elől, neked csak kormányozni kell. Ha valaki fejére esel, te kilősz, ő lejjebb pottyan. Egyetlen gomb van, a ZUHANÁS: lecsapsz, mint egy kő.

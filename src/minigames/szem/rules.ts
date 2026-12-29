@@ -1,7 +1,7 @@
 import type { Controls } from '../../shared/modes.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { award, beaten, clamp01, hiba, lineup } from '../kozos.ts';
-import { eyeAt, FULL, PIPE_Y, RADIUS, restY, TOPS, type Eye, type Pose, type SzemState } from './state.ts';
+import { ALMOS, eyeAt, FULL, GYOGY, IDEGES, SIMA, PIPE_Y, RADIUS, restY, TOPS, type Eye, type Pose, type SzemState } from './state.ts';
 
 /** Az ugrás: ennyi ideig van a levegőben, eddig tart felfelé, ilyen magas. Utána ennyi ideig nem ugorhat, ha talált, illetve ha a levegőt fejelte. */
 export const JUMP = { air: 0.5, up: 0.26, high: 1, land: 0.12, miss: 0.46 };
@@ -11,6 +11,8 @@ export const GRACE = 0.07;
 export const FLIGHT = { lob: 1.5, bomb: 0.85, drop: 1.15, fastest: 0.55 };
 /** Hajrá: ennyivel az első kidőlés után, illetve legkésőbb ekkor kezdődik. Onnantól mp-enként ennyivel rövidül tovább a röpte, legfeljebb eddig. Így a végén majdnem mindig egy marad talpon. */
 export const RUSH = { after: 3, latest: 30, per: 0.04, least: 0.42 };
+/** Ennyiszeresére változik az álmos és az ideges szem röpte. Gyógyszem csak ekkortól jön, legfeljebb ennyi egy játékban, és csak ha van, akinek segít. A hajrában már egyik különleges sem jön. */
+export const FAJTA = { almos: 1.15, ideges: 0.84, gyogyTol: 7, gyogyDb: 2 };
 /** Csel: ekkortól, ilyen gyakran gondolja meg magát a szem félúton (`at`), és megy máshoz. Előtte az új célra sandít. */
 /** Szemzápor: ekkor jön a második és a harmadik szem, és ilyen gyakori a csel. */
 export const ZAPOR = { jon: [0, 1.5, 5], from: 2, chance: 0.42 };
@@ -55,6 +57,8 @@ export class Szem implements Rules<SzemState> {
   private players: Player[];
   private eyes: (Eye & { key: number })[];
   private flights = 0;
+  private gyogy = 0;
+  private regi = SIMA;
   private spots: number[] = [];
   private bots: Bot[];
 
@@ -62,7 +66,7 @@ export class Szem implements Rules<SzemState> {
     const { actors, rng } = arena, cast = rng.shuffle(actors.map((_, i) => CHARACTERS[i % CHARACTERS.length]));
     this.players = actors.map(() => ({ pose: 'ures', t: 0, air: 9, early: -9, hit: false, eaten: 0, last: 0, out: Infinity, visits: 0 }));
     this.bots = cast.map((c) => ({ ...c, key: -1, at: Infinity }));
-    this.eyes = [0, 1, 2].map(() => ({ phase: 'var', t: 0, from: -1, to: -1, csel: -1, len: 1, x0: 0, y0: PIPE_Y, x1: 0, rise: 0, q: 0, key: 0 }));
+    this.eyes = [0, 1, 2].map(() => ({ phase: 'var', fajta: SIMA, t: 0, from: -1, to: -1, csel: -1, len: 1, x0: 0, y0: PIPE_Y, x1: 0, rise: 0, q: 0, key: 0 }));
     this.line();
   }
 
@@ -128,7 +132,7 @@ export class Szem implements Rules<SzemState> {
   state(): SzemState {
     return {
       kind: 'szem', end: r(this.end), win: this.win, pose: this.players.map((p) => p.pose), eaten: this.players.map((p) => p.eaten),
-      eyes: this.eyes.map((e) => ({ phase: e.phase, t: r(e.t), from: e.from, to: e.to, csel: e.csel, len: r(e.len), x0: r(e.x0), y0: r(e.y0), x1: r(e.x1), rise: r(e.rise), q: r(e.q) })),
+      eyes: this.eyes.map((e) => ({ phase: e.phase, fajta: e.fajta, t: r(e.t), from: e.from, to: e.to, csel: e.csel, len: r(e.len), x0: r(e.x0), y0: r(e.y0), x1: r(e.x1), rise: r(e.rise), q: r(e.q) })),
     };
   }
 
@@ -148,7 +152,7 @@ export class Szem implements Rules<SzemState> {
       if (before < TIMING.gulp && p.t >= TIMING.gulp) this.arena.emit({ type: 'hit', slot, cue: 'puff' });
       if (before < TIMING.pop && p.t >= TIMING.pop) { p.eaten++; this.arena.emit({ type: 'cue', slot, cue: 'pukk' }); }
       if (p.t < TIMING.gag) return;
-      if (p.eaten < FULL || this.end >= 0) { this.set(p, 'all'); return; } // A kihirdetés alatt a győztes már nem dőlhet ki.
+      if (p.eaten < FULL || this.end >= 0 || this.alive.length < 2) { this.set(p, 'all'); return; } // A kihirdetés alatt a győztes már nem dőlhet ki.
       this.set(p, 'ki');
       p.out = this.clock;
       this.firstOut = Math.min(this.firstOut, this.clock);
@@ -162,7 +166,7 @@ export class Szem implements Rules<SzemState> {
       // Mindig marad, aki épp nem kap szemet, különben nem volna hová fejelni.
       if (e.t < TIMING.next && this.flights || n && (this.clock < (this.arena.mutans ? ZAPOR.jon : [0, TIMING.second, TIMING.third])[n] || this.alive.length < 2 * n + 1)) return;
       const to = this.choose(e);
-      if (to >= 0) { Object.assign(e, { phase: 'cso', t: 0, from: -1, to, csel: -1, x0: 0, y0: PIPE_Y, x1: this.spots[to], q: 0 }); this.players[to].visits++; }
+      if (to >= 0) { Object.assign(e, { phase: 'cso', fajta: this.fajta(), t: 0, from: -1, to, csel: -1, x0: 0, y0: PIPE_Y, x1: this.spots[to], q: 0 }); this.players[to].visits++; }
     } else if (e.phase === 'cso') {
       if (!this.up(e.to)) this.enter(e, 'var');
       else if (e.t >= TIMING.peek) { this.launch(e, -1, e.to, 0, PIPE_Y, 0); this.arena.emit({ type: 'cue', slot: -1, cue: 'hopp' }); }
@@ -179,16 +183,25 @@ export class Szem implements Rules<SzemState> {
       else if (touch && p.pose === 'ugrik' || e.t >= e.len + (p.pose === 'all' ? GRACE : 0)) this.swallow(e, p, at.x, at.y);
     } else if (e.phase === 'nyel' && e.t >= TIMING.gulp) this.enter(e, 'var');
   }
+  /** Az első szem mindig sima, utána kétszer ugyanaz sosem jön egymás után. */
+  private fajta(): number {
+    const { rng } = this.arena;
+    if (!this.flights || this.rush > 0) return SIMA;
+    if (this.clock > FAJTA.gyogyTol && this.gyogy < FAJTA.gyogyDb && this.alive.some((i) => this.players[i].eaten) && rng.chance(0.4)) { this.gyogy++; return this.regi = GYOGY; }
+    return this.regi = rng.pick([SIMA, ALMOS, IDEGES].filter((f) => f !== this.regi));
+  }
   private enter(e: Eye, phase: Eye['phase']): void { e.phase = phase; e.t = 0; }
 
   private head(e: Eye & { key: number }, p: Player, x: number, y: number): void {
     const slot = e.to, q = clamp01(p.air / (JUMP.up - 0.03)) ** 1.6;
     p.hit = true;
+    // A gyógyszem egyszer hat: aki eltalálta, és volt mit, kiköp egyet.
+    if (e.fajta === GYOGY && p.eaten) { p.eaten--; e.fajta = SIMA; this.arena.emit({ type: 'safe', slot, cue: 'cuppan' }); }
     const to = this.choose(e);
     this.arena.emit({ type: 'cue', slot, cue: q > 0.6 ? 'ding' : 'hopp' });
     this.players[to < 0 ? slot : to].visits++;
     this.launch(e, slot, to < 0 ? slot : to, x, y, q);
-    if (to >= 0 && this.clock > (this.arena.mutans ? ZAPOR.from : FEINT.from) && this.arena.rng.chance(this.arena.mutans ? ZAPOR.chance : FEINT.chance)) e.csel = this.choose(e);
+    if (to >= 0 && e.fajta !== IDEGES && this.clock > (this.arena.mutans ? ZAPOR.from : FEINT.from) && this.arena.rng.chance(this.arena.mutans ? ZAPOR.chance : FEINT.chance)) e.csel = this.choose(e);
   }
   private swallow(e: Eye, p: Player, x: number, y: number): void {
     this.set(p, 'nyel');
@@ -198,7 +211,7 @@ export class Szem implements Rules<SzemState> {
 
   /** `q`: 0 magas ív, 1 lapos bomba. A csőből (`from` -1) pottyan, ha a levegőben fordult meg (-2), kicsit felkapja magát. */
   private launch(e: Eye & { key: number }, from: number, to: number, x0: number, y0: number, q: number): void {
-    const drop = from < 0, len = (drop ? FLIGHT.drop : FLIGHT.lob + (FLIGHT.bomb - FLIGHT.lob) * q) * this.pace;
+    const drop = from < 0, len = (drop ? FLIGHT.drop : FLIGHT.lob + (FLIGHT.bomb - FLIGHT.lob) * q) * this.pace * (e.fajta === ALMOS ? FAJTA.almos : e.fajta === IDEGES ? FAJTA.ideges : 1);
     Object.assign(e, { phase: 'repul', t: 0, from, to, csel: -1, x0, y0, x1: this.spots[to], len, q, rise: from === -2 ? 1.1 : drop ? Math.max(0.3, (y0 - restY(to)) / 4) : 3.1 - 2.1 * q, key: ++this.flights });
   }
 

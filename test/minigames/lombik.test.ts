@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Fajta } from '../../src/minigames/lombik/bot.ts';
-import { ERINT, Lombik, TIMING } from '../../src/minigames/lombik/rules.ts';
-import { OSZLOP, ROBBANAS, SUGAR, TEST, type LombikState } from '../../src/minigames/lombik/state.ts';
+import { ERINT, FAJTA, Lombik, TIMING } from '../../src/minigames/lombik/rules.ts';
+import { LOMBIKOK, OSZLOP, RUGOS, ROBBANAS, SUGAR, TEST, type LombikState } from '../../src/minigames/lombik/state.ts';
 import type { Arena } from '../../src/minigames/rules.ts';
 import { Rng } from '../../src/game/rng.ts';
 import { World } from '../../src/server/world.ts';
@@ -153,4 +153,14 @@ describe('lombik: Forró lombik', () => {
     }
     const g = game(3, 2, 2); for (let i = 0; i < 200; i++) g.w.step(DT); g.w.seats[1].out = true; assert.ok(play(g) < 90);
   });
+});
+
+test('lombik: a négy robbanás négyféle lombik, meccsenként más sorrendben, és a rugós felpattintja, aki átadja', () => {
+  const sorok = new Set<string>(); let pattant = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = game(seed), sor: number[] = [];
+    play(g, (s, e) => { if (s.phase === 'megy') { sor[s.n] = s.fajta; if (s.fajta === RUGOS && e.some((x) => x.type === 'hit' && x.by !== undefined)) pattant += Number(g.w.actors.some((a) => a.vy > FAJTA.rugo - 2)); } });
+    assert.equal(new Set(sor).size, LOMBIKOK.length); sorok.add(sor.join());
+  }
+  assert.ok(sorok.size >= 6 && pattant > 5, `${sorok.size} ${pattant}`);
 });

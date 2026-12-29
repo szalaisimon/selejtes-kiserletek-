@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Rng } from '../../src/game/rng.ts';
 import { Csurig, ennyi, LEGTOBB, TIMING, UTOLSO } from '../../src/minigames/csurig/rules.ts';
-import { OSZTAS, type CsurigState } from '../../src/minigames/csurig/state.ts';
+import { LEVEK, OSZTAS, type CsurigState } from '../../src/minigames/csurig/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
 
@@ -156,4 +156,10 @@ describe('csurig: Csurig', () => {
       }
     }
   });
+});
+
+test('csurig: meccsenként három különböző lé a négyből, és mindegyik habja a maga módján csal', () => {
+  const volt = new Set<number>();
+  for (let seed = 1; seed <= 12; seed++) { const lek: number[] = []; play(seed, 4, [], (s) => { lek[s.n] = s.le; }); assert.equal(new Set(lek).size, 3); lek.forEach((l) => volt.add(l)); }
+  assert.equal(volt.size, LEVEK.length); for (const l of LEVEK) assert.ok(l.csal[0] < l.csal[1] && Math.abs(l.csal[0]) < 0.15 && Math.abs(l.csal[1]) < 0.15);
 });

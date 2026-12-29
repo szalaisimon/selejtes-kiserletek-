@@ -3,7 +3,7 @@ import type { Effect } from '../../shared/protocol.ts';
 import { award, beaten, clamp01 } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { Fej, type Fajta, type Helyzet } from './bot.ts';
-import { OSZLOP, ROBBANAS, ROPUL, SUGAR, TEST, YAW, type LombikState } from './state.ts';
+import { LOMBIKOK, ORIAS, OSZLOP, PEZSGO, RUGOS, ROBBANAS, ROPUL, SUGAR, TEST, YAW, type LombikState } from './state.ts';
 
 export const TIMING = {
   be: 1, bumm: 1.6, vege: 2.4,
@@ -18,6 +18,8 @@ export const TIMING = {
 export const GYORS = { eleje: 0.15, vege: 0.35 };
 /** Ekkora távolságból ér hozzá. */
 export const ERINT = 1.75;
+/** Az óriáslombik ennyiszer messzebbről is átadható, a rugós ekkora sebességgel dobja föl őket, a pezsgő kanóca átadásonként ennyivel rövidebb. */
+export const FAJTA = { orias: 1.4, rugo: 11, pezseg: 0.45 };
 const SEBESSEG = 0.8, PONT = 10, /** Az utolsó robbanás ennyi kormot és pontot ér. */ DUPLA = 2;
 const PADLO: Level = { killY: -99, blocks: [{ shape: 'box', x: 0, z: 0, w: 60, d: 60, top: 0, height: 1 }] };
 
@@ -33,6 +35,7 @@ export class Lombik implements Rules<LombikState> {
   /** Hányszorosan számít a mostani robbanás. */
   private get suly(): number { return this.n === ROBBANAS - 1 ? DUPLA : 1; }
   private readonly bekormolt = new Set<number>();
+  private readonly fajtak: number[];
   private readonly fej: Fej[];
   private readonly rajt: { x: number; z: number; angle: number }[];
   /** Átadások robbanásonként, a méréshez. */
@@ -43,6 +46,7 @@ export class Lombik implements Rules<LombikState> {
     this.korom = actors.map((_, i) => (playing(i) ? 0 : -1));
     this.ved = actors.map(() => 0);
     this.tartott = actors.map(() => 0);
+    this.fajtak = rng.shuffle(LOMBIKOK.map((_, i) => i));
     this.fej = actors.map((_, i) => new Fej(arena, i, fajta(i)));
     this.rajt = actors.map((_, i) => { const w = (sor.indexOf(i) + 0.5) / Math.max(1, sor.length) * Math.PI * 2, r = SUGAR * (sor.length >= 5 ? 0.73 : 0.62); return { x: Math.sin(w) * r, z: Math.cos(w) * r, angle: YAW * Math.PI / 180 }; });
   }
@@ -55,6 +59,7 @@ export class Lombik implements Rules<LombikState> {
   private get max(): number { return TIMING.max[Math.min(this.n, ROBBANAS - 1)]; }
   /** 0-1, az eltelt időből: a legrövidebb kanóc után már bármikor robbanhat, és onnan alig változik. */
   private get forro(): number { const k = clamp01(this.t / this.min); return this.phase === 'megy' ? 0.8 * k * k * (3 - 2 * k) + 0.2 * clamp01((this.t - this.min) / 6) : 0; }
+  private get fajta(): number { return this.fajtak[Math.min(this.n + (this.phase === 'bumm' && this.n < ROBBANAS - 1 ? 1 : 0), ROBBANAS - 1)]; }
   private get jatszik(): number[] { return this.korom.flatMap((k, i) => (k >= 0 ? [i] : [])); }
   spawn(slot: number): { x: number; z: number; angle: number } { return this.rajt[slot]; }
   carrying(slot: number): boolean { return this.phase === 'megy' && this.lombik.some((l) => l.slot === slot); }
@@ -123,13 +128,15 @@ export class Lombik implements Rules<LombikState> {
       this.tartott[l.slot] += dt;
       if (l.ota < TIMING.kezben) continue;
       const a = actors[l.slot];
-      let best = -1, d = ERINT * (this.jatszik.length >= 5 ? 0.88 : 1);
+      let best = -1, d = ERINT * (this.jatszik.length >= 5 ? 0.88 : 1) * (this.fajta === ORIAS ? FAJTA.orias : 1);
       for (const i of this.jatszik) { if (!this.kaphat(i)) continue; const k = Math.hypot(actors[i].x - a.x, actors[i].z - a.z); if (k < d) { d = k; best = i; } }
       if (best < 0) continue;
       const volt = l.slot;
       this.ved[volt] = TIMING.visszaadas;
       l.slot = best; l.ota = 0; l.volt = volt;
       this.atadas[this.n]++;
+      if (this.fajta === RUGOS) for (const i of [volt, best]) if (actors[i].grounded) { actors[i].vy = FAJTA.rugo; actors[i].grounded = false; }
+      if (this.fajta === PEZSGO) this.kanoc = Math.max(this.t + 0.8, this.min * 0.7, this.kanoc - FAJTA.pezseg);
       emit({ type: 'hit', slot: best, by: volt, cue: 'puff' });
     }
     // Egyre sűrűbb sípolás, néha hirtelen elhallgat: abból sem lehet számolni.
@@ -203,6 +210,6 @@ export class Lombik implements Rules<LombikState> {
 
   state(): LombikState {
     const r = (n: number) => Math.round(n * 100) / 100;
-    return { kind: 'lombik', phase: this.phase, t: r(this.t), n: this.n, lombik: this.lombik.map((l) => ({ slot: l.slot, ota: r(l.ota) })), forro: r(this.forro), korom: this.korom, ved: this.ved.map(r) };
+    return { kind: 'lombik', phase: this.phase, t: r(this.t), n: this.n, fajta: this.fajta, lombik: this.lombik.map((l) => ({ slot: l.slot, ota: r(l.ota) })), forro: r(this.forro), korom: this.korom, ved: this.ved.map(r) };
   }
 }

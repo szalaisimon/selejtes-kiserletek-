@@ -1,14 +1,15 @@
 import {
-  BackSide, BufferAttribute, CircleGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type BufferGeometry,
+  BackSide, BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS } from '../../shared/protocol.ts';
 import { Kedv, szemanyag, Zapor, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { backdrop, parts, shadowCatcher } from '../diszlet.ts';
+import { glow } from '../premium.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { JUMP, TIMING } from './rules.ts';
-import { eyeAt, FULL, PIPE_Y, RADIUS, TOPS, type Eye as EyeState, type Pose, type SzemState } from './state.ts';
+import { ALMOS, eyeAt, FULL, GYOGY, IDEGES, PIPE_Y, RADIUS, TOPS, type Eye as EyeState, type Pose, type SzemState } from './state.ts';
 
 const PIPE_Z = -1.9, SHELF_Y = -0.34, DOTS = 11;
 /** Hol ülnek a hason, ha egy, kettő vagy három van belőlük, és mekkorák. A test csontjához képest. */
@@ -89,8 +90,13 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
     const eye = big(steel), at = new Group(), stretch = new Group(), turn = new Group(), color = zsele('#ffffff', { atlatszo: 0.85 });
     turn.add(eye.root); stretch.add(turn); at.add(stretch);
     const trail = Array.from({ length: DOTS }, () => new Mesh(dots, color));
+    // Gyógyszem: zöld derengés és kereszt a tetején. Ideges szem: piros derengés. Álmos: buborék az orra fölött.
+    const feny = glow(at, '#5dff9a', 4.4), jel = new Group(), zold = new MeshBasicMaterial({ color: '#19c25e', toneMapped: false }), feher = new MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+    for (const [w, h] of [[0.86, 0.3], [0.3, 0.86]]) { const a = new Mesh(new BoxGeometry(w, h, 0.1), zold), b = new Mesh(new BoxGeometry(w + 0.16, h + 0.16, 0.08), feher); b.position.z = -0.03; jel.add(b, a); }
+    jel.position.set(0, 1.35, 0.4); at.add(jel); feny.position.z = -0.7;
+    const zzz = [0, 1, 2].map((k) => { const m = new Mesh(new SphereGeometry(0.13 + 0.06 * k, 14, 10), new MeshBasicMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.85, toneMapped: false })); at.add(m); return m; });
     root.add(at, ...trail);
-    return { eye, at, stretch, turn, trail, color, lid: new Color(), clock: 0, key: '' };
+    return { eye, at, stretch, turn, feny, jel, zzz, trail, color, lid: new Color(), clock: 0, key: '' };
   });
   const seats = tint.map((c, i) => {
     const lid = c.clone().multiplyScalar(0.72), belly = Array.from({ length: FULL }, () => small(lid));
@@ -169,6 +175,12 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
       open = 1.5; gy = 0.9;
       angle = Math.PI / 2; long = 0.25 * j;
     } else if (e.phase === 'el') { f.at.position.set(e.x0, e.y0 + 13 * t, 0); angle = Math.PI / 2; long = 0.25; open = 1.5; gy = -0.6; }
+    f.jel.visible = e.fajta === GYOGY; f.feny.visible = e.fajta === GYOGY || e.fajta === IDEGES;
+    f.feny.material.color.set(e.fajta === GYOGY ? '#5dff9a' : '#ff5a4a'); f.feny.material.opacity = 0.55 + 0.3 * Math.sin(time * (e.fajta === GYOGY ? 6 : 19));
+    f.jel.scale.setScalar(1 + 0.14 * Math.sin(time * 7));
+    f.zzz.forEach((m, j) => { const u = (time * 0.7 + j / 3) % 1; m.visible = e.fajta === ALMOS; m.position.set(0.7 + 0.5 * u + 0.1 * Math.sin(time * 3 + j), 0.8 + 1.1 * u, 0.3); m.scale.setScalar(0.4 + 0.8 * u); });
+    if (e.fajta === ALMOS && e.phase !== 'nyel') open = Math.min(open, 0.42 + 0.1 * Math.sin(time * 2));
+    if (e.fajta === IDEGES && e.phase !== 'nyel') { open = 1.5; f.at.position.x += 0.05 * Math.sin(time * 61); f.at.position.y += 0.04 * Math.sin(time * 73); }
     f.stretch.rotation.z = angle;
     f.stretch.scale.set(size * (1 + long), size * (1 - long * 0.62), size);
     f.turn.rotation.set(spin, 0, roll - angle);
@@ -192,6 +204,10 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
   return {
     root, shot, background: '#d3ece4', shadows: true,
     reset() { for (const f of flyers) { f.key = ''; f.lid.copy(steel); } for (const s of seats) { s.now = 'ures'; s.t = s.bonk = 9; } sway = kezdet = 0; porul = 9; loccs.clear(); kedv.reset(); },
+    handle(e, { poses, particles }) {
+      if (e.type !== 'safe' || !poses[e.slot]) return;
+      const p = poses[e.slot]; particles.burst(p.x, 1.6, 0.8, 22, '#5dff9a', 7); loccs.burst(p.x, 1.2, 0.8, 10, '#ffffff', 5, 0.2, SHELF_Y);
+    },
     update(s: SzemState, ctx: ViewContext) {
       const { poses, time, dt } = ctx;
       loccs.update(dt); kezdet += dt; porul += dt;

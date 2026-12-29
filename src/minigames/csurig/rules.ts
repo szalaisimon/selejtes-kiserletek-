@@ -2,7 +2,7 @@ import { MAX_INPUT_DELAY, type Action, type Effect } from '../../shared/protocol
 import { clamp01, hiba, smooth } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { alkat, dont, gauss, type Alkat } from './bot.ts';
-import { HELY, LOMBIK, MELLE, OSZTAS, ULES, type CsurigState } from './state.ts';
+import { HELY, LEVEK, LOMBIK, MELLE, OSZTAS, ULES, type CsurigState } from './state.ts';
 
 /** `forr`: ennyi ideig tart, amíg a hab eldönti. Minél telibb a lombik, annál tovább húzza. `dupla`: az utolsó lombik előtt ennyi ideig látszik a DUPLA! felirat. */
 export const TIMING = { uj: 1.6, dupla: 1.2, forr: [0.7, 1.55], csend: 0.3, kifut: 3.3, zar: 2.3, vege: 0.6 } as const;
@@ -31,6 +31,7 @@ export class Csurig implements Rules<CsurigState> {
   /** Ennyivel csal a hab: lombikonként állandó. */
   private csal = 0;
   private lat = 0;
+  private readonly lek: number[];
   private ures = 0;
   readonly gyujt: number[];
   private readonly most: (number | null)[];
@@ -43,6 +44,7 @@ export class Csurig implements Rules<CsurigState> {
 
   constructor(private readonly arena: Arena) {
     const { actors, rng } = arena;
+    this.lek = rng.shuffle(LEVEK.map((_, i) => i));
     this.gyujt = actors.map(() => 0);
     this.most = actors.map(() => null);
     this.bukott = actors.map(() => false);
@@ -98,7 +100,7 @@ export class Csurig implements Rules<CsurigState> {
     });
     // A hab lassan követi, ami bent van, és magától is hullámzik egy kicsit.
     const cel = phase === 'uj' ? 0.04 : clamp01(this.benne / this.fer + this.csal * smooth(this.benne / this.fer * 1.6));
-    if (phase !== 'kifut') this.lat += (cel - this.lat) * Math.min(1, dt * (phase === 'uj' ? 5 : 3.2));
+    if (phase !== 'kifut') this.lat += (cel - this.lat) * Math.min(1, dt * (phase === 'uj' ? 5 : LEVEK[this.lek[this.n]].koveti));
     if (phase === 'megy') {
       if (this.ideg > 0.25 && (this.nyikorog -= dt) <= 0) { this.nyikorog = 1.5 - 1.1 * this.ideg; this.szol('tikk'); }
       if (this.t >= this.hossz || this.mindenki()) this.valt('forr');
@@ -113,7 +115,7 @@ export class Csurig implements Rules<CsurigState> {
   state(): CsurigState {
     const r = (x: number) => Math.round(x * 100) / 100;
     return {
-      kind: 'csurig', phase: this.phase, t: r(this.t), n: this.n, jel: this.phase === 'megy' ? r(this.jel()) : 0, hab: r(this.lat), ideg: r(this.ideg),
+      kind: 'csurig', phase: this.phase, t: r(this.t), n: this.n, le: this.lek[this.n], jel: this.phase === 'megy' ? r(this.jel()) : 0, hab: r(this.lat), ideg: r(this.ideg),
       gyujt: this.gyujt, most: this.most.map((m) => (m === null ? null : r(m))), bukott: this.bukott, ures: this.ures,
     };
   }
@@ -144,7 +146,7 @@ export class Csurig implements Rules<CsurigState> {
     const F = this.arena.mutans ? GYUSZU : FER;
     let egy = rng.range(F.min, F.max);
     while (this.n && Math.abs(egy - volt) < F.elter) egy = rng.range(F.min, F.max);
-    this.fo = fo; this.fer = egy * fo; this.benne = 0; this.csal = rng.range(-0.09, 0.07);
+    this.fo = fo; this.fer = egy * fo; this.benne = 0; this.csal = rng.range(...LEVEK[this.lek[this.n]].csal);
     this.menet = this.ures = 0; this.paid = false; this.nyikorog = 0;
     this.gyujt.fill(0); this.most.fill(null); this.bukott.fill(false);
     this.valt('uj');

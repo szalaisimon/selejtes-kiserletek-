@@ -1,7 +1,7 @@
 /** Amit kilőnek: mekkorát lök rajta az ütő, mennyire kap bele a szél, és mekkora. A legjobb szög csak a széltől függ, a hossz a madártól is. */
 export const MADARAK = [
   { nev: 'CSIRKE', v: 30, szel: 1, meret: 1 },
-  { nev: 'PULYKA', v: 27, szel: 0.5, meret: 1.26 },
+  { nev: 'PULYKA', v: 27, szel: 0.5, meret: 1.12 },
   { nev: 'KISCSIBE', v: 29, szel: 1.6, meret: 0.7 },
   { nev: 'PINGVIN', v: 31, szel: 0.75, meret: 1.04 },
 ] as const;

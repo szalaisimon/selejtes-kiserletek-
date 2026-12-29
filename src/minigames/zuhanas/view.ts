@@ -100,11 +100,11 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
             for (let k = -db; k <= db; k++) if (k % 2) rak(abroncs, n.abroncs++, x + k * 0.8, y, 0); else rak(ablak, n.ablak++, x + k * 0.8, y, VASTAG);
           } else if (sor.fajta === 'varju') {
             const db = Math.max(1, Math.round(2 * w / 0.95)), l = 2 * w / db, k0 = Math.min(1, l / 1.1), dir = sor.id % 2 ? 1 : -1;
-            for (let k = 0; k < db; k++) { const px = x - w + (k + 0.5) * l, py = y + 0.05 * Math.sin(time * 9 + k * 1.7), i = n.varju++; rak(varju, i, px, py, 0, dir * k0, k0, k0); rak(szarny, i, px - dir * 0.08, py, 0.3, k0, Math.cos(time * 17 + k * 1.3), k0); }
+            for (let k = 0; k < db; k++) { const px = x - w + (k + 0.5) * l, py = y + 0.05 * Math.sin(time * 9 + k * 1.7), i = n.varju++; rak(varju, i, px, py, 0, dir * k0 * 1.1, k0 * 1.35, k0); rak(szarny, i, px - dir * 0.08, py, 0.3, k0 * 1.2, 1.25 * Math.cos(time * 17 + k * 1.3), k0); }
           } else if (sor.fajta === 'ruha') {
             rak(kotel, n.kotel++, x, y + 0.3, 0, 2 * w);
             const db = Math.max(1, Math.round(2 * w / 0.86)), l = 2 * w / db, k0 = Math.min(1.1, l / 0.84);
-            for (let k = 0; k < db; k++) { const px = x - w + (k + 0.5) * l, sz = 0.92 + 0.08 * Math.sin(time * 8 + k * 2 + sor.id); if ((k + sor.id) % 2) rak(ing, n.ing++, px, y, 0, k0 * sz, 1, 1); else rak(gatya, n.gatya++, px, y, 0, k0 * sz, 1, 1); }
+            for (let k = 0; k < db; k++) { const px = x - w + (k + 0.5) * l, sz = 0.92 + 0.08 * Math.sin(time * 8 + k * 2 + sor.id); if ((k + sor.id) % 2) rak(ing, n.ing++, px, y - 0.02, 0, k0 * sz, 1.3, 1); else rak(gatya, n.gatya++, px, y - 0.02, 0, k0 * sz, 1.3, 1); }
           } else if (sor.fajta === 'zongora') { const db = Math.max(1, Math.round(2 * w / 1.05)), l = 2 * w / db; for (let k = 0; k < db; k++) rak(zongora, n.zongora++, x - w + (k + 0.5) * l, y + 0.03 * Math.sin(time * 6 + k), 0, l, 1, 1); }
           else if (sor.fajta === 'gerenda') { const db = Math.max(1, Math.round(2 * w / 1.1)), l = 2 * w / db; for (let k = 0; k < db; k++) rak(gerenda, n.gerenda++, x - w + (k + 0.5) * l, y, 0, l * 1.04); }
           else { const db = Math.max(1, Math.round(2 * w / 0.62)), l = 2 * w / db; for (let k = 0; k < db; k++) { const r = 0.45 + 0.05 * Math.sin(k * 2.4 + sor.id); rak(gomoly, n.gomoly++, x - w + (k + 0.5) * l, y + 0.05 * Math.sin(k * 1.9), (k % 2) * 0.16, r, r, r); } }

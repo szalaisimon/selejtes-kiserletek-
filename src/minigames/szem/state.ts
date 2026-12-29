@@ -3,8 +3,10 @@ export type Pose = 'ures' | 'all' | 'ugrik' | 'erkezik' | 'szedul' | 'nyel' | 'k
 /** `var`: nincs a színen, `cso`: kikukucskál a csőből, és már nézi, kihez megy, `repul`: úton van, `nyel`: valaki szájába gurul, `el`: a végén kirepül a képből. */
 export type EyePhase = 'var' | 'cso' | 'repul' | 'nyel' | 'el';
 
+/** Milyen szem: sima, álmos (lassabban száll), ideges (gyorsabban), vagy gyógyszem: aki ezt fejeli, kiköp egyet a hasából. */
+export const SIMA = 0, ALMOS = 1, IDEGES = 2, GYOGY = 3;
 export interface Eye {
-  phase: EyePhase;
+  phase: EyePhase; fajta: number;
   /** A szakaszból eltelt mp. */
   t: number;
   /** Aki továbbította (-1: a cső, -2: a levegőben fordult meg) és akihez megy. */

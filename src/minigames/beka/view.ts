@@ -5,7 +5,7 @@ import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { glow } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
-import { HOP, LEAP, pace, REST, type BekaState } from './rules.ts';
+import { CROAK, HOP, LEAP, pace, REST, type BekaState } from './rules.ts';
 
 /** A négy tavirózsalevél helye a vízen. A maszkok ezek között cserélnek. */
 const place = (i: number) => (i - 1.5) * 6.3;
@@ -193,7 +193,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
       // A csillag maga: mutatkozik, lebukik, átszökik.
       const duck = show ? smooth((t - 1.32) / 0.2) : 0,
         born = show ? pop(t / 0.25) : 1,
-        proud = reveal ? pulse(t, 0.16, 0.42) + pulse(t, 1.35, 0.4) : show ? pulse(t, 0.42, 0.4) : 0;
+        proud = reveal ? pulse(t, CROAK.reveal, 0.42) + pulse(t, 1.35, 0.4) : show ? pulse(t, CROAK.show, 0.4) : 0;
       star.g.visible = show || jump || reveal;
       const tall = jump ? hop.tall : (1 - 0.45 * duck) * (0.75 + 0.25 * born) * (1 + 0.05 * Math.sin(time * 7));
       star.g.scale.set(1.5 / Math.sqrt(tall), 1.5 * tall, 1.5 / Math.sqrt(tall));
@@ -232,7 +232,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
           bet.rotation.x = -0.3;
         }
         const hit = wrong ? jumpIn.land : 0,
-          croak = wrong ? pulse(impact, 0.3, 0.34) + pulse(impact, 0.72, 0.3) : 0;
+          croak = wrong ? pulse(impact, CROAK.head, 0.34) + pulse(impact, 0.72, 0.3) : 0;
         p.node.scale.multiplyScalar(0.86);
         // A fej alóla kirogy, aztán ugyanazzal a rugóval túllendül, amelyikkel a béka.
         p.node.scale.y *= 1 - 0.4 * hit;

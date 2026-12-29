@@ -6,6 +6,7 @@ import { breath, bump, clip, close, loudness, marimba, midi, modes, RATE, squeez
 import { PUKI_SOUNDS } from './pukik.ts';
 import { LOOT } from '../minigames/gumikar/state.ts';
 import { Zene } from './zene.ts';
+import { Alaphang } from './alaphang.ts';
 
 const TAU = Math.PI * 2, C3 = 130.81, C4 = 2 * C3, C5 = 4 * C3;
 const glide = (from: number, to: number, len: number) => (t: number) => from * (to / from) ** Math.min(1, t / len);
@@ -56,6 +57,31 @@ export const SOUNDS: Record<Effect, Recipe> = {
   csipp: { level: -28, gap: 0.32, make: () => modes(clip(0.14), [[C5 * 1.5, 0.8, 0.03], [C5 * 3, 0.12, 0.012]], 0.003) },
   loccs: { level: -27, gap: 0.86, make: (rng) => breath(breath(clip(0.9), rng, 0.8, (t) => 300 + 500 * Math.exp(-t / 0.18), 0.8, (t) => Math.min(1, t / 0.04) * Math.exp(-t / 0.22)), rng, 0.8, (t) => 700 + 160 * Math.sin(TAU * 7 * t), 3, (t) => 0.35 * Math.min(1, t / 0.12) * Math.exp(-t / 0.25)) },
   ...PUKI_SOUNDS,
+  // Bre-kekk: minden hangszalagcsapás megkongatja a torokzsákot, a második szótag magasabb és nyitottabb.
+  brekeg: { level: -26, gap: 0.3, make: (rng) => {
+    const d = clip(0.5);
+    for (const [at, len, from, to, nyit] of [[0.005, 0.15, 42, 64, 0.85], [0.2, 0.17, 112, 78, 1.25]])
+      for (let t = 0; t < len; t += rng.range(0.94, 1.06) / (from + (to - from) * t / len)) {
+        const e = Math.min(1, 0.35 + t / 0.05) * Math.min(1, (len - t) / 0.05);
+        modes(d, [[520 * nyit, e, 0.008], [1180 * nyit, 0.6 * e, 0.005], [2300, 0.16 * e, 0.003], [230, 0.5 * e, 0.01]], 0.0015, at + t);
+      }
+    return d;
+  } },
+  // Nagy bronztál puha verővel: mély és lebegő, a magasabb rezgések csak az ütés után nyílnak ki. Így nem téveszthető össze a csengővel.
+  gong: { level: -25, gap: 0.82, make: (rng) => {
+    const d = thud(clip(2), rng, 0, 0.35);
+    modes(d, [[147, 0.8, 0.62], [148.6, 0.5, 0.62], [219, 0.7, 0.5]], 0.012);
+    modes(d, [[291, 0.85, 0.5], [294.5, 0.55, 0.5], [398, 0.7, 0.42], [517, 0.5, 0.35], [684, 0.3, 0.27], [907, 0.1, 0.18]], 0.07);
+    return close(d, 0.6);
+  } },
+  // Éles csattanás, aztán egyre mélyebb, egyenetlen gördülés.
+  dorges: { level: -22, gap: 0.5, make: (rng) => {
+    const d = clip(1.9);
+    for (const [at, ero] of [[0, 1], [0.045, 0.55], [0.1, 0.75]]) breath(d, rng, 0.3, glide(2100, 700, 0.12), 0.6, (t) => ero * bump(0.004, 0.035)(t), at);
+    for (const [at, ero, len] of [[0.03, 0.9, 0.16], [0.28, 0.55, 0.14], [0.52, 0.62, 0.2], [0.86, 0.42, 0.26], [1.2, 0.24, 0.24]]) breath(d, rng, 1.9 - at, glide(460, 210, 0.9), 0.8, (t) => ero * bump(0.05, len)(t), at);
+    tone(d, 0.5, glide(120, 62, 0.3), bump(0.01, 0.11), 1.5, 0.01);
+    return close(d, 0.3);
+  } },
 };
 /** Ugyanaz a mag mindig ugyanazt adja, így amit lemértünk, az szól a gépen is. */
 export function sample(effect: Effect): Clip {
@@ -69,7 +95,7 @@ export const FX_SOUNDS: { [K in `${ElementKind}-${ElementEvent['type']}`]?: Effe
   'bumper-hit': 'pukk', 'rugo-launch': 'hopp', 'hordo-boom': 'pukk', 'akna-boom': 'pukk', 'fureszlap-hit': 'puff', 'gozfuvoka-launch': 'suhan',
 };
 
-const PRIORITY: readonly Effect[] = ['dobb', 'ki', 'ding', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
+const PRIORITY: readonly Effect[] = ['dobb', 'dorges', 'ki', 'gong', 'ding', 'brekeg', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
 /** Két egyforma hosszúságú felvétel fájlonként. Lásd art/hang.py. */
 export const PAIRS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'ajto', 'hopp', 'csipp'] as const;
 /** Ezek a feladvány részei, nem kísérőhangok: megkerülik a ritkítást. */
@@ -112,6 +138,7 @@ export class Sound {
   onchange: () => void = () => {};
   private ctx: AudioContext | null = null;
   private zene: Zene | null = null;
+  private alap: Alaphang | null = null;
   private clips = new Map<Effect, Take[]>();
   private next = new Map<Effect, number>();
   private mode = '';
@@ -133,6 +160,7 @@ export class Sound {
       this.zene = new Zene(ctx, out);
       this.effects = ctx.createGain();
       this.effects.connect(out);
+      this.alap = new Alaphang(ctx, this.effects);
       ctx.onstatechange = () => this.onchange();
       if (this.muted) void ctx.suspend();
     } catch { this.zene = null; return; } // Hangkártya nélkül is játszható.
@@ -146,8 +174,9 @@ export class Sound {
     this.effects.gain.value = this.fxLevel / 100;
     this.onchange();
     await Promise.all([this.zene.load(), this.loadPairs(this.ctx)]);
-    // Ha a szerver leállt, vagy másik lapra váltottak, a zene se szóljon a semminek.
-    const watch = setInterval(() => { if (++this.idle > 2) this.zene?.tension(null); }, 1000);
+    this.alap?.load();
+    // Ha a szerver leállt, vagy másik lapra váltottak, a zene és az alaphang se szóljon a semminek.
+    const watch = setInterval(() => { if (++this.idle > 2) { this.zene?.tension(null); this.alap?.stop(); } }, 1000);
     (watch as { unref?: () => void }).unref?.();
   }
   /** Hibás vagy hiányzó WAV esetén csak az érintett jelzéshez kell tartalék. */
@@ -189,7 +218,10 @@ export class Sound {
   /** Mennyire feszült a játék (lásd a protokollt). Minden állapotnál hívjuk. */
   tension(value: number | null): void {
     this.idle = 0;
-    if (this.ctx?.state === 'running') this.zene?.tension(value);
+    if (this.ctx?.state !== 'running') return;
+    this.zene?.tension(value);
+    // Ahol a csend is jel, ott a háttér is hallgat.
+    if (value === null) this.alap?.stop(); else this.alap?.tart();
   }
   /** Bármelyik felhasználói mozdulatkor hívjuk: az elsőre indul, és ha a gép közben elhallgattatta, újra. */
   unlock(): void {
@@ -211,6 +243,8 @@ export class Sound {
     if (!ctx || !effects || this.muted || !this.fxLevel || !takes || ctx.state !== 'running') return;
     const loud = FELADVANY.has(effect) ? 1 : this.voices.allow(effect, ctx.currentTime, signal);
     if (!loud) return;
+    // Az előjelzés elől a felzúgás is kitér. A futam záró csengője alatt viszont szólhat.
+    if (signal && effect !== 'ding') this.alap?.elul();
     const index = this.next.get(effect) ?? 0, take = takes[index];
     this.next.set(effect, (index + 1) % takes.length);
     const source = ctx.createBufferSource(), gain = ctx.createGain();
@@ -228,6 +262,7 @@ export class Sound {
     this.practicing = match.screen === 'practice';
     this.voices = new Voices();
     this.zene?.screen(match);
+    this.alap?.screen(match);
     if (match.screen === 'final' || match.screen === 'results') this.play('puff', .47);
   }
   /** Új alany pottyan a polcra. A `delay` az esés ideje. */
@@ -275,6 +310,7 @@ export class Sound {
       }
       return;
     }
+    if (events.some((e) => e.type === 'deliver')) this.alap?.felzug();
     // Egy elakadt képkocka után több is jöhet egyszerre, ezért mind szól, mielőtt a többi esemény közül választanánk.
     for (const e of events) if (e.cue && FELADVANY.has(e.cue)) this.play(e.cue, 0, true);
     const wanted = new Set<Effect>();

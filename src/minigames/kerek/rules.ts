@@ -24,6 +24,8 @@ export class Kerek extends Rounds<KerekState> {
   private mag = 0;
   private m: Tortenik[] = [];
   private baj: number[] = [];
+  /** Aki ebben a futamban már célba ért. */
+  private beert: boolean[] = [];
   constructor(arena: Arena) {
     super(arena);
     this.prepare();
@@ -42,6 +44,7 @@ export class Kerek extends Rounds<KerekState> {
     this.kovetkezo = this.speeds.map((v) => rng.range(0.12, 0.3) + 1 / v);
     this.tud = this.speeds.map(() => []);
     this.baj = this.speeds.map(() => 0);
+    this.beert = this.speeds.map(() => false);
     this.hajra = this.speeds.map((_, i) => {
       const at = rng.range(5, 13),
         meddig = at + rng.range(2.4, 4.4);
@@ -143,6 +146,11 @@ export class Kerek extends Rounds<KerekState> {
       const v = this.answers[i] ?? this.preview[i];
       a.x = RAJT + (v?.[0] ?? 0) * LEPES;
       a.y = 0.24;
+      // Hangot nem ad, csak a lelátó moraja zúg fel tőle (`Alaphang`).
+      if (v?.[0] === CEL && !this.beert[i]) {
+        this.beert[i] = true;
+        this.arena.emit({ type: 'deliver', slot: i });
+      }
       if (this.phase !== 'active' || !v || v[3] <= this.baj[i]) return;
       this.baj[i] = v[3];
       this.cue(v[4] === PORGES ? 'suhan' : v[4] === BANANOS ? 'loccs' : v[4] === CSERES ? 'pukk' : 'hopp', i);

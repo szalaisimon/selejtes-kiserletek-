@@ -340,7 +340,9 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private kiesik(i: number): void {
     this.szint[i] = KIESETT; this.ki[i] = this.t; this.toltes[i] = 1.6; this.raz[i] = IDO.raz;
     const a = this.arena.actors[i]; a.stun = 0; a.vx = 0;
-    this.arena.emit({ type: 'out', slot: i, cue: 'ki' });
+    // A közös jelzés elöl áll, ezért a kiesés szokásos hangja helyett a mennydörgés szól.
+    this.arena.emit({ type: 'cue', slot: -1, cue: 'dorges' });
+    this.arena.emit({ type: 'out', slot: i });
   }
 
   state(): ZuhanasState {

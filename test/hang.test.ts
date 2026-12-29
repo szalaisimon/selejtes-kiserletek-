@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { EVENT_SOUNDS, FX_SOUNDS, pair, PAIRS, sample, Sound, SOUNDS, Voices } from '../src/display/sound.ts';
 import { loudness, RATE } from '../src/display/synth.ts';
+import { ALAPHANGOK, alaphang, type Hely } from '../src/display/alaphang.ts';
+import { World } from '../src/server/world.ts';
 import { TRACKS } from '../src/display/zene.ts';
 import { ETELEK } from '../src/shared/etelek.ts';
 import { EFFECTS, PUKIK, type PukiHang } from '../src/shared/protocol.ts';
+import { CROAK, LEAP } from '../src/minigames/beka/rules.ts';
 import { UTEM } from '../src/minigames/puki/state.ts';
 
 /** Hangkép: 30 sáv negyedoktávonként, 24 egyforma hosszú szeletben. A tempót így kiejti. */
@@ -47,6 +50,30 @@ describe('hangok', () => {
       assert.ok(peak(d) < 0.45 && peak(rise) < peak(d) * 0.35, `${e}: túl éles`);
       assert.ok(Math.abs(loudness(d) - SOUNDS[e].level) < 0.1 && Math.abs(d.at(-1)!) < 0.002, e);
     }
+  });
+  test('az alaphang halk, hézagmentesen ismétlődik, és minden jelzésnél jóval csendesebb', () => {
+    const legHalkabb = Math.min(...EFFECTS.map((e) => SOUNDS[e].level));
+    for (const hely of Object.keys(ALAPHANGOK) as Hely[]) {
+      const d = alaphang(hely);
+      assert.ok(d.every(Number.isFinite) && d.length >= 6 * RATE && peak(d) < 0.06, hely);
+      assert.ok(loudness(d) < legHalkabb - 7, hely);
+      let lepes = 0;
+      for (let i = 1; i < d.length; i++) lepes = Math.max(lepes, Math.abs(d[i] - d[i - 1]));
+      assert.ok(Math.abs(d[0] - d.at(-1)!) < lepes, `${hely}: kattan az ismétlésnél`);
+    }
+    assert.equal(Object.keys(ALAPHANGOK).length, 2);
+  });
+  test('a béka, a gong és a villám a képpel egyszerre szól', () => {
+    const meccs = (mode: string, mp: number, nez: (cue: string | undefined, s: any, slot: number) => void) => {
+      const w = new World(14);
+      w.setMode(mode);
+      for (let j = 0; j < mp * 60 && !w.done; j++) for (const e of w.step(1 / 60)) nez(e.cue, w.extra(), e.slot);
+    };
+    let brekk = 0, gong = 0, dorges = 0;
+    meccs('beka', 120, (cue, s) => { if (cue !== 'brekeg') return; brekk++; assert.ok([['show', CROAK.show], ['reveal', CROAK.reveal], ['reveal', LEAP.from + LEAP.fly + CROAK.head]].some(([f, t]) => s.phase === f && Math.abs(s.t - (t as number)) < 0.02)); });
+    meccs('karate', 120, (cue, s) => { assert.notEqual(cue, 'ding'); if (cue !== 'gong') return; gong++; assert.ok(s.phase === 'count' || (s.phase === 'reveal' && Math.abs(s.t - 1.45) < 0.02)); });
+    meccs('zuhanas', 200, (cue, s, slot) => { if (cue !== 'dorges') return; dorges++; assert.equal(slot, -1); assert.ok(s.szint.includes(3)); });
+    assert.ok(brekk >= 10 && gong >= 3 && dorges >= 3, `${brekk} ${gong} ${dorges}`);
   });
   test('a hangpárok két különböző felvétele azonos szintre áll, a szélek csendesek', async () => {
     const { readFile } = await import('node:fs/promises');
@@ -107,7 +134,7 @@ describe('lejátszás', () => {
   async function fake(state = 'running') {
     const started: { at: number; offset: number; loop: boolean; length: number; rate: number; stopped?: number }[] = [];
     const params: { value: number }[] = [];
-    const param = () => ({ value: 1, setTargetAtTime(value: number) { this.value = value; } });
+    const param = () => ({ value: 1, setTargetAtTime(value: number) { this.value = value; }, cancelScheduledValues() {} });
     const node = () => ({ gain: param(), pan: param(), connect: (o: unknown) => o });
     const source = () => {
       const s = { ...node(), playbackRate: param(), buffer: null as unknown as { length: number }, loop: false, me: null as null | (typeof started)[number],
@@ -155,6 +182,37 @@ describe('lejátszás', () => {
     sound.world([{ type: 'land', slot: 0 }], []); assert.equal(cues(), 1);
     sound.toggle(); land(); assert.ok(sound.muted); assert.equal(cues(), 1);
     sound.toggle(); land(); assert.equal(cues(), 2);
+  });
+  test('alaphang csak a két helyen szól, és váltáskor, váróban, csendben, elnémult szervernél azonnal megáll', async () => {
+    const { sound, ctx, loops, started, cues } = await fake(), n = TRACKS.length;
+    const kep = (screen: string, mode = '') => { sound.screen({ screen, mode } as never); sound.tension(0.4); };
+    for (const mode of ['defib', 'lift', 'puki', 'pres', 'karate', 'zuhanas']) { kep('play', mode); assert.equal(loops().length, n, mode); }
+    for (const mode of Object.keys(ALAPHANGOK)) for (const utana of ['lobby', 'results', 'board', 'final']) {
+      kep('practice', mode); assert.equal(loops().length, n + 1);
+      const en = started.at(-1)!;
+      kep('countdown', mode); kep('play', mode); sound.tension(0.9);
+      assert.equal(started.at(-1), en, 'a rajtnál nem kezdődik elölről');
+      sound.screen({ screen: utana, mode } as never);
+      assert.ok(en.stopped! - ctx.currentTime > 0.02 && en.stopped! - ctx.currentTime <= 0.1, utana);
+      sound.tension(0); assert.equal(loops().length, n);
+    }
+    kep('play', 'kerek'); assert.equal(loops().length, n + 1);
+    kep('play', 'defib'); assert.equal(loops().length, n);
+    kep('play', 'beka'); sound.tension(null); assert.equal(loops().length, n, 'a csend csend');
+    // A célba érés csak a morajt emeli, külön hang nem indul tőle, és a jelzést sem nyeli el.
+    kep('play', 'kerek');
+    const had = cues();
+    sound.world([{ type: 'deliver', slot: 1 }], []); assert.equal(cues(), had);
+    sound.world([{ type: 'deliver', slot: 2 }, { type: 'cue', slot: -1, cue: 'csipp' }], []); assert.equal(cues(), had + 1);
+  });
+  test('némítva és kattintás előtt nem indul alaphang, utána igen', async () => {
+    const { sound, loops } = await fake('suspended'), kezd = loops().length;
+    sound.screen({ screen: 'play', mode: 'beka' } as never);
+    sound.tension(0.2); sound.world([{ type: 'deliver', slot: 0 }], []); assert.equal(loops().length, kezd);
+    sound.unlock(); sound.tension(0.2); assert.equal(loops().length, kezd + 1);
+    sound.toggle(); sound.screen({ screen: 'play', mode: 'kerek' } as never); sound.tension(0.2);
+    assert.equal(loops().length, kezd, 'némán váltva nem marad bent a régi');
+    sound.toggle(); sound.tension(0.2); assert.equal(loops().length, kezd + 1);
   });
   test('a pukik a sűrű próbakörben is hiánytalanul, mindig ugyanúgy szólnak, és a pontjelzést sem nyelik el', async () => {
     const { sound, ctx, started, cues } = await fake(), fart = (cue: PukiHang) => ({ type: 'cue' as const, slot: -1, cue });

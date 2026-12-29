@@ -106,8 +106,11 @@ const KOZOS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'a
 /** A Pukivacsora hangjai: itt a hang maga a feladvány, ezért egyik sem maradhat ki, és mind mindig ugyanúgy szól. */
 export type PukiHang = `${Sztar}-${Etel}`;
 export const PUKIK: readonly PukiHang[] = SZTAROK.flatMap((s) => ETELEK.map((e): PukiHang => `${s}-${e}`));
-export type Effect = (typeof KOZOS)[number] | PukiHang;
-export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK];
+/** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás.
+ *  A lista végén állnak, mert a hang véletlenje a sorszámból jön: így a régiek egy mintányit sem változnak. */
+const HELYI = ['brekeg', 'gong', 'dorges'] as const;
+export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number];
+export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK, ...HELYI];
 
 /** `boom`, `safe`, `drop`, `deliver`: a minijátékok saját eseményei (robbanás, megúszta, elejtette, leadta). `out`: kiesett. `cue`: csak hang. `slot` -1, ha senkié. */
 export type WorldEvent = {

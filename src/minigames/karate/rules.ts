@@ -83,7 +83,7 @@ export class Karate extends Rounds<KarateState> {
     const before = this.phase === 'reveal' ? this.t : -1, volt = this.phase;
     super.step(dt);
     if (this.phase === 'count' && volt === 'reveal') {
-      this.cue('ding');
+      this.cue('gong');
       // Az egyedi kört hosszabban mutatjuk be.
       if (this.parameter() !== JEG) this.t = -3.8;
     }
@@ -101,7 +101,7 @@ export class Karate extends Rounds<KarateState> {
     });
     if (!this.vege && this.t >= this.showFor - 0.75 && (this.last || this.finishEarly())) {
       this.vege = true;
-      this.cue('ding');
+      this.cue('gong');
     }
   }
   state(): KarateState {

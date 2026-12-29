@@ -11,6 +11,8 @@ export const REST = 0.05;
 export const HOP = { from: 0.34, to: 0.62, end: 1.05 };
 /** A leleplezés: a tévedők békái egymás után pattannak ki, `gap` mp-enként. */
 export const LEAP = { from: 0.34, fly: 0.36, gap: 0.07 };
+/** A brekegés: `show` és `reveal` a fázis elejétől, `head` a fejre érkezéstől. A kijelzőn ekkor fújódik fel a torokzsák. */
+export const CROAK = { show: 0.42, reveal: 0.16, head: 0.3 };
 export interface BekaState {
   kind: 'beka';
   round: number;
@@ -83,7 +85,7 @@ export class Beka implements Rules<BekaState> {
     });
   }
   /** Hang pontosan akkor, amikor a kijelzőn is történik. */
-  private at(dt: number, when: number, cue: 'hopp' | 'puff' | 'loccs') {
+  private at(dt: number, when: number, cue: 'hopp' | 'puff' | 'loccs' | 'brekeg') {
     if (this.t >= when && this.t - dt < when) this.arena.emit({ type: 'cue', slot: -1, cue });
   }
   private shuffle() {
@@ -109,6 +111,7 @@ export class Beka implements Rules<BekaState> {
     this.t += dt;
     switch (this.phase) {
       case 'show':
+        this.at(dt, CROAK.show, 'brekeg');
         if (this.t >= 1.8) this.shuffle();
         break;
       case 'swap':
@@ -142,9 +145,11 @@ export class Beka implements Rules<BekaState> {
         }
         break;
       case 'reveal':
+        this.at(dt, CROAK.reveal, 'brekeg');
         if (this.picks.some((v, i) => this.arena.playing(i) && v !== this.frog)) {
           this.at(dt, LEAP.from, 'hopp');
           this.at(dt, LEAP.from + LEAP.fly, 'loccs');
+          this.at(dt, LEAP.from + LEAP.fly + CROAK.head, 'brekeg');
         }
         if (this.t >= 2.1 && ++this.round < 5) {
           this.picks.fill(-1);

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
 import { futas } from '../../src/minigames/kerek/phone.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
-import { blocks, band, sweep } from '../../src/minigames/karate/state.ts';
+import { HOP, LEAP, pace } from '../../src/minigames/beka/rules.ts';
+import { ORIAS, GUMI, CSEL, DOB, JEG, VALTOZATOK, CSAPAS, athalad, blocks, band, ertek, korOf, needle, param, sweep } from '../../src/minigames/karate/state.ts';
 import { guess, optimum } from '../../src/minigames/csirke/flight.ts';
 import { flight } from '../../src/minigames/csirke/rules.ts';
 import { initial } from '../../src/minigames/mosoda/state.ts';
@@ -70,6 +71,23 @@ test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pil
   assert.equal(w.seats[1].score, 12);
   assert.equal(w.seats[2].score, 0);
 });
+test('béka: 0,39 mp-es cserével indul, menetenként gyorsul, de 0,27 mp alá sosem megy, és a hang az ugrással egyszerre szól', () => {
+  assert.equal(pace(0), 0.39);
+  for (let r = 1; r < 5; r++) assert.ok(pace(r) < pace(r - 1) && pace(r) >= 0.27);
+  assert.ok(HOP.from < HOP.to && HOP.to < HOP.end);
+  const w = game('beka', 3);
+  let hopp = 0, loccs = 0;
+  for (let j = 0; j < 5340 && !w.done; j++) {
+    const ev = w.step(1 / 60), s = w.extra()!;
+    assert.ok(s.kind === 'beka');
+    for (const e of ev) {
+      if (e.cue === 'hopp') { hopp++; assert.ok(Math.abs(s.t - (s.phase === 'jump' ? HOP.from : LEAP.from)) < 0.02); }
+      if (e.cue === 'loccs') { loccs++; assert.ok(s.phase === 'reveal' && Math.abs(s.t - LEAP.from - LEAP.fly) < 0.02); }
+    }
+  }
+  assert.equal(hopp, 2 + 5);
+  assert.equal(loccs, 5);
+});
 test('a rossz láb pontosan 600 ms, a nyolcvanadik lépés csak egyszer zár', () => {
   const w = game('kerek');
   let answer: number[] = [];
@@ -99,21 +117,81 @@ test('a holtverseny nem oszt ingyen pontot, a kilépő nem ellenfél, a részere
     [2, 2, 1, 0, 0, 0]
   );
 });
-test('jég, három rontás után kiesés, az utolsó ütés is tömbönként egy pont', () => {
+test('jég, három rontás után kiesés, a gumi nem fagyaszt, a találat a kör anyaga szerint ér pontot', () => {
   assert.equal(blocks(0, 470), 2);
   assert.equal(blocks(0, 620), 1);
   assert.equal(blocks(0, 0), 0);
   assert.ok(band(9) < band(0) && sweep(9) < sweep(0));
   const w = game('karate');
+  let pont = 0, rontas = 0;
+  const korok: number[] = [];
   for (let i = 0; i < 10; i++) {
-    advance(w, 0.6);
-    send(w, 0, [sweep(i) / 2]);
+    while (turn(w).status === 'wait') advance(w, 1 / 60);
+    const p = turn(w).param, cel = Math.round(athalad(i, p)[0]);
+    korok.push(korOf(p));
+    advance(w, cel / 1000);
+    assert.equal(blocks(i, cel, p), 2);
+    send(w, 0, [cel]);
     send(w, 1, [0]);
-    advance(w, 4.7);
-    if (i === 2) assert.equal(turn(w, 1).status, 'out');
+    advance(w, CSAPAS.ut - 0.05);
+    assert.equal(w.seats[0].score, pont, 'a pont csak a becsapódáskor látszik');
+    if (rontas < 3 && korOf(p) !== GUMI) rontas++;
+    advance(w, 0.1);
+    assert.equal(w.seats[0].score, (pont += ertek(p)[2]));
+    advance(w, 0.6);
+    assert.equal(w.seats[1].score, 0);
+    if (i < 9) {
+      while ((w.extra() as { phase: string }).phase === 'reveal') advance(w, 1 / 60);
+      while (turn(w).status === 'wait') advance(w, 1 / 60);
+      assert.equal(turn(w, 1).status, rontas === 3 ? 'out' : 'go');
+    }
   }
+  advance(w, 2);
   assert.ok(w.done);
-  assert.equal(w.seats[0].score, 20);
+});
+test('karate: minden meccsben három különböző egyedi kör van, előre látszik, mindenkinek ugyanaz, a végén óriástömb', () => {
+  const latott = new Set<number>();
+  for (let seed = 1; seed <= 30; seed++) {
+    const w = new World(seed * 77);
+    w.setMode('karate');
+    const korok: number[] = [];
+    for (let i = 0; i < 5340 && !w.done; i++) {
+      const s = w.extra();
+      assert.ok(s?.kind === 'karate');
+      for (let j = 0; j < 6; j++) assert.equal(korOf(turn(w, j).param), s.kor);
+      if (s.phase === 'active') {
+        if (korok[s.round] === undefined) korok[s.round] = s.kor;
+        assert.equal(s.kor, korok[s.round]);
+      }
+      if (s.phase === 'count' && korok[s.round] === undefined) korok[s.round] = s.kor;
+      w.step(1 / 60);
+    }
+    assert.equal(korok[0], JEG);
+    const egyedi = korok.slice(0, 9).filter((k) => k !== JEG);
+    assert.equal(new Set(egyedi).size, egyedi.length);
+    if (korok.length === 10) { assert.equal(egyedi.length, 3); assert.equal(korok[9], ORIAS); }
+    egyedi.forEach((k) => latott.add(k));
+  }
+  assert.equal(latott.size, 4);
+});
+test('karate: a jelző minden körben folytonos, követhető sebességű, és legalább háromszor átér a közepén', () => {
+  for (let r = 0; r < 10; r++) for (const p of [param(JEG), param(GUMI), param(ORIAS), param(DOB), ...Array.from({ length: VALTOZATOK }, (_, v) => param(CSEL, v))]) {
+    for (let ms = 1; ms <= 3000; ms++) assert.ok(Math.abs(needle(r, ms, p) - needle(r, ms - 1, p)) <= 1.7 / sweep(r), `${r} ${p} ${ms}`);
+    const jo = athalad(r, p);
+    assert.ok(jo.length >= 3, `${r} ${p} ${jo}`);
+    for (const ms of jo) assert.equal(blocks(r, Math.round(ms), p), 2);
+  }
+  // A cselnél a jelző tényleg megáll és visszafordul.
+  for (let v = 0; v < VALTOZATOK; v++) {
+    let all = 0, vissza = 0, elozo = 0;
+    for (let ms = 10; ms <= 2600; ms += 10) {
+      const d = needle(4, ms, param(CSEL, v)) - needle(4, ms - 10, param(CSEL, v)), x = needle(4, ms, param(CSEL, v));
+      if (Math.abs(d) < 1e-9) all++;
+      if (d * elozo < 0 && x > 0.06 && x < 0.94) vissza++;
+      if (d) elozo = d;
+    }
+    assert.ok(all > 20 && vissza >= 1, `${v}: ${all} ${vissza}`);
+  }
 });
 test('szélcsendben 45 fok és 45 méter, hát- és ellenszélben változik az optimum', () => {
   assert.equal(flight(45, 0).meters, 45);

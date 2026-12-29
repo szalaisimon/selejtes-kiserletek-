@@ -1,29 +1,35 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { band, needle } from './state.ts';
+import { band, ertek, GUMI, korOf, KOROK, kozep, needle } from './state.ts';
 
-export const sav: Factory = ({ round: r, duration }, submit, color) => ({
-  read: (ms) => r + 1 + '/10   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
+export const sav: Factory = ({ round: r, duration, param: p }, submit, color) => ({
+  read: (ms) => r + 1 + '/10   ·   ' + (korOf(p) ? KOROK[korOf(p)].nev + '   ·   ' : '') + Math.ceil((duration - ms) / 1000) + ' mp',
   tap(_, ms) {
     submit([ms]);
   },
   paint(c, ms) {
-    const h = band(r) * 90,
-      y = 5 + needle(r, ms) * 90;
+    // Ugyanaz a mozgás, amivel a szerver számol: a kép és a találat sosem térhet el.
+    const h = band(r, p) * 90,
+      k = kozep(r, p) * 90,
+      [, szel, telibe] = ertek(p),
+      gumi = korOf(p) === GUMI,
+      y = 5 + needle(r, ms, p) * 90;
     c.fillStyle = '#edf2ee';
     c.fillRect(33, 3, 34, 94);
     c.fillStyle = '#23514b';
     c.fillRect(35, 5, 30, 90);
     c.fillStyle = '#78eda2';
-    c.fillRect(35, 50 - h, 30, 2 * h);
-    c.fillStyle = '#ebffce';
-    c.fillRect(35, 50 - h / 3, 30, (h * 2) / 3);
+    if (!gumi) c.fillRect(35, 50 - h, 30, 2 * h);
+    c.fillStyle = gumi ? '#ffc2cf' : '#ebffce';
+    c.fillRect(35, 50 - k, 30, 2 * k);
     c.font = '900 8px Tabla';
     c.fillStyle = '#edf2ee';
-    c.fillText('×2', 71, 53);
+    c.fillText('×' + telibe, 71, 53);
     c.font = '900 5px Tabla';
     c.fillStyle = '#78eda2';
-    c.fillText('×1', 71, 49 - h * 0.61);
-    c.fillText('×1', 71, 54 + h * 0.61);
+    if (!gumi) {
+      c.fillText('×' + szel, 71, 48 - h * 0.7);
+      c.fillText('×' + szel, 71, 55 + h * 0.7);
+    }
     c.fillStyle = '#edf2ee';
     for (let j = 0; j <= 18; j++) c.fillRect(26, 5 + j * 5, j % 3 ? 3 : 6, 0.5);
     c.strokeStyle = '#10201f';

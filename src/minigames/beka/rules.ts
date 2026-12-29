@@ -3,7 +3,12 @@ import { award, lineup, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 
 export const swaps = [4, 6, 8, 10, 12];
-export const pace = (r: number) => 0.63 - r * 0.08;
+/** Egy csere hossza mp-ben. Az első menet a leglassabb, az utolsó még éppen követhető. */
+export const pace = (r: number) => 0.39 - r * 0.028;
+/** Az átszökés: a két maszk megemelkedik, a béka `from`-kor ugrik, `to`-kor ér földet, aztán a maszkok lecsapódnak. */
+export const HOP = { from: 0.34, to: 0.62, end: 1.05 };
+/** A leleplezés: a tévedők békái egymás után pattannak ki, `gap` mp-enként. */
+export const LEAP = { from: 0.34, fly: 0.36, gap: 0.07 };
 export interface BekaState {
   kind: 'beka';
   round: number;
@@ -33,7 +38,7 @@ export class Beka implements Rules<BekaState> {
     this.wait = this.picks.slice();
   }
   spawn(i: number) {
-    return { x: lineup(this.arena, 2.7)[i], z: 4.65, angle: 0 };
+    return { x: lineup(this.arena, 2.7)[i], z: 4.5, angle: 0 };
   }
   get done() {
     return this.round === 5;
@@ -72,8 +77,12 @@ export class Beka implements Rules<BekaState> {
     this.arena.emit({
       type: 'cue',
       slot: -1,
-      cue: phase === 'swap' ? 'suhan' : phase === 'jump' ? 'hopp' : phase === 'reveal' ? 'pukk' : 'csipp',
+      cue: phase === 'swap' ? 'suhan' : phase === 'reveal' ? 'pukk' : 'csipp',
     });
+  }
+  /** Hang pontosan akkor, amikor a kijelzőn is történik. */
+  private at(dt: number, when: number, cue: 'hopp' | 'puff' | 'loccs') {
+    if (this.t >= when && this.t - dt < when) this.arena.emit({ type: 'cue', slot: -1, cue });
   }
   private shuffle() {
     const rng = this.arena.rng;
@@ -114,7 +123,9 @@ export class Beka implements Rules<BekaState> {
         } else this.shuffle();
         break;
       case 'jump':
-        if (this.t >= 1.3) {
+        this.at(dt, HOP.from, 'hopp');
+        this.at(dt, HOP.to, 'puff');
+        if (this.t >= HOP.end) {
           this.frog = this.to;
           this.shuffle();
         }
@@ -129,8 +140,10 @@ export class Beka implements Rules<BekaState> {
         }
         break;
       case 'reveal':
-        if (this.t >= 1.15 && this.t - dt < 1.15 && this.picks.some((v, i) => this.arena.playing(i) && v !== this.frog))
-          this.arena.emit({ type: 'cue', slot: -1, cue: 'loccs' });
+        if (this.picks.some((v, i) => this.arena.playing(i) && v !== this.frog)) {
+          this.at(dt, LEAP.from, 'hopp');
+          this.at(dt, LEAP.from + LEAP.fly, 'loccs');
+        }
         if (this.t >= 2.1 && ++this.round < 5) {
           this.picks.fill(-1);
           this.n = 0;

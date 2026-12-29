@@ -88,14 +88,14 @@ export async function loadPremium(): Promise<View<KabelState>> {
     root, shot, premium: true, shadows: true, background: '#b4e0d2',
     reset() { sparks = offset = 0; for (const s of splash) s.since = 9; },
     update(s, { time, dt, poses, particles }) {
-      const win = s.winner, text = win === null ? 'HÚZD!' : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
+      const win = s.winner, text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? 'HÚZD!' : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
       offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));
       // Alul az erőmérő: a mutató ugyanott jár, ahol a fényjelző.
       const dial = Math.round(offset * 60);
-      sign.draw([s.heat, text, s.remaining, dial].join(), (c, w, h) => {
+      sign.draw([s.heat, text, s.swap === null && s.remaining, dial].join(), (c, w, h) => {
         lit(c, `${s.heat}/3`, w * 0.1, h * 0.36, h * 0.36, '#8feaff', w * 0.18);
         lit(c, text, w * 0.5, h * 0.36, h * 0.56, !win ? '#f2fdff' : win < 0 ? BLUE : PINK, w * 0.58);
-        if (win === null) lit(c, `${s.remaining} mp`, w * 0.9, h * 0.36, h * 0.36, s.remaining <= 3 ? '#ff6a55' : '#8feaff', w * 0.18);
+        if (win === null && s.swap === null) lit(c, `${s.remaining} mp`, w * 0.9, h * 0.36, h * 0.36, s.remaining <= 3 ? '#ff6a55' : '#8feaff', w * 0.18);
         c.shadowBlur = 0;
         for (let k = -12; k <= 12; k++) {
           const on = dial / 5 >= k - 0.5 && k > 0 || dial / 5 <= k + 0.5 && k < 0;
@@ -115,7 +115,7 @@ export async function loadPremium(): Promise<View<KabelState>> {
         bubbles.setMatrixAt(j, matrix);
       }
       bubbles.instanceMatrix.needsUpdate = true;
-      cable.mesh.visible = mark.visible = win === null;
+      cable.mesh.visible = mark.visible = win === null && s.swap === null;
       cable.mesh.position.set(1.9 * offset, 0.92, 0);
       cable.mesh.material.emissiveIntensity = 0.12 + 0.5 * pull;
       cable.bend(shake, pull);
@@ -141,7 +141,12 @@ export async function loadPremium(): Promise<View<KabelState>> {
           if (p.shown && ring.since > 5) { ring.since = 0; ring.m.position.set(Math.max(-1.3, Math.min(1.3, p.x)), SURFACE + 0.05, p.z); particles.burst(ring.m.position.x, SURFACE + 0.2, p.z, 16, ACID, 7); }
           if (p.y < SURFACE - 1.6) p.node.visible = false;
         }
-        if (win === null && s.side[i]) {
+        if (s.swap !== null) {
+          // Átállás: a sav fölött ugrik, a saját oldalán fut. Aki a helyén marad, arra a szabály nem fordítja oldalra.
+          p.clip = p.y > 0.15 || p.y < -0.05 ? 'Jump' : Math.abs(p.angle) > 1 ? 'Run' : 'Idle';
+          p.floor = Math.abs(p.x) < 1.9 ? null : TOP;
+        }
+        if (win === null && s.swap === null && s.side[i]) {
           const side = s.side[i], tug = Math.sin(time * 11 + i) * pull;
           p.node.position.x += side * tug * 0.07;
           // A bal és a jobb keze a képen a másik oldalon van, mert felénk fordul.

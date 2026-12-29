@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
+import { SWAP } from '../../src/minigames/kabel/rules.ts';
+import { findMode } from '../../src/shared/modes.ts';
 import { MAR, RES } from '../../src/minigames/kapszula/rules.ts';
 import { ESIK, FALX, FALZ } from '../../src/minigames/kapszula/state.ts';
 import { TURELEM } from '../../src/minigames/szkenner/rules.ts';
@@ -8,8 +10,8 @@ import { CELLS, owner, percent } from '../../src/minigames/mutagen/state.ts';
 import type { ExtraState } from '../../src/minigames/index.ts';
 
 const dt = 1 / 60;
-function setup(mode: string, players = 6) {
-  const w = new World(938);
+function setup(mode: string, players = 6, seed = 938) {
+  const w = new World(seed);
   w.seats.forEach((s, i) => { s.out = i >= players; w.setBot(i, false); });
   w.setMode(mode);
   return w;
@@ -122,6 +124,50 @@ for (const n of [2, 3, 4, 5, 6]) {
     assert.deepEqual(w.seats.map(s => s.score), side.map(s => s === 1 ? 2 : 0));
   });
 }
+
+/** Egy menetet lejátszik: csak az egyik oldal húz. Visszaadja a felosztást, bármelyik oldalon áll is a két csapat. */
+const heat = (w: World, n: number) => {
+  const state = () => read(w, 'kabel'), side = [...state().side], team = (s: number) => side.flatMap((x, i) => (x === s ? [i] : [])).join('');
+  for (let t = 0; t < 40 && state().winner === null; t++) { side.forEach((s, i) => { if (s === 1) w.press(i, 'tap', t); }); advance(w, 8); }
+  assert.equal(state().winner, 1);
+  for (let k = 0; k < 60 * 3 && state().winner !== null && !w.done; k++) w.step(dt);
+  assert.equal(side.filter((s) => s).length, n);
+  return [team(-1), team(1)].sort().join('|');
+};
+for (const n of [2, 3, 4, 5, 6]) test(`Kötélhúzás ${n} fővel: menetenként új csapatok, mindenki láthatóan átáll`, () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const w = setup('kabel', n, seed), seen: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      seen.push(heat(w, n));
+      if (k === 2) break;
+      const s = read(w, 'kabel');
+      assert.equal(s.heat, k + 2);
+      if (n === 2) { assert.equal(s.swap, null); continue; }
+      assert.ok(s.swap !== null && s.swap < 0.1);
+      const at = () => w.actors.slice(0, n).map((a) => a.x);
+      let before = at(), high = 0;
+      for (let i = 0; i < 60 * 3 && read(w, 'kabel').swap !== null; i++) {
+        w.press(0, 'tap', i); w.step(dt);
+        const now = at(); now.forEach((x, j) => assert.ok(Math.abs(x - before[j]) < 0.5, 'nem ugrik a képen')); before = now;
+        high = Math.max(high, ...w.actors.slice(0, n).map((a) => a.y));
+        assert.equal(read(w, 'kabel').offset, 0, 'átállás közben a nyomás nem számít');
+      }
+      assert.ok(high > 1.5, 'valaki átugrott a sav fölött');
+      const { side } = read(w, 'kabel');
+      assert.equal(Math.abs(side.reduce((a, b) => a + b, 0)), n % 2); side.slice(0, n).forEach((x, i) => { assert.equal(Math.sign(w.actors[i].x), x); assert.equal(w.actors[i].y, 0); });
+    }
+    if (n === 2) assert.equal(new Set(seen).size, 1); else assert.equal(new Set(seen).size, 3, `${seen}`);
+    if (n === 3) assert.deepEqual(seen.map((s) => s.split('|').find((t) => t.length === 1)).sort(), ['0', '1', '2'], 'mindig más van egyedül');
+    assert.ok(w.done);
+  }
+});
+test('Kötélhúzás: átállás közben és után is be lehet szállni, és belefér az időbe', () => {
+  const w = setup('kabel', 4); heat(w, 4); advance(w, 20); assert.ok(read(w, 'kabel').swap !== null);
+  w.resetSlot(4); advance(w, 150); assert.equal(read(w, 'kabel').swap, null);
+  const { side } = read(w, 'kabel'); assert.ok(side[4]); assert.equal(Math.abs(side.reduce((a, b) => a + b, 0)), 1); assert.equal(new Set(w.actors.slice(0, 5).map((a) => a.x.toFixed(2))).size, 5);
+  heat(w, 5); advance(w, 150); assert.equal(read(w, 'kabel').side.filter((s) => s).length, 5); heat(w, 5); assert.ok(w.done);
+  assert.ok(3 * (11 + 2) + 2 * SWAP < findMode('kabel')!.seconds - 0.5, 'a három menet a leghosszabb esetben is belefér');
+});
 
 test('Kötélhúzás: késői csatlakozás után is egyenlő erő, a korábbi előny megmarad', () => {
   const w = setup('kabel', 4);

@@ -114,7 +114,7 @@ export const MODES: readonly Mode[] = [
     leiras: 'Húzd az ujjad a telefonon, és járj be minél nagyobb területet, mert amerre futsz, a te színed marad a padlón. A többiek nyomát is átfestheted, és a végén a legnagyobb terület nyer.', seconds: 32, arena: null, score: 'sajat', items: 0,
     rules: 'mutagen', hideClock: true, controls: { stick: true, buttons: [] } },
   { id: 'kabel', name: 'Mutáns-kötélhúzás', family: 'ritmus', verb: 'HÚZZÁTOK!', hint: 'Nyomkodd gyorsan a gombot, hogy az ellenfél a savba zuhanjon!',
-    leiras: 'Nyomkodd a HÚZD! gombot olyan gyorsan, ahogy csak tudod, hogy a csapatod magához húzza a fényjelzőt. Három menet lesz, és mindegyikért az a csapat kap több pontot, amelyik erősebben húz.', seconds: 45, arena: null, score: 'sajat', items: 0,
+    leiras: 'Nyomkodd a HÚZD! gombot olyan gyorsan, ahogy csak tudod, hogy a csapatod magához húzza a fényjelzőt. Három menet lesz, mindig új csapatokkal, és az a csapat kap több pontot, amelyik erősebben húz.', seconds: 45, arena: null, score: 'sajat', items: 0,
     rules: 'kabel', hideClock: true, controls: { stick: false, buttons: [{ action: 'tap', label: 'HÚZD!' }] } },
   { id: 'kapszula', name: 'Instabil lombik', family: 'ugyesseg', verb: 'GYŰJTSD AZ ARANYAT!', hint: 'Gyors sorozatban többet ér az arany. A sav pontot visz el, a lila minta savat fröccsent a többiekre.',
     leiras: 'Húzd az ujjad a telefonon, és gurulj sietve az arany mintákra, mert gyors egymásutánban többet érnek. A zöld savat kerüld el, de ha te éred el elsőként a lila mintát, savat fröccsentesz a többiekre.', seconds: 45, arena: null, score: 'sajat', items: 0,

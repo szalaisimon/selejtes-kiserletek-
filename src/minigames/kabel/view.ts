@@ -38,12 +38,12 @@ export async function loadKabel(): Promise<View<KabelState>> {
     },
     update(s, { time, dt, poses, particles }) {
       const win = s.winner;
-      const text = win === null ? `HÚZD!   ·   ${s.remaining} mp` : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
+      const text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? `HÚZD!   ·   ${s.remaining} mp` : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
       sign.label(`${s.heat}/3   ·   ${text}`, !win ? '#efffff' : win < 0 ? blue : pink);
       bubbles.forEach((b, j) => b.position.set(Math.sin(37 * j) * 1.6, -1.3 + ((time + j / 3) % 1) * 0.57, (j - 7) * 0.64));
       offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));
       core.position.x = 1.9 * offset;
-      core.visible = mark.visible = win === null;
+      core.visible = mark.visible = win === null && s.swap === null;
       mark.position.set(2.2 * offset, 1.25, 0.35);
       pull += (s.tension - pull) * (1 - Math.exp(-5 * dt)); shake += dt * (2 + 9 * pull);
       wire.forEach((b, j) => {
@@ -62,8 +62,13 @@ export async function loadKabel(): Promise<View<KabelState>> {
         p.ring = !lost;
         p.floor = lost ? null : 0;
         p.clip = lost ? 'Fall' : win !== null ? 'Win' : 'Idle';
+        if (s.swap !== null) {
+          // Átállás: a sav fölött ugrik, a saját oldalán fut. Aki a helyén marad, arra a szabály nem fordítja oldalra.
+          p.clip = p.y > 0.15 || p.y < -0.05 ? 'Jump' : Math.abs(p.angle) > 1 ? 'Run' : 'Idle';
+          p.floor = Math.abs(p.x) < 1.9 ? null : 0;
+        }
         if (p.y < -1.3) p.node.visible = false;
-        if (win === null && s.side[i]) {
+        if (win === null && s.swap === null && s.side[i]) {
           const side = s.side[i], tug = Math.sin(time * 11 + i) * pull;
           p.node.position.x += side * tug * 0.07;
           hands[i].forEach((h, n) => h.set(p.x - side * 0.4 + (n ? -0.36 : 0.36), 1.03, 0.3));

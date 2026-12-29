@@ -6,4 +6,6 @@ export interface KabelState {
   tension: number;
   remaining: number;
   winner: number | null;
+  /** Két menet között mindenki átáll az új csapatába: hol tart, 0-1. `null`: most nem. */
+  swap: number | null;
 }

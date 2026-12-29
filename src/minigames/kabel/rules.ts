@@ -1,9 +1,23 @@
 import type { Action } from '../../shared/protocol.ts';
-import { award, clamp01, szint } from '../kozos.ts';
+import { award, clamp01, smooth, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import type { KabelState } from './state.ts';
 
 const LENGTH = 11;
+/** Ennyi mp alatt állnak át az új csapatokba. Csak akkor van, ha tényleg változik a felosztás. */
+export const SWAP = 1.8;
+
+/** Minden egyenlő (páratlannál egy fő különbségű) kettéosztás. Az egyik fél a tagok listája, a másik a többi. */
+export function halves(slots: readonly number[]): number[][] {
+  const size = Math.floor(slots.length / 2), out: number[][] = [];
+  const pick = (from: number, team: number[]) => {
+    // Páros létszámnál a két fél felcserélhető, ezért csak azt számoljuk, amelyikben az első játékos van.
+    if (team.length === size) { if (slots.length % 2 || team[0] === slots[0]) out.push(team); return; }
+    for (let i = from; i < slots.length; i++) pick(i + 1, [...team, slots[i]]);
+  };
+  pick(0, []);
+  return out;
+}
 export class Kabel implements Rules<KabelState> {
   private readonly side: number[];
   private readonly cooldown: number[];
@@ -15,6 +29,12 @@ export class Kabel implements Rules<KabelState> {
   private offset = 0;
   private heat = 1;
   private winner: number | null = null;
+  /** Az átállásból hátralévő mp. */
+  private swap = 0;
+  /** Honnan indul az átálló. `null`: menet közben jött, már a helyén van. */
+  private from: ({ x: number; y: number; z: number } | null)[] = [];
+  /** A már látott felosztások ebben a játékban. */
+  private readonly seen: string[] = [];
   done = false;
 
   constructor(private readonly arena: Arena) {
@@ -46,14 +66,53 @@ export class Kabel implements Rules<KabelState> {
   }
 
   press(i: number, action: Action) {
-    if (action !== 'tap' || this.winner !== null || this.cooldown[i] > 0) return;
+    if (action !== 'tap' || this.winner !== null || this.swap > 0 || this.cooldown[i] > 0) return;
     this.cooldown[i] = 0.095;
     this.taps[i]++;
+  }
+
+  /** A felosztás neve, bármelyik oldalon áll is a két csapat. */
+  private key(side: readonly number[]): string {
+    const team = (s: number) => side.flatMap((x, i) => (x === s ? [i] : [])).join('');
+    return [team(-1), team(1)].sort().join('|');
+  }
+  /** Új csapatok: előbb ami még nem volt, így négyen mindhárom párosítás, hárman mindenki egyedülléte sorra kerül. Ketten nincs mit cserélni. */
+  private regroup(): boolean {
+    const { rng, actors, playing } = this.arena, slots = actors.map((_, i) => i).filter(playing), last = this.key(this.side);
+    this.seen.push(last);
+    const split = (team: readonly number[], s: number) => actors.map((_, i) => (!playing(i) ? 0 : team.includes(i) ? s : -s));
+    const all = halves(slots).map((team) => split(team, rng.chance(0.5) ? 1 : -1)).filter((side) => this.key(side) !== last);
+    const fresh = all.filter((side) => !this.seen.includes(this.key(side)));
+    if (!all.length) return false;
+    rng.pick(fresh.length ? fresh : all).forEach((s, i) => { this.side[i] = s; });
+    return true;
+  }
+  /** Átállás közben: aki a saját oldalán marad, odébb fut, a többi átugrik a sav fölött. A vesztesek onnan másznak ki. */
+  private cross(dt: number): void {
+    const a = this.arena;
+    this.swap = Math.max(0, this.swap - dt);
+    const k = smooth(1 - this.swap / SWAP);
+    a.actors.forEach((p, i) => {
+      const from = this.from[i];
+      if (!a.playing(i) || !from) return;
+      const to = this.spawn(i), over = from.y < 0 || from.x * to.x < 0;
+      p.x = from.x + (to.x - from.x) * k; p.z = from.z + (to.z - from.z) * k;
+      p.y = from.y * (1 - k) ** 2 + (over ? 9.6 * k * (1 - k) : 0);
+      if (Math.abs(to.x - from.x) > 0.1) p.angle = Math.sign(to.x - from.x) * 1.1;
+    });
+    if (!this.swap) this.start();
+  }
+  /** Mindenki a helyén, indul a menet. */
+  private start(): void {
+    const a = this.arena;
+    a.actors.forEach((_, i) => a.revive(i));
+    a.emit({ type: 'cue', slot: -1, cue: 'ding' });
   }
 
   step(dt: number) {
     if (this.done) return;
     const a = this.arena;
+    if (this.swap > 0) { this.cross(dt); return; }
     this.remaining -= dt;
     const outcome = this.winner;
     if (outcome !== null) {
@@ -68,8 +127,13 @@ export class Kabel implements Rules<KabelState> {
       this.cooldown.fill(0);
       this.remaining = LENGTH;
       this.winner = null;
-      a.actors.forEach((_, i) => a.revive(i));
-      a.emit({ type: 'cue', slot: -1, cue: 'ding' });
+      const from = a.actors.map((p, i) => (!a.playing(i) ? null : this.side[i] === -outcome ? { x: Math.max(-1.2, Math.min(1.2, p.x)), y: -1.2, z: p.z } : { x: p.x, y: 0, z: p.z }));
+      if (!this.regroup()) { this.start(); return; }
+      a.actors.forEach((_, i) => a.revive(i)); // A vesztes esése itt véget ér, a helyét innen az átállás írja.
+      this.from = from;
+      this.swap = SWAP;
+      a.emit({ type: 'cue', slot: -1, cue: 'suhan' });
+      this.cross(0);
       return;
     }
     // Közös nevezővel azonos ütem mellett pontosan nulla a különbség, 2:3 esetén is.
@@ -107,6 +171,6 @@ export class Kabel implements Rules<KabelState> {
 
   state(): KabelState {
     return { kind: 'kabel', heat: this.heat, side: this.side, offset: this.offset, tension: this.tension,
-      remaining: Math.max(0, Math.ceil(this.remaining)), winner: this.winner };
+      remaining: Math.max(0, Math.ceil(this.remaining)), winner: this.winner, swap: this.swap > 0 ? Math.round((1 - this.swap / SWAP) * 1000) / 1000 : null };
   }
 }

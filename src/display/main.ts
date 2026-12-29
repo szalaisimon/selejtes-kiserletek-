@@ -274,7 +274,8 @@ function fotok(on: boolean) {
   };
   $('fotok').firstElementChild!.replaceChildren(...album.slice(-3).map(kep));
   $('kepek').replaceChildren(...album.map((f, i) => { const e = kep(f); e.style.setProperty('--n', String(i)); return e; }));
-  $('kepek').style.setProperty('--oszlop', String(album.length > 8 ? 5 : album.length > 6 ? 4 : album.length > 4 ? 3 : Math.min(album.length, 2)));
+  const n = album.length, oszlop = n > 15 ? 6 : n > 12 ? 5 : n > 10 ? 4 : n > 8 ? 5 : n > 6 ? 4 : n === 3 || n > 4 ? 3 : Math.min(n, 2);
+  $('kepek').style.setProperty('--oszlop', String(oszlop)); $('kepek').style.setProperty('--sor', String(Math.ceil(n / oszlop)));
 }
 function albumNyit(on: boolean) {
   if (on && (match?.screen !== 'final' || !kamera.album.length)) return;

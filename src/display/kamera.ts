@@ -78,12 +78,12 @@ export class Kamera {
     this.jo = p;
   }
 
-  /** Vége a körnek: az emlékkép az albumba kerül. Igaz, ha van mit visszajátszani. */
+  /** Vége a körnek: az emlékkép az albumba kerül. Igaz, ha van elég kocka a visszajátszáshoz. */
   zar(now: number, jatek: string, mutans: boolean, gyoztes: number, albumba: boolean): boolean {
     if (this.keres) this.megtart();
     if (!this.jo && this.kor.length) { this.keres = { mi: 'vege', suly: 0, slot: gyoztes, at: now - 500 }; this.megtart(); }
     const { jo, kesz } = this;
-    if (!jo || kesz.length < 5) return false;
+    if (!jo || !kesz.length) return false;
     const lista = KEPALAIRAS[jo.mi], alairas = lista[this.hanyadik++ % lista.length];
     if (albumba) {
       const kep = vaszon(W, H), kocka = kesz.reduce((a, b) => (Math.abs(b.at - jo.at - 120) < Math.abs(a.at - jo.at - 120) ? b : a));
@@ -91,7 +91,7 @@ export class Kamera {
       this.album.push({ kep, slot: jo.slot, alairas, jatek, mutans });
     }
     this.felirat = alairas;
-    return true;
+    return kesz.length >= 5; // Kevesebb kockából diavetítés lenne, a fotó viszont akkor is megvan.
   }
   private felirat = '';
   private itt = { x: 0.5, y: 0.5 };

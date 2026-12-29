@@ -95,6 +95,7 @@ export function torony(): View<DontoState> {
     for (const m of [alap, iv]) m.material.depthTest = false;
     return { node, iv };
   });
+  let lejjebb = 0.75;
   const razd = [0, 1, 2].map(() => { const p = lcd(root, 2.5, 0.9, 0, 0, KINT + 1, shot.pitch); (p.mesh.material as Mesh['material'] & { depthTest: boolean }).depthTest = false; p.mesh.renderOrder = 33; return p; });
   const razdRajz = (n: number, db: number) => razd[n].draw('R' + db, (c, w, h) => {
     c.fillStyle = ink; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, h * 0.3); c.fill();
@@ -333,7 +334,10 @@ export function torony(): View<DontoState> {
       hajo.position.y = 4 + 0.12 * Math.sin(time * 0.9); hajo.rotation.z = 0.02 * Math.sin(time * 1.3);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 0.5;
-      shot.x = r * Math.sin(time * 71); shot.y = KOZEP + r * Math.sin(time * 83 + 1);
+      shot.x = r * Math.sin(time * 71); 
+      // A bemelegítésnél lejjebb néz, hogy a legalsó polcon állók is teljesen látszódjanak.
+      lejjebb += ((s.bemutato ? 0.75 : 0) - lejjebb) * (1 - Math.exp(-2 * dt));
+      shot.y = KOZEP - lejjebb + r * Math.sin(time * 83 + 1);
     },
   };
 }

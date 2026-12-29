@@ -105,10 +105,12 @@ export function var3() {
 
   return {
     root, shot, bumm, background: '#7d2466',
-    reset() { bumm.clear(); for (const l of labdak) l.id = -1; for (const o of tornyok.flat()) o.le = 0; for (const s of szikek) { s.c = 9; s.jo = 0; } elozoLabda = 0; },
+    reset() { bumm.clear(); for (const l of labdak) { l.id = -1; l.v = 0; l.node.visible = l.arny.visible = false; } bolt.u.dul.value = 0; for (const o of tornyok.flat()) o.le = 0; for (const s of szikek) { s.c = 9; s.jo = 0; } elozoLabda = 0; },
     update(s: CsataState, ctx: ViewContext, szine: (ki: number) => number) {
       const dt = ctx.dt, itt = s.fel === 3, robban = s.sz === 'robban', dij = s.sz === 'dij', vegso = s.sz === 'sugar', rt = robban ? s.t : dij ? 9 : 0, haj = dij ? 1 : robban ? smooth((s.t - 1.6) / 2.6) : 0;
-      bolt.u.ido.value = ctx.time; bolt.u.dul.value += ((vegso ? 1 : 0) - bolt.u.dul.value) * Math.min(1, dt * 3);
+      bolt.u.dul.value += ((vegso ? 1 : 0) - bolt.u.dul.value) * Math.min(1, dt * 3);
+      // A fázist lépésenként gyűjtjük: így gyorsulás közben sem villódzik.
+      bolt.u.ido.value += dt * (0.12 + 1.6 * bolt.u.dul.value);
       for (const k of ['a', 'b', 'c', 'k'] as const) bolt.u[k].value.copy(eredeti[k]).lerp(hajnal[k], haj); h.arny.value.copy(eredeti.f).lerp(hajnal.f, haj); felho.material.uniforms.szin.value.setRGB(1 + haj * 0.9, 1 + haj * 1.4, 1 + haj * 0.9);
       // Tornyok.
       const le = clamp01((rt - 0.5) / 2.4), dol = robban || dij ? 1 : 0;

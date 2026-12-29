@@ -30,7 +30,7 @@ export type PhoneMsg =
   | { t: 'move'; x: number; y: number }
   /** `at`: a telefon órája a nyomáskor, ugyanaz az óra, mint a `ping` `c` mezője. */
   | { t: 'press'; action: Action; seq: number; at?: number; phase?: number }
-  | { t: 'release'; action: Action }
+  | { t: 'release'; action: Action; at?: number }
   | { t: 'ready'; on: boolean; phase?: number }
   /** A VIP indítja a játszmát a váróból vagy a végeredménytől. Mástól a szerver nem fogadja el. */
   | { t: 'start'; phase?: number }

@@ -147,10 +147,10 @@ export function tenger() {
 
   return {
     root, shot, bumm, background: '#e8577a',
-    reset() { bumm.clear(); for (const g of golyok) g.id = -1; elozo = [null, null]; },
+    reset() { bumm.clear(); for (const g of golyok) { g.id = -1; g.node.visible = false; } elozo = [null, null]; },
     update(s: CsataState, ctx: ViewContext, szine: (ki: number) => number) {
       const { ora } = s, letszam = [0, 1].map((cs) => s.harcosok.filter((k) => k.cs === cs).length), dt = ctx.dt;
-      viz.ido.value = eg.u.ido.value = ora; viz.ger.value = hullam(ora) ?? -99;
+      viz.ido.value = ora; eg.u.ido.value = ora * 0.12; viz.ger.value = hullam(ora) ?? -99;
       const vege = s.sz === 'vege' && s.nyer !== null && s.nyer >= 0, vesztes = vege ? 1 - s.nyer! : -1;
       hajok.forEach((o, cs) => {
         const p = hajo(cs, ora), sul = cs === vesztes ? smooth((s.t - 2) / 2.2) : 0;

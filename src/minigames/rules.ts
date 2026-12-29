@@ -51,7 +51,9 @@ export interface Rules<S = unknown> {
   press?(slot: number, action: Action, late: number): void;
   phoneTurn?(slot: number): Turn;
   submit?(slot: number, of: string, v: number[], partial: boolean): void;
-  release?(slot: number, action: Action): void;
+  release?(slot: number, action: Action, late?: number): void;
+  /** Menet közben új játékos ült erre a helyre, a pontja nulláról indul. */
+  belep?(slot: number): void;
   /** A bot döntése lépésenként. Ha nincs megadva, a világ általános botja játszik. */
   bot?(slot: number, dt: number): void;
   /** Meglökték vagy eltalálták. */

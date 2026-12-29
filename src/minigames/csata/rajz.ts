@@ -161,7 +161,7 @@ export function egbolt(also: string, kozep: string, felso: string, korong: strin
         float h = q.y / 60.0 + 0.5; vec3 s = mix(a, b, smoothstep(0.30, 0.52, h)); s = mix(s, c, smoothstep(0.5, 0.86, h));
         vec2 d = q - hely.xy; float l = length(d), sz = atan(d.y, d.x);
         // A végső jelenetben a pászmák felerősödnek és pörögnek.
-        float pa = step(0.0, sin(sz * 11.0 + ido * (0.12 + 1.6 * dul))) * (0.55 + 0.45 * smoothstep(60.0, 5.0, l));
+        float pa = step(0.0, sin(sz * 11.0 + ido)) * (0.55 + 0.45 * smoothstep(60.0, 5.0, l));
         s = mix(s, k, pa * (p + 0.35 * dul));
         s = mix(s, k, 0.5 * udv * smoothstep(hely.z * 1.95, hely.z * 1.94, l)); s = mix(s, k, udv * smoothstep(hely.z * 1.42, hely.z * 1.41, l)); s = mix(s, mix(k, vec3(1.0), 0.55), smoothstep(hely.z + 0.06, hely.z - 0.06, l));
         gl_FragColor = vec4(s, 1.0);

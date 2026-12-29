@@ -174,7 +174,7 @@ function show(next: PhoneScreen) {
     if (practice) label(strip, ready ? 'PRÓBA · KÉSZ VAGY. MÉGSEM?' : 'PRÓBA · KÉSZ? TARTSD NYOMVA!');
     else if (next.screen === 'countdown') label(strip, 'ÉLES KÖR INDUL!');
     else if (controls.vote) label(strip, controls.vote === true ? 'MELYIK GÉP JÖJJÖN?' : controls.vote);
-    else strip.lastElementChild!.innerHTML = symbolSvg(slot) + ' ÉLES JÁTÉK';
+    else strip.lastElementChild!.innerHTML = symbolSvg(slot) + (controls.zaszlo === undefined ? ' ÉLES JÁTÉK' : ` ${['FEKETE', 'FEHÉR'][controls.zaszlo]} ZÁSZLÓ`);
     return;
   }
   release();
@@ -405,7 +405,7 @@ function lift(id?: number) {
     if (id === undefined) p.fingers.clear();
     if (p.fingers.size) continue;
     p.el.classList.remove('down');
-    if (!screen?.controls?.gesture) send({ t: 'release', action: p.action });
+    if (!screen?.controls?.gesture) send({ t: 'release', action: p.action, at: performance.now() });
   }
 }
 /** Mindent elenged, amit ujj foghat. */

@@ -115,10 +115,10 @@ export class World {
     if (action === 'hold' && this.inPlay(slot) && this.controls(slot).buttons.some((b) => b.action === action)) this.seats[slot].held = true;
     this.act(slot, action, late);
   }
-  release(slot: number, action: Action): void {
+  release(slot: number, action: Action, late = 0): void {
     if (action === 'jump') this.actors[slot].releaseJump();
     if (action === 'hold') this.seats[slot].held = false;
-    this.rules?.release?.(slot, action);
+    this.rules?.release?.(slot, action, late);
   }
   /** Vége, mielőtt az idő letelt volna. */
   get done(): boolean { return this.rules?.done ?? false; }
@@ -142,6 +142,7 @@ export class World {
     this.actors[slot].move(0, 0);
     this.actors[slot].drainEvents();
     this.spawn(slot);
+    this.rules?.belep?.(slot);
   }
 
   step(dt: number): WorldEvent[] {

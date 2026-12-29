@@ -11,6 +11,8 @@ const AGYU: Controls = { stick: false, buttons: [{ action: 'hold', label: 'TÖLT
 const IJ: Controls = { stick: true, buttons: [] };
 const KARD: Controls = { stick: false, buttons: [{ action: 'tap', label: 'ÜSD!' }] };
 const SUGAR: Controls = { stick: false, buttons: [{ action: 'tap', label: 'NYOMD!' }] };
+/** Átvezető jelenetben nincs mit nyomni. */
+const NEZD: Controls = { stick: false, buttons: [] };
 
 /** Egy harcos fejében: ami csak a szabályé. */
 interface Elme { h: Harcos; tolt: number; var: number; tett: number; huz: { x: number; z: number } | null; gep: number; cel: number; terv: number }
@@ -40,9 +42,9 @@ export class Csata implements Rules<CsataState> {
   private golyok: Loves[] = [];
   private denever: Repulo[] = [];
   private jon = 0.4;
-  private sarkany: { hp: number; max: number; o: number } | null = null;
+  private sarkany: { hp: number; max: number; o: number; b: 1 | -1 } | null = null;
   private volt = false;
-  private labdak: Labda[] = [];
+  private labdak: (Labda & { rontott: boolean })[] = [];
   private utem = 1.2;
   private kor = 0;
   private sugar = 0.35;
@@ -86,14 +88,28 @@ export class Csata implements Rules<CsataState> {
 
   // --- Irányítás ---
   controls(slot: number): Controls {
-    if (!this.elme(slot)) return KARD;
-    return this.sz === 'sugar' ? SUGAR : this.fel === 1 ? AGYU : this.fel === 2 ? IJ : KARD;
+    const e = this.elme(slot);
+    if (!e) return KARD;
+    const c = this.sz === 'vs' || this.sz === 'robban' || this.sz === 'dij' ? NEZD : this.sz === 'sugar' ? SUGAR : this.fel === 1 ? AGYU : this.fel === 2 ? IJ : KARD;
+    return { ...c, zaszlo: e.h.cs };
   }
   press(slot: number, action: Action, late = 0): void {
     const e = this.elme(slot);
     if (!e || action !== 'tap') return;
     if (this.sz === 'sugar') this.nyom(e);
     else if (this.sz === 'megy' && this.fel === 3) this.ut(e, late);
+  }
+
+  /** Az ágyú oda lő, ahol a célkör az elengedés pillanatában látszott, a wifi késése nem viszi tovább. */
+  release(slot: number, action: Action, late = 0): void {
+    const e = this.elme(slot);
+    if (e && action === 'hold' && this.fel === 1 && e.h.c !== null) { e.tolt = Math.max(0, e.tolt - late); e.h.c = toltes(e.tolt); }
+  }
+  /** Aki géptől veszi át a helyet, a csapata eddigi pontjait is megkapja. */
+  belep(slot: number): void {
+    this.felall();
+    const e = this.elme(slot);
+    if (e && !this.arena.practice) this.arena.score(slot, this.pont[e.h.cs]);
   }
 
   spawn(i: number) {
@@ -159,8 +175,9 @@ export class Csata implements Rules<CsataState> {
     const [a, b] = this.allas, kul = a - b;
     this.nyer = Math.abs(kul) < 1e-6 ? -1 : kul > 0 ? 0 : 1;
     const er = FELVONASOK[this.fel].pont;
-    // A döntetlen mindkettőé, különben senki sem örülne.
-    for (const cs of [0, 1] as const) if (this.nyer === cs || this.nyer === -1) this.oszt(cs, er);
+    // Döntetlennél a pont továbbszáll a következőre, így a végén mindig van győztes.
+    this.tet += er;
+    if (this.nyer !== -1) { this.oszt(this.nyer, this.tet); this.tet = 0; }
     for (const e of this.hadak) { e.h.c = null; e.huz = null; }
     this.golyok = []; this.labdak = [];
     if (this.fel === 1 && this.nyer !== -1) this.szol('agyu');
@@ -170,6 +187,8 @@ export class Csata implements Rules<CsataState> {
     this.bummok = 0;
   }
   private bummok = 0;
+  /** Ennyi pont vár gazdára. */
+  private tet = 0;
   private oszt(cs: Csapat, n: number): void {
     this.pont[cs] += n;
     for (const { h } of this.hadak) if (h.cs === cs && h.ki >= 0) { this.arena.score(h.ki, n); this.arena.emit({ type: 'score', slot: h.ki, points: n, cue: 'pont' }); }
@@ -239,7 +258,7 @@ export class Csata implements Rules<CsataState> {
         const f = rng.chance(0.13) ? 2 : rng.chance(0.24) ? 1 : 0, b = rng.chance(0.5) ? 1 : -1;
         this.denever.push({ id: ++this.id, f, b, x: -b * (EG.x + 1.5), y: 0, hp: f === 1 ? 2 : 1, t: 0, seb: f === 2 ? rng.range(8, 10) : f === 1 ? rng.range(3, 4) : rng.range(4, 6.2), alap: rng.range(5.8, 11.4), hull: rng.range(0.6, 1.5), f0: rng.range(0, 6) });
       }
-      if (!this.volt && this.t > (practice ? 4 : 11)) { this.volt = true; const max = SARKANY_ELET * this.hadak.length; this.sarkany = { hp: max, max, o: 0 }; this.szol('sarkany'); }
+      if (!this.volt && this.t > (practice ? 4 : 11)) { this.volt = true; const max = SARKANY_ELET * this.hadak.length; this.sarkany = { hp: max, max, o: 0, b: rng.chance(0.5) ? 1 : -1 }; this.szol('sarkany'); }
       if (this.sarkany) this.sarkany.o += dt;
     }
     for (const d of [...this.denever]) {
@@ -272,7 +291,7 @@ export class Csata implements Rules<CsataState> {
   private ever(n: Loves): void {
     const e = this.hadak[n.h], torol = () => { this.golyok.splice(this.golyok.indexOf(n), 1); };
     if (this.sarkany && this.sz === 'megy') for (let i = 0; i < IZULET; i++) {
-      const g = gerinc(this.sarkany.o, i), r = i ? 1.15 : 1.7;
+      const g = gerinc(this.sarkany.o, i, this.sarkany.b), r = i ? 1.15 : 1.7;
       if (Math.hypot(g.x - n.x, g.y - n.y) > r) continue;
       const seb = i ? 1 : 2;
       this.sarkany.hp -= seb; torol(); this.kap(e, seb);
@@ -297,7 +316,7 @@ export class Csata implements Rules<CsataState> {
       const u = clamp01(this.t / this.hossz), n = this.letszam[0], mind = n > 1 && rng.chance(0.2), T = 1.5 - 0.42 * u - (rng.chance(0.25) ? 0.22 : 0), csavar = u > 0.35 && rng.chance(0.3);
       // Mindkét csapat ugyanazt kapja ugyanakkor, így egyik sincs hátrányban.
       const sor = mind ? Array.from({ length: n }, (_, i) => i) : [this.kor++ % n];
-      for (const e of this.hadak) if (sor.includes(e.h.h)) this.labdak.push({ id: ++this.id, h: this.hadak.indexOf(e), t: 0, T, v: 0, csavar });
+      for (const e of this.hadak) if (sor.includes(e.h.h)) this.labdak.push({ rontott: false, id: ++this.id, h: this.hadak.indexOf(e), t: 0, T, v: 0, csavar });
       this.utem = (n === 1 ? 1.15 : mind ? 1.25 : 0.95) - 0.36 * u;
       this.szol('suhan');
     }
@@ -316,8 +335,9 @@ export class Csata implements Rules<CsataState> {
     if (e.h.k > 0 || e.var > 0) return;
     e.h.c = 0;
     const l = this.labdak.filter((x) => !x.v && this.hadak[x.h] === e).sort((a, b) => b.t - a.t)[0], tav = l ? (l.t - 1) * l.T - late : -9;
-    if (!l || Math.abs(tav) > VAR.jo) { e.var = 0.32; this.szol('suhan', e.h.ki); return; }
-    const pontos = Math.abs(tav) <= VAR.pontos;
+    // Aki vaktában csapkod, visszaüti ugyan, de hibátlan már nem lehet.
+    if (!l || Math.abs(tav) > VAR.jo) { if (l) l.rontott = true; e.var = 0.32; this.szol('suhan', e.h.ki); return; }
+    const pontos = !l.rontott && Math.abs(tav) <= VAR.pontos;
     l.v = pontos ? 2 : 1; l.t = 0; e.var = 0.1;
     e.h.sor = pontos ? e.h.sor + 1 : 0;
     this.arena.emit({ type: 'safe', slot: e.h.ki, points: undefined, cue: 'csatt' });
@@ -356,8 +376,10 @@ export class Csata implements Rules<CsataState> {
     this.sugar = 1;
     const [a, b] = this.nyomas;
     this.nyer = a === b ? this.utolso : a > b ? 0 : 1;
-    if (this.nyer !== -1) this.oszt(this.nyer, SUGAR_PONT);
-    const jatszik = this.hadak.filter((e) => e.h.ki >= 0).sort((x, y) => y.tett - x.tett);
+    if (this.nyer !== -1) this.oszt(this.nyer, SUGAR_PONT + this.tet);
+    // A hős mindig a győztesek közül kerül ki, kivéve, ha ott csak a zsoldos küzdött.
+    const gyoz = this.pont[1] > this.pont[0] ? 1 : 0, elo = this.hadak.filter((e) => e.h.ki >= 0), jo = elo.filter((e) => e.h.cs === gyoz);
+    const jatszik = (jo.length ? jo : elo).sort((x, y) => y.tett - x.tett);
     this.hos = jatszik[0]?.h.ki ?? null;
     this.most('robban', IDO.robban);
     this.szol('bumm');
@@ -366,7 +388,7 @@ export class Csata implements Rules<CsataState> {
   // --- Gépek ---
   bot(i: number, dt: number): void { const e = this.elme(i); if (e) this.gepel(e, dt); }
   private gepel(e: Elme, dt: number): void {
-    const { rng } = this.arena, { h } = e, kez = (a: number, b: number, c: number) => (h.ki < 0 ? b : szint(this.arena, h.ki, a, b, c));
+    const { rng } = this.arena, { h } = e, kez = (a: number, b: number, c: number) => szint(this.arena, Math.max(0, h.ki), a, b, c);
     if (!this.gepi(e)) return;
     if (this.sz === 'sugar') { if ((e.gep -= dt) <= 0) { e.gep = rng.range(0.11, 0.21) * kez(1.3, 1, 0.8); this.nyom(e); } return; }
     if (this.sz !== 'megy' || h.k > 0) { if (this.fel === 1 && h.ki >= 0) this.arena.hold(h.ki, false); e.cel = 0; return; }
@@ -388,7 +410,7 @@ export class Csata implements Rules<CsataState> {
         return;
       }
       if (e.gep > 0 || e.var > 0) return;
-      const x = ijhely(h), kesik = 0.42, cel = this.sarkany && rng.chance(0.7) ? gerinc(this.sarkany.o + kesik + 0.35, rng.chance(kez(0.15, 0.35, 0.7)) ? 0 : rng.int(1, 5))
+      const x = ijhely(h), kesik = 0.42, cel = this.sarkany && rng.chance(0.7) ? gerinc(this.sarkany.o + kesik + 0.35, rng.chance(kez(0.15, 0.35, 0.7)) ? 0 : rng.int(1, 5), this.sarkany.b)
         : (() => { const d = [...this.denever].filter((k) => Math.abs(k.x) < EG.x - 1).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[rng.int(0, 1)] ?? this.denever[0]; return d ? { x: d.x + d.b * d.seb * (kesik + 0.35), y: d.alap } : null; })();
       if (!cel) { e.gep = 0.2; return; }
       const tav = Math.hypot(cel.x - x, cel.y - EG.vall), a = Math.atan2(cel.y - EG.vall + EG.g / 2 * (tav / EG.nyil) ** 2, cel.x - x) + rng.range(-1, 1) * kez(0.36, 0.17, 0.05);
@@ -432,8 +454,8 @@ export class Csata implements Rules<CsataState> {
       allas: [kerek(this.allas[0]), kerek(this.allas[1])], pont: [...this.pont], nyer: this.nyer, hordo: [...this.hordo],
       golyok: this.golyok.map((g) => ({ id: g.id, h: g.h, x: kerek(g.x), y: kerek(g.y), vx: kerek(g.vx), vy: kerek(g.vy) })),
       denever: this.denever.map((d) => ({ id: d.id, f: d.f, x: kerek(d.x), y: kerek(d.y), hp: d.hp, b: d.b })),
-      sarkany: this.sarkany && { hp: kerek(Math.max(0, this.sarkany.hp / this.sarkany.max)), o: kerek(this.sarkany.o) },
-      labdak: this.labdak.map((l) => ({ ...l, t: kerek(l.t), T: kerek(l.T) })), sugar: kerek(this.sugar), hos: this.hos,
+      sarkany: this.sarkany && { hp: kerek(Math.max(0, this.sarkany.hp / this.sarkany.max)), o: kerek(this.sarkany.o), b: this.sarkany.b },
+      labdak: this.labdak.map(({ rontott: _, ...l }) => ({ ...l, t: kerek(l.t), T: kerek(l.T) })), sugar: kerek(this.sugar), nyomas: [...this.nyomas], hos: this.hos,
     };
   }
 }

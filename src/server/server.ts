@@ -262,7 +262,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       else if (msg.t === 'press' && Number.isInteger(msg.seq) && ACTIONS.includes(msg.action)) {
         if ((match.live || match.screen === 'countdown') && world.controls(slot).buttons.some((b) => b.action === msg.action)) match.press(slot, msg.action, msg.seq, lateness(player, msg.at, SLOW_OK.includes(world.mode.id) ? 0.7 : MAX_INPUT_DELAY));
       }
-      else if (msg.t === 'release' && ACTIONS.includes(msg.action)) world.release(slot, msg.action);
+      else if (msg.t === 'release' && ACTIONS.includes(msg.action)) world.release(slot, msg.action, lateness(player, msg.at));
       else if (msg.t === 'choose') {
         const other = players[msg.slot];
         if ((other && !gone(other)) || !match.move(slot, msg.slot)) return;

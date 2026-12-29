@@ -31,7 +31,9 @@ describe('nagy csata', () => {
       assert.ok(s.hos !== null && s.hos < n);
       // Egy csapat minden tagja ugyanannyit kap.
       for (const h of s.harcosok) if (h.ki >= 0) assert.equal(v.w.seats[h.ki].score, s.pont[h.cs]);
-      assert.ok(s.pont[0] + s.pont[1] >= 5);
+      assert.equal(s.pont[0] + s.pont[1], 5, 'a döntetlen pontja továbbszáll, így mindig öt pont van');
+      const gyoz = s.pont[1] > s.pont[0] ? 1 : 0;
+      assert.ok(s.harcosok.find((h) => h.ki === s.hos)!.cs === gyoz || !s.harcosok.some((h) => h.ki >= 0 && h.cs === gyoz), 'a hős a győztesek közül való');
     }
   });
   test('a csapatok mindig egyenlők, páratlannál zsoldos áll be', () => {
@@ -50,7 +52,7 @@ describe('nagy csata', () => {
       const [a, b] = v.all().pont;
       nyer[a > b ? 0 : b > a ? 1 : 2]++; if (a === b) dontetlen++;
     }
-    assert.ok(nyer[0] > 15 && nyer[1] > 15, nyer.join()); assert.ok(dontetlen <= 6, nyer.join());
+    assert.ok(nyer[0] > 15 && nyer[1] > 15, nyer.join()); assert.equal(dontetlen, 0, nyer.join());
   });
   test('ugyanaz a mag ugyanazt a csatát adja', () => {
     const fut = () => { const v = vilag(77, 5); for (let i = 0; i < 60 * 70; i++) v.w.step(DT); return JSON.stringify(v.all()); };
@@ -83,12 +85,35 @@ describe('nagy csata', () => {
     v.w.press(0, 'tap', 1); assert.equal(en()!.v, 0, 'korai ütés');
     const T = en()!.T; while ((en()!.t - 1) * T < -0.03) v.w.step(DT);
     v.w.press(0, 'tap', 2);
-    assert.ok(v.all().labdak.some((l) => l.v === 2));
+    assert.ok(v.all().labdak.some((l) => l.v === 1), 'korai csapkodás után már csak sima találat lehet');
     addig(v, (s) => s.labdak.some((l) => !l.v && s.harcosok[l.h].ki === 0) && !s.labdak.some((l) => l.v), 6);
     const T2 = en()!.T; while ((en()!.t - 1) * T2 < 0.13) v.w.step(DT);
     v.w.press(0, 'tap', 3, 0.12);
     assert.ok(v.all().labdak.some((l) => l.v === 2), 'a 0.12 mp wifi-késés visszaszámítva');
     assert.ok(VAR.pontos < VAR.jo);
+  });
+  test('a zsoldos ugyanolyan ügyes, mint a többi gép', () => {
+    for (const skill of [0, 1, 2] as const) {
+      let nyer = 0; const db = 60;
+      for (let seed = 1; seed <= db; seed++) { const v = vilag(seed, 3, { skill }); while (!v.w.done) v.w.step(DT); const s = v.all(), cs = s.harcosok.find((h) => h.ki < 0)!.cs; if (s.pont[cs] > s.pont[1 - cs]) nyer++; }
+      assert.ok(nyer > db * 0.25 && nyer < db * 0.75, `${skill}: ${nyer}/${db}`);
+    }
+  });
+  test('aki menet közben géptől veszi át a helyet, megkapja a csapata pontjait', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const v = vilag(seed, 4); addig(v, (s) => s.fel === 3 && s.sz === 'megy');
+      v.w.resetSlot(1); addig(v, (s) => s.sz === 'dij');
+      const s = v.all(); for (const h of s.harcosok) assert.equal(v.w.seats[h.ki].score, s.pont[h.cs]);
+    }
+  });
+  test('ágyú: a wifi késése nem viszi tovább a célt', () => {
+    const lo = (kesik: number) => { const v = vilag(4, 2, { bot: false }); addig(v, (s) => s.sz === 'megy'); v.w.press(0, 'hold', 1); for (let i = 0; i < 36 + kesik; i++) v.w.step(DT); v.w.release(0, 'hold', kesik * DT); v.w.step(DT); return v.szabaly['golyok'][0].x1; };
+    assert.ok(Math.abs(lo(0) - lo(9)) < 0.35, `${lo(0)} ${lo(9)}`);
+  });
+  test('átvezető jelenetben nincs gomb, és a telefon tudja a csapatot', () => {
+    const v = vilag(1, 2, { bot: false }), c = () => v.w.controls(0), cs = v.all().harcosok.find((h) => h.ki === 0)!.cs;
+    assert.equal(v.all().sz, 'vs'); assert.equal(c().buttons.length, 0); assert.equal(c().zaszlo, cs);
+    addig(v, (s) => s.sz === 'megy'); assert.equal(c().buttons.length, 1); assert.equal(c().zaszlo, cs);
   });
   test('ha senki sem csinál semmit, akkor is végigér', () => {
     const v = vilag(9, 3, { bot: false }); let t = 0;

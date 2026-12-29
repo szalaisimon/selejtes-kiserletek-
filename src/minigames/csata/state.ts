@@ -62,10 +62,12 @@ export interface CsataState {
   golyok: Goly[];
   denever: Denever[];
   /** A sárkány élete 0-1, `null`: nincs itt. `o`: mióta repül. */
-  sarkany: { hp: number; o: number } | null;
+  sarkany: { hp: number; o: number; /** Merről jön: tükrözve is repülhet. */ b: 1 | -1 } | null;
   labdak: Labda[];
   /** A végső sugár: 0 a harcosoknál, 1 a királynál. */
   sugar: number;
+  /** Hányszor nyomta a két csapat a végső sugarat. */
+  nyomas: [number, number];
   /** A csata hőse (hely), ha már eldőlt. */
   hos: number | null;
 }
@@ -105,9 +107,9 @@ export const EG = { x: 14, y: 14, nyil: 29, g: 7, vall: 1.95 } as const;
 export const ijhely = (h: Harcos): number => -irany(h.cs) * (2.9 + 3.05 * h.h);
 /** A sárkány gerince: `i`. ízület helye `o` mp-nél. 0 a fej. */
 export const IZULET = 9;
-export function gerinc(o: number, i: number): { x: number; y: number } {
+export function gerinc(o: number, i: number, b = 1): { x: number; y: number } {
   const t = o - i * 0.17, be = Math.min(1, Math.max(0, t / 2.2));
-  return { x: 9.6 * Math.sin(0.62 * t - 1.2) - 9 * (1 - be) ** 2, y: 9.0 + 2.3 * Math.sin(1.31 * t) + 9 * (1 - be) ** 2 };
+  return { x: b * (9.6 * Math.sin(0.62 * t - 1.2) - 9 * (1 - be) ** 2), y: 8.7 + 2.1 * Math.sin(1.31 * t) + 9 * (1 - be) ** 2 };
 }
 /** Húzásból irány: hátrafelé húzva az ellenkezőjére, előre tolva arra megy, amerre mutat. Így mindkét ösztön jó. */
 export function ijirany(x: number, z: number): number {

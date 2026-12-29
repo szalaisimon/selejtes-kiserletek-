@@ -80,9 +80,9 @@ export function eg() {
 
   return {
     root, shot, bumm, background: '#2c2a70',
-    reset() { bumm.clear(); for (const n of nyilak) n.id = -1; for (const r of rajok) r.id = -1; elet = 1; robbant = 0; },
+    reset() { bumm.clear(); for (const o of [...nyilak, ...rajok]) { o.id = -1; o.node.visible = false; } elet = 1; robbant = 0; },
     update(s: CsataState, ctx: ViewContext, szine: (ki: number) => number) {
-      const dt = ctx.dt; bolt.u.ido.value = s.ora; for (const z of zaszlok) z.ido.value = s.ora;
+      const dt = ctx.dt; bolt.u.ido.value = s.ora * 0.12; for (const z of zaszlok) z.ido.value = s.ora;
       for (const i of ijak) i.node.visible = false;
       let db = 0;
       for (const k of s.harcosok) {
@@ -118,7 +118,7 @@ export function eg() {
         if (sd.hp < elet) { fv = 1; } elet = sd.hp; fv = Math.max(0, fv - dt * 6);
         const halott = vege && s.t > 1.5, u = halott ? s.t - 1.5 : 0, zuh = u * u * 3.2; tatva += ((Math.sin(s.ora * 1.7) > 0.3 || fv > 0 || halott ? 1 : 0.15) - tatva) * Math.min(1, dt * 8);
         if (!vege || s.t < 0.1) robbant = 0;
-        const hol = (i: number) => { const p = gerinc(sd.o, i), q = gerinc(sd.o + 0.05, i); return { ...p, a: Math.atan2(q.y - p.y, q.x - p.x) }; };
+        const hol = (i: number) => { const p = gerinc(sd.o, i, sd.b), q = gerinc(sd.o + 0.05, i, sd.b); return { ...p, a: Math.atan2(q.y - p.y, q.x - p.x) }; };
         const f = hol(0), bal = Math.cos(f.a) < 0; fej.position.set(f.x, f.y - zuh, 0.3); fej.rotation.z = f.a + (halott ? u * 1.5 : 0); fej.scale.set(1.12, bal ? -1.12 : 1.12, 1.12); all.rotation.z = -0.62 * tatva; tuz.node.visible = tatva > 0.6; fejt.anyag.uniforms.villan.value = fv;
         izek.forEach(({ g, t, sz }, i) => { const p = hol(i + 1); g.position.set(p.x, p.y - zuh * (1 - i * 0.05), -0.05 * i); g.rotation.z = p.a; g.scale.y = Math.cos(p.a) < 0 ? -1 : 1; t.anyag.uniforms.villan.value = fv * 0.8; for (const { w, o } of sz) w.rotation.x = o * (0.55 + 0.6 * Math.sin(ctx.time * 6.5)); g.visible = robbant < i + 1; });
         fej.visible = robbant < IZULET;
@@ -128,9 +128,9 @@ export function eg() {
       }
       // A győztes csapat óriásnyila adja a kegyelemdöfést.
       const lo = vege && !!sd && s.t < 1.5; orias.node.visible = farok.visible = lo;
-      if (lo) { const c = gerinc(sd!.o, 0), i = s.nyer === 1 ? 1 : -1, x0 = i * 7, u = clamp01(s.t / 1.5) ** 1.6, x = x0 + (c.x - x0) * u, y = 1 + (c.y - 1) * u; orias.node.position.set(x, y, 2); orias.node.rotation.z = farok.rotation.z = Math.atan2(c.y - 1, c.x - x0); farok.position.copy(orias.node.position); farok.scale.set(0.6 + 0.4 * u, 1 + 0.2 * Math.sin(ctx.time * 40), 1); if (ctx.time > kov) { kov = ctx.time + 0.05; ctx.particles.burst(x, y, 2, 2, '#fff2a0', 4); } }
+      if (lo) { const c = gerinc(sd!.o, 0, sd!.b), i = s.nyer === 1 ? 1 : -1, x0 = i * 7, u = clamp01(s.t / 1.5) ** 1.6, x = x0 + (c.x - x0) * u, y = 1 + (c.y - 1) * u; orias.node.position.set(x, y, 2); orias.node.rotation.z = farok.rotation.z = Math.atan2(c.y - 1, c.x - x0); farok.position.copy(orias.node.position); farok.scale.set(0.6 + 0.4 * u, 1 + 0.2 * Math.sin(ctx.time * 40), 1); if (ctx.time > kov) { kov = ctx.time + 0.05; ctx.particles.burst(x, y, 2, 2, '#fff2a0', 4); } }
       bumm.update(dt);
-      const be = s.sz === 'cim' ? smooth(s.t / (s.t + s.left)) : 1, ra = vege && sd ? smooth((s.t - 0.2) / 1.1) * (1 - smooth((s.t - 3.4) / 0.9)) * 0.6 : 0, f = sd ? gerinc(sd.o, 0) : { x: 0, y: 8 };
+      const be = s.sz === 'cim' ? smooth(s.t / (s.t + s.left)) : 1, ra = vege && sd ? smooth((s.t - 0.2) / 1.1) * (1 - smooth((s.t - 3.4) / 0.9)) * 0.6 : 0, f = sd ? gerinc(sd.o, 0, sd.b) : { x: 0, y: 8 };
       shot.x = 3 * (1 - be) + f.x * ra; shot.y = 6.2 + 5.05 * (1 - be) + (f.y - 6.2) * ra; shot.width = 27.6 - 6 * (1 - be) - 9 * ra; shot.height = 16.4 - 4.3 * (1 - be) - 5.9 * ra; shot.pitch = 2 - 6 * (1 - be); shot.yaw = 9 * (1 - be);
     },
   };

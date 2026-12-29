@@ -553,7 +553,7 @@ function updatePicker() {
   text($('edit-games'), editing ? 'MÉGSEM' : 'JÁTÉKVÁLASZTÓ');
   text($('games-close'), editing ? 'MENTÉS' : 'BEZÁRÁS');
   ($('games-close') as HTMLButtonElement).disabled = editing && n < 3;
-  text($('selection'), editing ? n + ' / ' + MODES.length + ' játék · ' + (n<3?'Legalább három játék kell.':'Kattintással be- és kikapcsolhatod a játékokat.') : `DÖNTŐK  ·  FEJENKÉNT ${PRACTICE_LIVES} ÉLET`);
+  text($('selection'), editing ? n + ' / ' + MODES.length + ' játék · ' + (n<3?'Legalább három játék kell.':'Kattintással be- és kikapcsolhatod a játékokat.') : `FÉLIDEI CSATA ÉS DÖNTŐK  ·  A DÖNTŐBEN FEJENKÉNT ${PRACTICE_LIVES} ÉLET`);
   for (const p of presets) p.b.setAttribute('aria-pressed',String(p.on()));
   gameButtons.forEach((b,i)=>{
     const on = !off.has(MODES[i].id);

@@ -63,6 +63,15 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 - A telefon `trutyi` üzenetét a `Match.trutyi` engedélyezi: `kor` az ünneplésnél és a táblán, `bosszu` a kiesőknek játék közben. A szerver telefononként 350, bosszúnál 1500 ms-onként enged át egyet. A rajz a `src/display/trutyi.ts`.
 - A leletek és a zárójelentés szövegei a `src/shared/lelet.ts` fájlban vannak. A kör eseményeiből és a helyezésből választ, és egy estén nem ismétel, amíg van új.
 
+## A nagy csata
+
+A játszma közepén fixen jön (`CSATA_KOR` a `src/shared/palya.ts`-ben: rövidben a 3., közepesben az 5., hosszúban a 6. kör után). Nem sorsolható, nem zárható ki és nem fajul el, ezért a `MODES` listán kívül áll, mint a döntő. Nem számít bele a sorsoló emlékezetébe sem.
+
+- **Menete:** `vs` → háromszor `cim`, `megy`, `vege` → `sugar` → `robban` → `dij`, nagyjából 130 mp. Pont: 1 + 1 + 2 + 1, tehát az utolsó gombnyomásig fordítható. A felvonásonként változó gombot a `controls(slot)` adja.
+- **Csapatok:** véletlen, egyforma létszám. Páratlannál a kisebb csapatba egy csontváz zsoldos áll be (`ki: -1`). A csapat jele zászló, mert a szín mindenhol a játékosé.
+- **Fájlok:** `src/minigames/csata/state.ts` a közös geometria, ebből számol a szabály, és ugyanebből rajzol a kép, így a célvonal mindig igazat mond. `rules.ts` a szabály, `tenger.ts`, `eg.ts` és `var.ts` a három díszlet, `rajz.ts` a rajzfilmes eszköztár (lépcsős fény, tuskontúr, rajzolt robbanás). A feliratokat a `src/display/csatafelirat.ts` teszi a kép fölé.
+- **Hangolás:** a hajó, a sárkány és a tornyok ellenállása létszám szerint a `rules.ts` tetején van. Nincs modellfájl, minden forma kódból készül betöltéskor.
+
 ## Beállítások, útvonal és döntő
 
 - A váróban a Játékválasztó és a Próba nyitása közben a `choosing` üzenet miatt a VIP sem indíthat. A kijelző bontásakor a szerver is törli a zárolást.

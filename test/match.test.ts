@@ -77,7 +77,7 @@ describe('játszma', () => {
       m.next(); until(m, 'play', who); if (round < 3) until(m, 'board', who); else finish(m);
       assert.equal(m.screen, 'board'); const { offer, chooser, place } = m.info().board!;
       assert.ok(offer.length && offer.every(id=>family(id)!==family(mode))); assert.equal(chooser,null); assert.equal(place.filter((x) => x !== null).length, MIN_FIGURES);
-      board(m, who); const now = m.info(); if (!m.finale) assert.ok(offer.includes(now.mode) || now.board?.chooser !== null);
+      board(m, who); const now = m.info(); if (!m.finale && now.mode !== 'csata') assert.ok(offer.includes(now.mode) || now.board?.chooser !== null);
     }
     const { start: lives, wakers } = m.info().board!; assert.ok(wakers.length || round === m.info().board!.rounds); assert.equal(m.screen, 'practice'); m.next(); assert.equal(m.info().mode, FINALE.id); assert.deepEqual(m.world.lives, lives);
     until(m, 'final', who, 200); const res = m.info().result!; assert.deepEqual(res.winners, [res.place.indexOf(1)]); assert.deepEqual(res.totals, m.info().board!.parts.map((x) => x.length));

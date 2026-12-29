@@ -2,8 +2,9 @@
 
 > Ez még nem jelent meg. Ha átnézted és jó, másold a tartalmát a `.github/KIADAS.md` elejére a szilveszteri rész helyett, léptesd a verziót a [Kiadás](FEJLESZTES.md#kiadás) lépései szerint, majd töröld ezt a fájlt.
 
-## Újdonságok a 2.0-ban: MUTÁCIÓ
+## Újdonságok a 2.0-ban: A NAGY CSATA ÉS A MUTÁCIÓK
 
+- **A nagy csata** - a játszma közepén mindig jön: két csapat, három felvonás. Hajócsata a savtengeren, sárkányvadászat íjjal, aztán a Savkirály várának ostroma. A végső sugarat mindenki együtt nyomja.
 - **Mind a 29 játék elfajulhat** - egyetlen szabály megváltozik, és amit eddig tudtál, az már nem elég. Beszappanozott tabletta, két lombik, hazudós lift, visszafelé sorolt pukik.
 - **Biztonsági kamera** - minden kör után lassítva láthatjátok a legcikibb pillanatot. Az este végén fotóalbum készül belőlük, és el is menthetitek.
 - **Trutyi** - koppints a telefonodra, és dobd tele a képernyőt. Aki kiesik, bosszúból játék közben is dobálhat.

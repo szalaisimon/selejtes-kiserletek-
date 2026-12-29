@@ -76,7 +76,7 @@ try {
   }
   await laptop.click('#pick');
   const finals = laptop.locator('#final-list button');
-  assert.deepEqual(await finals.allTextContents(), Object.values(FINALS));
+  assert.deepEqual(await finals.allTextContents(), ['A NAGY CSATA', ...Object.values(FINALS)]);
   await laptop.locator('#final-list img').evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
   assert.ok(await finals.evaluateAll(bs => bs.every(b => b.getBoundingClientRect().bottom <= innerHeight)));
   await shot(laptop, 'proba');

@@ -84,6 +84,8 @@ Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kaps
 
 A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fújjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egy nagy, álló küzdőtéren magatoktól pattogtok a sav fölött, egymás fejére zuhantok, oldalról pedig savágyúk lőnek. A **Nagymosásban** a forgó dobban futtok, és a szappan, amit a többiek alá dobsz, körbeér hozzád is, közben egy mosólabda gurul és pattog köztetek. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
 
+**A nagy csata.** A játszma közepén, sorsolás nélkül mindig ez jön: két csapat, három felvonás. Savtengeren ágyúztok egymás hajójára, éjszaka sárkányra nyilaztok, végül a Savkirály várát ostromoljátok óriásszikével, és a végső csapást mindenki együtt nyomja. A PRÓBA menüből külön is indítható.
+
 **Mutációk.** Bármelyik minijáték elfajzhat: ilyenkor egyetlen szabálya megváltozik, a kezelése ugyanaz marad. A képernyő tetejéről zöld nyálka csorog, a próbakör pedig egy mondatban elmondja, mi más. A **Beállítások** alatt a **Mutációk** sorban választhatod, hogy sosem, néha (ez az alap) vagy mindig jöjjenek. A **Próba** menü **Mutációval** gombjával bármelyiket külön is kipróbálhatod.
 
 **Biztonsági kamera.** Minden éles kör után lassítva visszajátsszuk a legcikibb pillanatot. A **szóköz** átugorja. A képekből a végeredménynél fotóalbum lesz, az **A** gomb nyitja, és egyetlen képként le is mentheted.

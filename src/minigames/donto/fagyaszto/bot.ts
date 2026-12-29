@@ -2,7 +2,7 @@ import type { Actor } from '../../../game/actor.ts';
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { FEL_X, FEL_Z, kupban, LEHEL, lapN, lapX, lapZ, ROBBAN, sugarUt, TX, TZ, utTav, VIRAG_R, ZSINOR, type FagyasztoState, type Pont } from './state.ts';
+import { FEL_X, FEL_Z, kupban, LEHEL, lapN, lapX, lapZ, sugarUt, TX, TZ, utTav, VIRAG_R, type FagyasztoState, type Pont } from './state.ts';
 
 const IRANY = 12;
 type Nyom = (action: 'jump' | 'grab') => void;
@@ -27,12 +27,12 @@ export class FagyasztoBot {
     this.kedvenc = { x: arena.rng.range(-0.6, 0.6) * FEL_X, z: arena.rng.range(-0.5, 0.4) * FEL_Z };
   }
 
-  step(s: FagyasztoState, elok: readonly number[], vedett: readonly boolean[], dt: number, nyom: Nyom): void {
+  step(s: FagyasztoState, elok: readonly number[], vedett: readonly boolean[], dt: number, nyom: Nyom, harcol = true): void {
     const { arena, slot, u } = this, { rng } = arena, a = arena.actors[slot], lom = lassu(arena, slot);
     this.ido += dt;
     // Jégkockában nyomkodja a gombot, ahogy egy ember tenné.
     if (s.jeg[slot] >= 0) { if (rng.chance(dt * 6 / lom)) nyom('grab'); return; }
-    for (const c of [...s.godrok, ...s.sugar, ...s.golyok, ...s.bombak, ...s.virag, ...(s.szel ? [s.szel] : [])]) if (!this.latta.has(c.id)) {
+    for (const c of [...s.godrok, ...s.sugar, ...s.golyok, ...s.virag, ...(s.szel ? [s.szel] : [])]) if (!this.latta.has(c.id)) {
       const kesik = rng.chance(u.daze * hiba(arena, slot)) ? rng.range(0.6, 1.5) : 0;
       this.elter = (rng.next() + rng.next() - 1) * 2 * u.slip * hiba(arena, slot);
       this.latta.set(c.id, this.ido + u.react * lom * rng.range(0.7, 1.4) + kesik);
@@ -42,7 +42,7 @@ export class FagyasztoBot {
     if ((this.dont -= dt) <= 0) {
       this.dont = 0.1 + rng.range(0, 0.08);
       this.cel = this.valaszt(s, a, itt, elok);
-      const ut = this.bantos ? this.vadasz(s, a, elok, vedett, itt) : null;
+      const ut = this.bantos && harcol ? this.vadasz(s, a, elok, vedett, itt) : null;
       if (ut) this.cel = ut;
     }
     let dx = this.cel.x - a.x, dz = this.cel.z - a.z;
@@ -74,20 +74,17 @@ export class FagyasztoBot {
     const kockak = elok.filter((i) => s.jeg[i] >= 0).map((i) => { const b = arena.actors[i]; return { x: b.x, z: b.z, r: b.radius * 1.05 }; });
     for (const g of s.sugar) {
       if (g.k > 0 || this.vak(g.id)) continue;
-      const t = utTav(sugarUt(g, kockak), a.x, a.z) - a.radius * 0.75 - 0.15, e = this.volt.get(g.id) ?? t, seb = (e - t) / dt;
+      const t = utTav(sugarUt(g, kockak), a.x, a.z) - a.radius * 0.55 - 0.12, e = this.volt.get(g.id) ?? t, seb = (e - t) / dt;
       this.volt.set(g.id, t);
       if (seb > 0.5 && t > -0.2 && t / seb < 0.2 + this.elter * 0.8) { nyom('jump'); return; }
     }
-    if (!this.bantos || s.fuj[slot] < LEHEL.tolt) return;
-    // Bomba a közelében: másokra fújja.
-    const bomba = s.bombak.find((b) => b.k < ZSINOR && b.k > 0.3 && !this.vak(b.id) && Math.hypot(b.x - a.x, b.z - a.z) < 2.6);
-    if (bomba && rng.chance(dt * 4 / lom)) { this.fordul(bomba.x - a.x, bomba.z - a.z); nyom('grab'); return; }
+    if (!this.bantos || !harcol || s.fuj[slot] < LEHEL.tolt) return;
     for (const i of elok) {
       const b = arena.actors[i];
       if (i === slot || s.jeg[i] >= 0 || vedett[i]) continue;
       const ir = Math.atan2(b.x - a.x, b.z - a.z);
       if (!kupban(a, ir, b.x, b.z, b.radius) || Math.hypot(b.x - a.x, b.z - a.z) > LEHEL.tav - 0.4) continue;
-      if (rng.chance(dt * (s.derm[i] > 0.3 ? 3 : 1.2) / lom)) {
+      if (rng.chance(dt * (s.derm[i] > 0.3 ? 2.4 : 0.8) / lom)) {
         const el = (rng.next() + rng.next() - 1) * 0.6 * hiba(arena, slot);
         this.fordul(Math.sin(ir + el), Math.cos(ir + el)); nyom('grab'); return;
       }
@@ -162,11 +159,10 @@ export class FagyasztoBot {
       if (this.vak(g.id) || g.k > 1.2 || (x - g.x) * Math.sign(g.vx) < -1) continue;
       ar += Math.max(0, g.r + 1.1 - Math.abs(z - g.z)) * 6;
     }
-    for (const b of s.bombak) if (!this.vak(b.id)) ar += Math.max(0, ROBBAN + 0.5 - Math.hypot(x - b.x, z - b.z)) * (b.k < 1.6 ? 6 : 1.5);
     for (const v of s.virag) if (!this.vak(v.id)) ar += Math.max(0, VIRAG_R + 0.6 - Math.hypot(x - v.x, z - v.z)) * 6;
     for (const i of elok) if (i !== this.slot) {
       const b = this.arena.actors[i];
-      ar += Math.max(0, 2.2 - Math.hypot(x - b.x, z - b.z)) * 0.9;
+      ar += Math.max(0, 3.4 - Math.hypot(x - b.x, z - b.z)) * 0.8;
       // Csúszó jégkocka útjából félreáll.
       if (s.jeg[i] >= 0 && b.speed > 4) { const m = ((x - b.x) * b.vx + (z - b.z) * b.vz) / b.speed, o = Math.abs((x - b.x) * b.vz - (z - b.z) * b.vx) / b.speed; if (m > 0 && m < 7) ar += Math.max(0, 1.7 - o) * 4; }
     }

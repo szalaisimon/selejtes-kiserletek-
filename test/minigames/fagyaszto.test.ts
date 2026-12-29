@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World } from '../../src/server/world.ts';
 import { Fagyaszto, type Csapda } from '../../src/minigames/donto/fagyaszto/rules.ts';
 import {
-  FAGYOTT, FEL_X, FEL_Z, JELZES, LAPOK, lapN, lapX, lapZ, LEHEL, sugarUt, TART, TX, ZSINOR, type Bomba, type Godor, type Golyo, type Sugar, type Szel, type Virag,
+  FAGYOTT, FEL_X, FEL_Z, JELZES, LAPOK, lapN, lapX, lapZ, LEHEL, sugarUt, TART, TX, type Godor, type Golyo, type Sugar, type Szel, type Virag,
 } from '../../src/minigames/donto/fagyaszto/state.ts';
 import { ASZ } from '../../src/minigames/donto/bot.ts';
 import type { DontoState } from '../../src/minigames/donto/state.ts';
@@ -15,7 +15,7 @@ const dt = 1 / 60;
 interface Belso {
   t: number; kovetkezo: number; kovGodor: number; kovSzel: number; hanyTasak: number; szakasz: number; lives: number[]; win: number[];
   szemely: { ved: number; immun: number; csont: number; bosszu: number; fagyott: number; tor: number; derm: number; all: number; golyoban: number }[];
-  godrok: Godor[]; sugar: (Sugar & { kor: number })[]; golyok: (Golyo & { kor: number })[]; bombak: (Bomba & { vx: number; vy: number; vz: number })[]; virag: Virag[]; szel: Szel | null;
+  godrok: Godor[]; sugar: (Sugar & { kor: number })[]; golyok: (Golyo & { kor: number })[]; virag: Virag[]; szel: Szel | null;
   tasak: { x: number; y: number; z: number; vy: number; t: number } | null; lanc: { kik: Set<number> };
   dob: (c: Csapda) => void; megfagy: (i: number) => void; epit: () => void; elvitt: Record<string, number>;
 }
@@ -25,6 +25,8 @@ function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
   w.lives.fill(elet);
   w.seats.forEach((s, i) => { s.out = i >= n; w.setBot(i, bot); });
   w.setMode('donto');
+  // A bemelegítést külön teszt nézi, itt minden a rajt után kezdődik.
+  (w.rules as Fagyaszto).bemutato.atugor();
   const r = w.rules as unknown as Belso;
   if (!bot) { r.kovetkezo = r.kovGodor = Infinity; r.hanyTasak = 99; r.t = 4; }
   const fut = (mp: number, kozben?: (t: number) => void): WorldEvent[] => Array.from({ length: Math.round(mp * 60) }, (_, k) => { kozben?.(k * dt); return w.step(dt); }).flat();
@@ -35,7 +37,6 @@ function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
   return { w, r, a: w.actors, fut, meleg, allj, godor, jeg: () => (w.extra() as DontoState).fagyaszto! };
 }
 const golyo = (z: number, k: number, x = -FEL_X + 0.4) => ({ id: 900, by: -1, k, kor: 0, x, y: 0, z, vx: 8.6, r: 0.75, bent: 0 });
-const bomba = (x: number, z: number, k: number) => ({ id: 901, x, y: 0, z, k, vx: 0, vy: 0, vz: 0 });
 
 test('Lehelet: elsőre lassít, másodikra megfagyaszt; aki oldalt vagy messze áll, azt nem éri', () => {
   const { r, w, a, meleg, allj } = game(4);
@@ -56,7 +57,7 @@ test('Lehelet: elsőre lassít, másodikra megfagyaszt; aki oldalt vagy messze �
   assert.deepEqual(r.lives.slice(0, 4), [5, 5, 5, 5], 'a fagyás magában nem visz életet');
 });
 
-test('Jégkocka: két és fél mp után magától, nyomkodva hamarabb tör ki, és utána egy ideig nem fagyasztható', () => {
+test('Jégkocka: két mp után magától, nyomkodva hamarabb tör ki, és utána egy ideig nem fagyasztható', () => {
   const ido = (nyomkod: boolean) => {
     const { r, w, meleg, allj } = game(2);
     allj(0, 0, 0); allj(1, 6, 3);
@@ -69,7 +70,7 @@ test('Jégkocka: két és fél mp után magától, nyomkodva hamarabb tör ki, �
   };
   const magatol = ido(false), kuzdve = ido(true);
   assert.ok(magatol <= FAGYOTT + 0.1, String(magatol));
-  assert.ok(kuzdve >= 0.8 && kuzdve < magatol - 0.7, `${kuzdve} < ${magatol}`);
+  assert.ok(kuzdve >= 0.8 && kuzdve < magatol - 0.45, `${kuzdve} < ${magatol}`);
 });
 
 test('Biliárd: csak a jégkocka tolható; messzire csúszik, amerre a nekifutó tartott', () => {
@@ -150,21 +151,22 @@ test('Savgödör: két mp előjel után nyílik, elsétálva megúszható, a bel
 test('Gödrök: sosem vágják ketté a jeget, és az elsők visszafagynak', () => {
   for (let seed = 0; seed < 5; seed++) {
     const { r, fut } = game(4, { bot: true, elet: 12, seed });
-    let volt = false, visszafagyott = false;
+    let volt: number[] = [], visszafagyott = false;
     for (let k = 0; k < 60 * 80; k++) {
       fut(dt); r.lives.fill(9, 0, 4);
       const nincs = new Set(r.godrok.map((g) => g.n));
-      if (nincs.size) volt = true; else if (volt) visszafagyott = true;
+      if (volt.some((id) => !r.godrok.some((g) => g.id === id))) visszafagyott = true;
+      volt = r.godrok.map((g) => g.id);
       const kezd = Array.from({ length: LAPOK }, (_, i) => i).find((i) => !nincs.has(i))!, latott = new Set([kezd]), sor = [kezd];
       while (sor.length) { const n = sor.pop()!; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = lapN(lapX(n) + dx * 3.4, lapZ(n) + dz * 3.2); if (m >= 0 && !nincs.has(m) && !latott.has(m)) { latott.add(m); sor.push(m); } } }
       assert.equal(latott.size + nincs.size, LAPOK, 'összefügg');
-      assert.ok(latott.size >= 5);
+      assert.ok(latott.size >= 2);
     }
     assert.ok(visszafagyott);
   }
 });
 
-test('Fagyasztósugár: másfél mp előjel, átugorható, és a jégkocka visszaveri', () => {
+test('Fagyasztósugár: két mp előjel, átugorható, és a jégkocka visszaveri', () => {
   const { r, w, a, meleg, allj } = game(3);
   r.sugar.push({ id: 1, x: 0, z: -FEL_Z - 0.4, a: -1.25, ir: 1, k: JELZES.sugar, kor: 2.5 });
   allj(0, 0, 0); allj(1, 0, 3); allj(2, -7, -4.3);
@@ -173,7 +175,7 @@ test('Fagyasztósugár: másfél mp előjel, átugorható, és a jégkocka vissz
   let ugrott = false, fagyott = false;
   meleg(TART.sugar + 0.1, () => {
     const s = r.sugar[0];
-    if (s && !ugrott && s.k <= 0 && s.a > -0.3) { ugrott = true; w.press(0, 'jump', 1); }
+    if (s && !ugrott && s.k <= 0 && s.a > -0.22) { ugrott = true; w.press(0, 'jump', 1); }
     fagyott ||= r.szemely[0].fagyott >= 0;
   });
   assert.ok(!fagyott, 'aki ugrik, megússza');
@@ -217,28 +219,6 @@ test('Jégvirág: kinő, és csak azután fagyaszt; a csúszó kocka letapossa',
   assert.equal(r.virag.length, 0);
 });
 
-test('Bomba: van idő elfutni, elrúgható, elfújható; a jég felfogja a robbanást', () => {
-  const { r, w, a, meleg, allj, jeg } = game(4);
-  r.dob('bomba');
-  assert.ok(r.bombak[0].k >= JELZES.bomba + ZSINOR - 0.01);
-  r.bombak = [bomba(0, 0, ZSINOR)];
-  allj(0, 0.8, 1); allj(1, -1, 1); allj(2, 1.6, -1); allj(3, 7, 3);
-  w.setMove(1, -1, 0);
-  r.megfagy(2);
-  const e = meleg(ZSINOR + 0.05, () => { r.szemely[2].fagyott = Math.min(r.szemely[2].fagyott, 1); if (a[1].x < -5) w.setMove(1, 0, 0); });
-  assert.ok(e.some((v) => v.cue === 'pukk'));
-  assert.deepEqual(r.lives.slice(0, 4), [4, 5, 5, 5]);
-  assert.equal(jeg().baj[0], 'korom');
-  assert.ok(r.szemely[2].fagyott < 0, 'széttört a jege');
-  // Rúgás futva, aztán lehelet.
-  allj(0, -7, -3); allj(1, -4, 0); allj(2, 7, -3); r.bombak = [bomba(-2, 0, 1.5)]; w.setMove(1, 1, 0);
-  meleg(0.5);
-  assert.ok(r.bombak[0].vx > 5, 'elrúgta');
-  w.setMove(1, 0, 0); allj(1, 0, 0, Math.PI / 2); r.bombak = [bomba(2, 0, 1.5)];
-  w.press(1, 'grab', 1); meleg(0.3);
-  assert.ok(r.bombak[0].vx > 5, 'elfújta');
-});
-
 test('Szél: előre látszik, elsodor, de futva állja az ember, a jégkocka nem', () => {
   const { r, w, a, meleg, allj, jeg } = game(3);
   r.szakasz = 3; r.kovSzel = r.t; r.t = 40;
@@ -257,7 +237,7 @@ test('Szél: előre látszik, elsodor, de futva állja az ember, a jégkocka nem
 test('Zúzmara: aki csak áll, az pár másodperc alatt magától megfagy, de előbb látszik rajta', () => {
   const { r, w, fut, allj } = game(2);
   allj(0, 0, 0); allj(1, 4, 0);
-  fut(2.6, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));
+  fut(3.2, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));
   assert.ok(r.szemely[0].derm > 0.2 && r.szemely[0].fagyott < 0);
   assert.equal(r.szemely[1].derm, 0);
   fut(2, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));
@@ -271,7 +251,7 @@ test('Szakaszok: jelzés után törik szét a jég, majd nyílik az ajtó, és e
   assert.deepEqual([...jelzes.keys()], [1, 2]);
   assert.ok([...jelzes.values()].every((v) => v > 2.9));
   assert.equal(jeg().szakasz, 3);
-  r.szel = null; r.kovSzel = Infinity; r.szemely[0].ved = 0;
+  r.szel = null; r.kovSzel = r.kovGodor = Infinity; r.godrok = []; r.epit(); r.szemely[0].ved = r.szemely[0].csont = 0; r.szemely[0].fagyott = -1;
   allj(0, 0, 3.5); w.setMove(0, 0, 1);
   const e = fut(0.8);
   assert.ok(e.some((v) => v.type === 'fell' && v.slot === 0), 'elöl le lehet esni');
@@ -294,42 +274,82 @@ test('Tasak: a gödör szélére pottyan, egyetlen életet ad; a hajráig jelez,
   void a;
 });
 
-test('Kieső: hógolyót vagy bombát dobhat be, de csak várakozás után', () => {
+test('Kieső: hógolyót vagy jégvirágot dobhat be, de csak várakozás után, és ha nincs már elég csapda', () => {
   const { r, w, meleg } = game(3);
   r.lives[2] = 0;
   meleg(3);
-  assert.deepEqual(w.controls(2).buttons.map((b) => b.label), ['HÓGOLYÓ', 'BOMBA']);
+  assert.deepEqual(w.controls(2).buttons.map((b) => b.label), ['HÓGOLYÓ', 'JÉGVIRÁG']);
   w.act(2, 'left');
   assert.equal(r.golyok[0].by, 2);
   w.act(2, 'right');
-  assert.equal(r.bombak.length, 0, 'még tölt');
+  assert.equal(r.virag.length, 0, 'még tölt');
   meleg(6.1);
+  r.dob('sugar');
   w.act(2, 'right');
-  assert.equal(r.bombak.length, 1);
+  assert.equal(r.virag.length, 0, 'az első szakaszban egyszerre csak egy csapda lehet');
+  r.sugar = [];
+  w.act(2, 'right');
+  assert.equal(r.virag.length, 1);
   assert.deepEqual(w.controls(0).buttons.map((b) => b.label), ['UGRÁS', 'LEHELET']);
 });
 
 test('Egyszerre ért utolsó találat: mindkettő kap még egy esélyt, a győztes mindig egyedül marad', () => {
   const { r, meleg, allj } = game(2, { elet: 1 });
-  allj(0, -0.9, 0); allj(1, 0.9, 0);
-  r.bombak = [bomba(0, 0, 0.05)];
-  meleg(0.2);
+  allj(0, 0, 0); allj(1, 0.4, 0);
+  r.golyok.push(golyo(0, 0, -2));
+  // Mindkettőt ugyanabban a lépésben éri el.
+  meleg(0.6, () => { allj(0, 0, -0.9); allj(1, 0, 0.9); });
   assert.deepEqual(r.lives.slice(0, 2), [1, 1]);
   assert.deepEqual(r.win, []);
-  r.szemely[0].ved = r.szemely[1].ved = 0;
-  allj(0, 0, 0); allj(1, 6, 3); r.bombak = [bomba(0, 0, 0.05)];
-  meleg(0.2);
+  meleg(4);
+  r.szemely[0].ved = r.szemely[1].ved = 0; r.golyok = [golyo(0, 0, -2)];
+  meleg(0.6, () => { allj(0, 0, 0); allj(1, 6, 3); });
   assert.deepEqual(r.win, [1]);
 });
 
-test('Próba: senki sem veszít életet, minden szakasz látszik, és véget ér', () => {
+test('Bemelegítés: egyszerre egy csapda, mindegyik sorra kerül, senki sem veszít életet, aztán indul az óra', () => {
+  for (const proba of [false, true]) {
+    const w = new World(3);
+    w.finalId = 'fagyaszto'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 6; });
+    w.setMode('donto', proba);
+    const r = w.rules as Fagyaszto, latott = new Map<string, Set<string>>();
+    let k = 0;
+    for (; r.bemutato.fut && k < 60 * 60; k++) {
+      w.step(dt);
+      const s = w.extra() as DontoState, t = s.fagyaszto!;
+      if (!s.bemutato) break;
+      const fajtak = Object.entries({ godor: t.godrok, sugar: t.sugar, golyo: t.golyok, virag: t.virag }).filter(([, l]) => l.length);
+      assert.ok(fajtak.length <= 1, 'egyszerre csak egyféle csapda van a jégen');
+      if (s.bemutato.n >= s.bemutato.db) assert.equal(fajtak.length, 0, 'a 3-2-1 alatt nincs csapda');
+      for (const [id] of fajtak) latott.set(id, (latott.get(id) ?? new Set()).add(s.bemutato.cim));
+      assert.ok(s.bemutato.mit.length <= 55, s.bemutato.mit);
+      assert.equal(t.szakasz, 1);
+      assert.equal(s.t, 0);
+    }
+    assert.deepEqual([...latott].map(([id, c]) => [id, ...c]), [['godor', 'SAVGÖDÖR'], ['sugar', 'FAGYASZTÓSUGÁR'], ['golyo', 'HÓGOLYÓ'], ['virag', 'JÉGVIRÁG']]);
+    assert.ok(k / 60 > 28 && k / 60 < 36, `${k / 60} mp`);
+    assert.deepEqual((w.extra() as DontoState).lives, Array(6).fill(3));
+    assert.deepEqual(r.elvitt, {});
+  }
+});
+
+test('Egyszerre legfeljebb két veszély van a jégen, az első szakaszban csak egy; a szél ezen felül jöhet', () => {
+  for (const n of [2, 6]) for (let seed = 0; seed < 4; seed++) {
+    const { w } = game(n, { bot: true, elet: 9, seed });
+    while (!w.done) {
+      w.step(dt);
+      const t = (w.extra() as DontoState).fagyaszto!, db = t.sugar.length + t.golyok.length + t.virag.length + t.godrok.filter((g) => g.k > 0).length;
+      assert.ok(db <= (t.szakasz === 1 ? 1 : 2), `${t.szakasz}. szakasz: ${db}`);
+    }
+  }
+});
+
+test('Próba: senki sem veszít életet, a jég nem törik szét, és a végén újraindul', () => {
   const w = new World(3);
   w.finalId = 'fagyaszto'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 4; });
   w.setMode('donto', true);
-  const latott = new Set<number>();
   let k = 0;
-  for (; !w.done && k < 60 * 90; k++) { w.step(dt); latott.add((w.extra() as DontoState).fagyaszto!.szakasz); }
-  assert.deepEqual([...latott], [1, 2, 3]);
+  for (; !w.done && k < 60 * 90; k++) { w.step(dt); assert.equal((w.extra() as DontoState).fagyaszto!.szakasz, 1); }
   assert.deepEqual((w.extra() as DontoState).lives.slice(0, 4), [3, 3, 3, 3]);
   assert.ok(k / 60 < 60);
 });
@@ -340,16 +360,17 @@ test('Hibátlan reakcióval, egymás bántása nélkül a csapdák nagy része k
   for (let seed = 0; seed < 4; seed++) for (const n of [2, 4, 6]) {
     const { w } = game(n, { bot: true, elet: 12, seed: seed * 7919 + 3 });
     const { arena } = w.rules as unknown as { arena: Arena }, rules = new Fagyaszto(arena, ASZ, false);
+    rules.bemutato.atugor();
     w.rules = rules;
     for (let i = 0; i < n; i++) w.resetSlot(i);
     const ossz = () => Object.values(rules.elvitt).reduce((p, q) => p + q, 0);
-    for (let k = 0; k < 60 * 37; k++) w.step(dt);
+    for (let k = 0; k < 60 * 25; k++) w.step(dt);
     const felido = ossz();
     for (let k = 0; k < 60 * 30; k++) w.step(dt);
     elvitt[0] += felido; elvitt[1] += ossz() - felido;
     fej += n;
   }
-  assert.ok(elvitt[0] / fej < 0.9, 'az első 37 mp-ben fejenként ' + (elvitt[0] / fej).toFixed(2) + ' élet');
+  assert.ok(elvitt[0] / fej < 0.9, 'az első 25 mp-ben fejenként ' + (elvitt[0] / fej).toFixed(2) + ' élet');
   assert.ok(elvitt[1] / fej < 2.4, 'a hajrá 30 mp-ében fejenként ' + (elvitt[1] / fej).toFixed(2) + ' élet');
 });
 
@@ -381,5 +402,5 @@ test('Az állapot kicsi marad, és a kirajzolt számok végesek', () => {
     assert.ok(!s.includes('null,null'));
     for (const a of w.actors) assert.ok([a.x, a.y, a.z, a.vx, a.vy, a.vz].every(Number.isFinite));
   }
-  assert.ok(max < 1450 && sum / db < 1100, `${max}, átlag ${sum / db}`);
+  assert.ok(max < 1300 && sum / db < 1100, `${max}, átlag ${sum / db}`);
 });

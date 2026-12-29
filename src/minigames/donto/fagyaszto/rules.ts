@@ -5,39 +5,50 @@ import type { Controls } from '../../../shared/modes.ts';
 import type { Action, Effect } from '../../../shared/protocol.ts';
 import { award, beaten, clamp01 } from '../../kozos.ts';
 import type { Arena, Rules } from '../../rules.ts';
+import { Bemutato, type Lecke } from '../bemutato.ts';
 import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { FagyasztoBot } from './bot.ts';
 import {
-  BEFAGY, BOMBA_R, CSONT, DERM, ERKELY, FAGYOTT, FEL_X, FEL_Z, JELZES, kupban, LAPOK, lapN, lapX, lapZ, LEHEL, OSZLOP, ROBBAN, SODOR, SOR, SUGAR_UGRAS, sugarUt, TART, TX, TZ, utTav, VIRAG_R, ZSINOR,
-  type Baj, type Bomba, type FagyasztoState, type Godor, type Golyo, type Sugar, type Szel, type Virag,
+  BEFAGY, CSONT, DERM, ERKELY, FAGYOTT, FEL_X, FEL_Z, JELZES, kupban, LAPOK, lapN, lapX, lapZ, LEHEL, OSZLOP, SOR, SUGAR_UGRAS, sugarUt, TART, TX, TZ, utTav, VIRAG_R,
+  type Baj, type FagyasztoState, type Godor, type Golyo, type Sugar, type Szel, type Virag,
 } from './state.ts';
 
-export type Csapda = 'sugar' | 'golyo' | 'bomba' | 'virag';
-const CSAPDAK: readonly Csapda[] = ['sugar', 'golyo', 'bomba', 'virag'];
+export type Csapda = 'sugar' | 'golyo' | 'virag';
+const CSAPDAK: readonly Csapda[] = ['sugar', 'golyo', 'virag'];
 /** Párok a 2. szakaszban: az egyik megfagyaszt vagy odébb lök, a másik kihasználja. */
-const PAROK: readonly (readonly [Csapda, Csapda])[] = [['sugar', 'golyo'], ['virag', 'bomba'], ['golyo', 'bomba'], ['sugar', 'virag'], ['golyo', 'golyo'], ['bomba', 'sugar']];
+const PAROK: readonly (readonly [Csapda, Csapda])[] = [['sugar', 'golyo'], ['virag', 'golyo'], ['sugar', 'virag']];
 
-/** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp. A próba tömörített: mindenből látni valamit. */
-const ELES = { elso: 3, szakasz: [0, 18, 37], tasak: [9, 18, 26, 33] };
-const PROBA = { elso: 3, szakasz: [0, 16, 32], tasak: [9, 20], vege: 50 };
+/** Bemelegítés: előbb a fagyasztás és a lökés ép jégen, aztán egyenként a négy csapda. Más csapda később sem jön, csak a szél, a saját feliratával. */
+const LECKEK: readonly Lecke[] = [
+  { id: 'lehelet', cim: 'LEHELET', mit: 'Fújj rá kétszer valakire, aztán fuss neki a kockának!', mp: 8 },
+  { id: 'godor', cim: 'SAVGÖDÖR', mit: 'Menj le a repedező jégről, vagy lökj bele egy kockát!', mp: 6 },
+  { id: 'sugar', cim: 'FAGYASZTÓSUGÁR', mit: 'Ugord át! Akit eltalál, az jégkockává fagy.', mp: 7 },
+  { id: 'golyo', cim: 'HÓGOLYÓ', mit: 'Állj ki a nyilak útjából, vagy fújd vissza!', mp: 5.5 },
+  { id: 'virag', cim: 'JÉGVIRÁG', mit: 'Ne lépj a tüskékre, mert megfagysz!', mp: 5 },
+];
+/** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp, a bemelegítés után. A próba csak a nyugodt első szakaszig megy. */
+const ELES = { elso: 1.5, szakasz: [0, 16, 31], tasak: [8, 16, 25] };
+const PROBA = { elso: 1.5, szakasz: [0, 99, 99], tasak: [99], vege: 16 };
 /** Szakaszonként ennyi gödör van egyszerre, és ennyi ideig maradnak nyitva. */
-const GODOR = { db: [1, 2, 3], nyitva: [5.5, 6.5, 8] };
+const GODOR = { db: [1, 2, 2], nyitva: [9, 9, 7] };
 /** Az utolsó szakaszban ennyi mp után a gödrök már nem fagynak vissza, de legalább ennyi tábla mindig marad. */
-const OROK = 12, MARAD = 5;
+const OROK = 2, MARAD = [8, 6, 4, 3, 2];
+/** Sok élettel (3 fölött, 9-nél teljesen) ennyivel sűrűbbek a csapdák, hogy ne nyúljon el a döntő. */
+const SIETOS = 0.34;
 
 /** A csúszós jég: ennyire tapad a talp. */
 const TAPAD = 0.5;
 /** Ennyi ideig védett, akit baj ért, és ennyi ideig nem fagyasztható újra, aki kitört. */
-const VEDETT = 2.1, IMMUN = 2;
+const VEDETT = 1.8, IMMUN = 6;
 /** Ennyi állás után kezd rátelepedni a zúzmara, és ennyivel nő mp-enként. */
-const ZUZMARA = { utan: 1.5, no: 0.42, fogy: 0.17 };
+const ZUZMARA = { utan: 2.2, no: 0.36, fogy: 0.17 };
 /** Egy gombnyomás ennyit tör a jégen; ennél előbb senki sem tör ki. */
-const NYOMAS = 0.1, LEGALABB = 0.8;
+const NYOMAS = 0.14, LEGALABB = 0.6;
 /** Jégkocka: a meglökött kocka alapsebessége és a nekifutásból hozzáadott rész, a súrlódása, a visszapattanása. */
-const KOCKA = { alap: 10, futas: 0.8, surl: 0.42, pattan: 0.84 };
+const KOCKA = { alap: 9, futas: 0.8, surl: 0.42, pattan: 0.84 };
 /** Szél ereje. */
-const SZEL = 15;
+const SZEL = 13;
 /** A kieső ennyi mp-enként dobhat be valamit, és minden további kieső ennyivel lassítja. */
 const BOSSZU = { alap: 6, tobb: 1.5 };
 
@@ -56,6 +67,8 @@ const BOTOK: Ugyesseg = { react: 0.4, slip: 0.12, daze: 0.22 };
 
 /** Fagyasztó: leheletből jégkocka, nekifutásból biliárd, a gödör a lyuk. */
 export class Fagyaszto implements Rules<DontoState> {
+  /** Amíg fut, a meccs órája áll. */
+  readonly bemutato = new Bemutato(LECKEK);
   private t = 0;
   private end = Infinity;
   private win: number[] = [];
@@ -68,19 +81,20 @@ export class Fagyaszto implements Rules<DontoState> {
   private godrok: Godor[] = [];
   private sugar: (Sugar & { kor: number })[] = [];
   private golyok: (Golyo & { kor: number })[] = [];
-  private bombak: (Bomba & { vx: number; vy: number; vz: number })[] = [];
   private virag: Virag[] = [];
   private szel: Szel | null = null;
   private tasak: { x: number; y: number; z: number; vy: number; t: number } | null = null;
   private lanc = { by: -1, kik: new Set<number>(), t: 9 };
   private id = 0;
   private kovetkezo: number;
-  private kovGodor = 3.4;
+  private kovGodor = 1;
   private kovSzel = Infinity;
   private hanyTasak = 0;
   private sorban: Csapda[];
   private par: number;
   private talalt = new Set<number>();
+  /** Mennyire kell sietni, 0-1,3: a sok élet és a kevés játékos is elnyújtaná a döntőt. */
+  private readonly iram: number;
   private kep: FagyasztoState | null = null;
   /** Mi hány életet vitt el: csak a méréshez. */
   readonly elvitt: Record<string, number> = {};
@@ -89,11 +103,14 @@ export class Fagyaszto implements Rules<DontoState> {
 
   constructor(private readonly arena: Arena, ugyes: Ugyesseg = BOTOK, bantos = true) {
     const { actors, rng, playing } = arena;
-    this.terv = arena.practice ? PROBA : ELES;
-    this.kovetkezo = this.terv.elso;
     this.sorban = rng.shuffle([...CSAPDAK]);
     this.par = rng.int(0, PAROK.length - 1);
     this.lives = actors.map((_, i) => (playing(i) ? Math.min(MAXELET, Math.max(1, Math.round(arena.lives(i)) || 1)) : -1));
+    const van = this.lives.filter((n) => n > 0);
+    this.iram = arena.practice || !van.length ? 0 : Math.max(0, Math.min(1.3, (van.reduce((p, q) => p + q, 0) / van.length - 3) / 6 + Math.max(0, 4 - van.length) * 0.17));
+    const elobb = Math.max(0.58, 1 - 0.5 * this.iram);
+    this.terv = arena.practice ? PROBA : { ...ELES, szakasz: ELES.szakasz.map((t) => t * elobb), tasak: ELES.tasak.slice(0, this.iram > 0.6 ? 1 : this.iram > 0.3 ? 2 : 3).map((t) => t * elobb) };
+    this.kovetkezo = this.terv.elso;
     this.szemely = actors.map((_, i) => ({
       ved: 0, immun: 0, csont: 0, baj: '', ota: 9, all: 0, bosszu: 2.5, esett: this.lives[i] < 0 ? null : Infinity, bot: new FagyasztoBot(arena, i, ugyes, bantos),
       fagyott: -1, tor: 0, derm: 0, fuj: 9, szog: 0, tolt: 0, erte: 0, lokte: -1, lokve: 0, sodort: 0, golyoban: 0, lokott: 0,
@@ -103,6 +120,7 @@ export class Fagyaszto implements Rules<DontoState> {
     this.epit();
   }
 
+  get count(): number | null { return this.bemutato.count; }
   get done(): boolean { return this.t >= this.end + 3; }
   get tension(): number { return this.win.length ? 0.08 : Math.min(1, 0.3 + this.t / 105); }
 
@@ -116,8 +134,8 @@ export class Fagyaszto implements Rules<DontoState> {
     if (!this.parked(i)) return { stick: true, buttons: [{ action: 'jump', label: 'UGRÁS' }, { action: 'grab', label: 'LEHELET' }] };
     if (this.win.length) return { stick: false, buttons: [] };
     return {
-      stick: false, vote: this.szemely[i].bosszu > 0 ? 'ÚJ MEGLEPETÉS KÉSZÜL...' : 'DOBJ BE NEKIK VALAMIT!',
-      buttons: [{ action: 'left', label: 'HÓGOLYÓ' }, { action: 'right', label: 'BOMBA' }],
+      stick: false, vote: this.szemely[i].bosszu > 0 ? 'ÚJ MEGLEPETÉS KÉSZÜL...' : this.telve() ? 'VÁRJ, MÉG SOK A CSAPDA...' : 'DOBJ BE NEKIK VALAMIT!',
+      buttons: [{ action: 'left', label: 'HÓGOLYÓ' }, { action: 'right', label: 'JÉGVIRÁG' }],
     };
   }
 
@@ -125,9 +143,9 @@ export class Fagyaszto implements Rules<DontoState> {
     const p = this.szemely[i], a = this.arena.actors[i];
     if (this.lives[i] < 0 || this.end < Infinity) return;
     if (this.parked(i)) {
-      if ((action !== 'left' && action !== 'right') || p.bosszu > 0) return;
+      if ((action !== 'left' && action !== 'right') || p.bosszu > 0 || this.telve()) return;
       p.bosszu = BOSSZU.alap + BOSSZU.tobb * (this.lives.filter((n) => n === 0).length - 1);
-      if (action === 'left') this.golyo(i); else this.bomba();
+      if (action === 'left') this.golyo(i); else this.dob('virag');
       return;
     }
     if (p.csont > 0 || p.golyoban) return;
@@ -135,7 +153,7 @@ export class Fagyaszto implements Rules<DontoState> {
     if (p.fagyott >= 0) { if (p.fagyott > 0.2) p.tor = Math.min(1, p.tor + NYOMAS); return; }
     if (action === 'jump') a.jump();
     if (action === 'grab' && p.tolt <= 0 && a.stun <= 0) {
-      const cel = this.arena.isBot(i) ? a.heading : aimAssist(a, a.heading, [...this.szabadok().filter((j) => j !== i).map((j) => this.arena.actors[j]), ...this.bombak, ...this.golyok.filter((g) => g.k <= 0)], LEHEL.tav + 0.6, 0.75);
+      const cel = this.arena.isBot(i) ? a.heading : aimAssist(a, a.heading, [...this.szabadok().filter((j) => j !== i).map((j) => this.arena.actors[j]), ...this.golyok.filter((g) => g.k <= 0)], LEHEL.tav + 0.6, 0.75);
       p.fuj = 0; p.erte = 0; p.szog = a.angle = cel; p.tolt = LEHEL.tolt;
       // A jégen a saját lehelete kicsit hátratolja.
       a.vx -= Math.sin(cel) * 2; a.vz -= Math.cos(cel) * 2;
@@ -146,10 +164,10 @@ export class Fagyaszto implements Rules<DontoState> {
   bot(i: number, dt: number): void {
     const { arena } = this, p = this.szemely[i];
     arena.steer(i, 0, 0);
-    if (this.t < 1.2 || this.win.length || this.end < Infinity) return;
+    if ((!this.bemutato.fut && this.t < 0.4) || (this.bemutato.fut && this.bemutato.lecke?.id === 'lehelet' && this.bemutato.ota < 1.2) || this.win.length || this.end < Infinity) return;
     if (this.parked(i)) { if (p.bosszu <= 0 && arena.rng.chance(dt * 0.8)) this.press(i, arena.rng.chance(0.55) ? 'left' : 'right'); return; }
     if (p.csont > 0 || p.golyoban) return;
-    p.bot.step(this.allapot(), this.elok(), this.szemely.map((q) => q.ved > 0 || q.immun > 0), dt, (action) => this.press(i, action));
+    p.bot.step(this.allapot(), this.elok(), this.szemely.map((q) => q.ved > 0 || q.immun > 0), dt, (action) => this.press(i, action), !this.bemutato.fut || this.bemutato.lecke?.id === 'lehelet');
   }
 
   private maradt(): number[] { return this.lives.flatMap((n, i) => (n > 0 ? [i] : [])); }
@@ -158,14 +176,32 @@ export class Fagyaszto implements Rules<DontoState> {
   private szabadok(): number[] { return this.elok().filter((i) => this.szemely[i].fagyott < 0); }
   private kockak(): number[] { return this.elok().filter((i) => this.szemely[i].fagyott >= 0); }
 
+  /** A bemelegítés egy lépése: leckénként egyetlen csapda, tiszta pályán. A 3-2-1 alatt üres és ép a jég. */
+  private tanit(dt: number): void {
+    const { uj, vege } = this.bemutato.lep(dt), l = this.bemutato.lecke;
+    if (uj || !l) {
+      this.sugar = []; this.golyok = []; this.virag = []; this.kesz = false;
+      if (this.godrok.length) { this.godrok = []; this.epit(); }
+      this.szemely.forEach((p, i) => { if (p.golyoban) this.vissza(i); if (p.fagyott >= 0) this.kitor(i, false); p.derm = p.immun = 0; });
+      if (uj) this.szol('ding');
+    }
+    if (vege) for (const i of this.maradt()) if (this.szemely[i].csont <= 0) this.szemely[i].ved = VEDETT;
+    if (!l || l.id === 'lehelet' || this.kesz || this.bemutato.ota < 0.6) return;
+    this.kesz = true;
+    if (l.id === 'godor') this.nyit(false); else this.dob(l.id as Csapda);
+  }
+  /** Megjött már a mostani lecke csapdája. */
+  private kesz = false;
+
   step(dt: number): void {
-    this.t += dt;
+    if (this.bemutato.fut) this.tanit(dt); else this.bemutato.lep(dt);
+    if (!this.bemutato.fut) this.t += dt;
     this.kep = null;
     if (this.end < Infinity) { this.lecseng(dt); return; }
     this.jelenlet();
     if (!this.maradt().length) { this.end = this.t; return; }
     this.szakaszol();
-    if (this.t >= this.kovetkezo) this.kiad();
+    if (!this.bemutato.fut && this.t >= this.kovetkezo) this.kiad();
     this.nyilik(dt);
     this.fujSzel(dt);
     this.lehel(dt);
@@ -173,7 +209,6 @@ export class Fagyaszto implements Rules<DontoState> {
     this.csuszik(dt);
     this.pasztaz(dt);
     this.gurul(dt);
-    this.robban(dt);
     this.viragzik(dt);
     this.tasakol(dt);
     this.levon();
@@ -205,6 +240,8 @@ export class Fagyaszto implements Rules<DontoState> {
     this.szol(this.szakasz === 3 ? 'ajto' : 'pukk');
   }
 
+  /** A hajrá vége: 0-ról 1-re nő, nagyon hosszú meccsen másfélre, közben sűrűbben fúj a szél, és gyorsabban vándorol a jég. */
+  private veg(): number { return clamp01((this.t - this.terv.szakasz[2] - 16 + 8 * this.iram) / 18) + 0.5 * clamp01((this.t - 88) / 20); }
   /** Összefügg-e a jég, ha ezek a táblák hiányoznak? Így mindig van merre menni. */
   private egyben(nincs: ReadonlySet<number>): boolean {
     const van = Array.from({ length: LAPOK }, (_, n) => n).filter((n) => !nincs.has(n)), latott = new Set([van[0]]), sor = [van[0]];
@@ -224,11 +261,20 @@ export class Fagyaszto implements Rules<DontoState> {
     const db = this.godrok.length;
     this.godrok = this.godrok.filter((g) => g.z !== 0 || g.k > 0);
     if (valtozott || this.godrok.length !== db) this.epit();
-    if (this.t < this.kovGodor) return;
-    const orok = this.szakasz === 3 && this.t > this.terv.szakasz[2] + OROK;
+    if (this.bemutato.fut || this.t < this.kovGodor) return;
+    // Egyszerre egy tábla repedezik, és csak ha nincs már két csapda a jégen.
+    if (this.godrok.some((g) => g.k > 0) || this.csapdak() >= (this.szakasz === 1 ? 1 : 2)) { this.kovGodor = this.t + 0.3; return; }
+    const orok = this.orok();
+    // A hajrában egyre kevesebb tábla marad, a legvégén már csak kettő.
+    const marad = MARAD[Math.min(4, Math.max(0, Math.floor((this.t - this.terv.szakasz[2] - OROK) / (9 - 5 * this.iram))))];
     const van = this.godrok.filter((g) => g.z >= 0).length, allando = this.godrok.length - van;
-    if (van < GODOR.db[this.szakasz - 1] && allando + van < LAPOK - MARAD) this.nyit(orok);
-    this.kovGodor = this.t + [2.4, 2.1, orok ? 3.4 : 1.9][this.szakasz - 1];
+    if (van < GODOR.db[this.szakasz - 1] + (this.szakasz < 3 && this.iram > 0.4 ? 1 : 0) && allando + van < LAPOK - marad) this.nyit(orok);
+    else if (orok && !van) {
+      // Már csak a sziget maradt: az egyik széle visszafagy, a másik mindjárt elolvad, tehát mindig vándorolni kell.
+      const nincs = new Set(this.godrok.map((g) => g.n)), regi = this.godrok.find((g) => g.k <= 0 && szomszed(g.n).some((m) => !nincs.has(m)));
+      if (regi) { regi.z = BEFAGY + 0.3; this.kovGodor = this.t + BEFAGY + 0.4; return; }
+    }
+    this.kovGodor = this.t + [3, 2.6, orok ? 2.6 - 1 * this.veg() - 0.6 * this.iram : 2.2][this.szakasz - 1];
   }
 
   /** Új gödör valaki alatt vagy mellett, de sosem vágja ketté a jeget. */
@@ -237,7 +283,7 @@ export class Fagyaszto implements Rules<DontoState> {
     const jo = Array.from({ length: LAPOK }, (_, n) => n).filter((n) => !volt.includes(n) && this.egyben(new Set([...volt, n])))
       .map((n) => ({ n, d: Math.hypot(lapX(n) - c.x, lapZ(n) - c.z) + rng.range(0, 2.6) })).sort((a, b) => a.d - b.d)[0];
     if (!jo) return;
-    this.godrok.push({ id: ++this.id, n: jo.n, k: JELZES.godor, z: orok ? -1 : GODOR.nyitva[this.szakasz - 1] });
+    this.godrok.push({ id: ++this.id, n: jo.n, k: JELZES.godor - 0.7 * (orok ? this.veg() : 0), z: orok ? -1 : GODOR.nyitva[this.szakasz - 1] });
     this.szol('dobb');
     // Az életet adó tasak mindig az új gödör szélére pottyan.
     if (this.hanyTasak >= this.terv.tasak.length || this.t < this.terv.tasak[this.hanyTasak] || this.szakasz === 3) return;
@@ -248,6 +294,12 @@ export class Fagyaszto implements Rules<DontoState> {
     this.tasak = { x: lapX(jo.n) + dx * (TX / 2 + 0.65), z: lapZ(jo.n) + dz * (TZ / 2 + 0.65), y: 10, vy: 0, t: 0 };
     this.szol('ding');
   }
+
+  /** A hajrában a gödrök már nem fagynak vissza. */
+  private orok(): boolean { return this.szakasz === 3 && this.t > this.terv.szakasz[2] + OROK; }
+  private csapdak(): number { return this.sugar.length + this.golyok.length + this.virag.length; }
+  /** Egyszerre legfeljebb két veszély van a jégen, az elején egy, a repedező táblával együtt. A szél ezen felül jöhet. */
+  private telve(): boolean { return this.csapdak() + this.godrok.filter((g) => g.k > 0).length >= (this.szakasz === 1 ? 1 : 2); }
 
   // --------------------------------------------------------------- lehelet
 
@@ -265,9 +317,8 @@ export class Fagyaszto implements Rules<DontoState> {
         p.erte |= 1 << j;
         this.dermeszt(j, DERM);
       }
-      // A tárgyakat elfújja: a bombát és a hógolyót is vissza lehet küldeni.
+      // A tárgyakat elfújja: a hógolyót vissza lehet küldeni.
       const x = Math.sin(p.szog), z = Math.cos(p.szog);
-      for (const b of this.bombak) if (b.y < 1.2 && b.k <= ZSINOR && kupban(a, p.szog, b.x, b.z, BOMBA_R)) { b.vx = x * 11; b.vz = z * 11; }
       for (const g of this.golyok) if (g.k <= 0 && !(p.erte >> (8 + g.id % 16) & 1) && kupban(a, p.szog, g.x, g.z, g.r) && Math.abs(x) > 0.3 && Math.sign(x) !== Math.sign(g.vx)) {
         p.erte |= 1 << (8 + g.id % 16);
         g.vx = Math.sign(x) * (Math.abs(g.vx) + 1.5); g.by = i;
@@ -383,7 +434,6 @@ export class Fagyaszto implements Rules<DontoState> {
     for (const i of kockak) for (const j of this.szabadok()) this.talalkozik(i, j);
     for (const i of kockak) {
       const a = actors[i];
-      for (const b of this.bombak) if (b.y < 1.5 && Math.hypot(b.x - a.x, b.z - a.z) < a.radius + BOMBA_R + 0.1 && a.speed > 2) { b.vx = a.vx * 1.15; b.vz = a.vz * 1.15; }
     }
   }
   /** Jégkocka (`i`) és szabad játékos (`j`) összeér. */
@@ -454,12 +504,12 @@ export class Fagyaszto implements Rules<DontoState> {
     for (let n = 0; n < LAPOK; n++) {
       if (this.godrok.some((g) => g.n === n)) continue;
       const px = lapX(n) + rng.range(-0.5, 0.5), pz = lapZ(n) + rng.range(-0.5, 0.5);
-      const ar = rng.next() + (this.szakasz === 3 ? pz * 0.25 : 0) + this.bombak.filter((b) => Math.hypot(b.x - px, b.z - pz) < ROBBAN + 1).length * 5 + this.golyok.filter((g) => Math.abs(g.z - pz) < 2).length * 3
+      const ar = rng.next() + (this.szakasz === 3 ? pz * 0.25 : 0) + this.golyok.filter((g) => Math.abs(g.z - pz) < 2).length * 3
         + this.virag.filter((v) => Math.hypot(v.x - px, v.z - pz) < 2).length * 2 + this.elok().filter((j) => j !== i && Math.hypot(actors[j].x - px, actors[j].z - pz) < 2.2).length;
       if (ar < legjobb) { legjobb = ar; x = px; z = pz; }
     }
     const a = actors[i], p = this.szemely[i];
-    a.place(x, 7, z);
+    a.place(x, 6, z);
     a.grounded = false;
     p.csont = 0; p.golyoban = 0; p.fagyott = -1; p.derm = 0; p.lokve = 0; p.all = 0; p.ved = a.guard = VEDETT;
   }
@@ -470,7 +520,7 @@ export class Fagyaszto implements Rules<DontoState> {
     const p = this.szemely[i];
     if (p.ved > 0 || this.talalt.has(i)) return;
     this.talalt.add(i);
-    this.elvitt[ok] = (this.elvitt[ok] ?? 0) + 1;
+    if (!this.bemutato.fut) this.elvitt[ok] = (this.elvitt[ok] ?? 0) + 1;
     p.ved = VEDETT;
     this.ujBaj(i, baj);
     this.arena.emit(baj === 'csont' ? { type: 'fell', slot: i, cue: 'loccs' } : { type: 'hit', slot: i, cue: baj === 'ho' ? 'puff' : undefined });
@@ -480,7 +530,7 @@ export class Fagyaszto implements Rules<DontoState> {
   private levon(): void {
     const { arena, talalt } = this;
     if (!talalt.size) return;
-    if (!arena.practice) {
+    if (!arena.practice && !this.bemutato.fut) {
       for (const i of talalt) this.lives[i]--;
       if (!this.maradt().length) for (const i of talalt) this.lives[i] = 1;
       for (const i of talalt) if (!this.lives[i]) {
@@ -504,7 +554,7 @@ export class Fagyaszto implements Rules<DontoState> {
 
   /** Eldőlt: a csapdák eltűnnek, a gödrök befagynak, a győztes ép jégen marad. */
   private lecseng(dt: number): void {
-    this.sugar = []; this.golyok = []; this.bombak = []; this.virag = []; this.tasak = null; this.szel = null;
+    this.sugar = []; this.golyok = []; this.virag = []; this.tasak = null; this.szel = null;
     if (this.godrok.length) { this.godrok = []; this.epit(); }
     this.szemely.forEach((p, i) => {
       p.ota += dt; p.ved = 0; p.fagyott = -1; p.derm = 0; p.fuj = 9;
@@ -542,58 +592,53 @@ export class Fagyaszto implements Rules<DontoState> {
   }
 
   private kiad(): void {
-    const { rng } = this.arena, k = this.szakasz;
-    if (k === 2) {
+    const { rng } = this.arena, k = this.szakasz, gyors = 1 - SIETOS * this.iram;
+    // Gödör mindig legyen, mert abba lehet csúsztatni: a csapda megvárja, amíg kinyílik egy.
+    if (this.telve() || !this.godrok.length || (this.orok() && this.csapdak() >= 1)) { this.kovetkezo = this.t + 0.3; return; }
+    if (k === 2 && !this.csapdak() && !this.godrok.some((g) => g.k > 0) && rng.chance(0.5)) {
       this.par = (this.par + rng.int(1, PAROK.length - 1)) % PAROK.length;
       for (const c of PAROK[this.par]) this.dob(c);
-      this.kovetkezo = this.t + 2.8;
+      this.kovetkezo = this.t + 4 * gyors;
       return;
     }
-    if (!this.sorban.length) this.sorban = rng.shuffle(k === 1 ? [...CSAPDAK] : [...CSAPDAK, 'golyo', 'bomba', 'bomba']);
+    if (!this.sorban.length) this.sorban = rng.shuffle([...CSAPDAK, 'golyo']);
     this.dob(this.sorban.pop()!);
-    const hajra = clamp01((this.t - this.terv.szakasz[2]) / 30);
-    this.kovetkezo = this.t + (k === 1 ? 2.5 : 1.35 - 0.7 * hajra);
+    this.kovetkezo = this.t + [2.6, 2.4, 2 - 0.8 * this.veg()][k - 1] * gyors;
   }
   dob(c: Csapda): void {
     const { rng } = this.arena;
     if (c === 'golyo') { this.golyo(-1); return; }
-    if (c === 'bomba') { this.bomba(); return; }
     if (c === 'virag') {
       this.virag.push({ id: ++this.id, ...this.hova(1.8), k: JELZES.virag });
-      if (this.virag.length > 3) this.virag.shift();
       this.szol('tikk');
       return;
     }
-    if (this.sugar.length >= (this.szakasz === 3 ? 2 : 1)) return;
     // A két oldalfalról vagy hátulról süt be, és a terem egyik szélétől a másikig fordul.
     const honnan = rng.pick([-1, 0, 1].filter((h) => !this.sugar.some((s) => Math.sign(s.x) === h))), ir = rng.chance(0.5) ? 1 : -1, kozep = honnan ? -honnan * Math.PI / 2 : 0;
     this.sugar.push({ id: ++this.id, x: honnan * (FEL_X + 0.4), z: honnan ? 0 : -FEL_Z - 0.4, a: kozep - ir * (honnan ? 0.95 : 1.25), ir, k: JELZES.sugar, kor: honnan ? 1.9 : 2.5 });
     this.szol('ajto');
   }
-  private bomba(): void { if (this.bombak.length < 4) this.bombak.push({ id: ++this.id, ...this.hova(0.9), y: 13, k: JELZES.bomba + ZSINOR, vx: 0, vy: 0, vz: 0 }); }
   private golyo(by: number): void {
     const { rng } = this.arena;
-    if (this.golyok.length >= 3) return;
     const ol = rng.chance(0.5) ? -1 : 1, z = this.celpont().z + rng.range(-0.5, 0.5);
-    this.golyok.push({ id: ++this.id, by, k: JELZES.golyo, kor: 0, x: ol * (FEL_X - 0.4), y: 0, z: Math.max(-FEL_Z + 1.1, Math.min(FEL_Z - 1.1, z)), vx: -ol * 8.6, r: 0.75, bent: 0 });
+    this.golyok.push({ id: ++this.id, by, k: JELZES.golyo, kor: 0, x: ol * (FEL_X - 0.4), y: 0, z: Math.max(-FEL_Z + 1.1, Math.min(FEL_Z - 1.1, z)), vx: -ol * 8.8, r: 0.85, bent: 0 });
     this.szol('ajto');
   }
 
   private fujSzel(dt: number): void {
     const { actors, rng } = this.arena;
     if (!this.szel) {
-      if (this.t < this.kovSzel) return;
+      if (this.bemutato.fut || this.t < this.kovSzel) return;
       this.szel = { id: ++this.id, k: JELZES.szel, ir: rng.chance(0.5) ? 1 : -1 };
       this.szol('puki');
     }
     const w = this.szel, elott = w.k;
     w.k -= dt;
     if (elott > 0 && w.k <= 0) this.szol('suhan');
-    if (w.k < -TART.szel) { this.szel = null; this.kovSzel = this.t + rng.range(3.4, 4.6); return; }
+    if (w.k < -TART.szel) { this.szel = null; this.kovSzel = this.t + rng.range(4.2, 5.6) * (1 - 0.5 * this.veg()); return; }
     if (w.k > 0) return;
     const x = w.ir * 0.66 * SZEL * dt, z = 0.75 * SZEL * dt;
     for (const i of this.elok()) if (actors[i].y > -0.2) { const k = this.szemely[i].fagyott >= 0 ? 0.8 : 1; actors[i].vx += x * k; actors[i].vz += z * k; }
-    for (const b of this.bombak) if (b.k < ZSINOR) { b.vx += x; b.vz += z; }
   }
 
   private pasztaz(dt: number): void {
@@ -606,7 +651,7 @@ export class Fagyaszto implements Rules<DontoState> {
       if (elott > 0) this.szol('suhan');
       s.a += s.ir * s.kor / TART.sugar * dt;
       const ut = sugarUt(s, this.kockak().map((i) => ({ x: actors[i].x, z: actors[i].z, r: actors[i].radius * 1.05 })));
-      for (const i of this.szabadok()) if (actors[i].y < SUGAR_UGRAS && actors[i].y > -0.3 && utTav(ut, actors[i].x, actors[i].z) < actors[i].radius * 0.75 + 0.15) this.megfagy(i);
+      for (const i of this.szabadok()) if (actors[i].y < SUGAR_UGRAS && actors[i].y > -0.3 && utTav(ut, actors[i].x, actors[i].z) < actors[i].radius * 0.55 + 0.12) this.megfagy(i);
     }
     this.sugar = this.sugar.filter((s) => s.k > -TART.sugar);
   }
@@ -616,7 +661,7 @@ export class Fagyaszto implements Rules<DontoState> {
     for (const g of this.golyok) {
       if (g.k > 0) { g.k -= dt; if (g.k <= 0) this.szol('suhan'); continue; }
       g.kor += dt;
-      g.r = Math.min(1.2, g.r + 0.38 * dt);
+      g.r = Math.min(1.3, g.r + 0.4 * dt);
       g.x += g.vx * dt;
       if (g.y < 0 || !this.jeges(g.x, g.z) && Math.abs(g.x) < FEL_X) g.y -= 7 * dt;
       for (const i of this.elok()) {
@@ -630,7 +675,6 @@ export class Fagyaszto implements Rules<DontoState> {
           p.golyoban = g.id; g.bent |= 1 << i;
         }
       }
-      for (const b of this.bombak) if (b.y < 1 && Math.hypot(b.x - g.x, b.z - g.z) < g.r + BOMBA_R) { b.vx = g.vx * 1.6; b.vz = (b.z - g.z) * 6; }
       this.virag = this.virag.filter((v) => Math.hypot(v.x - g.x, v.z - g.z) > g.r + 0.3);
       for (const i of this.maradt()) if (this.szemely[i].golyoban === g.id) { Object.assign(actors[i], { x: g.x, y: Math.max(-1, g.y) + g.r * 0.4, z: g.z, vx: g.vx, vz: 0, vy: 0 }); this.szemely[i].ved = VEDETT; }
     }
@@ -652,47 +696,6 @@ export class Fagyaszto implements Rules<DontoState> {
       });
       return false;
     });
-  }
-
-  private robban(dt: number): void {
-    const { actors, emit } = this.arena, marad: typeof this.bombak = [];
-    for (const b of this.bombak) {
-      const elott = b.k;
-      b.k -= dt;
-      if (b.k > ZSINOR) b.y = 13 * (1 - ((JELZES.bomba + ZSINOR - b.k) / JELZES.bomba) ** 2);
-      else {
-        if (elott > ZSINOR) b.y = 0;
-        const van = this.jeges(b.x, b.z);
-        if (!van || b.y < 0) { b.vy -= 40 * dt; b.y += b.vy * dt; } else b.y = b.vy = 0;
-        const f = Math.exp(-1.1 * dt); b.vx *= f; b.vz *= f;
-        b.x += b.vx * dt; b.z += b.vz * dt;
-        this.fal(b, BOMBA_R, 0.7, this.szakasz < 3);
-        // Aki nekifut, elrúgja.
-        for (const i of this.szabadok()) {
-          const a = actors[i], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, v = (a.vx * dx + a.vz * dz) / d;
-          if (d > a.radius + BOMBA_R || Math.abs(a.y - b.y) > 1 || v < 3 || Math.hypot(b.vx, b.vz) > a.speed) continue;
-          b.vx = a.vx * 1.6 + dx / d * 2; b.vz = a.vz * 1.6 + dz / d * 2;
-          emit({ type: 'cue', slot: i, cue: 'puff' });
-        }
-        const utem = b.k > 1.2 ? 0.45 : 0.2;
-        if (Math.floor(elott / utem) !== Math.floor(b.k / utem)) this.szol('tikk');
-      }
-      if (b.y < -1.4) { this.szol('loccs'); continue; }
-      if (b.k > 0) { marad.push(b); continue; }
-      this.szol('pukk');
-      this.virag = this.virag.filter((v) => Math.hypot(v.x - b.x, v.z - b.z) > ROBBAN);
-      for (const i of this.elok()) {
-        const a = actors[i], p = this.szemely[i], dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1;
-        if (d > SODOR || Math.abs(a.y - b.y) > 3 || a.y < -0.5) continue;
-        // A jég felfogja a robbanást: széttörik, aki benne volt, megúszta.
-        if (p.fagyott >= 0) { a.vx += dx / d * 13; a.vz += dz / d * 13; if (d < ROBBAN) this.kitor(i, true); continue; }
-        if (p.ved > 0) continue;
-        const kozel = d < ROBBAN;
-        if (kozel) this.talal(i, 'korom', 'bomba');
-        a.knock(dx / d * (kozel ? 8 : 7), kozel ? 10 : 5, dz / d * (kozel ? 7 : 6), kozel ? 0.45 : 0.25, 0.4, kozel ? 0.09 : 0);
-      }
-    }
-    this.bombak = marad;
   }
 
   /** Jégvirág: aki belelép, megfagy. */
@@ -734,11 +737,10 @@ export class Fagyaszto implements Rules<DontoState> {
       godrok: this.godrok.map((g) => ({ id: g.id, n: g.n, k: r(g.k), z: r(g.z) })),
       sugar: this.sugar.map((s) => ({ id: s.id, x: r(s.x), z: r(s.z), a: r3(s.a), ir: s.ir, k: r(s.k) })),
       golyok: this.golyok.map((g) => ({ id: g.id, x: r(g.x), y: r(g.y), z: r(g.z), vx: r(g.vx), r: r(g.r), k: r(g.k), by: g.by, bent: g.bent })),
-      bombak: this.bombak.map((b) => ({ id: b.id, x: r(b.x), y: r(b.y), z: r(b.z), k: r(b.k) })),
       virag: this.virag.map((v) => ({ id: v.id, x: r(v.x), z: r(v.z), k: r(v.k) })),
       szel: this.szel && { id: this.szel.id, k: r(this.szel.k), ir: this.szel.ir },
       tasak: this.tasak && { x: r(this.tasak.x), y: r(this.tasak.y), z: r(this.tasak.z) },
-      jeg: sz.map((p) => (p.fagyott >= 0 ? r(Math.max(p.tor, clamp01(p.fagyott / FAGYOTT) ** 3)) : -1)), derm: sz.map((p) => r(p.derm)), fuj: sz.map((p) => (p.fuj < LEHEL.tolt ? r(p.fuj) : 9)),
+      jeg: sz.map((p) => (p.fagyott >= 0 ? r(Math.max(p.tor, clamp01(p.fagyott / FAGYOTT) ** 3)) : p.immun > 0 ? -2 : -1)), derm: sz.map((p) => r(p.derm)), fuj: sz.map((p) => (p.fuj < LEHEL.tolt ? r(p.fuj) : 9)),
       baj: sz.map((p) => p.baj), ota: sz.map((p) => (p.ota < 3 ? r(p.ota) : 9)),
       lanc: { by: this.lanc.by, db: this.lanc.kik.size, t: r(Math.min(9, this.lanc.t)) },
     };
@@ -747,7 +749,7 @@ export class Fagyaszto implements Rules<DontoState> {
     return {
       kind: 'donto', phase: this.win.length ? 'vege' : this.t < this.terv.elso ? 'be' : 'megy', t: this.t, win: this.win, lives: this.lives, ved: this.szemely.map((p) => r(p.ved)),
       szalag: 0, pres: null, kar: { x: 0, v: 0, ir: 1, k: null }, trutyi: null, darabok: [], lap: ['pres', 'kar'], szavazat: [], voting: false,
-      rush: this.szakasz === 3 && !this.tasak, fagyaszto: this.allapot(),
+      rush: this.szakasz === 3 && !this.tasak, bemutato: this.bemutato.allapot(), fagyaszto: this.allapot(),
     };
   }
 }

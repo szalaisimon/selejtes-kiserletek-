@@ -76,13 +76,13 @@ A **Beállítások** alatt választhatsz pályahosszt.
 
 1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
 2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, testrészeket gyűjtötök, és versenyeztek a kapukért: aki egy kapuhoz elsőként ér, egy plusz életet kap.
-3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukról keverhetik a bajt: a Szalagon a következő csapdáról szavaznak, a többi pályán maguk dobnak be valamit a még játszók közé.
+3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Előbb jön egy rövid bemelegítés, ahol a csapdák egyenként mutatkoznak be, és még senki sem veszít életet. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukról keverhetik a bajt: a Szalagon a következő csapdáról szavaznak, a többi pályán maguk dobnak be valamit a még játszók közé.
 
 A **fognál** elfogynak a lépéseid. A következő körben legalább ötöst kell dobnod, a helyezésedért kapott lépés nem számít bele. Ha nem sikerül, legközelebb bárkinek elég a négyes, majd a hármas. Aki kitöri, testrészt kap, és rögtön továbblép. A többiek előtt is szabad az út.
 
 Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kapsz egy testrészt attól, akinek a legtöbb van. Ha te állsz az élen, te adsz a legkevesebbet gyűjtőnek.
 
-A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fagyasztjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egymás lábán lógva másztok a sav elől. A **Nagymosásban** a forgó dob tetejéről zuhantok egymásra. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
+A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fújjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egymás lábán lógva másztok a sav elől. A **Nagymosásban** a forgó dob tetejéről zuhantok egymásra. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
 
 <table>
 <tr>
@@ -123,8 +123,8 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Gumikar | Kapd el a lényeket a közös medencében. A béka +1, a polip +3, a denevér +5, az aranybogár +9, a bomba −4 pont |
 | Csontdaru | Építsd a legmagasabb csonttornyot |
 | Hol a béka? | Kövesd a négy álarc alatt bujkáló békát |
-| Hörcsögkerék | Váltott lábbal taposs nyolcvanat, különben a kerék visz magával |
-| Kriokarate | Találd el a sáv közepét, hogy egyszerre két tömb is törjön |
+| Hörcsögkerék | Váltott lábbal taposs nyolcvanat, miközben a BAL és a JOBB helyet cserél |
+| Kriokarate | Találd el a sáv közepét, de figyelj, néha gumi kerül a bakra |
 | Klóncsirke | A szélhez igazítsd az ütést, a csirke úgyis visszajön reklamálni |
 | Sugármosoda | Mosd le a világító koszt, aztán nézz fel az égre |
 | Vágd ketté! | Felezz szemre, a piócát pedig harmadold |

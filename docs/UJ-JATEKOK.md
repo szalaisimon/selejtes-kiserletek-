@@ -1,13 +1,13 @@
-# Hat új kísérlet az 1.4.0-ban
+# Hat kísérlet részletesen
 
 A váróban a **Játékválasztó** gombbal összeállíthatod a 29 minijátékból a sorsolást. A **Próba** gombbal bármelyik játék azonnal kipróbálható. A hat döntő külön sorban van, a táblát kihagyva mindenki három élettel rajtol.
 
 ![Próba a hat külön indítható döntővel](kepek/donto-proba.jpg)
 
-| Hol a béka? | Hörcsögkerék | Kriokarate |
+| Hol a béka? | Öt menetben 4, 6, 8, 10 és 12 csere jön. Egy csere ideje 0,39-ről 0,28 mp-re rövidül, a végén egy pillanatra megállnak. Ugyanaz a pár nem fordul rögtön vissza. A negyediktől a béka egyszer átugrik. Öt másodpercig módosíthatod a tippedet. A végén a színes korongok elárulják, ki mire fogadott. A jó tipp 2 pont, az utolsó 4. |
 | --- | --- | --- |
 | ![Béka](../kepek/jatek-beka.jpg) | ![Futam](../kepek/jatek-kerek.jpg) | ![Jégtörés](../kepek/jatek-karate.jpg) |
-| Klóncsirke | Sugármosoda | Vágd ketté! |
+| Klóncsirke | Háromszor 7 mp alatt állítsd be a szöget 10 és 80 fok között. A színes sáv csak nagyjából mutatja, meddig repül a csirke, és közben végig vándorol. A szél erejét a szélzsák és egy szó mutatja, szám nincs. Hátszélben célozz 45° fölé, ellenszélben alá. A végén a kijelző megadja az ideális szöget. A legrövidebbet repülő csirke visszajön reklamálni. |
 | ![Célzás](../kepek/jatek-csirke.jpg) | ![Mosás](../kepek/jatek-mosoda.jpg) | ![Eredmény](../kepek/jatek-vagas.jpg) |
 
 [Az eredeti 1.4 összehasonlító lapja, hat új és négy korábbi játék a kijelzőn és a telefonon](kepek/uj-jatekok.jpg)
@@ -15,8 +15,8 @@ A váróban a **Játékválasztó** gombbal összeállíthatod a 29 minijátékb
 | Játék | Mit érdemes figyelni? |
 | --- | --- |
 | Hol a béka? | Öt menetben 4, 6, 8, 10 és 12 csere jön. Egy csere ideje 0,63-ról 0,31 mp-re rövidül. Ugyanaz a pár nem fordul rögtön vissza. A negyediktől a béka egyszer átugrik. Öt másodpercig módosíthatod a tippedet. A végén a színes korongok elárulják, ki mire fogadott. A jó tipp 2 pont, az utolsó 4. |
-| Hörcsögkerék | Három futam, egyenként 80 lépés vagy 20 mp. Ha kétszer ugyanazt a lábad használod, 0,6 mp-ig átfordulsz. A célfotó a győztes idejét és a lemaradást mutatja. Aki nem ért célba, annál a lépésszám számít. |
-| Kriokarate | Tíz ütésre egyenként 3 mp van. A zöld sáv 1, a közepe 2 tömböt ér. Három rontás után a kéz jégbe fagy. A kiszabaduló gumikacsa a szomszéd fejére is érkezhet. Minden tömb 1 pontot ér, az utolsó ütésnél is. |
+| Hörcsögkerék | Három futam, egyenként 80 lépés vagy 20 mp. Ha kétszer ugyanazt a lábad használod, 0,6 mp-ig átfordulsz. Jelzés után a BAL és a JOBB helyet cserél: aki 0,35 mp után is a régi szerint nyom, 0,9 mp-ig bukfencezik, és 3 lépést visszagurul. Banánhéjnál 0,7 mp-ig állni kell. Tartósan másodpercenként 7,5 lépés fölött a kerék kipörög. Aki nem ért célba, annál a lépésszám számít. |
+| Kriokarate | Tíz ütésre egyenként 3 mp van. A zöld sáv 1, a közepe 2 tömböt ér. A 2-9. körben három egyedi kör jön, mindenkinek ugyanaz, előre kiírva: gumi (csak a közepe jó, 3 pont), óriástömb (2 vagy 4 pont), csel vagy dobszó. A tizedik mindig óriástömb. Három rontás után a kéz jégbe fagy. |
 | Klóncsirke | Háromszor 7 mp alatt állítsd be a szöget 10 és 80 fok között. A szaggatott ív szélcsendet mutat, a színes az aktuális röppályát. Hátszélben célozz 45° fölé, ellenszélben alá. A végén a kijelző megadja az ideális szöget. A kezdősebesség 30, a gravitáció 20. A szél −15 és +15 közötti vízszintes gyorsulás, a gép mögött 0 métert mérünk. A legrövidebbet repülő csirke visszajön reklamálni. |
 | Sugármosoda | Háromszor 12 mp. A 25 folt öt hullámban érkezik a rajtnál, majd 2,6, 5,2, 8 és 9,2 mp-nél. A sárhoz egy, a világító folthoz három áthúzás kell. Két dörzsölés között hagyd el a foltot. Koppintgatással nem jön le. A galamb 8 mp-nél minden autóra ugyanoda pottyant. Azonos tisztaságnál az utolsó sikeres törlés ideje dönt. A legkoszosabb autó gazdája is kap egy öblítést. |
 | Vágd ketté! | Ötször 8 mp. Az első négy tárgyat tizenegyből keveri a gép ismétlés nélkül, mindenkinek ugyanúgy. A végén mindig a pióca jön. A pont 10-ből indul, ebből az 50%-tól mért eltérés jön le százalékpontban, legfeljebb 10. Fél százalékponton belül +3 és SEBÉSZ! A piócát két, a rajzfelületen nem kereszteződő vonallal kell harmadolni. A legnagyobb eltérés számít, a bónusszal együtt duplázva. |

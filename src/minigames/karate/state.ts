@@ -1,14 +1,17 @@
 /** A telefon sávja, a szerver számítása és a botok is ezt a mozgást használják. Az idő ms, a menet indulásától. */
 
 /** Mi áll a bakon. A menet elején mindenkinél ugyanaz, és a visszaszámlálás alatt már látszik. */
-export const JEG = 0, GUMI = 1, ORIAS = 2, CSEL = 3, DOB = 4;
-export type Kor = 0 | 1 | 2 | 3 | 4;
+export const JEG = 0, GUMI = 1, ORIAS = 2, CSEL = 3, DOB = 4, LEBEG = 5, INGA = 6;
+export type Kor = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const EGYEDI: readonly Kor[] = [GUMI, CSEL, DOB, ORIAS, LEBEG, INGA];
 export const KOROK: readonly { nev: string; mit: string }[] = [
   { nev: '', mit: '' },
   { nev: 'GUMI', mit: 'GUMITÖMB! CSAK A KÖZEPE JÓ' },
   { nev: 'ÓRIÁS', mit: 'ÓRIÁSTÖMB! DUPLA PONT' },
   { nev: 'CSEL', mit: 'CSEL! MEGÁLL ÉS VISSZAFORDUL' },
   { nev: 'DOB', mit: 'DOBSZÓ! LASSÚ, LASSÚ, GYORS' },
+  { nev: 'LEBEG', mit: 'LEBEG! A ZÖLD SÁV IS MOZOG' },
+  { nev: 'INGA', mit: 'INGA! KÖZÉPEN A LEGGYORSABB' },
 ];
 /** A telefonnak küldött egyetlen szám: a kör fajtája és a csel változata. */
 export const param = (kor: Kor, valtozat = 0) => kor + 10 * valtozat;
@@ -23,7 +26,7 @@ export const sweep = (r: number) => 900 - 50 * r;
 export const band = (r: number, p = 0) => (0.2 - 0.011 * r) * (korOf(p) === GUMI ? 0.56 : 1);
 export const kozep = (r: number, p = 0) => (korOf(p) === GUMI ? band(r, p) : band(r) / 3);
 /** Ennyi pontot ér az egyes és a kettes találat. */
-export const ertek = (p: number): readonly [number, number, number] => [[0, 1, 2], [0, 0, 3], [0, 2, 4], [0, 1, 2], [0, 1, 2]][korOf(p)] as [number, number, number];
+export const ertek = (p: number): readonly [number, number, number] => [[0, 1, 2], [0, 0, 3], [0, 2, 4], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2]][korOf(p)] as [number, number, number];
 
 /**
  * A csel: [meddig tart, mennyit megy], futási időben mérve. A jelző a sáv előtt megtorpan, aztán visszafordul vagy átvágódik.
@@ -51,18 +54,21 @@ function ut(u: number, lista: readonly (readonly [number, number])[], korbe: boo
 export function needle(r: number, ms: number, p = 0) {
   const u = ms / sweep(r), kor = korOf(p);
   const hol = kor === CSEL ? ut(u, CSELEK[Math.floor(p / 10) % VALTOZATOK], false) : kor === DOB ? ut(u, UTEM, true) : u;
-  return Math.abs(1 - (hol % 2));
+  const x = Math.abs(1 - (hol % 2));
+  return kor === INGA ? 0.5 - 0.5 * Math.cos(Math.PI * x) : x;
 }
+/** Hol van a zöld sáv közepe. A lebegő jégnél ez is úszik, lassabban, mint a jelző. */
+export const celja = (ms: number, p = 0) => (korOf(p) === LEBEG ? 0.5 + 0.22 * Math.sin(ms / 620) : 0.5);
 /** 2: a közepe, 1: a sáv széle, 0: mellé. */
 export function blocks(r: number, ms: number, p = 0) {
-  const d = Math.abs(needle(r, ms, p) - 0.5);
+  const d = Math.abs(needle(r, ms, p) - celja(ms, p));
   return d <= kozep(r, p) ? 2 : d <= band(r, p) ? 1 : 0;
 }
 /** Mikor ér a jelző pontosan a közepére: ezekre céloz a bot. */
 export function athalad(r: number, p: number, meddig = 3000) {
   const l: number[] = [];
-  for (let ms = 4, e = needle(r, 0, p) - 0.5; ms <= meddig; ms += 4) {
-    const d = needle(r, ms, p) - 0.5;
+  for (let ms = 4, e = needle(r, 0, p) - celja(0, p); ms <= meddig; ms += 4) {
+    const d = needle(r, ms, p) - celja(ms, p);
     if (d === 0 || d * e < 0) l.push(ms - 2);
     e = d || e;
   }

@@ -4,10 +4,11 @@ import {
 import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
 import { backdrop, lettering, parts, shadowCatcher } from '../diszlet.ts';
 import { Kedv, Rugo, zsele } from '../formak.ts';
+import { lcd } from '../premium.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { legkozelebb, pont } from './ritmus.ts';
-import { AGY, IRANY, MONITOR, UTEM, type DefibState } from './state.ts';
+import { AGY, IRANY, MONITOR, RITMUSOK, UTEM, type DefibState } from './state.ts';
 
 /** A szív gépének peremén a nyolc lámpahely és a rekesz: art/labor/defib.py, `gep`. */
 const LAMPA = { r: 2.13, y: 1.6 }, REKESZ = { r: 1.95, y: 2.35, lap: 12 };
@@ -150,6 +151,8 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
   for (const p of [keret, monkeret, lapat, csont]) p.visible = false;
   root.add(back, model, shadowCatcher(26, 16), shadowCatcher(26, 16, 0, AGY.y, 0, 0.12), rekesz.mesh, kor, felirat, ...lampak);
 
+  // A szív alján a ritmus neve, alatta a mintája: hosszú köz, nagy lyuk a két pötty között.
+  const tabla = lcd(root, 3.7, 1.06, 0, REKESZ.y + 0.05, 1.86, 90);
   let dobb = 9, csukva = 0, elo = 0;
   const dir = new Quaternion(), le = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0)), fel = new Vector3(0, 1, 0);
 
@@ -165,6 +168,15 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
     },
     update(s: DefibState, { poses, dt, time }: ViewContext) {
       dobb += dt;
+      tabla.mesh.visible = s.phase === 'be' || s.phase === 'hall';
+      const hol = s.phase === 'hall' ? s.db : 0;
+      if (tabla.mesh.visible) tabla.draw(s.ritmus + '/' + hol, (c, w, h) => {
+        const { nev, koz } = RITMUSOK[s.ritmus];
+        c.fillStyle = '#10201f'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 34); c.fill();
+        c.fillStyle = '#f2fdff'; c.font = `900 ${h * 0.5}px Tabla, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nev, w / 2, h * 0.36, w * 0.9);
+        let x = 0; const at = Array.from({ length: UTEM }, (_, i) => { const e = x; x += koz[i % koz.length][0]; return e; }), k = w * 0.8 / at[UTEM - 1];
+        at.forEach((e, i) => { c.fillStyle = i < hol ? '#ff8f9c' : '#4c7787'; c.beginPath(); c.arc(w * 0.1 + e * k, h * 0.78, i === hol - 1 ? 11 : 8, 0, 7); c.fill(); });
+      });
       const csend = s.phase === 'csend', ertek = s.phase === 'ertek' || s.phase === 'vege', rajz = s.phase === 'vege' ? 9 : s.t;
       csukva += ((csend ? 1 : 0) - csukva) * Math.min(1, dt * (csend ? 16 : 7));
       if (!csend && csukva < 0.004) csukva = 0;

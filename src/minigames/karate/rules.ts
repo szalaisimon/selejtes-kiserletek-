@@ -1,7 +1,7 @@
 import { lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
-import { athalad, blocks, CSAPAS, CSEL, DOB, ertek, GUMI, JEG, korOf, ORIAS, param, VALTOZATOK, type Kor } from './state.ts';
+import { athalad, blocks, CSAPAS, CSEL, EGYEDI, ertek, GUMI, JEG, korOf, LEBEG, ORIAS, param, VALTOZATOK, type Kor } from './state.ts';
 export interface KarateState extends Clock {
   kind: 'karate';
   /** Mi áll a bakon: 0 jég, a többi egyedi kör (`KOROK`). A visszaszámlálás alatt már a következőé. */
@@ -25,13 +25,13 @@ export class Karate extends Rounds<KarateState> {
   constructor(arena: Arena) {
     super(arena);
     const { rng } = arena;
-    // Három egyedi kör a tízből, mindig más fajta, az utolsó pedig mindig óriástömb: ott még lehet fordítani.
-    const [a, b, c] = rng.shuffle([GUMI, CSEL, DOB, ORIAS] as Kor[]);
+    // Négy egyedi kör a tízből, a hat fajtából mindig más négy, az utolsó pedig mindig óriástömb: ott még lehet fordítani.
+    const [a, b, c, d] = rng.shuffle([...EGYEDI]);
     this.terv = Array.from({ length: 10 }, () => param(JEG));
-    [[rng.int(1, 2), a], [rng.int(4, 5), b], [rng.int(7, 8), c]].forEach(([r, k]) => (this.terv[r] = param(k as Kor, k === CSEL ? rng.int(0, VALTOZATOK - 1) : 0)));
+    [[rng.int(1, 2), a], [4, b], [6, c], [8, d]].forEach(([r, k]) => (this.terv[r] = param(k as Kor, k === CSEL ? rng.int(0, VALTOZATOK - 1) : 0)));
     // Cirkusz: sima jég helyett is mutatvány jön, két egyforma sosem egymás után.
     if (arena.mutans) for (let r = 0; r < 9; r++) {
-      const kor = rng.pick(([GUMI, CSEL, DOB, ORIAS] as Kor[]).filter((k) => (r ? k !== korOf(this.terv[r - 1]) : k !== GUMI) && (r < 8 || k !== ORIAS)));
+      const kor = rng.pick(EGYEDI.filter((k) => (r ? k !== korOf(this.terv[r - 1]) : k !== GUMI && k !== LEBEG) && (r < 8 || k !== ORIAS)));
       this.terv[r] = param(kor, kor === CSEL ? rng.int(0, VALTOZATOK - 1) : 0);
     }
     this.terv[9] = param(ORIAS);

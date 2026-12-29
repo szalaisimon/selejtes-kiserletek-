@@ -5,7 +5,7 @@ import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { glow } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
-import { CROAK, HOP, LEAP, pace, REST, type BekaState } from './rules.ts';
+import { CROAK, DISZEK, HOP, hossz, KEVERES, LEAP, REST, type BekaState } from './rules.ts';
 
 /** A négy tavirózsalevél helye a vízen. A maszkok ezek között cserélnek. */
 const place = (i: number) => (i - 1.5) * 6.3;
@@ -53,7 +53,31 @@ function mask(root: Group) {
   for (let j = 0; j < 3; j++) rim(g, blue, 0, 0.84, 1.12 + j * 0.23, 0.73, 0.093);
   cap(g, white, 0, 0.84, 1.64, 0.72, 0.24);
   for (let j = -2; j <= 2; j++) box(g, ink, 0.2 * j, 0.84, 1.78, 0.11, 0.88 - 0.1 * j * j, 0.09);
-  return g;
+  return { g, diszek: Array.from({ length: DISZEK }, (_, i) => dekor(g, i)) };
+}
+/** Ami a maszk fején ül: cilinder, party-csákó, nyuszifül, virág, ördögszarv. */
+function dekor(g: Group, melyik: number) {
+  const d = put(g, new Group(), 0, 3.1, 0);
+  if (melyik === 0) {
+    cap(d, ink, 0, 0.06, 0, 1.15, 0.16).rotation.x = 0;
+    cap(d, ink, 0, 0.66, 0, 0.74, 1.1).rotation.x = 0;
+    cap(d, '#ff9c8d', 0, 0.3, 0, 0.77, 0.26).rotation.x = 0;
+  } else if (melyik === 1) {
+    for (let j = 0; j < 5; j++) cap(d, j % 2 ? '#fff3c4' : '#f58fb6', 0, 0.12 + j * 0.3, 0, 0.82 - j * 0.16, 0.3).rotation.x = 0;
+    oval(d, '#ffd45e', 0, 1.62, 0, 0.27);
+  } else if (melyik === 2) {
+    for (const s of [-1, 1]) {
+      const f = put(d, new Group(), s * 0.56, 0.7, 0);
+      f.rotation.z = -s * 0.2;
+      oval(f, '#f4f0f7', 0, 0, 0, 0.34, 1.05, 0.24);
+      oval(f, '#ffb5c5', 0, -0.05, 0.16, 0.19, 0.78, 0.12);
+    }
+  } else if (melyik === 3) {
+    cap(d, '#6fbf74', 0, 0.3, 0, 0.09, 0.8).rotation.x = 0;
+    for (let j = 0; j < 6; j++) oval(d, '#ff9ecb', Math.cos(j * 1.047) * 0.44, 1 + Math.sin(j * 1.047) * 0.44, 0, 0.3, 0.3, 0.14);
+    oval(d, '#ffe07a', 0, 1, 0.1, 0.27, 0.27, 0.16);
+  } else for (const s of [-1, 1]) for (let j = 0; j < 4; j++) oval(d, j > 2 ? '#ffd9a0' : '#e8635a', s * (0.7 + 0.1 * j * j * 0.5), 0.02 + 0.28 * j, 0, 0.34 - 0.07 * j, 0.26, 0.34 - 0.07 * j);
+  return d;
 }
 function frog(root: Group) {
   const g = put(root, new Group()),
@@ -123,7 +147,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
     reset() {
       landed.fill(-9);
     },
-    update({ phase, round, t, from, to, frog: f, picks }, ctx) {
+    update({ phase, round, t, from, to, hova, fajta, disz, frog: f, picks }, ctx) {
       const jump = phase === 'jump',
         reveal = phase === 'reveal',
         show = phase === 'show',
@@ -140,14 +164,16 @@ export async function loadBeka(): Promise<View<BekaState>> {
               : 'STOP'
             : jump
               ? 'ÁTSZÖKIK!'
+              : phase === 'count' || (show && fajta)
+                ? 'KEVERÉS: ' + KEVERES[fajta]
               : reveal
                 ? 'BREKK!'
                 : show
                   ? 'ITT VAGYOK!'
                   : 'FIGYELJ!')
       );
-      const kesz = pace(round) - REST;
-      if (swap && t >= kesz && (last.phase !== 'swap' || last.t < kesz || last.t > t)) landed[from] = landed[to] = time;
+      const kesz = hossz(round, hova) - REST;
+      if (swap && t >= kesz && (last.phase !== 'swap' || last.t < kesz || last.t > t)) hova.forEach((h, i) => { if (h !== i) landed[i] = time; });
       if (jump && t >= 0.92 && (last.phase !== 'jump' || last.t < 0.92)) landed[from] = landed[to] = time;
       if (show && t >= 1.66 && (last.phase !== 'show' || last.t < 1.66)) landed[f] = time;
       last = { phase, t, from, to };
@@ -157,8 +183,10 @@ export async function loadBeka(): Promise<View<BekaState>> {
       const arc = Math.sin(Math.PI * k);
       const watch = show || reveal ? place(f) : jump || swap ? place(from) + (place(to) - place(from)) * (jump ? hop.k : k) : 0;
       const dir = Math.sign(to - from);
-      masks.forEach((g, i) => {
-        const s = swap ? (i === from ? 1 : i === to ? -1 : 0) : 0;
+      masks.forEach(({ g, diszek }, i) => {
+        // Aki a `from` irányába indul, az elöl megy, a szembejövő hátul.
+        const ide = hova[i], merre = Math.sign(ide - i), s = swap && merre ? (merre === dir ? 1 : -1) : 0;
+        diszek.forEach((d, j) => (d.visible = j === disz));
         const lift =
           show && i === f
             ? pop(t / 0.22) * (1 - smooth((t - 1.5) / 0.16))
@@ -168,14 +196,14 @@ export async function loadBeka(): Promise<View<BekaState>> {
                 ? pop(t / 0.2) * (1 - smooth((t - 0.8) / 0.12))
                 : 0;
         // Az egyik elöl, alacsonyan, a másik hátul, magasan: a két út a csere közepén sem takarja egymást. Távoli cserénél végig ott maradnak, hogy a köztük állót is kikerüljék.
-        const long = Math.abs(to - from) > 1,
+        const long = Math.abs(ide - i) > 1,
           bend = long ? Math.min(1, arc * 1.7) : arc;
         const since = time - landed[i],
           squash = s && k < 1 ? 0 : Math.exp(-11 * since) * Math.cos(26 * since);
-        const speed = s * dir * arc;
+        const speed = s ? merre * arc : 0;
         const tall = 1 - 0.13 * squash + 0.05 * Math.abs(speed);
         g.position.set(
-          place(i) + s * (place(to) - place(from)) * k,
+          place(i) + (s ? (place(ide) - place(i)) * k : 0),
           lift * 2.75 + (s > 0 ? (long ? 1.05 : 0.7) : s < 0 ? 3.35 : 0) * bend,
           PAD_Z + (s > 0 ? (long ? 3.1 : 2.2) : s < 0 ? -1.9 : 0) * bend
         );

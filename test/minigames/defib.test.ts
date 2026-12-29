@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { BUNTETES, HALLHATO, TIMING } from '../../src/minigames/defib/rules.ts';
 import { ertekel } from '../../src/minigames/defib/ritmus.ts';
-import { UTEM, type DefibState } from '../../src/minigames/defib/state.ts';
+import { MENETEK, RITMUSOK, SANTA, UTEM, type DefibState } from '../../src/minigames/defib/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
 
@@ -119,5 +119,15 @@ describe('defib: Defibrillátor', () => {
     assert.ok(avg > 45 && avg < 66, `átlag ${avg}`);
     assert.ok(Math.min(...wins) > 25, `${wins}`);
     assert.ok(holt < 26, `holtverseny ${holt}`);
+  });
+  test('nyolc ritmus van, menetenként nehezebb készletből, a név és a dobogás egyezik, a minta a csendben is folytatódik', () => {
+    const volt = new Set<number>();
+    for (let seed = 1; seed <= 24; seed++) play(seed, [], (s, _, r) => {
+      volt.add(s.ritmus); assert.ok(MENETEK[s.n].includes(s.ritmus));
+      const { koz } = RITMUSOK[s.ritmus]; assert.equal(r.beats.length, 2 * UTEM);
+      for (let i = 1; i < r.beats.length; i++) { const d = r.beats[i] - r.beats[i - 1], [a, b] = koz[(i - 1) % koz.length]; assert.ok(d > a - 0.02 && d < b + 0.02 && d > 0.3, `${RITMUSOK[s.ritmus].nev} ${d}`); }
+    });
+    assert.equal(volt.size, RITMUSOK.length); assert.equal(new Set(RITMUSOK.map((r) => r.nev)).size, RITMUSOK.length);
+    assert.equal(RITMUSOK[SANTA].nev, 'SÁNTA SZÍV');
   });
 });

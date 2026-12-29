@@ -100,7 +100,7 @@ describe('röntgen', () => {
   const start = (n = 2) => { const g = game<RontgenState>('rontgen', n); g.until(() => g.s().phase === 'kerdes'); return g; };
   const jo = (s: RontgenState) => s.targyak.map((t) => s.valaszok.indexOf(t));
   test('minden tárgynak van neve és képe, és egy csoportban négy különböző van', async () => {
-    assert.equal(CSOPORTOK.length, KOROK); assert.deepEqual(new Set(CSOPORTOK.flat()), new Set(Object.keys(TARGYAK)));
+    assert.ok(CSOPORTOK.length >= 2 * KOROK); for (const c of CSOPORTOK) assert.equal(new Set(c).size, 4); assert.equal(CSOPORTOK.flat().length, Object.keys(TARGYAK).length); assert.deepEqual(new Set(CSOPORTOK.flat()), new Set(Object.keys(TARGYAK)));
     for (const id of [...Object.keys(TARGYAK), 'test', 'bordak']) assert.ok((await stat(`public/premium/rtg-${id}.webp`)).size > 1000, id);
   });
   test('a korai jó tipp többet ér, a rossz semmit, és nem lehet meggondolni', () => {

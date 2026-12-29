@@ -12,10 +12,17 @@ export const DOL = 1.35;
 export const ROVAS = 3;
 /** Két torony közepe közti távolság. */
 export const KOZ = 5.3;
+/** Mit hoz a daru: combcsont, gerinc, műfogsor, halszálka, és az aranycsont, amelyik pontosan ejtve kettőt ér. */
+export const DARABOK = ['combcsont', 'gerinc', 'műfogsor', 'halszálka', 'aranycsont'] as const;
+export const ARANY = 4;
+/** Ötcsontonként egy vonal a falon, és hogy mi ilyen magas. */
+export const MERCE = ['TACSKÓ', 'PORSZÍVÓ', 'NAGYI', 'ZSIRÁF', 'DINÓ', 'TORONYHÁZ', 'FELHŐ', 'HOLD'];
 
 export interface Torony {
   /** A torony alja, és a csontok eltérése ettől, alulról felfelé. */
   x: number; csont: number[];
+  /** Melyik emelet miből van (`DARABOK`), és mi lóg most a darun. */
+  fajta: number[]; jon: number;
   /** A daru helye a torony aljához képest. */
   daru: number;
   /** Ami épp esik: hol, és mennyit tett meg az útból, 0-1. */

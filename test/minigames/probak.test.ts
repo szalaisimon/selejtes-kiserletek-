@@ -5,12 +5,12 @@ import { futas } from '../../src/minigames/kerek/phone.ts';
 import { ALLO, BAJ, BANAN, CSERES, TURELEM, UTON, csuszos, jelzes, kioszt, lep, musor, type Tortenik } from '../../src/minigames/kerek/state.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
 import { HOP, LEAP, pace } from '../../src/minigames/beka/rules.ts';
-import { ORIAS, GUMI, CSEL, DOB, JEG, VALTOZATOK, CSAPAS, athalad, blocks, band, ertek, korOf, needle, param, sweep } from '../../src/minigames/karate/state.ts';
+import { ORIAS, GUMI, EGYEDI, INGA, LEBEG, celja, CSEL, DOB, JEG, VALTOZATOK, CSAPAS, athalad, blocks, band, ertek, korOf, needle, param, sweep } from '../../src/minigames/karate/state.ts';
 import { guess, optimum } from '../../src/minigames/csirke/flight.ts';
 import { flight } from '../../src/minigames/csirke/rules.ts';
-import { initial } from '../../src/minigames/mosoda/state.ts';
+import { csomag, foltok, initial, kibont as kocsi, LAPOK, percent, SAR, vehicles } from '../../src/minigames/mosoda/state.ts';
 import { measure } from '../../src/minigames/vagas/area.ts';
-import type { Polygon } from '../../src/minigames/vagas/shape.ts';
+import { HOSSZUAK, kibont as kibontVagas, shape, type Polygon } from '../../src/minigames/vagas/shape.ts';
 
 const ids = ['beka', 'kerek', 'karate', 'csirke', 'mosoda', 'vagas'];
 function game(id: string, n = 2) {
@@ -34,7 +34,8 @@ test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pil
     jumps = 0,
     prev = '',
     n = 0;
-  let lastPair = '';
+  let lastPair = '', nagy = 0;
+  const fajtak = new Set<number>(), diszek = new Set<number>();
   const swaps = [0, 0, 0, 0, 0];
   while (!w.done && n++ < 5400) {
     const s = w.extra()!;
@@ -42,11 +43,13 @@ test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pil
     if (s.phase === 'show') pos = s.frog;
     if (s.phase === 'swap' && s.t === 0) {
       const pair = [s.from,s.to].sort().join();
-      if (swaps[s.round]) assert.notEqual(pair,lastPair);
-      lastPair=pair;
+      assert.deepEqual([...s.hova].sort(), [0, 1, 2, 3]); assert.equal(s.hova[s.from], s.to);
+      const mind = s.hova.every((h, i) => h !== i);
+      if (mind) { nagy++; assert.ok(s.fajta); } else if (swaps[s.round]) assert.notEqual(pair,lastPair);
+      lastPair=mind ? '' : pair;
+      fajtak.add(s.fajta); diszek.add(s.disz);
       swaps[s.round]++;
-      if (pos === s.from) pos = s.to;
-      else if (pos === s.to) pos = s.from;
+      pos = s.hova[pos];
     }
     if (s.phase === 'jump' && prev !== 'jump') {
       assert.equal(s.from, pos);
@@ -67,6 +70,7 @@ test('négy álarc, öt menet, két átugrás, a követhető hely az utolsó pil
     w.step(1 / 60);
   }
   assert.equal(jumps, 2);
+  assert.deepEqual([...fajtak].sort(), [0, 1, 2], 'mindhárom keverés előkerül'); assert.equal(diszek.size, 5); assert.ok(nagy >= 8, `${nagy}`);
   assert.deepEqual(swaps, [4, 6, 8, 10, 12]);
   assert.equal(w.seats[0].score, 12);
   assert.equal(w.seats[1].score, 12);
@@ -119,14 +123,15 @@ test('a rossz láb pontosan 600 ms, a nyolcvanadik lépés csak egyszer zár', (
 test('a csere mindenkinél egyszerre jön, a türelmi idő után a régi kiosztás botlás, a csel nem cserél', () => {
   const w = game('kerek', 6);
   assert.equal(new Set([0, 1, 2, 3, 4, 5].map((i) => turn(w, i).param)).size, 1);
+  const musorok = [0, 1, 2].map(() => new Set<string>());
   for (let mag = 1; mag < 400; mag++)
     for (const round of [0, 1, 2]) {
       const m = musor(mag * 7717, round);
-      assert.equal(m[0].mi, 'csere');
+      assert.ok(m.some((e) => e.mi === 'csere') && (round > 0 || m[0].mi === 'csere')); musorok[round].add(m.map((e) => e.mi).join());
       assert.ok(m[0].at >= 4700 && m.at(-1)!.at < 18600 && jelzes(m[0]) === (round ? 1000 : 2000) && (round > 0 || m.length === 1), `${m.at(-1)!.at}`);
       assert.ok(m.every((e, i) => !i || e.at - m[i - 1].at >= 1900), 'két jelzés sosem ér egymásba');
-      assert.equal(m.some((e) => e.mi === 'csel'), round === 2);
     }
+  assert.equal(musorok[0].size, 1); assert.ok(musorok[1].size >= 6 && musorok[2].size >= 12, `${musorok.map((x) => x.size)}`);
   const m: Tortenik[] = [{ at: 5000, mi: 'csere' }, { at: 8000, mi: 'csel' }];
   const v = [9, 4900, -1, 0, 0, 0]; // Az utolsó lépés bal volt.
   for (const d of [0, 30, 60, 100, 119, 120, TURELEM - 1])
@@ -248,7 +253,7 @@ test('jég, három rontás után kiesés, a gumi nem fagyaszt, a találat a kör
   advance(w, 2);
   assert.ok(w.done);
 });
-test('karate: minden meccsben három különböző egyedi kör van, előre látszik, mindenkinek ugyanaz, a végén óriástömb', () => {
+test('karate: minden meccsben négy különböző egyedi kör van, előre látszik, mindenkinek ugyanaz, a végén óriástömb', () => {
   const latott = new Set<number>();
   for (let seed = 1; seed <= 30; seed++) {
     const w = new World(seed * 77);
@@ -268,18 +273,21 @@ test('karate: minden meccsben három különböző egyedi kör van, előre láts
     assert.equal(korok[0], JEG);
     const egyedi = korok.slice(0, 9).filter((k) => k !== JEG);
     assert.equal(new Set(egyedi).size, egyedi.length);
-    if (korok.length === 10) { assert.equal(egyedi.length, 3); assert.equal(korok[9], ORIAS); }
+    if (korok.length === 10) { assert.equal(egyedi.length, 4); assert.equal(korok[9], ORIAS); }
     egyedi.forEach((k) => latott.add(k));
   }
-  assert.equal(latott.size, 4);
+  assert.equal(latott.size, EGYEDI.length);
 });
 test('karate: a jelző minden körben folytonos, követhető sebességű, és legalább háromszor átér a közepén', () => {
-  for (let r = 0; r < 10; r++) for (const p of [param(JEG), param(GUMI), param(ORIAS), param(DOB), ...Array.from({ length: VALTOZATOK }, (_, v) => param(CSEL, v))]) {
+  for (let r = 0; r < 10; r++) for (const p of [param(JEG), param(GUMI), param(ORIAS), param(DOB), param(LEBEG), param(INGA), ...Array.from({ length: VALTOZATOK }, (_, v) => param(CSEL, v))]) {
     for (let ms = 1; ms <= 3000; ms++) assert.ok(Math.abs(needle(r, ms, p) - needle(r, ms - 1, p)) <= 1.7 / sweep(r), `${r} ${p} ${ms}`);
     const jo = athalad(r, p);
     assert.ok(jo.length >= 3, `${r} ${p} ${jo}`);
     for (const ms of jo) assert.equal(blocks(r, Math.round(ms), p), 2);
   }
+  // A lebegő körben a cél is elmozdul, máshol egy helyben marad.
+  const celok = (p: number) => new Set(Array.from({ length: 30 }, (_, j) => celja(j * 100, p).toFixed(2))).size;
+  assert.ok(celok(param(LEBEG)) > 10); assert.equal(celok(param(INGA)), 1);
   // A cselnél a jelző tényleg megáll és visszafordul.
   for (let v = 0; v < VALTOZATOK; v++) {
     let all = 0, vissza = 0, elozo = 0;
@@ -299,7 +307,7 @@ test('szélcsendben 45 fok és 45 méter, hát- és ellenszélben változik az o
 });
 test('a trutyihoz három külön áthúzás kell, és nyolc másodpercnél jön a galamb', () => {
   const w = game('mosoda'),
-    pad = sikalas(turn(w), () => {}, 'red');
+    pad = sikalas({ ...turn(w), param: 0 }, () => {}, 'red');
   const hit = (ms: number, x = 19, y = 56) => {
     pad.point!('down', x-7, y, ms);
     pad.point!('move', x+7, y, ms);
@@ -400,10 +408,17 @@ const samples: Record<string, number[][]> = {
     [34, 0, 34, 100],
   ],
 };
-for (const [id, vs] of Object.entries(samples))
+/** A sorsolt tárgyhoz a legjobb és egy rossz függőleges vágás. */
+function vagasok(w: World): number[][] {
+  const { param, objectId } = turn(w), p = shape(objectId!, kibontVagas(param).angle), hiba = (x: number) => measure(p, [x, 0, x, 100], false)?.error ?? 99;
+  const jo = Array.from({ length: 41 }, (_, j) => 30 + j).sort((a, b) => hiba(a) - hiba(b))[0];
+  return [[jo, 0, jo, 100], [jo + 4, 0, jo + 4, 100]];
+}
+for (let [id, vs] of Object.entries(samples))
   test(id + ' – 300 ms késés sem cseréli meg a sorrendet', () => {
     function play(lag: number) {
       const w = game(id);
+      if (id === 'vagas') vs = vagasok(w);
       advance(w, turn(w).duration / 1000);
       send(w, 1, vs[1]);
       advance(w, lag);
@@ -466,9 +481,9 @@ test('A szike tárgyai közösek, változnak és ugyanazon a műtéten belül ne
       w.step(1/60);
     }
     assert.equal(new Set(order.values()).size,5);
-    assert.equal(order.get(4),4);
+    assert.ok(HOSSZUAK.includes(order.get(4)!));
   }
-  assert.ok(deck.size>=9);
+  assert.ok(deck.size>=14);
 });
 test('Hat vágásnál az utolsó arány is majdnem három másodpercig olvasható',()=>{
   const w=game('vagas',6);
@@ -480,4 +495,26 @@ test('Hat vágásnál az utolsó arány is majdnem három másodpercig olvashat�
   const b=w.extra();
   assert.ok(b?.kind==='vagas'&&b.phase==='reveal');
   assert.deepEqual(b.revealed,a.revealed);
+});
+
+test('mosoda: hat kocsi, tizenkét foltrend, és a telefon ugyanazt látja, mint a kijelző', () => {
+  const kocsik = new Set<number>(), rendek = new Set<string>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const w = new World(seed); w.setMode('mosoda'); const sor: number[] = [];
+    while (!w.done) {
+      const s = w.extra(); assert.ok(s?.kind === 'mosoda'); assert.equal(turn(w).param, s.kosz);
+      if (sor.length === s.round) sor.push(kocsi(s.kosz).kocsi);
+      w.step(1 / 60);
+    }
+    assert.equal(new Set(sor).size, 3, 'egy meccsen nincs két egyforma'); sor.forEach((k) => kocsik.add(k));
+  }
+  assert.equal(kocsik.size, vehicles.length);
+  for (let lap = 0; lap < LAPOK; lap++) for (let fok = 0; fok < 3 + SAR; fok++) {
+    const p = csomag(fok, 4, lap), f = foltok(p); assert.deepEqual(kocsi(p), { fok, kocsi: 4, lap });
+    // Minden rendben ugyanannyi kosz jön ugyanakkor, a galamb helye és ideje fix, és semmi sem lóg ki a mosható területről.
+    assert.deepEqual(f.map((x) => x[2]).sort(), foltok(0).map((x) => x[2]).sort()); assert.deepEqual(f[12], [49, 48, 8000]);
+    assert.ok(f.every(([x, y]) => x >= 6 && x <= 94 && y >= 30 && y <= 75)); assert.equal(percent(initial(p), p), 0); assert.equal(percent(initial(p).fill(0), p), 100);
+    if (!fok) rendek.add(f.map((x) => x[2]).join());
+  }
+  assert.ok(rendek.size >= 10, `${rendek.size}`);
 });

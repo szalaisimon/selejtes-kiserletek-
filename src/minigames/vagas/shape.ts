@@ -13,7 +13,31 @@ export const labels = [
   'MINTACSIZMA',
   'KÍSÉRLETI HAL',
   'HAJSZÁRÍTÓ',
+  'MAMUTCSONT',
+  'AGYMINTA',
+  'KAKTUSZ',
+  'PIZZASZELET',
+  'PINCESZELLEM',
+  'TENGERALATTJÁRÓ',
+  'LUFITACSKÓ',
+  'GUMIKROKODIL',
 ];
+/** A hosszú tárgyak: ezek közül kerül ki a záró kör, amelyiket három részre kell vágni. */
+export const HOSSZUAK = [4, 17, 18, 19];
+/** Sarkos vázlatból kerekded körvonal. */
+const kerek = (p: Polygon, n = 2): Polygon =>
+  n
+    ? kerek(
+        p.flatMap(([x, y], j): Polygon => {
+          const [u, v] = p[(j + 1) % p.length];
+          return [
+            [x + (u - x) / 4, y + (v - y) / 4],
+            [x + (3 * (u - x)) / 4, y + (3 * (v - y)) / 4],
+          ];
+        }),
+        n - 1
+      )
+    : p;
 const shapes: Polygon[] = [
   [
     [36, 15],
@@ -275,6 +299,14 @@ const shapes: Polygon[] = [
     [20, 53],
     [14, 46],
   ],
+  kerek([[30, 44], [14, 42], [8, 28], [18, 16], [30, 20], [38, 34], [60, 50], [72, 54], [88, 52], [94, 66], [84, 78], [80, 90], [64, 90], [58, 74], [40, 58], [32, 58]]),
+  kerek([[12, 52], [12, 34], [26, 28], [32, 16], [48, 20], [62, 12], [74, 24], [88, 30], [88, 50], [80, 64], [66, 66], [64, 86], [54, 86], [50, 70], [34, 74], [18, 68]]),
+  kerek([[42, 88], [42, 64], [22, 64], [14, 54], [14, 34], [24, 34], [26, 50], [42, 50], [42, 18], [50, 8], [58, 18], [58, 42], [72, 42], [74, 26], [84, 26], [84, 48], [76, 56], [58, 56], [58, 88]], 1),
+  [[12, 24], [20, 16], [34, 13], [50, 12], [66, 13], [80, 16], [88, 24], [84, 31], [73, 50], [70, 63], [65, 65], [62, 58], [51, 90]],
+  kerek([[24, 88], [22, 44], [28, 20], [50, 8], [72, 20], [78, 44], [80, 88], [70, 76], [61, 90], [50, 76], [40, 90], [33, 76]], 1),
+  kerek([[8, 60], [12, 48], [28, 42], [40, 42], [42, 28], [46, 16], [54, 16], [54, 28], [60, 42], [78, 44], [84, 36], [92, 36], [92, 76], [84, 76], [78, 68], [60, 74], [24, 74], [12, 70]], 1),
+  kerek([[6, 38], [18, 30], [22, 16], [34, 18], [34, 34], [42, 42], [76, 42], [84, 24], [92, 26], [88, 46], [88, 60], [84, 80], [74, 80], [72, 62], [40, 62], [40, 80], [28, 80], [28, 56], [20, 48], [8, 48]], 1),
+  kerek([[4, 50], [6, 42], [28, 40], [32, 30], [42, 30], [46, 38], [62, 36], [78, 42], [94, 32], [96, 40], [82, 58], [74, 62], [74, 74], [64, 74], [62, 64], [46, 64], [44, 76], [34, 76], [32, 62], [6, 58]], 1),
 ];
 export function shape(round: number, angle: number): Polygon {
   const a = (angle * Math.PI) / 180,
@@ -324,6 +356,14 @@ export function drawObject(c: CanvasRenderingContext2D, r: number, a: number) {
       '#f9bb8a',
       '#a6e6db',
       '#ebb6dc',
+      '#f6ecd2',
+      '#f7b3bd',
+      '#a8dc8c',
+      '#ffd770',
+      '#e6f4ff',
+      '#ffd35c',
+      '#ff9fbf',
+      '#a5dd7e',
     ][r]
   );
   grad.addColorStop(
@@ -341,6 +381,14 @@ export function drawObject(c: CanvasRenderingContext2D, r: number, a: number) {
       '#b65441',
       '#398798',
       '#ac619e',
+      '#c4a878',
+      '#c4657f',
+      '#3f8f5c',
+      '#ec8f3c',
+      '#86a9d6',
+      '#d98a26',
+      '#d8487f',
+      '#3f9450',
     ][r]
   );
   trace(c, shapes[r]);
@@ -367,7 +415,8 @@ export function drawObject(c: CanvasRenderingContext2D, r: number, a: number) {
     dot(x + 1, y, 3, navy);
     dot(x + 2, y - 1, 1, ivory);
   };
-  if (r === 5) {
+  if (r >= 12) reszlet(c, r, dot, eye, navy, ivory);
+  else if (r === 5) {
     eye(67, 31);
     c.fillStyle = '#ed9660';
     c.fillRect(76, 35, 18, 14);
@@ -457,6 +506,85 @@ export function drawObject(c: CanvasRenderingContext2D, r: number, a: number) {
     }
   }
   c.restore();
+}
+type Pont = (x: number, y: number, r: number, fill: string) => void;
+/** A nyolc új tárgy rajza. Egyenként egy-két jellemző részlet, hogy a sötét műtőasztalon is azonnal kiderüljön, mi az. */
+function reszlet(c: CanvasRenderingContext2D, r: number, dot: Pont, eye: (x: number, y: number) => void, navy: string, ivory: string) {
+  const ut = (p: number[][], color: string, w: number) => {
+    c.beginPath();
+    p.forEach(([x, y]) => c.lineTo(x, y));
+    c.strokeStyle = color;
+    c.lineWidth = w;
+    c.lineCap = 'round';
+    c.stroke();
+  };
+  const iv = (x: number, y: number, s: number, a: number, b: number, color: string, w: number) => {
+    c.beginPath();
+    c.arc(x, y, s, a, b);
+    c.strokeStyle = color;
+    c.lineWidth = w;
+    c.lineCap = 'round';
+    c.stroke();
+  };
+  if (r === 12) {
+    ut([[36, 42], [62, 60]], '#ffffff', 4);
+    ut([[44, 52], [48, 57], [47, 62]], '#8d7446', 1.4);
+    ut([[60, 57], [65, 62], [63, 68]], '#8d7446', 1.4);
+    dot(19, 27, 3, '#fffdf4');
+    dot(80, 62, 3, '#fffdf4');
+  } else if (r === 13) {
+    ut([[50, 18], [47, 30], [52, 42], [48, 56], [51, 68]], '#a2415f', 2.2);
+    for (const [x, y, s, a] of [[27, 40, 9, 3.4], [38, 32, 7, 0.4], [33, 56, 9, 2.6], [40, 50, 6, 5.6], [64, 28, 8, 3], [76, 38, 8, 0.2], [66, 46, 8, 2.2], [76, 54, 6, 5.4], [60, 60, 6, 0.8]]) iv(x, y, s, a, a + 3, '#b9506f', 1.9);
+  } else if (r === 14) {
+    for (const x of [46.5, 50, 53.5]) ut([[x, 16], [x, 88]], '#2f7a4a', 0.9);
+    for (let j = 0; j < 26; j++) {
+      const [x, y] = j < 14 ? [44 + (j % 2) * 12, 18 + j * 5] : j < 20 ? [19 + (j % 2) * 5, 37 + (j - 14) * 4.5] : [77 + (j % 2) * 5, 29 + (j - 20) * 4.5];
+      ut([[x - 1.6, y - 1.6], [x + 1.6, y + 1.6]], ivory, 0.8);
+    }
+    dot(50, 13, 6, '#ff6f9e');
+    dot(50, 13, 2.4, '#ffe27a');
+  } else if (r === 15) {
+    ut([[13, 23], [30, 18], [50, 17], [70, 18], [87, 23]], '#b9692c', 9);
+    for (const [x, y] of [[34, 34], [58, 33], [46, 51], [66, 47], [51, 70]]) {
+      dot(x, y, 6, '#b8352c');
+      dot(x - 1.5, y - 1.5, 4, '#dc5a48');
+    }
+    ut([[46, 39], [50, 42]], '#3f8f4a', 2.4);
+    ut([[60, 60], [57, 57]], '#3f8f4a', 2.4);
+  } else if (r === 16) {
+    dot(40, 36, 6, navy);
+    dot(60, 36, 6, navy);
+    dot(42, 34, 2, ivory);
+    dot(62, 34, 2, ivory);
+    dot(50, 52, 7, navy);
+    dot(50, 55, 4, '#ff8fa3');
+    dot(31, 46, 3.4, '#ffb7c6');
+    dot(69, 46, 3.4, '#ffb7c6');
+  } else if (r === 17) {
+    for (const x of [26, 42, 58]) {
+      dot(x, 57, 5.6, navy);
+      dot(x, 57, 4, '#9fe6ff');
+      dot(x - 1.4, 55.6, 1.3, ivory);
+    }
+    ut([[12, 67], [80, 67]], '#b96a1c', 2.4);
+    ut([[40, 42], [62, 42]], '#b96a1c', 1.6);
+    ut([[84, 38], [84, 75]], '#b96a1c', 1.6);
+  } else if (r === 18) {
+    dot(23, 31, 3, navy);
+    dot(24, 30, 1, ivory);
+    dot(9, 42, 3, navy);
+    for (const [a, b, u, v] of [[33, 34, 28, 52], [42, 42, 40, 62], [73, 42, 73, 62], [84, 43, 88, 47]]) ut([[a, b], [u, v]], '#a92860', 1.7);
+    ut([[46, 47], [68, 47]], '#ffe3ee', 3);
+    ut([[31, 66], [31, 74]], '#ffe3ee', 2);
+    ut([[78, 66], [78, 74]], '#ffe3ee', 2);
+  } else {
+    eye(37, 36);
+    ut([[4, 51], [18, 50], [32, 51]], navy, 1.4);
+    for (let j = 0; j < 6; j++) ut([[7 + j * 4, 50.5], [8.5 + j * 4, 53.5], [10 + j * 4, 50.5]], ivory, 1);
+    for (let j = 0; j < 6; j++) ut([[48 + j * 6, 45 + (j % 2)], [51 + j * 6, 41 + (j % 2)], [54 + j * 6, 45 + (j % 2)]], '#2d7540', 1.8);
+    for (const [x, y] of [[50, 54], [60, 56], [70, 52]]) dot(x, y, 2.4, '#6bb95c');
+    dot(8, 45, 1.2, navy);
+  }
 }
 export function laser(c: CanvasRenderingContext2D, v: number[], color: string) {
   for (let j = 0; j < v.length; j += 4) {

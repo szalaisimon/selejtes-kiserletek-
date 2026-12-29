@@ -6,6 +6,7 @@ import { DEFAULT_OPTIONS, type MatchInfo } from '../shared/protocol.ts';
 
 /**
  * Fejlesztéshez, szerver nélkül: `/kijelzo?palya=ut&fo=6` megáll az első ilyen szakasznál, `palya=mind` folyamatosan játszik csupa géppel.
+ * `palya=gyomor`, `szaj` vagy `agy`: valaki épp ott lép. `palya=esemeny&szoba=agy`: a szoba saját eseménye.
  * `mag`: másik meccs, `kor`: legalább ennyi kör után, `mp`: ennyivel az eleje után álljon meg, `final` és `donto`: a végeredmény és a döntő előtti képernyő.
  */
 export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: number) => void): void {
@@ -35,7 +36,7 @@ export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: numb
     return;
   }
   const goal = want === 'final' || want === 'donto' ? 'agy' : want;
-  const there = () => { const s = board.state(); return s.round>=from&&(s.phase===goal||s.turn!==null&&s.phase==='lepes'&&s.plan.rooms.some(r=>r.organ===want&&r.steps.includes(s.at[s.turn!]))); };
+  const there = () => { const s = board.state(); return s.round>=from&&((s.phase===goal&&(!query.has('szoba')||s.event?.organ===query.get('szoba')))||s.turn!==null&&s.phase==='lepes'&&s.plan.rooms.some(r=>r.organ===want&&r.steps.includes(s.at[s.turn!]))); };
   for (let i = 0; i < 400000 && !there(); i++) step(1 / 30);
   // Hogy a mozgás is látszódjon, a szakasz az elejétől megy, és a kért pillanatban áll meg.
   let t = 0;

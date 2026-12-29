@@ -166,7 +166,7 @@ export class Agy implements Szoba {
 
   private csere(s: Allas, t: number): void {
     const e = s.event!, en = s.seats[e.slot], o = s.seats[e.other!], a = this.hely(s.from, s.n, this.a), b = this.hely(s.to, s.n, this.b), CSAP = 1.4, ERK = 2.75;
-    const jon = ruganyos(szakasz(t, 0.1, 0.65)), el = 1 - smooth(szakasz(t, 2.9, 3.25)), kx = (a.x + b.x) / 2, ky = Math.max(a.y, b.y) + 5.0;
+    const jon = ruganyos(szakasz(t, 0.1, 0.65)), el = 1 - smooth(szakasz(t, 2.9, 3.25)), kx = (a.x + b.x) / 2, ky = Math.max(a.y, b.y) + 4.4;
     this.rossz.visible = t < 3.25; this.rossz.position.set(kx, ky + 0.12 * Math.sin(t * 5), kever(a.z, b.z, 0.5) - 1.4);
     this.rossz.scale.setScalar(Math.max(0.01, jon * el * (1 + 0.12 * Math.sin(Math.PI * szakasz(t, 1.1, 1.5))))); this.gomolyag.rotation.set(t * 1.3, t * 2.1, 0);
     // Villám mindkettőjükre, két lüktetéssel: nem villog.

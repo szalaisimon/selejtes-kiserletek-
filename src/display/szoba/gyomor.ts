@@ -7,7 +7,7 @@ import { cso, doboz, egbolt, GOLYO, GOMB, Halom, HENGER, karika, KARIKA, kever, 
  * A gyomor: kerek savmedence barackszín redők között. A közepén egy óriási buborék lélegzik, körülötte félig megemésztett ételek úsznak, azokon vezet az út.
  * Az esemény egy böffentés: buborék nő a bábu köré, felviszi, átlebeg vele, kipukkad, és a bábu a tóba dobott kő módjára pottyan a másik ételre.
  */
-const FAL = ['#f0b98c', '#f7cfa6', '#e9a982'], SAV = '#b9da72', KREM = '#fff6e2';
+const FAL = ['#f3c7a4', '#f8d9ba', '#ecb999'], SAV = '#c6de90', KREM = '#fff6e2';
 const m1 = new Matrix4();
 const TETO = 0.62;
 /** Alsó félgömb. */

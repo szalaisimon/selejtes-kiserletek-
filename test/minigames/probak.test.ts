@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
 import { futas } from '../../src/minigames/kerek/phone.ts';
+import { ALLO, BANAN, TURELEM, csuszos, kioszt, lep, musor, type Tortenik } from '../../src/minigames/kerek/state.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
 import { HOP, LEAP, pace } from '../../src/minigames/beka/rules.ts';
 import { ORIAS, GUMI, CSEL, DOB, JEG, VALTOZATOK, CSAPAS, athalad, blocks, band, ertek, korOf, needle, param, sweep } from '../../src/minigames/karate/state.ts';
@@ -98,18 +99,91 @@ test('a rossz láb pontosan 600 ms, a nyolcvanadik lépés csak egyszer zár', (
   assert.equal(pad.sample!(899)[0], 1);
   pad.tap!('right', 900);
   assert.equal(pad.sample!(900)[0], 2);
-  for (let j = 2; j < 80; j++) pad.tap!(j % 2 ? 'right' : 'left', 600 + j * 160);
-  assert.deepEqual(answer, [80, 13240, 1, 900]);
+  // Innen hibátlanul: a cserét követi, a banánnál megáll.
+  const m = musor(turn(w).param, 0);
+  let ms = 920,
+    bal = true;
+  while (!answer.length && ms < 20000) {
+    if (!csuszos(m, ms)) {
+      pad.tap!((kioszt(m, ms - TURELEM) === 1) === bal ? 'left' : 'right', ms);
+      bal = !bal;
+    }
+    ms += 160;
+  }
+  assert.deepEqual(answer.slice(0, 5), [80, answer[1], 1, 900, 1]);
+  assert.ok(answer[1] >= 13240 && answer[1] < 14300);
+  const vege = answer;
+  pad.tap!('left', ms + 200);
+  assert.equal(answer, vege);
+});
+test('a csere mindenkinél egyszerre jön, a türelmi idő után a régi kiosztás botlás, a csel nem cserél', () => {
+  const w = game('kerek', 6);
+  assert.equal(new Set([0, 1, 2, 3, 4, 5].map((i) => turn(w, i).param)).size, 1);
+  for (let mag = 1; mag < 400; mag++)
+    for (const round of [0, 1, 2]) {
+      const m = musor(mag * 7717, round);
+      assert.equal(m[0].mi, 'csere');
+      assert.ok(m[0].at >= 4700 && m.at(-1)!.at < 18600, `${m.at(-1)!.at}`);
+      assert.ok(m.every((e, i) => !i || e.at - m[i - 1].at >= 1900), 'két jelzés sosem ér egymásba');
+      assert.equal(m.some((e) => e.mi === 'csel'), round > 0);
+    }
+  const m: Tortenik[] = [{ at: 5000, mi: 'csere' }, { at: 8000, mi: 'csel' }];
+  const v = [9, 4900, -1, 0, 0, 0]; // Az utolsó lépés bal volt.
+  assert.equal(lep(v, 1, 5000 + TURELEM - 1, m)[0], 10, 'ami már úton volt, a régi szerint számít');
+  assert.deepEqual(lep(v, 1, 5000 + TURELEM, m).slice(0, 5), [9, 4900, -1, 5720, 1]);
+  assert.equal(lep(v, -1, 5000 + TURELEM, m)[0], 10, 'csere után ugyanaz a hüvelykujj jön');
+  assert.equal(kioszt(m, 8500), -1);
+});
+test('banánnál állni kell, a kapkodás kipörget és visszagurít, a szerver a lehetetlen tempót elutasítja', () => {
+  const m: Tortenik[] = [{ at: 5000, mi: 'banan' }],
+    v = [20, 4800, 1, 0, 0, 0];
+  assert.equal(lep(v, -1, 5000 + TURELEM - 1, m)[0], 21);
+  assert.deepEqual(lep(v, -1, 5300, m), [20, 4800, 1, 6300, 3, 0]);
+  assert.equal(lep(v, -1, 5000 + BANAN, m)[0], 21, 'aki megvárta, megy tovább');
+  let gyors = ALLO, okos = ALLO;
+  for (let j = 0; j < 40 && gyors[4] !== 2; j++) gyors = lep(gyors, j % 2 ? 1 : -1, 100 + j * 90, []);
+  assert.equal(gyors[4], 2);
+  assert.ok(gyors[0] > 10);
+  for (let j = 0; j < 80; j++) okos = lep(okos, j % 2 ? 1 : -1, 100 + j * 135, []);
+  assert.equal(okos[0], 80, 'másodpercenként hét lépés hibátlanul kitart');
+  const w = game('kerek');
+  advance(w, 5);
+  send(w, 0, [70, 4900, 1, 0, 0, 0], true);
+  assert.equal(turn(w).saved.length, 0);
+  send(w, 0, [30, 4900, 1, 0, 0, 0], true);
+  assert.equal(turn(w).saved[0], 30);
+});
+test('újratöltés után a futás ugyanonnan megy tovább, és a gépek hibáznak is, célba is érnek', () => {
+  const w = game('kerek'), a = futas(turn(w), () => {}, 'red');
+  a.tap!('left', 100); a.tap!('right', 260); a.tap!('right', 420);
+  const b = futas({ ...turn(w), saved: a.sample!(500) }, () => {}, 'red');
+  b.tap!('left', 900);
+  assert.equal(b.sample!(900)[0], 2, 'a büntetés is megmaradt');
+  b.tap!('left', 1020);
+  assert.equal(b.sample!(1020)[0], 3);
+  const bajok = new Set<number>();
+  let cel = 0;
+  for (let mag = 1; mag <= 12; mag++) {
+    const g = new World(mag * 97);
+    g.setMode('kerek');
+    while (!g.done) {
+      g.step(1 / 60);
+      const s = g.extra()!;
+      assert.ok(s.kind === 'kerek');
+      for (const r of s.runners) { bajok.add(r[4]); if (s.phase === 'reveal' && r[0] === 80) cel++; }
+    }
+  }
+  assert.ok(bajok.has(1) && bajok.has(3) && cel > 0);
 });
 test('a holtverseny nem oszt ingyen pontot, a kilépő nem ellenfél, a részeredmény nem célba érés', () => {
   const w = game('kerek', 5);
   advance(w, 15);
-  send(w, 0, [80, 14000, 1, 0]);
-  send(w, 1, [80, 14000, 1, 0]);
-  send(w, 2, [80, 14500, -1, 0]);
-  send(w, 3, [80, 14900, 1, 0]);
+  send(w, 0, [80, 14000, 1, 0, 0, 0]);
+  send(w, 1, [80, 14000, 1, 0, 0, 0]);
+  send(w, 2, [80, 14500, -1, 0, 0, 0]);
+  send(w, 3, [80, 14900, 1, 0, 0, 0]);
   w.seats[3].out = true;
-  send(w, 4, [79, 12700, 1, 0], true);
+  send(w, 4, [79, 12700, 1, 0, 0, 0], true);
   assert.equal(turn(w, 4).saved[0], 79);
   advance(w, 6);
   assert.deepEqual(
@@ -287,8 +361,8 @@ test('idegen, hibás, ismételt és 700 ms után beérkező üzenetet eldob', ()
 });
 const samples: Record<string, number[][]> = {
   kerek: [
-    [80, 15111, 1, 0],
-    [80, 15200, 1, 0],
+    [80, 15111, 1, 0, 0, 0],
+    [80, 15200, 1, 0, 0, 0],
   ],
   karate: [[470], [0]],
   csirke: [[45], [12]],

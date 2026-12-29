@@ -40,16 +40,16 @@ Külön ellenőrzésként pályánként 25 önálló döntő futott három kezd�
 
 ![A döntő sorsolása](kepek/paciens/sorsolas.jpg)
 
-| Szalag | Centrifuga |
+| Szalag | A Páciens keze |
 |---|---|
-| ![Szalag](../kepek/donto-szalag.jpg) | ![Centrifuga](../kepek/donto-centrifuga.jpg) |
-| A gyorsuló szalag a darálóhoz visz. A hajrában már nem gyógyulhatsz. | A forgó tárcsa irányt vált, a fűrészt átugorhatod. |
-| **Polcok** | **Mélyhűtő** |
-| ![Polcok](../kepek/donto-polcok.jpg) | ![Mélyhűtő](../kepek/donto-melyhuto.jpg) |
-| A magasabb polcra fel kell ugorni. A bárdok oldalról lendülnek át a sorokon. | A repedés után a lap beszakad. A hajrában egyre több lapot veszélyeztet az olvadás. |
-| **Műtőasztal** | **Billenő tálca** |
-| ![Műtőasztal](../kepek/donto-mutoasztal.jpg) | ![Billenő tálca](../kepek/donto-talca.jpg) |
-| A kereszt szárain van hely kitérni. A hajrában oszlopokban jönnek a veszélyek. | A tálca arra dől, ahol többen állnak. Lökni is lehet: embert, bombát, golyót. Előbb letörik a pereme, aztán kettétörik, végül az egyik fele a savba zuhan. |
+| ![Szalag](../kepek/donto-szalag.jpg) | ![A Páciens keze](../kepek/donto-kez.jpg) |
+| A gyorsuló szalag a darálóhoz visz. A hajrában már nem gyógyulhatsz. | Akinél a cukorka van, annak telik a csíkja, és ha megtelik, életet kap. Közben a kéz őt nézi. Dobd másra, mielőtt lecsap! |
+| **Fagyasztó** | **Savtorony** |
+| ![Fagyasztó](../kepek/donto-fagyaszto.jpg) | ![Savtorony](../kepek/donto-torony.jpg) |
+| A lehelet elsőre lassít, másodikra jégkockává fagyaszt. A kockát nekifutásból biliárdgolyóként lehet a gödörbe küldeni. | Alulról jön a sav. A KAPÁS polcot fog, vagy a fölötted lévő lábát, és lerántja. A végén egyetlen horog marad, arról lóg az emberlánc. |
+| **Nagymosás** | **Billenő tálca** |
+| ![Nagymosás](../kepek/donto-mosas.jpg) | ![Billenő tálca](../kepek/donto-talca.jpg) |
+| A TAPADÁS a forgó dobhoz ragaszt, és az fejjel lefelé is magával visz. Ha elengeded, ráesel valakire. Amikor a gép leáll, mindenki egyszerre potyog. | A tálca arra dől, ahol többen állnak. Lökni is lehet: embert, bombát, golyót. Előbb letörik a pereme, aztán kettétörik, végül az egyik fele a savba zuhan. |
 
 ## Mennyi ideig tart?
 

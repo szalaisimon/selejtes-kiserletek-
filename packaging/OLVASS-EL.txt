@@ -35,20 +35,21 @@ te adsz a legkevesebbet gyűjtőnek.
 
 Amikor valaki eléri az Agyszoba közepét, mindenki befejezi a kört.
 Ha lejár a körkorlát, a Páciens magától felébred. A gép kisorsolja a döntőt.
-Szalag, Centrifuga, Polcok, Mélyhűtő, Műtőasztal vagy Petricsészék jöhet.
+Szalag, A Páciens keze, Fagyasztó, Savtorony, Nagymosás vagy Billenő tálca
+jöhet.
 Az előző döntő ugyanazon az estén nem jön kétszer egymás után.
 
 Egy alapéleted van, minden testrész és elsőként elért kapu még egyet ér.
 Az agyhoz elsőként érkező kettőt kap, a többiek, akik beértek, még egyet.
 A találat és a leesés egy életbe kerül. Az utolsó túlélő nyer, akár gép is
-lehet. A kiesők a telefonjukon szavazhatnak a következő csapdáról.
+lehet. A kiesők a telefonjukról csapdát küldhetnek a többiek közé.
 
 Ha megszakad a telefon kapcsolata, egy percig megmarad a helyed.
 
 BILLENTYŰK A LAPTOPON
 Szóköz: indítás, tovább
 Esc:    vissza a váróba
-1-9, 0, Q, W, E, R, T, Y, U, I, P, A, D, G, J, K, L, X, C, V:  egy játék kipróbálása
+B:      beállítások a váróban
 M:      némítás
 Z:      csak a zene hangereje, kikapcsolható a játékjelzések megtartásával
 H:      az effektek hangereje, a zenétől függetlenül
@@ -64,33 +65,33 @@ HA A TELEFONON NEM NYÍLIK MEG
 KILÉPÉS: zárd be a fekete ablakot.
 
 
-ÚJ LABORPRÓBÁK
-T   Szkenner-teszt. Zöldnél tartsd nyomva a FUSS! gombot, de sárgánál engedd
-    el, mert akit a lézer pirosnál futáson kap, kiesik a futamból.
-Y   Mutagén-terítés. Amerre futsz, a te színed marad a padlón, a többiek
-    nyomát is átfestheted, és a végén a legnagyobb terület nyer.
-U   Mutáns-kötélhúzás. Nyomkodd gyorsan a HÚZD! gombot, mert a csapat átlaga
-    számít, a győzelem két pontot ér, a döntetlen pedig egyet.
-I   Instabil lombik. Gurulj gyors egymásutánban az arany mintákra, és kerüld
-    a savat. Aki a lilát elsőként éri el, savat fröccsent a többiekre.
-P   Zuhanórepülés. Tartsd nyomva a BAL vagy a JOBB gombot.
-A   Röntgen. Találd ki, mit nyelt le a szörny.
-D   Csontdaru. Építsd meg a legmagasabb tornyot.
-G   Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
-    5, a mozgó arany 9 pont. A bomba 4 pontot levon. Az első találat után
-    más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
-J   Hol a béka? Kövesd az álarcot, majd tippelj az 1–4 gombokkal.
-K   Hörcsögkerék. Felváltva nyomd a BAL és JOBB gombot 80 lépésig.
-L   Kriokarate. A zöld sáv közepén nyomd meg az ÜSS! gombot.
-X   Klóncsirke. Hátszélben célozz 45 fok fölé, ellenszélben alá.
-    A szaggatott ív szélcsendet mutat, a színes az aktuális röppályát.
-C   Sugármosoda. Súrold le az öt hullámban érkező foltokat. A zöldeket
-    háromszor húzd át, a kijelzett szám a hátralévő rétegeket mutatja.
-V   Vágd ketté! Felezd el a négy kisorsolt tárgyat, majd vágd három
-    egyenlő részre a piócát. A mérlegeken összevethetitek a vágásokat.
-S   Pukivacsora. Minden ételnek más a pukija és a felhője. Hallgasd végig
-    a sort, aztán 7 másodperc alatt add be az ételeket. A VISSZA gomb az
-    utolsó tippet törli. Némítva is megy, a felhő alakja elárulja az ételt.
+NÉHÁNY JÁTÉK SZABÁLYA
+Szkenner-teszt. Zöldnél tartsd nyomva a FUSS! gombot, de sárgánál engedd
+  el, mert akit a lézer pirosnál futáson kap, kiesik a futamból.
+Mutagén-terítés. Amerre futsz, a te színed marad a padlón, a többiek
+  nyomát is átfestheted, és a végén a legnagyobb terület nyer.
+Mutáns-kötélhúzás. Nyomkodd gyorsan a HÚZD! gombot, mert a csapat átlaga
+  számít, a győzelem két pontot ér, a döntetlen pedig egyet.
+Instabil lombik. Gurulj gyors egymásutánban az arany mintákra, és kerüld
+  a savat. Aki a lilát elsőként éri el, savat fröccsent a többiekre.
+Zuhanórepülés. Tartsd nyomva a BAL vagy a JOBB gombot.
+Röntgen. Találd ki, mit nyelt le a szörny.
+Csontdaru. Építsd meg a legmagasabb tornyot.
+Gumikar. A KAPD EL! gombbal lősz. A nagy minta 1, a közepes 3, a kicsi
+  5, a mozgó arany 9 pont. A bomba 4 pontot levon. Az első találat után
+  más már nem viheti el a mintádat. A pontot a behúzás végén kapod.
+Hol a béka? Kövesd az álarcot, majd tippelj az 1–4 gombokkal.
+Hörcsögkerék. Felváltva nyomd a BAL és JOBB gombot 80 lépésig.
+Kriokarate. A zöld sáv közepén nyomd meg az ÜSS! gombot.
+Klóncsirke. Hátszélben célozz 45 fok fölé, ellenszélben alá.
+  A szaggatott ív szélcsendet mutat, a színes az aktuális röppályát.
+Sugármosoda. Súrold le az öt hullámban érkező foltokat. A zöldeket
+  háromszor húzd át, a kijelzett szám a hátralévő rétegeket mutatja.
+Vágd ketté! Felezd el a négy kisorsolt tárgyat, majd vágd három
+  egyenlő részre a piócát. A mérlegeken összevethetitek a vágásokat.
+Pukivacsora. Minden ételnek más a pukija és a felhője. Hallgasd végig
+  a sort, aztán 7 másodperc alatt add be az ételeket. A VISSZA gomb az
+  utolsó tippet törli. Némítva is megy, a felhő alakja elárulja az ételt.
 
 BEÁLLÍTÁSOK
 A váróban a PRÓBA gombbal próbálhatsz ki egy játékot. Alul a hat döntő

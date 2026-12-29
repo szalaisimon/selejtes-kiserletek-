@@ -36,8 +36,10 @@ const PROBA = { elso: 1.5, szakasz: [0, 99, 99, 99], vege: 15 };
 const EGYSZERRE = [1, 2, 2, 2];
 /** Ezek a mozdulatok számítanak veszélynek. */
 const TAMAD: ReadonlySet<KezMod> = new Set(['emel', 'csel', 'csap', 'nyul', 'fog', 'tart', 'hajit', 'soprok', 'sopor', 'tapsk', 'taps']);
-/** A 3. szakasztól e fölött egy találat két életet visz, a kétszerese fölött hármat. */
-export const DUPLA = 3;
+/** A hajrában e fölött egy találat két életet visz, a kétszerese fölött hármat. */
+const SOK = 3;
+/** A hajrában ennyi mp után a Páciens magától is csuklani kezd: rengés fut végig az ágyon, egyre sűrűbben. */
+const CSUKLIK = { elso: 3, lassu: 3.4, gyors: 1.5, alatt: 26 };
 /** Ennyit les ütés előtt, [legalább, legfeljebb]. */
 const TURELEM = [[2, 3.4], [1.7, 3], [1.3, 2.5], [0.7, 1.5]];
 /** Ennyi ideig heverhet a cukorka: utána a kéz fölveszi, és ahhoz vágja, akinél a legrégebben volt. */
@@ -80,6 +82,8 @@ export class Kez implements Rules<DontoState> {
   private tu: (Tu & { cel: number })[] = [];
   private parna: (Parna & { vx: number; vy: number; vz: number; t: number })[] = [];
   private bard: number | null = null;
+  private csuklas = CSUKLIK.elso;
+  private readonly hajraTol: number;
   private renges: { x: number; z: number; r: number; by: number } | null = null;
   private id = 0;
   private kovetkezo: number;
@@ -94,10 +98,13 @@ export class Kez implements Rules<DontoState> {
   /** `artos`: a botok egymásnak dobnak és ugranak. Enélkül csak a pálya bánt. */
   constructor(private readonly arena: Arena, ugyes: Ugyesseg = BOTOK, artos = true) {
     const { actors, rng, playing } = arena;
-    this.terv = arena.practice ? PROBA : ELES;
-    this.kovetkezo = this.terv.elso + 2.4;
     this.sorban = rng.shuffle<Csapda>(['tu', 'bomba']);
     this.lives = actors.map((_, i) => (playing(i) ? Math.min(MAXELET, Math.max(1, Math.round(arena.lives(i)) || 1)) : -1));
+    // Sok élettel hamarabb jönnek a szakaszok, hogy a döntő ne nyúljon el.
+    const bent = this.lives.filter((n) => n > 0), atlag = bent.reduce((a, b) => a + b, 0) / Math.max(1, bent.length), elobb = 1 - 0.25 * clamp01((atlag - 3) / 5);
+    this.terv = arena.practice ? PROBA : { ...ELES, szakasz: ELES.szakasz.map((t) => t * elobb) };
+    this.hajraTol = this.terv.szakasz[3];
+    this.kovetkezo = this.terv.elso + 2.4;
     this.szemely = actors.map((_, i) => ({ ved: 0, baj: '', ota: 9, csik: 0, fogva: null, esett: this.lives[i] < 0 ? null : Infinity, bot: new KezBot(arena, i, ugyes, artos), gyava: rng.next(), all: 0, kezben: 0, parna: 0.5, dobta: 9, bosszu: 2.5, kert: null }));
     const sor = rng.shuffle(actors.map((_, i) => i).filter(playing));
     this.helyek = actors.map((_, i) => sor.indexOf(i));
@@ -246,6 +253,8 @@ export class Kez implements Rules<DontoState> {
   // ------------------------------------------------------------------- az ágy
 
   /** 0-1: a hajrá közepétől nő. */
+  /** A hajrában nincs gyógyulás, és csuklik a Páciens. Az ágy közepe csak akkor csúszik le, amikor már legfeljebb négyen vannak: hatan nem férnének el rajta. */
+  private get hajra(): boolean { return this.t >= this.hajraTol; }
   private get duh(): number { return this.szakasz === 4 ? clamp01((this.t - this.terv.szakasz[3] - 10) / 18) : 0; }
   private get szel(): [number, number] { return szelek(this.szakasz, this.ol); }
   private epit(): void {
@@ -263,6 +272,7 @@ export class Kez implements Rules<DontoState> {
       this.ol = db ? (db > 0 ? -1 : 1) : rng.chance(0.5) ? 1 : -1;
       this.szol('ajto');
     }
+    if (k === 3 && this.maradt().length > 4) szakasz[3] = Math.max(szakasz[3], this.t + 3.2);
     if (k === 4 || this.t < szakasz[k]) return;
     this.szakasz = (k + 1) as 2 | 3 | 4;
     this.szol('dobb');
@@ -395,8 +405,8 @@ export class Kez implements Rules<DontoState> {
     const { arena, talalt } = this;
     if (!talalt.size) return;
     if (!arena.practice && !this.bemutato.fut) {
-      // A második kéz érkezésétől többet veszít, akinek még sok az élete (4-6: kettőt, 7-től hármat): így a hosszú meccs is véget ér, de az utolsó háromból mindig csak egy megy el egyszerre.
-      for (const i of talalt) this.lives[i] -= this.szakasz >= 3 ? Math.min(3, Math.max(1, Math.ceil(this.lives[i] / DUPLA))) : 1;
+      // A hajrában többet veszít, akinek még sok van (4-6: kettőt, 7-től hármat), különben percekig húzódna. Az utolsó háromból mindig csak egy megy el egyszerre.
+      for (const i of talalt) this.lives[i] -= this.hajra ? Math.min(3, Math.ceil(this.lives[i] / SOK)) : 1;
       if (!this.maradt().length) for (const i of talalt) this.lives[i] = 1;
       for (const i of talalt) if (!this.lives[i]) {
         const p = this.szemely[i];
@@ -776,7 +786,8 @@ export class Kez implements Rules<DontoState> {
 
   private kiad(): void {
     const { rng } = this.arena, k = this.szakasz, hajra = clamp01((this.t - this.terv.szakasz[3]) / 22);
-    if (this.veszely() >= EGYSZERRE[k - 1]) { this.kovetkezo = this.t + 0.3; return; }
+    // Amíg sokan vannak, a hajrában csak a kéz és a csuklás támad: így hatan is követni tudják.
+    if (this.veszely() >= EGYSZERRE[k - 1] || (this.hajra && k === 3)) { this.kovetkezo = this.t + 0.3; return; }
     if (!this.sorban.length) this.sorban = rng.shuffle<Csapda>(k === 1 ? ['tu', 'bomba'] : k === 4 ? ['tu', 'bomba', 'bomba', 'bomba'] : ['tu', 'bomba', 'bard']);
     this.dob(this.sorban.pop()!);
     this.kovetkezo = this.t + [5.5, 4.6, 3.8, 2.8 - 1.6 * hajra][k - 1] * (k > 1 && this.maradt().length > 4 ? 0.75 : 1);
@@ -890,7 +901,14 @@ export class Kez implements Rules<DontoState> {
   }
 
   private reng(dt: number): void {
-    const g = this.renges, { actors } = this.arena;
+    const { actors, rng } = this.arena;
+    if (this.hajra && this.szakasz >= 3 && !this.renges && (this.csuklas -= dt) <= 0) {
+      const [a, b] = this.szel, u = clamp01((this.t - this.hajraTol - CSUKLIK.elso) / CSUKLIK.alatt);
+      this.renges = { x: (a + b) / 2 + rng.range(-1, 1), z: -FEL_Z, r: -RENGES_V * (1.1 - 0.35 * u), by: -1 };
+      this.csuklas = CSUKLIK.lassu + (CSUKLIK.gyors - CSUKLIK.lassu) * u;
+      this.szol('puki');
+    }
+    const g = this.renges;
     if (!g) return;
     const elott = g.r;
     // Kivárja, amíg elfér a többi veszély mellett.
@@ -903,7 +921,9 @@ export class Kez implements Rules<DontoState> {
       if (i === g.by || Math.abs(d - g.r) > 0.35 || a.y > 0.3) continue;
       if (this.talal(i, 'renges', 'renges')) a.knock((a.x - g.x) / (d || 1) * 3, 11, (a.z - g.z) / (d || 1) * 3, 0.4, 0.3, 0.05);
     }
-    if (g.r > 17) this.renges = null;
+    // Az ágy végén elhal: utána jöhet a következő.
+    const [a, b] = this.szel;
+    if (g.r > Math.hypot(Math.max(g.x - a, b - g.x), FEL_Z - g.z) + 0.5) this.renges = null;
   }
 
   // ------------------------------------------------------------------ állapot
@@ -925,7 +945,7 @@ export class Kez implements Rules<DontoState> {
     return {
       kind: 'donto', phase: this.win.length ? 'vege' : this.t < this.terv.elso ? 'be' : 'megy', t: r(this.t), win: this.win, lives: this.lives, ved: this.szemely.map((p) => r(p.ved)),
       szalag: 0, pres: null, kar: { x: 0, v: 0, ir: 1, k: null }, trutyi: null, darabok: [], lap: ['pres', 'kar'], szavazat: [], voting: false,
-      rush: this.szakasz === 4, bemutato: this.bemutato.allapot(), kez: this.allapot(),
+      rush: this.hajra, bemutato: this.bemutato.allapot(), kez: this.allapot(),
     };
   }
 }

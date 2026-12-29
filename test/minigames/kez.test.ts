@@ -389,15 +389,33 @@ test('Egyszerre legfeljebb két veszély van a takarón, az első szakaszban csa
   }
 });
 
-test('A második kéz érkezésétől három élet fölött többet visz a találat, de háromról mindig csak egy megy el', () => {
-  for (const [elet, marad] of [[8, 5], [5, 3], [4, 2], [3, 2], [1, 0]]) {
+test('Egy találat egy életet visz; a hajrában három élet fölött többet, de háromról mindig csak egy megy el', () => {
+  for (const [hajra, elet, marad] of [[false, 8, 7], [true, 8, 5], [true, 5, 3], [true, 4, 2], [true, 3, 2], [true, 1, 0]] as const) {
     const { r, fut, allj } = game(3, { elet });
-    r.szakasz = 4; r.ol = 1; r.t = 45; r.lives[1] = r.lives[2] = 5; r.epit();
+    r.szakasz = hajra ? 4 : 3; r.ol = 1; r.t = hajra ? 45 : 32; (r as unknown as { hajraTol: number }).hajraTol = hajra ? 0 : 99; (r as unknown as { csuklas: number }).csuklas = 99; r.lives[1] = r.lives[2] = 5; r.epit();
     allj(0, -4, 0); allj(1, -7, 4); allj(2, -7, -4);
     r.bomba = [bomba(-3.6, 0, 0.05)];
     fut(0.1);
     assert.equal(r.lives[0], marad);
   }
+});
+
+test('A hajrában a Páciens magától is csuklik, előre jelezve, és aki időben ugrik, megússza', () => {
+  const { w, r, fut, allj } = game(3, { elet: 5 });
+  r.szakasz = 4; r.ol = 1; r.t = 45; r.epit();
+  allj(0, -4, 0); allj(1, -7, 4); allj(2, -7, -4);
+  let jelzes = 0, vart = 0, ugrott = false;
+  for (let k = 0; k < 60 * 14 && vart < 60; k++) {
+    allj(0, -4, 0);
+    const g = (w.extra() as DontoState).kez!.renges;
+    if (g && g.r < 0) jelzes++;
+    if (g && !ugrott && Math.hypot(w.actors[1].x - g.x, w.actors[1].z - g.z) - g.r < 1.2) { w.press(1, 'jump', k); ugrott = true; }
+    fut(dt);
+    if (r.lives[0] < 5) vart++;
+  }
+  assert.ok(jelzes * dt > 0.8, `${jelzes * dt} mp előjelzés`);
+  assert.ok(ugrott && r.lives[1] === 5, 'aki ugrott, megúszta');
+  assert.ok(r.lives[0] < 5);
 });
 
 test('Hibátlan reakcióval, egymás bántása nélkül a veszélyek nagy része kikerülhető, a hajrá is', () => {

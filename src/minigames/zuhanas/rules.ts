@@ -2,7 +2,7 @@ import { SIDES, type Controls } from '../../shared/modes.ts';
 import type { Action } from '../../shared/protocol.ts';
 import { award, beaten, clamp01, hiba, lineup, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
-import { ALUL, SZEL, SZINTEK, TEST, VALL, VASTAG, VIHAR, type Sor, type Szel, type Targy, type ZuhanasState } from './state.ts';
+import { ALUL, FAJTAK, NAPSZAKOK, SZEL, SZINTEK, TEST, VALL, VASTAG, VIHAR, type Sor, type Szel, type Targy, type ZuhanasState } from './state.ts';
 
 export const MENETEK = 3;
 export const IDO = {
@@ -49,6 +49,9 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private id = 0;
   /** Az előző sor réseinek közepe: a következő innen elérhető távolságban nyílik. */
   private resek: number[] = [0];
+  /** Menetenként két akadályfajta a hatból, és melyik napszak van. */
+  private readonly keszlet: (typeof FAJTAK)[number][];
+  private readonly napszakok: number[];
   private readonly arrows: number[];
   private readonly tap: number[];
   private readonly szint: number[];
@@ -73,6 +76,8 @@ export class Zuhanas implements Rules<ZuhanasState> {
     this.ki = arena.actors.map(() => Infinity);
     this.alap = lineup(arena, 2.6);
     this.terv = arena.actors.map(() => ({ id: -1, x: 0 }));
+    this.keszlet = arena.rng.shuffle([...FAJTAK]);
+    this.napszakok = arena.rng.shuffle(Array.from({ length: NAPSZAKOK }, (_, i) => i));
     this.kezd();
   }
 
@@ -232,7 +237,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     const zar = (to: number) => { if (to - from > 0.3) tomb.push([r((from + to) / 2), r((to - from) / 2)]); };
     for (const x of kozep) { zar(x - fel); from = Math.max(from, x + fel); }
     zar(teljes);
-    return { id: ++this.id, y: ALUL, fajta: rng.chance(0.55) ? 'cso' : 'polc', tomb };
+    return { id: ++this.id, y: ALUL, fajta: this.keszlet[2 * Math.min(this.menet, MENETEK - 1) + (rng.chance(0.55) ? 0 : 1)], tomb };
   }
 
   private mozog(dt: number): void {
@@ -348,7 +353,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
   state(): ZuhanasState {
     const p = <T extends { x?: number; y: number }>(o: T): T => ({ ...o, y: r(o.y), ...(o.x === undefined ? {} : { x: r(o.x) }) });
     return {
-      kind: 'zuhanas', phase: this.phase, menet: this.menet, t: r(this.t), v: r(this.v), vihar: r(this.vihar), villam: this.villam && { slot: this.villam.slot, left: r(this.villam.left) }, fogva: [...this.fogva],
+      kind: 'zuhanas', phase: this.phase, menet: this.menet, napszak: this.napszakok[Math.min(this.menet, MENETEK - 1)], t: r(this.t), v: r(this.v), vihar: r(this.vihar), villam: this.villam && { slot: this.villam.slot, left: r(this.villam.left) }, fogva: [...this.fogva],
       sorok: this.sorok.map(p), szelek: this.szelek.map(p), sulyok: this.sulyok.map(p), csavarok: this.csavarok.map(p),
       szint: [...this.szint], vedett: this.ved.map((v) => v > 0), toltes: this.toltes.map(r),
     };

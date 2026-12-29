@@ -8,7 +8,7 @@ import { enamel, put, white } from '../asztal.ts';
 import { bevonat, csontvaz } from '../donto/kellek.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Shot, View } from '../view.ts';
-import { EG, fujo, taj, ulofelho, viharfelho, villam } from './eg.ts';
+import { akadalyok, EG, fujo, taj, ulofelho, viharfelho, villam } from './eg.ts';
 import { ALUL, FAL, SZEL, VALL, VASTAG, VIHAR, type ZuhanasState } from './state.ts';
 
 const DB = 26, GOMOLY = 160, m4 = new Matrix4(), q = new Quaternion(), v3 = new Vector3(), s3 = new Vector3();
@@ -42,6 +42,8 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
   const sotet = enamel(EG.gat), vil = enamel('#e8e6dc');
   const hajo = inst(new CylinderGeometry(VASTAG, VASTAG, 1, 28).rotateZ(Math.PI / 2), sotet, DB), abroncs = inst(new TorusGeometry(VASTAG, 0.055, 8, 28).rotateY(Math.PI / 2), vil, DB * 5), ablak = inst(new CylinderGeometry(0.15, 0.15, 0.1, 20).rotateX(Math.PI / 2), vil, DB * 5, false);
   const csik = csikos(), gerenda = inst(new RoundedBoxGeometry(1, VASTAG * 1.9, 0.76, 2, 0.1), new MeshStandardMaterial({ map: csik, roughness: 0.3 }), GOMOLY), gomoly = inst(new SphereGeometry(1, 20, 14), enamel(EG.gat2), GOMOLY);
+  const tomor = new MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }), ak = akadalyok(), varju = inst(ak.varju, tomor, GOMOLY), szarny = inst(ak.szarny, tomor, GOMOLY), ing = inst(ak.ing, tomor, GOMOLY), gatya = inst(ak.gatya, tomor, GOMOLY), zongora = inst(ak.zongora, tomor, GOMOLY);
+  const kotel = inst(new CylinderGeometry(0.045, 0.045, 1, 8).rotateZ(Math.PI / 2), enamel('#8b6f55'), DB);
   // A rés két széle: pulzáló piros gömb fehér gallérral, a résben lefelé mutató nyilak.
   const gomb = inst(new SphereGeometry(0.5, 24, 16), new MeshStandardMaterial({ color: EG.piros, emissive: '#ff2414', emissiveIntensity: 0.9, roughness: 0.2 }), DB * 2), galler = inst(new TorusGeometry(0.44, 0.13, 10, 28).rotateY(Math.PI / 2), enamel(white), DB * 2);
   const izzas = inst(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: feny, color: '#ff4436', transparent: true, depthWrite: false, toneMapped: false, opacity: 0.8 }), DB * 2, false);
@@ -82,9 +84,9 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
     update(s, { poses, figures, time, dt }) {
       if (s.menet !== regi) { regi = s.menet; ujra(); }
       fut += s.v * dt; csapas += dt;
-      eg(fut, time);
+      eg(fut, time, s.napszak);
 
-      const n = { hajo: 0, abroncs: 0, ablak: 0, gerenda: 0, gomoly: 0, gomb: 0, nyil: 0 };
+      const n = { hajo: 0, abroncs: 0, ablak: 0, gerenda: 0, gomoly: 0, varju: 0, ing: 0, gatya: 0, zongora: 0, kotel: 0, gomb: 0, nyil: 0 };
       const rak = (o: InstancedMesh, i: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => { if (i < o.instanceMatrix.count) o.setMatrixAt(i, m4.compose(v3.set(x, y, z), q.identity(), s3.set(sx, sy, sz))); };
       const luktet = 0.5 + 0.5 * Math.sin(time * 5);
       for (const sor of s.sorok) {
@@ -96,7 +98,15 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
             rak(hajo, n.hajo++, x, y, 0, 2 * w);
             const db = Math.floor((w - 0.55) / 0.8);
             for (let k = -db; k <= db; k++) if (k % 2) rak(abroncs, n.abroncs++, x + k * 0.8, y, 0); else rak(ablak, n.ablak++, x + k * 0.8, y, VASTAG);
-          } else if (sor.id % 2) { const db = Math.max(1, Math.round(2 * w / 1.1)), l = 2 * w / db; for (let k = 0; k < db; k++) rak(gerenda, n.gerenda++, x - w + (k + 0.5) * l, y, 0, l * 1.04); }
+          } else if (sor.fajta === 'varju') {
+            const db = Math.max(1, Math.round(2 * w / 0.95)), l = 2 * w / db, k0 = Math.min(1, l / 1.1), dir = sor.id % 2 ? 1 : -1;
+            for (let k = 0; k < db; k++) { const px = x - w + (k + 0.5) * l, py = y + 0.05 * Math.sin(time * 9 + k * 1.7), i = n.varju++; rak(varju, i, px, py, 0, dir * k0, k0, k0); rak(szarny, i, px - dir * 0.08, py, 0.3, k0, Math.cos(time * 17 + k * 1.3), k0); }
+          } else if (sor.fajta === 'ruha') {
+            rak(kotel, n.kotel++, x, y + 0.3, 0, 2 * w);
+            const db = Math.max(1, Math.round(2 * w / 0.86)), l = 2 * w / db, k0 = Math.min(1.1, l / 0.84);
+            for (let k = 0; k < db; k++) { const px = x - w + (k + 0.5) * l, sz = 0.92 + 0.08 * Math.sin(time * 8 + k * 2 + sor.id); if ((k + sor.id) % 2) rak(ing, n.ing++, px, y, 0, k0 * sz, 1, 1); else rak(gatya, n.gatya++, px, y, 0, k0 * sz, 1, 1); }
+          } else if (sor.fajta === 'zongora') { const db = Math.max(1, Math.round(2 * w / 1.05)), l = 2 * w / db; for (let k = 0; k < db; k++) rak(zongora, n.zongora++, x - w + (k + 0.5) * l, y + 0.03 * Math.sin(time * 6 + k), 0, l, 1, 1); }
+          else if (sor.fajta === 'gerenda') { const db = Math.max(1, Math.round(2 * w / 1.1)), l = 2 * w / db; for (let k = 0; k < db; k++) rak(gerenda, n.gerenda++, x - w + (k + 0.5) * l, y, 0, l * 1.04); }
           else { const db = Math.max(1, Math.round(2 * w / 0.62)), l = 2 * w / db; for (let k = 0; k < db; k++) { const r = 0.45 + 0.05 * Math.sin(k * 2.4 + sor.id); rak(gomoly, n.gomoly++, x - w + (k + 0.5) * l, y + 0.05 * Math.sin(k * 1.9), (k % 2) * 0.16, r, r, r); } }
         }
         // A rések: a tömbök közti hely, a falnál is.
@@ -109,7 +119,7 @@ export async function loadZuhanas(): Promise<View<ZuhanasState>> {
           from = Math.max(from, b);
         }
       }
-      for (const [o, i] of [[hajo, n.hajo], [abroncs, n.abroncs], [ablak, n.ablak], [gerenda, n.gerenda], [gomoly, n.gomoly], [gomb, n.gomb], [galler, n.gomb], [izzas, n.gomb], [nyil, n.nyil]] as const) { o.count = Math.min(i, o.instanceMatrix.count); o.instanceMatrix.needsUpdate = true; }
+      for (const [o, i] of [[hajo, n.hajo], [abroncs, n.abroncs], [ablak, n.ablak], [gerenda, n.gerenda], [gomoly, n.gomoly], [varju, n.varju], [szarny, n.varju], [ing, n.ing], [gatya, n.gatya], [zongora, n.zongora], [kotel, n.kotel], [gomb, n.gomb], [galler, n.gomb], [izzas, n.gomb], [nyil, n.nyil]] as const) { o.count = Math.min(i, o.instanceMatrix.count); o.instanceMatrix.needsUpdate = true; }
 
       const nyul = 0.4 + s.v * 0.12;
       csikok.forEach((c, i) => { c.y += s.v * 1.15 * dt; if (c.y > 11) { c.y = ALUL - 1; c.x = (Math.random() * 2 - 1) * FAL; } rak(vonal, i, c.x, c.y, c.z, 1, c.h * nyul); });

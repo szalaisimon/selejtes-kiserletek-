@@ -5,7 +5,7 @@ import { ARANY, DARABOK, DOL, ESES, ROVAS, type CsontdaruState } from '../../src
 import { IDO as R, VALASZ } from '../../src/minigames/rontgen/rules.ts';
 import { CSOPORTOK, ertek, HOSSZ, KOROK, TARGYAK, type RontgenState } from '../../src/minigames/rontgen/state.ts';
 import { ELERHETO, FUT, IDO, MENETEK, res } from '../../src/minigames/zuhanas/rules.ts';
-import { SZEL, SZINTEK, VALL, VIHAR, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
+import { FAJTAK, SZEL, SZINTEK, VALL, VIHAR, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
 import { stat } from 'node:fs/promises';
@@ -163,4 +163,12 @@ describe('csontdaru', () => {
   test('a legmagasabb torony nyer, a leghosszabb pontos sorozat egy ráadás pont', () => {
     const g = start(3); ejt(g, 0, 0); ejt(g, 0, 0); ejt(g, 1, 0.5); ejt(g, 1, 0.4); ejt(g, 1, -0.6); g.until(() => g.w.done); assert.deepEqual(g.w.seats.slice(0, 3).map((x) => x.score), [2, 2, 0]);
   });
+});
+
+test('zuhanas: minden menetben más napszak és más két akadály jön, három menet alatt mind a hat sorra kerülhet', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const w = new World(seed); w.setMode('zuhanas'); const nap = new Set<number>(), fajta: Set<string>[] = [];
+    while (!w.done) { const s = w.extra() as ZuhanasState; nap.add(s.napszak); (fajta[s.menet] ??= new Set()); s.sorok.forEach((o) => fajta[s.menet].add(o.fajta)); w.step(1 / 60); }
+    assert.equal(nap.size, 3); fajta.forEach((f) => assert.ok(f.size <= 2)); const mind = fajta.flatMap((f) => [...f]); assert.equal(new Set(mind).size, mind.length); mind.forEach((f) => assert.ok((FAJTAK as readonly string[]).includes(f)));
+  }
 });

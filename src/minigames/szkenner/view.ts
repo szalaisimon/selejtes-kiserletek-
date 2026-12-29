@@ -2,7 +2,7 @@ import { Group } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { block, ink, panel, tray } from '../labor.ts';
 import type { View } from '../view.ts';
-import type { SzkennerState } from './state.ts';
+import { PROGRAMOK, type SzkennerState } from './state.ts';
 
 const signals = {
   green: ['FUSS!', '#51ffad'], amber: ['ENGEDD EL!', '#ffbd39'],
@@ -37,7 +37,7 @@ export async function loadSzkenner(): Promise<View<SzkennerState>> {
     },
     update(s, { poses, time }) {
       const [word, color] = signals[s.signal];
-      sign.label(`${s.heat}/3   ·   ${word}`, color);
+      sign.label(s.signal === 'finish' && s.heat < 3 ? `JÖN: ${PROGRAMOK[s.program].nev} LÁMPA` : `${s.heat}/3   ·   ${word}`, color);
       for (const light of lamps) {
         light.material.color.set(color);
         light.scale.y = s.signal === 'amber' ? 0.9 + 0.38 * Math.sin(time * 16) : 0.6;

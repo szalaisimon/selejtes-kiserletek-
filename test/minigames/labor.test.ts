@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
-import { SWAP } from '../../src/minigames/kabel/rules.ts';
+import { SWAP, TUL } from '../../src/minigames/kabel/rules.ts';
 import { findMode } from '../../src/shared/modes.ts';
 import { MAR, RES } from '../../src/minigames/kapszula/rules.ts';
 import { ESIK, FALX, FALZ } from '../../src/minigames/kapszula/state.ts';
 import { TURELEM } from '../../src/minigames/szkenner/rules.ts';
+import { PROGRAMOK } from '../../src/minigames/szkenner/state.ts';
+import { BOMBA } from '../../src/minigames/mutagen/rules.ts';
 import { CELLS, owner, percent } from '../../src/minigames/mutagen/state.ts';
 import type { ExtraState } from '../../src/minigames/index.ts';
 
@@ -263,5 +265,54 @@ test('Instabil lombik: a sav felszárad és máshol nő újra, a szabad hely 2 �
       }
     }
     assert.ok(szaradt > 0 && froccs > 0 && legtobb === 3, `${szaradt} ${froccs} ${legtobb}`);
+  }
+});
+
+test('Szkenner: az első futam sima, utána két különböző lámpa jön, és a kijelző előre megmondja, melyik', () => {
+  const volt = new Set<string>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const w = new World(seed); w.setMode('szkenner'); const sor: number[] = [], bemondott: number[] = [];
+    while (!w.done) { const s = read(w, 'szkenner'); if (s.signal === 'finish') bemondott[s.heat] = s.program; else sor[s.heat - 1] = s.program; w.step(dt); }
+    assert.equal(sor[0], 0); assert.equal(new Set(sor).size, 3); assert.deepEqual(bemondott.slice(1, 3), sor.slice(1)); volt.add(sor.join());
+  }
+  assert.ok(volt.size >= 4); for (const p of PROGRAMOK) assert.ok(p.sarga >= 0.7, 'emberi reakcióidő');
+});
+test('Mutagén: meccsenként három ajándék jön, az óriásecset vastagabban fest, a festékbomba egyszerre nagyot', () => {
+  const fajtak = new Set<number>();
+  for (let seed = 1; seed <= 6; seed++) {
+    const w = setup('mutagen', 2, seed); let db = 0;
+    for (let t = 0; t < 60 * 27; t++) {
+      const b = read(w, 'mutagen').bomba;
+      if (b && b.t > 0.4) {
+        db++; fajtak.add(b.fajta);
+        const elott = read(w, 'mutagen').counts[0]; w.actors[0].place(b.x, 0, b.z); w.step(dt);
+        const s = read(w, 'mutagen'); assert.equal(s.bomba, null);
+        if (b.fajta) assert.ok(s.counts[0] - elott > 20, `${s.counts[0] - elott}`); else assert.ok(s.nagy[0] && !s.nagy[1]);
+      } else w.step(dt);
+    }
+    assert.equal(db, BOMBA.mikor.length);
+  }
+  assert.equal(fajtak.size, 2);
+});
+test('Kötélhúzás: túltöltéskor duplát ér a húzás, minden menetben más lé fortyog', () => {
+  const w = setup('kabel', 2); let sima = 0, dupla = 0;
+  const { side } = read(w, 'kabel'), jobb = side.indexOf(1), bal = side.indexOf(-1);
+  for (let t = 0; t < 60 * 10; t++) {
+    const s = read(w, 'kabel'), elott = s.offset;
+    if (t % 10 === 0) { w.press(Math.floor(t / 10) % 2 ? jobb : bal, 'tap', t); w.step(dt); const d = Math.abs(read(w, 'kabel').offset - elott); if (read(w, 'kabel').tul) dupla = Math.max(dupla, d); else sima = Math.max(sima, d); } else w.step(dt);
+  }
+  assert.ok(Math.abs(sima - 0.1) < 1e-9 && Math.abs(dupla - 0.2) < 1e-9, `${sima} ${dupla}`); assert.ok(TUL.ig + TUL.hossz < 11);
+  const v = new World(3); v.setMode('kabel'); const lek = new Set<number>(); while (!v.done) { lek.add(read(v, 'kabel').le); v.step(dt); } assert.equal(lek.size, 3);
+});
+test('Instabil lombik: az útvonal alakzatai közt mindig van távolság, a következő arany előre látszik, és a tálcán belül van', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const w = setup('kapszula', 2, seed); let elozo = { x: 99, z: 99 };
+    for (let n = 0; n < 60; n++) {
+      const s = read(w, 'kapszula'), c = s.centers[0], t = { x: s.targets[0].x - c.x, z: s.targets[0].z - c.z }, k = s.kov[0];
+      assert.ok(Math.abs(t.x) <= FALX && Math.abs(t.z) <= FALZ, `${t.x} ${t.z}`); assert.ok(Math.hypot(t.x - k.x, t.z - k.z) > 1.55, `${Math.hypot(t.x - k.x, t.z - k.z)}`);
+      if (n) assert.ok(Math.hypot(t.x - elozo.x, t.z - elozo.z) < 0.02, 'az lett a cél, amit előre mutatott');
+      elozo = k; w.actors[0].place(c.x + t.x, 0, c.z + t.z); w.actors[1].place(s.targets[1].x, 0, s.targets[1].z); w.step(dt); w.step(dt);
+      if (w.done) break;
+    }
   }
 });

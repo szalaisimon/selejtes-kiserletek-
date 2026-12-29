@@ -7,6 +7,9 @@ const LENGTH = 11;
 /** Ennyi mp alatt állnak át az új csapatokba. Csak akkor van, ha tényleg változik a felosztás. */
 export const SWAP = 1.8;
 
+/** Túltöltés: menetenként ennyiszer, legkorábban ekkor, és ennyi ideig ér duplát minden húzás. */
+export const TUL = { db: [1, 1, 2], tol: 1.8, ig: 7, hossz: 1.7 };
+
 /** Minden egyenlő (páratlannál egy fő különbségű) kettéosztás. Az egyik fél a tagok listája, a másik a többi. */
 export function halves(slots: readonly number[]): number[][] {
   const size = Math.floor(slots.length / 2), out: number[][] = [];
@@ -29,6 +32,9 @@ export class Kabel implements Rules<KabelState> {
   private offset = 0;
   private heat = 1;
   private winner: number | null = null;
+  private readonly lek: number[];
+  /** A mostani menet túltöltései: a kezdetük a menet elejétől mérve. */
+  private tulok: number[] = [];
   /** Az átállásból hátralévő mp. */
   private swap = 0;
   /** Honnan indul az átálló. `null`: menet közben jött, már a helyén van. */
@@ -43,7 +49,14 @@ export class Kabel implements Rules<KabelState> {
     this.taps = this.side.map(() => 0);
     this.cooldown = [...this.taps];
     this.next = [...this.taps];
+    this.lek = arena.rng.shuffle([0, 1, 2]);
+    this.tolt();
   }
+  private tolt() {
+    const { rng } = this.arena, db = TUL.db[this.heat - 1], koz = (TUL.ig - TUL.tol) / db;
+    this.tulok = Array.from({ length: db }, (_, i) => TUL.tol + i * koz + rng.range(0, koz - (i < db - 1 ? TUL.hossz : 0)));
+  }
+  private get tul() { const t = LENGTH - this.remaining; return this.winner === null && !this.swap && this.tulok.some((k) => t >= k && t < k + TUL.hossz); }
 
   /** Mindenki a kábel mögött áll, félig a kamera felé fordulva, hogy lássák az arcát és a kezét. */
   spawn(i: number) {
@@ -113,7 +126,9 @@ export class Kabel implements Rules<KabelState> {
     if (this.done) return;
     const a = this.arena;
     if (this.swap > 0) { this.cross(dt); return; }
+    const volt = this.tul;
     this.remaining -= dt;
+    if (this.tul && !volt) a.emit({ type: 'cue', slot: -1, cue: 'csipp' });
     const outcome = this.winner;
     if (outcome !== null) {
       a.actors.forEach((p, i) => {
@@ -122,6 +137,7 @@ export class Kabel implements Rules<KabelState> {
       if (this.remaining > -2) return;
       if (this.heat === 3) { this.done = true; return; }
       this.heat++;
+      this.tolt();
       this.tension = this.offset = this.lead = 0;
       this.taps.fill(0);
       this.cooldown.fill(0);
@@ -145,7 +161,7 @@ export class Kabel implements Rules<KabelState> {
       if (s > 0) { right += this.taps[i]; nr++; }
     });
     // Csak az új húzásokat súlyozzuk át, a megszerzett előny csatlakozáskor megmarad.
-    this.lead += (right * nl - left * nr) / Math.max(1, nl * nr);
+    this.lead += (this.tul ? 2 : 1) * (right * nl - left * nr) / Math.max(1, nl * nr);
     this.taps.fill(0);
     const lead = Math.abs(this.lead) < 1e-8 ? 0 : this.lead;
     this.offset = Math.max(-1, Math.min(1, lead / (a.mutans ? 5 : 10)));
@@ -170,7 +186,7 @@ export class Kabel implements Rules<KabelState> {
   }
 
   state(): KabelState {
-    return { kind: 'kabel', heat: this.heat, side: this.side, offset: this.offset, tension: this.tension,
+    return { kind: 'kabel', heat: this.heat, side: this.side, offset: this.offset, tension: this.tension, tul: this.tul, le: this.lek[this.heat - 1],
       remaining: Math.max(0, Math.ceil(this.remaining)), winner: this.winner, swap: this.swap > 0 ? Math.round((1 - this.swap / SWAP) * 1000) / 1000 : null };
   }
 }

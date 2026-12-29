@@ -24,10 +24,14 @@ export function elemek(root: Object3D) {
     g.add(mag, ring); g.visible = false; root.add(g);
     return { g, mag, ring, fel };
   });
+  // A következő arany halvány előképe: innen látszik, milyen alakzat jön.
+  const elo = new InstancedMesh(new RingGeometry(0.2, 0.42, 24), new MeshBasicMaterial({ color: ARANY, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), N);
+  elo.frustumCulled = false; root.add(elo);
   const m = new Matrix4(), at = new Vector3(), big = new Vector3();
   const put = (mesh: InstancedMesh, n: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, q = none) => mesh.setMatrixAt(n, m.compose(at.set(x, y, z), q, big.set(sx, sy, sz)));
   return (s: KapszulaState, { poses, time, particles }: ViewContext) => {
     poses.forEach((p, i) => {
+      const k0 = p.shown ? 1 + 0.12 * Math.sin(time * 4) : 0; put(elo, i, s.centers[i].x + s.kov[i].x, 0.06, s.centers[i].z + s.kov[i].z, k0, k0, 1, flat);
       const c = s.centers[i], f = s.froccs[i], { g, mag, ring, fel } = lilak[i];
       for (let k = 0; k < 4; k++) {
         const n = i * 4 + k, own = k === 3, d = own ? f : s.sav[k];
@@ -52,6 +56,6 @@ export function elemek(root: Object3D) {
       mag.visible = s.lila.left > 1.2 || Math.sin(time * 26) > -0.2;
       ring.scale.setScalar(1 + 0.16 * Math.sin(time * 9));
     });
-    for (const x of [tocsa, csepp, bubi, jel]) x.instanceMatrix.needsUpdate = true;
+    for (const x of [elo, tocsa, csepp, bubi, jel]) x.instanceMatrix.needsUpdate = true;
   };
 }

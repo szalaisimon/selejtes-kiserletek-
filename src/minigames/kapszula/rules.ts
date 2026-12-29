@@ -30,6 +30,9 @@ const tav = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export class Kapszula implements Rules<KapszulaState> {
   private readonly centers: Point[];
   private readonly route: Point[] = [{ x: 0, z: 0 }];
+  /** Szórt szakasz jön-e, és a még hátralévő alakzatok. */
+  private szort = false;
+  private formak: number[] = [];
   private readonly index: number[];
   private readonly react: number[];
   private readonly sav: (Folt & { vx: number; vz: number; kor: number; n: number })[] = [];
@@ -82,10 +85,21 @@ export class Kapszula implements Rules<KapszulaState> {
   }
   /** Minden játékos ugyanazokat a koordinátákat kapja a saját tálcáján. */
   private extend() {
-    const last = this.route[this.route.length - 1];
-    let p: Point;
-    do p = this.hely(); while (tav(last, p) < 2.8);
-    this.route.push(p);
+    const { rng } = this.arena, last = this.route[this.route.length - 1];
+    // Szórás és alakzat felváltva: kör, cikcakk, lánc vagy a négy sarok. Mindenhol legalább 1,6 a távolság, így egyszerre csak egyet lehet elérni.
+    if (this.route.length < 4 || this.szort) {
+      this.szort = false;
+      for (let n = 0, p = last; n < 3; n++) { const elozo = p; do p = this.hely(); while (tav(elozo, p) < 2.8); this.route.push(p); }
+      return;
+    }
+    this.szort = true;
+    if (!this.formak.length) this.formak = rng.shuffle([0, 1, 2, 3]);
+    const forma = this.formak.pop()!, sx = last.x > 0 ? 1 : -1, sz = last.z > 0 ? 1 : -1, dir = rng.chance(0.5) ? 1 : -1, uj: Point[] = [];
+    if (forma === 0) { const a = Math.atan2(last.z, last.x); for (let n = 1; n <= 6; n++) uj.push({ x: 3.3 * Math.cos(a + dir * n * Math.PI / 3), z: 2.7 * Math.sin(a + dir * n * Math.PI / 3) }); }
+    if (forma === 1) for (let n = 0; n < 6; n++) uj.push({ x: -sx * (3.4 - n * 1.36), z: (n % 2 ? sz : -sz) * 2.3 });
+    if (forma === 2) for (let n = 0; n < 5; n++) uj.push({ x: -sx * (3.5 - n * 1.65), z: -sz * (1.4 + 1.1 * Math.sin(n * 1.3)) });
+    if (forma === 3) for (const [x, z] of [[-1, 1], [-1, -1], [1, -1], [1, 1]]) uj.push({ x: x * sx * 3.6, z: z * sz * 2.9 });
+    this.route.push(...uj.filter((p, n) => n || tav(p, last) >= 1.6));
   }
 
   spawn(i: number) { if (this.pont) { this.pont[i] = 0; this.sor[i] = 1; } return { ...this.centers[i], angle: 0 }; }
@@ -149,7 +163,7 @@ export class Kapszula implements Rules<KapszulaState> {
       if (this.time - this.utolso[i] > SOROZAT) this.sor[i] = 1;
       const me = { x: p.x - c.x, z: p.z - c.z };
       if (tav(target, p) <= FOG) {
-        if (++this.index[i] >= this.route.length) this.extend();
+        if (++this.index[i] + 1 >= this.route.length) this.extend();
         const points = this.sor[i];
         this.sor[i] = Math.min(LEGTOBB, points + 1);
         this.utolso[i] = this.time;
@@ -228,7 +242,7 @@ export class Kapszula implements Rules<KapszulaState> {
   state(): KapszulaState {
     const r = (n: number) => Math.round(n * 100) / 100;
     return {
-      kind: 'kapszula', centers: this.centers, targets: this.centers.map((_, i) => this.target(i)),
+      kind: 'kapszula', centers: this.centers, targets: this.centers.map((_, i) => this.target(i)), kov: this.index.map((n) => ({ x: r(this.route[n + 1].x), z: r(this.route[n + 1].z) })),
       sav: this.sav.map((s) => ({ x: r(s.x), z: r(s.z), r: r(s.r), fogy: s.fogy })), froccs: this.froccs.map((f) => f && { x: r(f.x), z: r(f.z), t: r(f.t) }),
       lila: this.lila && { x: r(this.lila.x), z: r(this.lila.z), left: r(this.lila.left) }, sor: this.sor, kaba: this.kaba.map((k) => k > 0),
     };

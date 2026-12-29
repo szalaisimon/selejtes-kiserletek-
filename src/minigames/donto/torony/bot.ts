@@ -1,161 +1,89 @@
-import type { Actor } from '../../../game/actor.ts';
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { BARD, bardHegy, elerheto, FEL, LABERT, LOG, NYUL, RUGO_R, tavol, type Bard, type Kep, type Polc } from './state.ts';
+import { CSAP, esik, FEL, PLAFON, SZEL, tavol, TEMPO, type Kep, type Polc } from './state.ts';
 
-/** Egy bot figyelme. Azt látja, amit a kijelzőn egy ember is, és minden új csapdát csak a reakcióideje után vesz észre. */
+/** Egy bot figyelme. Azt látja, amit a kijelzőn egy ember is: kinézi, hová érkezzen, és néha lecsap arra, aki alatta van. */
 export class ToronyBot {
-  private latta = new Map<number, number>();
-  private ido = 0;
   private dont = 0;
-  /** Ide tart: egy polc, azon belül egy hely. */
-  private cel = -1;
-  private hely = 0;
-  /** Ennyi idő múlva nyom legközelebb (rázás, felhúzódzkodás, kapás). */
-  private var = 0;
-  private bosszant = false;
-  /** A lábfogás leckéjében mindenki szívesebben próbálkozik. */
-  private tanul = false;
-  /** A többi leckében senki sem ránt: csak a bemutatott csapda történjen. */
-  private beke = false;
-  /** Mennyire szeret magasan lenni, és mennyire kötekszik. */
+  /** Ide akar érkezni. */
+  private x = 0;
+  /** Ennyivel méri félre a mostani célt. */
+  private teved = 0;
+  private izgul = 0;
+  /** Ennyi idő múlva veszi észre, hogy le lehetne csapni valakire. */
+  private lat = 0;
+  /** Milyen magasan szeret lenni a sav fölött, és mennyire kötekszik. */
   private readonly merev: number;
   private readonly izga: number;
   constructor(private readonly arena: Arena, private readonly slot: number, private readonly u: Ugyesseg, private readonly bantos: boolean) {
-    this.merev = arena.rng.range(3, 5.6);
-    this.izga = arena.rng.range(0.6, 1.4);
+    this.merev = arena.rng.range(3.2, 5.5);
+    this.izga = arena.rng.range(0.7, 1.3);
   }
 
-  step(s: Kep, lives: readonly number[], dt: number, nyom: (action: 'jump' | 'grab') => void, tanul = false, beke = false): void {
-    this.tanul = tanul; this.beke = beke;
-    const { arena, slot, u } = this, { rng } = arena, a = arena.actors[slot], [mod] = s.fog[slot], laza = lassu(arena, slot);
-    this.ido += dt;
-    this.var -= dt;
-    for (const c of [...s.bardok, ...s.rugok]) if (!this.latta.has(c.id)) this.latta.set(c.id, this.ido + this.figyel());
-    if (this.latta.size > 60) this.latta.clear();
-    const fogja = s.fog.some(([m, k], j) => m === 2 && k === slot && lives[j] > 0);
-    if (fogja) {
-      // Rángatják a lábát: egy pillanatig meghökken, aztán ráz, ahogy bír.
-      if (!this.bosszant) { this.bosszant = true; this.var = u.react * rng.range(0.7, 1.5) * laza; }
-      if (this.var <= 0) { this.var = rng.range(0.13, 0.24) * laza; nyom('jump'); }
-      return;
+  /** `csaphat`: használhatja a ZUHANÁST. `vad`: a bemelegítés leckéi, amikor mindenki a másikra vadászik. */
+  step(s: Kep, lives: readonly number[], dt: number, csap: () => void, csaphat: boolean, vad: boolean, csapott: boolean): void {
+    const { arena, slot, u } = this, { rng } = arena, a = arena.actors[slot], laza = lassu(arena, slot), h = hiba(arena, slot);
+    this.izgul = Math.max(0, this.izgul - dt);
+    if (s.ota[slot] < 0.05 && s.baj[slot]) this.izgul = Math.max(this.izgul, u.react * laza);
+    if ((this.dont -= dt) <= 0 && this.izgul <= 0) {
+      this.dont = (0.12 + u.react * rng.range(0.2, 0.6)) * laza;
+      if (rng.chance(u.daze * 0.25 * h)) this.dont += rng.range(0.3, 0.8);
+      this.teved = (rng.next() + rng.next() - 1) * u.slip * 2.4 * h;
+      this.x = this.valaszt(s, lives, vad);
     }
-    this.bosszant = false;
-    if (mod === 2) return;
-    if (mod === 1) {
-      const p = s.polcok.find((q) => q.id === s.fog[slot][1]);
-      if (this.var > 0 || !p) return;
-      // Fent épp seper a bárd: inkább kivárja, hacsak nem ér a lábához a sav.
-      const sietos = a.y < s.sav + 0.5;
-      if (!sietos && (this.bardVeszely(s, a.x, p.y, a, 0.75) || s.rugok.some((r) => this.latja(r.id) && r.k > 0 && r.k < 0.5 && Math.abs(r.y - p.y) < 0.2 && Math.abs(r.x - a.x) < RUGO_R + 0.4))) return;
-      // Ha odafönt nincs hely, inkább lógva marad.
-      const foglalt = p.f > 1 && p.w < 3 && arena.actors.some((b, j) => j !== slot && lives[j] > 0 && b.grounded && Math.abs(b.y - p.y) < 0.2 && tavol(p, b.x) < 0.3);
-      if (!sietos && foglalt && a.y > s.sav + 0.3 && !rng.chance(0.015)) return;
-      // Fölfelé tolja a kart, amíg föl nem ér.
-      arena.steer(slot, 0, -1);
-      return;
-    }
-    if (a.stun > 0) return;
-    if ((this.dont -= dt) <= 0) { this.dont = 0.1 + rng.range(0, 0.08); this.valaszt(s, a, lives); }
-    const cel = s.polcok.find((p) => p.id === this.cel), itt = this.alatta(s, a);
-    if (a.grounded && itt) this.foldon(s, a, itt, cel, dt, nyom); else this.levegoben(s, a, cel, nyom);
+    const d = this.x + this.teved - a.x;
+    arena.steer(slot, Math.abs(d) > 0.12 ? Math.max(-1, Math.min(1, d * 0.9)) : 0, 0);
+    // Együtt pattognak ugyanazon a szűk helyen: aki előbb ér le, az lesz legközelebb fölül.
+    if (csaphat && this.bantos && !csapott && s.szakasz === 3 && s.moz[slot][0] === 0 && a.vy < 1 && a.vy > -5 && arena.actors.some((b, j) => j !== slot && lives[j] > 0 && Math.abs(b.y - a.y) < 1.2 && Math.abs(b.x - a.x) < 2.2) && s.polcok.some((p) => p.k >= 0 && p.y < a.y && p.y > s.sav && tavol(p, a.x) < 0.1) && rng.chance(dt * 2.2 * this.izga / h)) { csap(); return; }
+    // Lecsapás: van valaki alatta, tiszta az út, és nem túl közel a sav.
+    if (!csaphat || !this.bantos || csapott || s.moz[slot][0] !== 0 || s.moz[slot][1] < 0.25) { this.lat = u.react * laza * rng.range(0.3, 0.8); return; }
+    const c = arena.actors.some((b, j) => j !== slot && lives[j] > 0 && s.moz[j][0] < 4 && a.y - b.y > 1.6 && a.y - b.y < 6 && Math.abs(a.x - b.x) < CSAP.cel * 0.85 && !s.polcok.some((p) => p.k >= 0 && p.y > b.y + 0.4 && p.y < a.y && tavol(p, b.x) < SZEL));
+    if (!c) return;
+    this.lat -= dt;
+    if (this.lat <= 0 && rng.chance(dt * (vad ? 6 : 2.6) * this.izga)) csap();
   }
 
-  private figyel(): number {
-    const { arena, slot, u } = this, { rng } = arena;
-    return u.react * lassu(arena, slot) * rng.range(0.7, 1.4) + (rng.chance(u.daze * hiba(arena, slot)) ? rng.range(0.6, 1.5) : 0);
-  }
-  private latja(id: number): boolean { return this.ido >= (this.latta.get(id) ?? Infinity); }
-  private alatta(s: Kep, a: Actor): Polc | undefined { return s.polcok.find((p) => p.k >= 0 && Math.abs(p.y - a.y) < 0.12 && tavol(p, a.x) <= 0.21); }
-
-  private foldon(s: Kep, a: Actor, itt: Polc, cel: Polc | undefined, dt: number, nyom: (action: 'jump' | 'grab') => void): void {
-    const { arena, slot, u } = this, { rng } = arena;
-    if (this.bardVeszely(s, a.x, a.y, a, 0.27 + rng.range(-0.5, 0.5) * u.slip)) {
-      const b = this.bard(s, a.x, a.y, a, 0.4)!, h2 = bardHegy(b);
-      // Elhajol: a polc távolabbi széle felé fut, és átugorja.
-      arena.steer(slot, Math.sign(a.x - h2.x) || 1, 0);
-      nyom('jump');
-      return;
-    }
-    const cx = cel ? Math.max(cel.x - cel.w / 2 + 0.25, Math.min(cel.x + cel.w / 2 - 0.25, cel.id === itt.id ? itt.x + this.hely * itt.w : a.x)) : a.x;
-    if (!cel || cel.id === itt.id) {
-      const x = cel ? cx : itt.x, d = x - a.x;
-      arena.steer(slot, Math.abs(d) > 0.18 ? Math.max(-1, Math.min(1, d * 1.6)) : 0, 0);
-      // Unalmában megrántja a fölötte állót.
-      if (this.bantos && !this.beke && this.var <= 0 && this.lab(s, a) && rng.chance(dt * (this.tanul ? 4 : this.lab(s, a, true) ? 4 : 3) * this.izga)) { nyom('grab'); this.var = 0.6; }
-      return;
-    }
-    if (cel.y < itt.y - 0.5) { arena.steer(slot, Math.abs(cel.x - a.x) > cel.w / 2 ? Math.sign(cel.x - a.x) : 0, Math.abs(cel.x - a.x) > cel.w / 2 ? 0 : 1); return; }
-    const d = cx - a.x, t = tavol(cel, a.x), szel = itt.w / 2 - Math.abs(a.x - itt.x);
-    arena.steer(slot, Math.abs(d) > 0.1 ? Math.sign(d) : 0, 0);
-    // A polc alól vagy a saját polca széléről rugaszkodik el.
-    if (t < 0.6 || (szel < 0.45 && Math.sign(a.x - itt.x) === Math.sign(d))) { nyom('jump'); this.var = Math.max(0.1, rng.range(0.1, 0.2) + rng.next() * u.slip * hiba(arena, slot)); }
-  }
-
-  private levegoben(s: Kep, a: Actor, cel: Polc | undefined, nyom: (action: 'jump' | 'grab') => void): void {
-    const { arena, slot } = this, { rng } = arena;
-    let hova = cel;
-    // Zuhan vagy kilőtték: a legközelebbi polcot nézi, ahová még odaér.
-    const kozel = (p: Polc) => tavol(p, a.x) + (p.y > a.y + NYUL.fel ? 9 : Math.abs(a.y - p.y) * 0.25) + (p.y < s.sav + 0.4 ? 6 : 0) + (p.f === 1 || p.k > 0 ? 0.7 : 0);
-    if (!hova || hova.y > a.y + NYUL.fel + 0.6 || hova.y < a.y - 3 || a.vy < -9) for (const p of s.polcok) if (p.k >= 0 && p.y < s.plafon && (!hova || kozel(p) < kozel(hova))) hova = p;
-    if (!hova) return;
-    const szel = Math.max(0, hova.w / 2 - 0.3), d = Math.max(hova.x - szel, Math.min(hova.x + szel, a.x)) - a.x;
-    arena.steer(slot, Math.abs(d) > 0.08 ? Math.max(-1, Math.min(1, d * 2)) : 0, 0);
-    if (this.var > 0 || s.fog[slot][0] !== 0 || (cel && cel.y <= a.y + 0.1 && a.vy < 0 && a.y - cel.y < 0.8)) return;
-    const eleri = s.polcok.some((p) => p.k >= 0 && p.y < s.plafon && p.y - a.y > NYUL.le + 0.1 && p.y - a.y < NYUL.fel - 0.05 && tavol(p, a.x) < NYUL.x - 0.1);
-    if (eleri) { nyom('grab'); this.var = 0.3; }
-  }
-  /** Van-e elérhető láb fölötte. */
-  private lab(s: Kep, a: Actor, lancban = false): boolean {
-    return this.arena.actors.some((b, j) => j !== this.slot && s.fog[j][0] < 3 && this.arena.playing(j) && (!lancban || s.fog[j][0] === 2) && !this.arena.actors[j].guard && b.y - a.y > LABERT.le && b.y - a.y < LABERT.fel && Math.abs(b.x - a.x) < LABERT.x && (b.grounded || s.fog[j][0] > 0));
-  }
-
-  /** Amelyik bárd `mp`-n belül ott seper, ahol ő áll. */
-  private bard(s: Kep, x: number, y: number, a: Actor, mp: number): Bard | undefined {
-    return s.bardok.find((b) => {
-      if (!this.latja(b.id)) return false;
-      for (let t = 0; t <= mp; t += 0.05) { if (b.k - t > 0) continue; const h = bardHegy({ ...b, k: b.k - t }); if (Math.hypot(h.x - x, h.y - Math.max(y + 0.2, Math.min(y + a.height * 0.9, h.y))) < BARD.r + a.radius * 0.6 + 0.15) return true; }
-      return false;
-    });
-  }
-  private bardVeszely(s: Kep, x: number, y: number, a: Actor, mp: number): boolean { return !!this.bard(s, x, y, a, mp); }
-
-  private valaszt(s: Kep, a: Actor, lives: readonly number[]): void {
-    const { arena, slot } = this, { rng } = arena, itt = this.alatta(s, a);
-    if (!itt) return;
-    let legjobb = Infinity;
-    const nez = (p: Polc, hely: number, ut: number) => { const ar = this.ara(s, p, p.x + hely * p.w, a, lives) + ut; if (ar < legjobb) { legjobb = ar; this.cel = p.id; this.hely = hely; } };
-    for (const h of [-0.36, -0.18, 0, 0.18, 0.36]) nez(itt, h, Math.abs(itt.x + h * itt.w - a.x) * 0.22 - 0.4);
+  /** Végignézi, hová érkezhet, és a legjobb hely közepe felé kormányoz. */
+  private valaszt(s: Kep, lives: readonly number[], vad: boolean): number {
+    const { arena, slot } = this, { rng } = arena, a = arena.actors[slot], vy = s.moz[slot][0] === 1 ? 13 : a.vy;
+    let legjobb = Infinity, x = a.x;
     for (const p of s.polcok) {
-      if (p === itt || p.k < 0 || (p.y >= s.plafon && p.y > itt.y) || (p.k > 0 && p.k < 0.8)) continue;
-      const fel = p.y - itt.y, kozott = Math.abs(p.x - itt.x) - (p.w + itt.w) / 2;
-      const jo = fel > 0.3 ? elerheto(itt, p) : fel > -1.5 ? kozott < 2.6 : fel > -3.4 && kozott < 1 && (!!s.tasak || this.tanul);
-      if (jo) nez(p, Math.max(-0.35, Math.min(0.35, (a.x - p.x) / p.w)), 0.5 + 0.3 * tavol(p, a.x) + rng.range(0, 0.5));
+      if (p.k !== 0 || p.y > PLAFON - 0.3) continue;
+      const t = esik(a.y - p.y, vy);
+      if (t === null) continue;
+      const szel = Math.max(0, p.w / 2 - 0.35), hely = [-0.7, 0, 0.7].map((n) => p.x + n * szel);
+      hely.push(Math.max(p.x - szel, Math.min(p.x + szel, a.x)));
+      if (s.tasak && Math.abs(s.tasak.y - p.y) < 0.2) hely.push(s.tasak.x);
+      for (const r of s.rugok) if (Math.abs(r.y - p.y) < 0.1 && Math.abs(r.x - p.x) < p.w / 2) hely.push(r.x);
+      for (const h of hely) { const ar = this.ara(s, p, h, t, lives, vad) + rng.range(0, 0.4); if (ar < legjobb) { legjobb = ar; x = h; } }
     }
+    return x;
   }
 
-  /** Mennyire rossz hely ez most: a nagyobb a rosszabb. */
-  private ara(s: Kep, p: Polc, x: number, a: Actor, lives: readonly number[]): number {
-    const viz = s.sav, folott = p.y - viz;
-    let ar = folott < 0.15 ? 30 - folott * 4 : folott < this.merev ? (this.merev - folott) * 1.5 : (folott - this.merev) * 0.25;
-    // A lábfogás leckéjében minden második alulra áll, a többi fölé.
-    if (this.tanul) ar += (this.slot % 2 ? 4 : -2) * p.y;
-    if (p.f === 2) ar -= 5;
-    if (p.f === 1) ar += 1.2;
-    if (p.k > 0) ar += 7 * (2 - p.k);
-    for (const b of s.bardok) if (this.latja(b.id) && Math.abs(b.y - BARD.hossz - 0.3 - p.y) < 1.8) ar += 7 * Math.max(0, 1 - Math.max(0, Math.abs(x - b.x) - 2.3) / 1.2);
-    // A rugó veszélyes, de a merész föl is vitetheti magát vele, ha már nyaldossa a sav.
-    for (const r of s.rugok) if (this.latja(r.id) && r.k > -0.1 && Math.abs(r.y - p.y) < 0.2) ar += folott < 2.5 && this.bantos ? -2 * Math.max(0, 1 - Math.abs(x - r.x)) : 5 * Math.max(0, RUGO_R + 0.7 - Math.abs(x - r.x));
-    this.arena.actors.forEach((b, j) => {
-      if (j === this.slot || !(lives[j] > 0) || s.fog[j][0] > 3) return;
-      const dx = Math.abs(b.x - x), dy = b.y - p.y;
-      if (Math.abs(dy) < 1) ar += (this.bantos ? 1.4 : 2.2) * Math.max(0, 1.5 - dx);
-      // Aki közvetlenül alatta lóg vagy áll, az a lábára pályázik; akit viszont ő érhet el, az csábító.
-      if (dy < -0.8 && dy > -3) ar += 0.7 * Math.max(0, 1.3 - dx);
-      if (this.bantos && dy > 1 && dy < LOG + 1.2) ar -= this.izga * (s.fog[j][0] === 2 ? 2.5 : 1) * (2 * Math.max(0, 1.4 - dx) + 0.6 * Math.max(0, 3.5 - dx));
+  /** Mennyire rossz oda érkezni `t` mp múlva: a nagyobb a rosszabb. */
+  private ara(s: Kep, p: Polc, x: number, t: number, lives: readonly number[], vad: boolean): number {
+    const { arena, slot } = this, a = arena.actors[slot], ut = Math.abs(x - a.x), bir = TEMPO * Math.max(0, t - 0.12) * 0.9;
+    const folott = p.y - s.sav;
+    let ar = folott < 0.3 ? 14 : folott < this.merev ? (this.merev - folott) * 1.3 : (folott - this.merev) * 0.2;
+    // Oda nem ér: a semmibe esne.
+    if (ut > bir + 0.3) ar += 12 + (ut - bir) * 2;
+    ar += ut * 0.12 + Math.max(0, Math.abs(x) - FEL + 1) * 0.6;
+    if (p.f === 1) ar += 0.6;
+    if (p.f === 2) ar -= 3;
+    if (s.tasak && Math.abs(s.tasak.y - p.y) < 0.2 && folott > 0.9) ar -= 6 * Math.max(0, 1 - Math.abs(x - s.tasak.x));
+    for (const r of s.rugok) if (Math.abs(r.y - p.y) < 0.1 && Math.abs(r.x - x) < 1) ar -= folott < 3.5 ? 1.6 : 0.3;
+    for (const w of s.sulyok) if (Math.abs(w.x - x) < 1.5 && w.y > p.y) ar += 3;
+    arena.actors.forEach((b, j) => {
+      if (j === slot || !(lives[j] > 0) || s.moz[j][0] > 3) return;
+      const dx = Math.abs(b.x + b.vx * Math.min(0.3, t) * 0.5 - x), dy = b.y - a.y;
+      if (vad) ar += 0.5 * Math.min(6, dx);
+      if (dx > 1.6) return;
+      // Aki fölötte jár, az elől kitér; aki alatta, arra szívesen ráesik.
+      if (dy > 0.6) ar += 2.2 * (1.6 - dx);
+      else if (this.bantos && dy < -0.5 && b.y > p.y - 0.4) ar -= (vad ? 5 : 1.5) * this.izga * (1.6 - dx);
+      else if (!this.bantos) ar += 2 * (1.6 - dx);
     });
-    if (s.tasak && Math.abs(s.tasak.y - p.y) < 0.2 && s.tasak.y > viz + 0.6) ar -= 7.5 * Math.max(0.35, 1 - Math.abs(x - s.tasak.x) / 3);
-    return ar + Math.max(0, Math.abs(x) - FEL) * 3;
+    return ar;
   }
 }

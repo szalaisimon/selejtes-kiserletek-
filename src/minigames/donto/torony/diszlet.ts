@@ -95,7 +95,7 @@ export function torzs(root: Object3D) {
     // Állványzat a két szélen: ezen lógnak a polcok.
     for (const o of [-1, 1]) {
       oszlop(test, T.krem, o * (FEL + 0.25), h / 2, 1.9, 0.13, h); oval(test, T.kek2, o * (FEL + 0.25), 0, 1.9, 0.2);
-      const r = box(test, T.krem2, o * (FEL + KET / 2) / 2, h * 0.5, 0.4, 3.6, 0.13, 0.13, 0.05); r.rotation.z = (n % 2 ? 1 : -1) * o * 0.62;
+      const r = box(test, T.krem2, o * (FEL + KET / 2) / 2, h * 0.5, 0.4, 4.6, 0.13, 0.13, 0.05); r.rotation.z = (n % 2 ? 1 : -1) * o * 0.5;
     }
     ossze(test);
     const kerek = [0, 1].map((i) => {

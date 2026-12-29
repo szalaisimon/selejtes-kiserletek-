@@ -1,6 +1,3 @@
-import type { Actor } from '../../../game/actor.ts';
-import { collideActors } from '../../../game/contact.ts';
-import type { Block, Level } from '../../../game/level.ts';
 import type { Controls } from '../../../shared/modes.ts';
 import type { Action, Effect } from '../../../shared/protocol.ts';
 import { award, beaten, clamp01, smooth } from '../../kozos.ts';
@@ -10,57 +7,55 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { ToronyBot } from './bot.ts';
 import {
-  ALAPMERET, BARD, bardHegy, CSONT, CSUSZIK, elerheto, EMELET, FEL, FELHO, GEJZIR, JELZES, LAB, LABERT, LOG, MASZIK, NYUL, PLAFON, RANT, REPED, RUGO_R, tavol, TETO, VALT,
-  type Baj, type Bard, type Kep, type Mod, type Polc, type PolcFajta,
+  ALAPMERET, CSAP, CSONT, elerheto, EMELET, FEJ, FEL, FELHO, FORDUL, G, PLAFON, REPED, RUGO, SULY, SZEL, TALP, tavol, TEMPO, TETO, UGRAS, VALT,
+  type Baj, type Kep, type Mod, type Polc, type PolcFajta, type Suly,
 } from './state.ts';
 
-export type Csapda = 'rugo' | 'bard';
-
-/** Bemelegítés: előbb a mászás és a lábfogás, aztán egyenként a három csapda. Közben a sav áll. */
+/** Bemelegítés: előbb csak kormányozni kell, aztán egyenként minden, ami később számít. Közben a torony és a sav áll. */
 const LECKEK: readonly Lecke[] = [
-  { id: 'maszas', cim: 'MÁSZÁS', mit: 'UGRÁS, a levegőben KAPÁS, aztán told fölfelé a kart!', mp: 7.5 },
-  { id: 'lab', cim: 'LÁBFOGÁS', mit: 'Állj valaki alá: KAPÁS! Téged fognak? UGRÁS, UGRÁS!', mp: 7 },
-  { id: 'polc', cim: 'REPEDŐ POLC', mit: 'Ha remeg alattad, lépj tovább!', mp: 5.5 },
-  { id: 'bard', cim: 'BÁRD', mit: 'Menj ki a szürke ívből, vagy ugord át!', mp: 7.6 },
-  { id: 'rugo', cim: 'RUGÓ', mit: 'Állj rá, ha fel akarsz repülni!', mp: 5 },
+  { id: 'pattogas', cim: 'PATTOGÁS', mit: 'Magadtól ugrálsz, csak kormányozz a karral!', mp: 7 },
+  { id: 'fej', cim: 'FEJRE PATTANÁS', mit: 'Ess rá valakire: te kilősz, ő leesik!', mp: 5.5 },
+  { id: 'zuhanas', cim: 'ZUHANÁS', mit: 'Nyomd meg valaki fölött, és lecsapsz, mint egy kő!', mp: 6 },
+  { id: 'polc', cim: 'REPEDŐ POLC', mit: 'Egyetlen pattanást bír ki!', mp: 4.5 },
+  { id: 'rugo', cim: 'RUGÓ', mit: 'Pattanj rá: a torony tetejéig repít!', mp: 4.5 },
 ];
-/** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp, a bemelegítés után. A próba csak a nyugodt első szakaszig megy. */
-const ELES = { elso: 7, szakasz: [0, 16, 38], tasak: [12, 25] };
-const PROBA = { elso: 7, szakasz: [0, 99, 99], tasak: [99], vege: 15 };
-/** Induláskor a sav szintje, aztán ennyi mp alatt ér föl a rendes helyére. Az első pár másodpercben a torony sem süllyed. Szakaszonként ilyen gyors utána. */
-const SAV = { be: -2.4, rendes: 1.1, ido: 9 }, TEMPO = [0.4, 0.65], NYUGI = 5;
-/** A csúcs helye a képen, és hogy a sav meddig emelkedik alatta: ott megáll. */
-const CSUCS = { y: 3.9, /** Négy vagy több embernél legfeljebb ennyivel később jön. */ keses: 8, sav: 2.3, /** Ennyi mp alatt ér föl odáig: a végén már a lógó lábát is eléri. */ ido: 13, /** Létszám szerint, hogy hat embernek is legyen hova lépnie. */ w: [0, 0, 2.6, 2.8, 3.2, 3.6, 3.9] };
-/** A csúcson ennyi mp után letörik egy-egy darab a csúcsból, és ennyi marad belőle. */
-const TORIK = { mp: [7, 12, 17, 22], marad: [0.72, 0.5, 0.34, 0.2], /** Ennyi mp után a két párkány is leszakad. */ parkany: 6 };
-const VEDETT = 2, /** Ennyi ideig sziszeg a talpa, mielőtt elkapja a sav. */ AZIK = 0.3, PATTAN = 8, /** Ennyi ideig hull a bárdtól kettévágott, közben nem fogja meg polc. */ PAPIR = 0.6;
-/** A kapás ennyi ideig tart. */
-const KAPAS = { tart: 0.4 };
+/** A szakaszok kezdete és a tasakok érkezése, mp, a bemelegítés után. A próba csak a nyugodt első szakaszig megy. */
+const ELES = { szakasz: [0, 22, 50], tasak: [8, 19, 30, 41] };
+const PROBA = { szakasz: [0, 99, 99], tasak: [6], vege: 15 };
+/** A sav szintje: induláskor a kép alatt van, aztán szakaszonként egyre följebb ér. */
+const SAV = { be: -1.2, elso: 0.6, masodik: 1.6, ido: 10 };
+/** Ilyen gyorsan süllyed a torony az 1. szakaszban, és a 2. elején meg végén. Az első pár másodpercben áll. */
+const SULLYED = [0.34, 0.42, 0.7], NYUGI = 4;
+/** A csúcs helye a képen, és mekkora létszám szerint. A sav `ido` mp alatt ér föl alatta `sav` magasságig, aztán `vegso`-ig kúszik. */
+const CSUCS = { y: 4.5, sav: 2.5, ido: 20, vegso: 5.6, /** Ennyi mp-nél ér föl a végső szintre: így egy meccs sem húzódhat el. */ vegido: 75, w: [0, 0, 5.4, 6, 6.8, 7.6, 8.2] };
+/** A csúcson ennyi mp után letörik egy-egy darab, és ennyi marad belőle. */
+const TORIK = { mp: [9, 17, 25, 33], marad: [0.78, 0.58, 0.42, 0.3] };
+/** A csúcs alatt lassan ide-oda járó polc: akit leütnek, annak ez az esélye. */
+const JARO = { w: 3.2, ki: 4.4, v: 0.55 };
+const VEDETT = 1.35, /** Ennél közelebb egymás mellett puhán széttolják egymást. */ TOL = 1.15;
 /** A kieső ennyi mp-enként dobhat, és minden további kieső ennyivel lassítja. */
-const BOSSZU = { alap: 9, tobb: 3 };
+const BOSSZU = { alap: 7, tobb: 3 };
 
-/** Ami a sav előtt utoljára történt vele: a méréshez, és hogy tudjuk, mi juttatta bele. */
-type Ok = 'rant' | 'lanc' | 'raz' | 'polc' | 'rugo' | 'fej' | 'bard';
+/** Ami a sav előtt utoljára történt vele: a méréshez. */
+type Ok = 'fejre' | 'zuhanas' | 'melle' | 'polc' | 'suly';
 interface Szemely {
-  ved: number; baj: Baj; ota: number; azik: number; all: number; bosszu: number; esett: number | null; bot: ToronyBot;
-  mod: Mod; /** A mostani mód óta eltelt idő. */ mt: number; polc: number; u: number; kit: number; ero: number; raz: number;
-  /** Még ennyi ideig nyúl; ennyi ideig nem nyúlhat; ennyi ideig nem foghatják meg a lábát. */ kap: number; szunet: number; csuszos: number;
-  /** A fogás pillanatában mért eltérés, gyorsan nullára csökken: így nem ugrik a kép. */ ox: number; oy: number;
-  /** Ennyi ideje húzza lefelé a kart, és hányat kapálózott lógva. */ le: number; kapal: number;
-  ok: Ok | null; okt: number; cel: { x: number; y: number }; honnan: { x: number; y: number };
+  ved: number; baj: Baj; ota: number; bosszu: number; esett: number | null; bot: ToronyBot;
+  mod: Mod; /** A mostani mód óta eltelt idő. */ mt: number; /** Ennyi mp-e pattant utoljára polcon. */ pat: number;
+  /** Becsapódás: ennyi ideig áll az idő számára. */ megall: number;
+  /** Ekkora sebességgel indul el a polcról. */ rug: number;
+  /** Még ennyi polcon esik át, melyiken esett át utoljára, és ennyi ideig nem eshetnek rá újra. */ at: number; atment: number; szunet: number;
+  /** Ebben a levegőben már lecsapott. */ csapott: boolean; /** Korán nyomta meg: ennyi ideig még él a szándéka. */ kert: number;
+  ok: Ok | null; okt: number;
 }
-interface P extends Polc { v: number; kor: number; block: Block }
+interface P extends Polc { v: number; /** Ide-oda jár. */ jar?: number }
 
-/** Átlagos bot: a mászás közben figyel, de nem tökéletesen. */
-const BOTOK: Ugyesseg = { react: 0.42, slip: 0.16, daze: 0.2 };
+/** Átlagos bot. */
+const BOTOK: Ugyesseg = { react: 0.35, slip: 0.3, daze: 0.2 };
 
-/** Savtorony: alulról jön a sav, polcról polcra kapaszkodva mászunk, és lerántjuk egymást. */
+/** Savtorony: mindenki magától pattog a süllyedő tornyon, és egymás fején tapos följebb a sav elől. */
 export class Torony implements Rules<DontoState> {
-  /** Amíg fut, a meccs órája és a sav áll. */
+  /** Amíg fut, a meccs órája, a torony és a sav áll. */
   readonly bemutato = new Bemutato(LECKEK);
-  /** Hányszor jött már a mostani lecke csapdája, és melyik polcot repesztette meg. */
-  private lecke = 0;
-  private torott: Polc | null = null;
   private t = 0;
   private end = Infinity;
   private win: number[] = [];
@@ -76,17 +71,13 @@ export class Torony implements Rules<DontoState> {
   private ut = 0;
   private tempo = 0;
   private csucs: P | null = null;
-  /** Ekkor dől le a torony, és marad csak a csúcs. */
-  private csucsKor = Infinity;
   private csucsW = 0;
   private tort = 0;
-  private bardok: (Bard & { volt: number })[] = [];
-  private rugok: { id: number; x: number; y: number; k: number; p: number }[] = [];
+  private rugok: { id: number; p: number; u: number; k: number }[] = [];
+  private sulyok: (Suly & { volt: Set<number> })[] = [];
   private tasak: { p: number; u: number } | null = null;
   private tasakDb = 0;
   private id = 0;
-  private kovetkezo: number;
-  private utolso: Csapda;
   private talalt = new Set<number>();
   private kep: Kep | null = null;
   /** Ami miatt az életek elvesztek: csak a méréshez. */
@@ -95,104 +86,83 @@ export class Torony implements Rules<DontoState> {
   constructor(private readonly arena: Arena, ugyes: Ugyesseg = BOTOK, bantos = true) {
     const { actors, rng, playing } = arena;
     this.terv = arena.practice ? PROBA : ELES;
-    this.kovetkezo = this.terv.elso;
-    this.utolso = rng.pick(['rugo', 'bard'] as const);
     this.lives = actors.map((_, i) => (playing(i) ? Math.min(MAXELET, Math.max(1, Math.round(arena.lives(i)) || 1)) : -1));
     this.szemely = actors.map((_, i) => ({
-      ved: 0, baj: '', ota: 9, azik: 0, all: 0, bosszu: 2.5, esett: this.lives[i] < 0 ? null : Infinity, bot: new ToronyBot(arena, i, ugyes, bantos),
-      mod: 0, mt: 0, polc: -1, u: 0, kit: -1, ero: 0, raz: 0, kap: 0, szunet: 0, csuszos: 0, ox: 0, oy: 0, le: 0, kapal: 0, ok: null, okt: 9, cel: { x: 0, y: 0 }, honnan: { x: 0, y: 0 },
+      ved: 0, baj: '', ota: 9, bosszu: 2.5, esett: this.lives[i] < 0 ? null : Infinity, bot: new ToronyBot(arena, i, ugyes, bantos),
+      mod: 1, mt: 0, pat: 9, megall: 0, rug: UGRAS.polc, at: 0, atment: -1, szunet: 0, csapott: false, kert: 0, ok: null, okt: 9,
     }));
     const sor = rng.shuffle(actors.map((_, i) => i).filter(playing));
     this.helyek = actors.map((_, i) => sor.indexOf(i));
-    this.felso = [this.polc(0, 0, FEL * 2, 0)];
-    this.epit();
+    // Egymás után indulnak, mint a pattogó kukorica.
+    rng.shuffle(sor).forEach((i, n) => { this.szemely[i].mt = -0.25 - 0.9 * n / sor.length; });
+    // A bemelegítés tornya: lent végig polc, fölötte kettő. A többi emelet a rajtnál nő ki.
+    this.polc(0, 0, FEL * 2, 0);
+    this.felso = [-1, 1].map((o) => this.polc(o * 4.15, EMELET, 4.7, 0));
   }
 
-  /** A lógás hossza ezeknél a figuráknál. */
-  private get log(): number { return LOG * this.arena.actors[0].mods.size / ALAPMERET; }
-  private get lab(): number { return LAB * this.arena.actors[0].mods.size / ALAPMERET; }
   get count(): number | null { return this.bemutato.count; }
   get done(): boolean { return this.t >= this.end + 3; }
   get tension(): number { return this.win.length ? 0.08 : Math.min(1, 0.3 + this.t / 95); }
 
   spawn(i: number): { x: number; z: number; angle: number } {
     const n = this.helyek.filter((k) => k >= 0).length;
-    return { x: (Math.max(0, this.helyek[i]) - (n - 1) / 2) * 1.75, z: 0, angle: 0 };
+    return { x: (Math.max(0, this.helyek[i]) - (n - 1) / 2) * 2.1, z: 0, angle: 0 };
   }
   parked(i: number): boolean { return this.lives[i] === 0; }
   controls(i: number): Controls | null {
-    if (!this.parked(i)) return { stick: true, buttons: [{ action: 'jump', label: 'UGRÁS' }, { action: 'grab', label: 'KAPÁS' }] };
+    if (!this.parked(i)) return { stick: true, buttons: [{ action: 'dash', label: 'ZUHANÁS' }] };
     if (this.win.length) return { stick: false, buttons: [] };
     return {
-      stick: false, vote: this.szemely[i].bosszu > 0 ? 'ÚJ RUGÓ KÉSZÜL...' : 'TEGYÉL EGY RUGÓT ALÁJUK!',
-      buttons: [{ action: 'left', label: 'BALRA' }, { action: 'right', label: 'JOBBRA' }],
+      stick: false, vote: this.szemely[i].bosszu > 0 ? 'TÖLTŐDIK...' : 'DOBJ BE NEKIK VALAMIT!',
+      buttons: [{ action: 'left', label: 'RUGÓ' }, { action: 'right', label: 'SÚLY' }],
     };
   }
 
   press(i: number, action: Action): void {
-    const p = this.szemely[i], a = this.arena.actors[i];
+    const p = this.szemely[i];
     if (this.lives[i] < 0 || this.end < Infinity) return;
     if (this.parked(i)) {
       if ((action !== 'left' && action !== 'right') || p.bosszu > 0) return;
       p.bosszu = BOSSZU.alap + BOSSZU.tobb * (this.lives.filter((n) => n === 0).length - 1);
-      this.rugoz(action === 'left' ? -1 : 1);
+      if (action === 'left') this.rugoz(); else this.sulyoz();
       return;
     }
-    if (p.mod > 2) return;
-    if (action === 'jump') {
-      if (this.fogo(i) >= 0) this.raz(i);
-      else if (p.mod === 1) {
-        // Eltolt karral fölhúzza magát. Anélkül csak kapálózik, és végül lecsúszik a keze.
-        if (tolja(this.arena, i)) this.felhuz(i);
-        else if (++p.kapal >= CSUSZIK.ugras) { this.elenged(i, -3); this.ujBaj(i, 'raz'); p.szunet = 0.6; }
-      }
-      else if (p.mod === 2) this.elenged(i);
-      else a.jump();
-    }
-    if (action === 'grab') {
-      if (p.mod === 0 && p.szunet <= 0 && a.stun <= 0 && this.fogo(i) < 0) { p.kap = KAPAS.tart; p.szunet = KAPAS.tart + CSUSZIK.ures; this.arena.emit({ type: 'grab', slot: i }); }
-    }
+    if (action === 'dash' && p.mod < 2) p.kert = 0.22;
   }
 
   bot(i: number, dt: number): void {
     const { arena } = this;
     arena.steer(i, 0, 0);
-    if ((!this.bemutato.fut && this.t < 0.4) || (this.bemutato.lecke?.id === 'maszas' && this.bemutato.ota < 1.2) || this.win.length || this.end < Infinity) return;
-    if (this.parked(i)) { if (this.szemely[i].bosszu <= 0 && arena.rng.chance(dt * 0.8)) this.press(i, arena.rng.chance(0.5) ? 'left' : 'right'); return; }
-    if (this.szemely[i].mod > 2) return;
-    // Bemelegítéskor a gépiek lent maradnak, ahol a tábla nem takarja őket.
-    this.szemely[i].bot.step(this.bemutato.fut ? { ...this.allapot(), plafon: 4 } : this.allapot(), this.lives, dt, (action) => this.press(i, action), this.bemutato.lecke?.id === 'lab', this.bemutato.fut && this.bemutato.lecke?.id !== 'lab');
+    if (this.win.length || this.end < Infinity) return;
+    if (this.parked(i)) { if (this.szemely[i].bosszu <= 0 && arena.rng.chance(dt * 0.8)) this.press(i, arena.rng.chance(0.4) ? 'left' : 'right'); return; }
+    if (this.szemely[i].mod === 4) return;
+    const l = this.bemutato.lecke?.id;
+    this.szemely[i].bot.step(this.allapot(), this.lives, dt, () => this.press(i, 'dash'), l === 'zuhanas' || !this.bemutato.fut, l === 'fej' || l === 'zuhanas', this.szemely[i].csapott);
   }
 
-  /** Aki még játszik, és nem a sav vagy a gejzír viszi éppen. */
+  /** Aki még játszik, és nem a savban van éppen. */
   private elok(): number[] { return this.lives.flatMap((n, i) => (n > 0 && this.szemely[i].mod < 4 ? [i] : [])); }
   private maradt(): number[] { return this.lives.flatMap((n, i) => (n > 0 ? [i] : [])); }
-  private get szint(): number { return this.sav; }
-  private get plafon(): number { return this.bemutato.fut ? 6 : PLAFON; }
+  private get meret(): number { return this.arena.actors[0].mods.size / ALAPMERET; }
 
-  /** A bemelegítés egy lépése: leckénként egyetlen csapda, a repedő polc helyén a lecke után új nő. */
+  /** A bemelegítés egy lépése: leckénként egyetlen új dolog. Ami közben eltört, az a lecke végén újranő. */
   private tanit(dt: number): void {
-    const { uj, vege } = this.bemutato.lep(dt);
+    const { uj, vege } = this.bemutato.lep(dt), id = this.bemutato.lecke?.id;
     if (uj || vege || !this.bemutato.lecke) {
-      this.bardok = []; this.rugok = []; this.lecke = 0;
-      for (const p of this.polcok) if (p.f === 1 && p.y < EMELET * 2.5) { p.f = 0; if (p.k > 0) p.k = 0; }
-      const t = this.torott;
-      if (t && !this.polcok.some((p) => p.k >= 0 && Math.abs(p.x - t.x) < 0.1 && Math.abs(p.y - t.y) < 0.1)) this.polc(t.x, t.y, t.w, 0);
-      this.torott = null;
+      this.rugok = [];
+      for (const p of this.polcok) { if (p.f === 1 && p.k >= 0) p.k = -0.001; if (p.f === 3) p.f = 0; }
+      for (const o of [-1, 1]) this.potol(o * 4.15, EMELET, 4.7, 0);
       if (uj) this.szol('ding');
+      if (id === 'rugo') { const p = this.polcok.find((q) => q.k === 0 && q.y < 0.1); if (p) for (const u of [-3.6, 0, 3.6]) this.rugoz(p, u); }
     }
-    if (vege) for (const i of this.maradt()) if (this.szemely[i].mod !== 4) this.szemely[i].ved = VEDETT;
-    const id = this.bemutato.lecke?.id, { ota } = this.bemutato;
-    if ((id === 'bard' && !this.lecke && ota > 0.4) || (id === 'rugo' && ((!this.lecke && ota > 0.4) || (this.lecke === 1 && ota > 2.6)))) { this.lecke++; this.dob(id); }
-    if (id === 'polc' && !this.lecke && ota > 0.5) {
-      // Az reped meg, amelyiken a legtöbben állnak: így biztosan látja valaki közelről.
-      const p = this.polcok.filter((q) => q.k === 0 && q.y > 1 && q.y < 4).sort((a, b) => this.terhe(b).length - this.terhe(a).length || a.y - b.y)[0];
-      if (p) { this.lecke++; p.f = 1; this.torott = { ...p }; }
-    }
+    // A repedő polcok a lecke alatt újra meg újra visszanőnek, hogy mindenki kipróbálhassa.
+    if (id === 'polc' && Math.floor(this.bemutato.ota / 1.4) !== Math.floor((this.bemutato.ota - dt) / 1.4)) { this.potol(0, EMELET, 2.5, 1); for (const o of [-1, 1]) this.potol(o * 3.4, EMELET * 2, 2.5, 1); }
+    if (vege) { this.felso = this.polcok.filter((p) => p.k === 0 && p.f === 0 && p.y > 1); this.epit(); for (const i of this.maradt()) if (this.szemely[i].mod !== 4) this.szemely[i].ved = VEDETT; }
   }
+  private potol(x: number, y: number, w: number, f: PolcFajta): void { if (!this.polcok.some((p) => p.k >= 0 && Math.abs(p.y - y) < 0.1 && Math.abs(p.x - x) < 0.1)) this.polc(x, y, w, f); }
 
   step(dt: number): void {
-    if (this.bemutato.fut) this.tanit(dt); else this.bemutato.lep(dt);
+    if (this.bemutato.fut) this.tanit(dt); else { this.bemutato.lep(dt); }
     if (!this.bemutato.fut) this.t += dt;
     this.kep = null;
     if (this.end < Infinity) { this.lecseng(dt); return; }
@@ -203,12 +173,9 @@ export class Torony implements Rules<DontoState> {
     const v = this.valtIg();
     if (!this.bemutato.fut && v < VALT && Math.ceil(v) !== Math.ceil(v + dt)) this.szol('dobb');
     this.sullyed(dt);
-    if (!this.bemutato.fut && this.t >= this.kovetkezo) this.kiad();
     this.polcol(dt);
-    this.csapdak(dt);
     this.mozog(dt);
-    this.rangat(dt);
-    this.savaz(dt);
+    this.eszkozok(dt);
     this.tasakol();
     this.levon();
     if (this.arena.practice && this.t >= (this.terv.vege ?? Infinity)) this.end = this.t;
@@ -217,25 +184,26 @@ export class Torony implements Rules<DontoState> {
   /** Aki közben elment, kiesik a számításból; aki most jött, a kiesők közé ül. */
   private jelenlet(): void {
     this.lives.forEach((n, i) => {
-      if (!this.arena.playing(i)) { if (n >= 0) this.elenged(i); this.lives[i] = -1; this.szemely[i].esett = null; } else if (n < 0) { this.lives[i] = 0; this.szemely[i].esett = 0; }
+      if (!this.arena.playing(i)) { this.lives[i] = -1; this.szemely[i].esett = null; } else if (n < 0) { this.lives[i] = 0; this.szemely[i].esett = 0; }
     });
   }
 
   // ------------------------------------------------------------------ a torony
 
   private polc(x: number, y: number, w: number, f: PolcFajta): P {
-    // A járható rész kicsit szélesebb a képnél: félig lelógó talppal is megáll.
-    const p: P = { id: ++this.id, x, y, w, f, k: 0, v: 0, kor: 0, block: { shape: 'box', x, z: 0, w: w + 0.4, d: 4, top: y, height: 0.2 } };
+    const p: P = { id: ++this.id, x, y, w, f, k: 0, v: 0 };
     this.polcok.push(p);
     return p;
   }
 
-  /** Emeleteket épít, amíg a kép fölé nem ér. Minden polcról el kell érni legalább egy szilárdat a következő emeleten. */
+  /** Emeleteket épít, amíg a kép fölé nem ér. Minden polcról el kell érni egy szilárdat a következő emeleten. */
   private epit(): void {
-    if (this.szakasz === 3) return;
-    while (this.felso[0].y < TETO + 2.5) {
-      const y = this.felso[0].y + EMELET, alul = this.felso, terv = this.emelet(alul);
-      this.felso = terv.map(([x, w, f]) => this.polc(x, y, w, f));
+    if (this.szakasz === 3 || this.bemutato.fut) return;
+    const { rng } = this.arena;
+    while (this.felso[0].y < TETO + 1.5) {
+      const y = this.felso[0].y + EMELET;
+      this.felso = this.emelet(this.felso).map(([x, w, f]) => this.polc(x, y, w, f));
+      if (rng.chance(0.3)) { const p = rng.pick(this.felso.filter((q) => q.f === 0)); this.rugok.push({ id: ++this.id, p: p.id, u: rng.range(-0.5, 0.5) * Math.max(0, p.w - 2.4), k: RUGO.kesz }); }
     }
   }
   private emelet(alul: readonly P[]): [number, number, PolcFajta][] {
@@ -243,12 +211,15 @@ export class Torony implements Rules<DontoState> {
     for (let n = 0; n < 40; n++) {
       const t: [number, number, PolcFajta][] = [];
       if (this.szakasz === 1) {
-        if (rng.chance(0.45)) { const w = rng.range(7.6, 8.8); t.push([rng.range(-1, 1) * (FEL - w / 2), w, 0]); } else for (const o of [-1, 1]) { const w = rng.range(4.5, 5); t.push([o * (FEL - w / 2 - rng.range(0, 0.2)), w, 0]); }
+        if (rng.chance(0.4)) { const w = rng.range(6.6, 7.8); t.push([rng.range(-1, 1) * (FEL - w / 2), w, 0]); } else for (const o of [-1, 1]) { const w = rng.range(4.3, 5); t.push([o * (FEL - w / 2 - rng.range(0, 0.7)), w, 0]); }
       } else {
-        // Fölfelé haladva egyre keskenyebb, és egyre ritkább a második polc.
-        const u = clamp01((this.t - this.terv.szakasz[1]) / 24), w = rng.range(3.8, 4.6) - 1.3 * u, x = rng.range(-1, 1) * (FEL - w / 2), w2 = rng.range(3, 3.8) - 0.9 * u, x2 = -Math.sign(x || 1) * rng.range(1.2, FEL - w2 / 2);
-        t.push([x, w, 0]);
-        if (Math.abs(x - x2) > (w + w2) / 2 + 0.7 && !rng.chance(0.75 * u)) t.push([x2, w2, rng.chance(0.4) ? 1 : 0]);
+        // Fölfelé haladva egyre keskenyebb.
+        const u = clamp01((this.t - this.terv.szakasz[1]) / 22), hely = rng.shuffle([-1, 0, 1]), ferde = () => rng.range(-0.7, 0.7);
+        const w = rng.range(3.4, 4.1) - 0.9 * u;
+        t.push([hely[0] * (FEL - w / 2 - 0.7) + ferde(), w, 0]);
+        if (!rng.chance(0.35 * u)) { const w2 = rng.range(3, 3.6) - 0.7 * u; t.push([hely[1] * (FEL - w2 / 2 - 0.7) + ferde(), w2, 0]); }
+        if (rng.chance(0.55)) t.push([hely[2] * (FEL - 1.9) + ferde(), 2.4, 1]);
+        if (t.some((a, i) => t.some((b, j) => j > i && Math.abs(a[0] - b[0]) < (a[1] + b[1]) / 2 + 0.5))) continue;
       }
       if (alul.every((p) => t.some(([x, w, f]) => f !== 1 && elerheto(p, { x, w, y: p.y + EMELET })))) return t;
     }
@@ -257,8 +228,6 @@ export class Torony implements Rules<DontoState> {
 
   private szakaszol(): void {
     const { szakasz } = this.terv, { rng } = this.arena;
-    // A csúcsra legfeljebb hárman valók: amíg többen vannak, a torony fogy tovább alattuk, de egyszer mindenképp ledől.
-    if (this.szakasz === 2 && this.csucsKor === Infinity && this.t >= szakasz[2] - VALT && (this.maradt().length <= 3 || this.t >= szakasz[2] + CSUCS.keses)) this.csucsKor = this.t + VALT;
     if (this.szakasz === 1 && this.t >= szakasz[1]) {
       // A széles polcok kettétörnek: mindegyiknek csak egy darabja marad, a többi lezuhan.
       this.szakasz = 2;
@@ -268,393 +237,251 @@ export class Torony implements Rules<DontoState> {
         const sor = this.polcok.filter((p) => p.y === y && p.k >= 0);
         let uj: { p: P; x: number; w: number }[] = [];
         for (let n = 0; n < 40; n++) {
-          uj = sor.map((p) => {
-            // Lehetőleg az alatta lévő emelet közelében marad meg.
-            const w = Math.min(p.w, rng.range(3.6, 4.4)), szel = (p.w - w) / 2, kozel = elozo.length ? rng.pick(elozo).x + rng.range(-1.6, 1.6) : rng.range(p.x - szel, p.x + szel);
-            return { p, w, x: Math.max(p.x - szel, Math.min(p.x + szel, kozel)) };
-          });
+          uj = sor.map((p) => { const w = Math.min(p.w, rng.range(3.5, 4.3)), szel = (p.w - w) / 2; return { p, w, x: rng.range(p.x - szel, p.x + szel) }; });
           if (elozo.every((e) => uj.some((u) => elerheto(e, { ...u, y })))) break;
           // Biztos, ami biztos: ha a véletlen elvágná az utat, középen marad egy szélesebb darab.
           if (n === 39) uj[0] = { p: sor[0], x: 0, w: 6.4 };
         }
         for (const { p, x, w } of uj) {
           for (const [a, b] of [[p.x - p.w / 2, x - w / 2], [x + w / 2, p.x + p.w / 2]]) if (b - a > 0.7) { const d = this.polc((a + b) / 2, y, b - a - 0.1, 0); d.k = -0.01; d.v = rng.range(0, 1.5); }
-          p.x = x; p.w = w; p.block = { ...p.block, x, w: w + 0.4 } as Block;
+          for (const r of this.rugok) if (r.p === p.id) r.u = 0;
+          p.x = x; p.w = w;
         }
         elozo = uj.map((u) => u.p);
       }
       this.felso = elozo;
-      this.kovetkezo = Math.max(this.kovetkezo, this.t + 1.4);
       this.szol('ajto');
     }
-    if (this.szakasz === 2 && this.t >= this.csucsKor) {
+    if (this.szakasz === 2 && this.t >= szakasz[2]) {
       this.szakasz = 3;
-      const sor = this.polcok.filter((p) => p.k >= 0 && p.f === 0).sort((a, b) => Math.abs(a.y - 6.2) - Math.abs(b.y - 6.2))[0], y = sor?.y ?? 6.2;
-      // A csúcs fölött minden lezuhan, alatta két széles párkány marad, amíg a sav el nem éri.
-      for (const p of this.polcok) if (p.k >= 0 && p.y > y - EMELET - 0.1) { if (p.y > y - 0.1) p.k = 0.1 + 0.05 * (TETO - Math.min(TETO, p.y)); else p.k = 0.05; }
+      const sor = this.polcok.filter((p) => p.k >= 0 && p.f !== 1).sort((a, b) => Math.abs(a.y - 6.4) - Math.abs(b.y - 6.4))[0], y = sor?.y ?? 6.4;
+      // Minden lezuhan, csak a csúcs marad, alatta egy lassan járó polc.
+      for (const p of this.polcok) if (p.k >= 0) p.k = 0.05 + (p.y > y - 0.1 ? 0.05 * (TETO - Math.min(TETO, p.y)) : 0.25 * Math.max(0, p.y) / y);
       this.csucsW = CSUCS.w[Math.max(2, this.maradt().length)];
       this.csucs = this.polc(0, y, this.csucsW, 2);
-      for (const o of [-1, 1]) this.polc(o * 3.9, y - EMELET, 3.4, 0);
-      this.bardok = []; this.rugok = [];
-      this.kovetkezo = this.t + 5;
+      this.polc(0, y - EMELET, JARO.w, 0).jar = 0;
+      this.rugok = []; this.tasak = null;
       this.szol('ajto');
     }
   }
 
   /** Minden süllyed a képhez képest: ettől látszik mászásnak. Egyenletes és lassú, nem függ attól, ki hol tart. */
   private sullyed(dt: number): void {
-    const { actors } = this.arena;
     let kell = 0;
+    const { szakasz } = this.terv, u = clamp01((this.t - szakasz[1]) / (szakasz[2] - szakasz[1]));
     if (this.bemutato.fut) this.sav = SAV.be;
     else if (this.csucs) {
-      kell = Math.max(0, Math.min(0.6, (this.csucs.y - CSUCS.y) * 1.2));
-      this.sav = SAV.rendes + (CSUCS.sav - SAV.rendes) * clamp01((this.t - this.csucsKor - 6) / CSUCS.ido);
+      const mp = this.t - szakasz[2];
+      kell = Math.max(0, Math.min(0.7, (this.csucs.y - CSUCS.y) * 1.2));
+      this.sav = SAV.masodik + (CSUCS.sav - SAV.masodik) * smooth(mp / CSUCS.ido) + (CSUCS.vegso - CSUCS.sav) * clamp01((mp - 25) / (CSUCS.vegido - 25)) ** 1.5;
     } else {
-      this.sav = SAV.be + (SAV.rendes - SAV.be) * smooth(this.t / SAV.ido);
-      if (this.t > NYUGI) kell = TEMPO[this.szakasz - 1] + (this.szakasz === 2 ? 0.2 * clamp01((this.t - this.terv.szakasz[1]) / 24) : 0);
+      this.sav = SAV.be + (SAV.elso - SAV.be) * smooth(this.t / SAV.ido) + (SAV.masodik - SAV.elso) * smooth(u);
+      if (this.t > NYUGI) kell = this.szakasz === 1 ? SULLYED[0] : SULLYED[1] + (SULLYED[2] - SULLYED[1]) * u;
     }
     this.tempo += (kell - this.tempo) * (1 - Math.exp(-1.5 * dt));
     const d = this.tempo * dt;
     this.ut += d;
-    for (const l of [this.polcok, this.bardok]) for (const p of l) p.y -= d;
-    for (const p of this.polcok) p.block.top = p.y;
-    this.lives.forEach((n, i) => { if (n > 0) actors[i].y -= d; });
+    for (const p of this.polcok) p.y -= d;
+    this.lives.forEach((n, i) => { if (n > 0) this.arena.actors[i].y -= d; });
     this.epit();
   }
 
   private keres(id: number): P | undefined { return this.polcok.find((p) => p.id === id); }
-  /** Amelyik polcon áll. */
-  private alatta(a: { x: number; y: number }): P | undefined { return this.polcok.find((p) => p.k >= 0 && Math.abs(p.y - a.y) < 0.06 && tavol(p, a.x) <= 0.21); }
-  /** Hányan nehezednek rá, a rajta lógó lánccal együtt. */
-  private terhe(p: P): number[] {
-    const kozv = this.elok().filter((i) => (this.szemely[i].mod === 1 || this.szemely[i].mod === 3 ? this.szemely[i].polc === p.id : this.szemely[i].mod === 0 && this.arena.actors[i].grounded && this.alatta(this.arena.actors[i]) === p));
-    return kozv.flatMap((i) => this.lanc(i));
-  }
 
   private polcol(dt: number): void {
     for (const p of this.polcok) {
-      p.kor += dt;
-      if (p.k < 0) {
-        p.k -= dt; p.v += 26 * dt; p.y -= p.v * dt;
-        continue;
-      }
-      if (p.f === 1 && !p.k && this.terhe(p).length) { p.k = REPED; this.szol('csipp'); }
-      if (p.k > 0 && (p.k -= dt) <= 0) this.leszakad(p);
+      if (p.jar !== undefined && p.k >= 0) { p.jar += dt * JARO.v; p.x = JARO.ki * Math.sin(p.jar); }
+      if (p.k < 0) { p.k -= dt; p.v += 26 * dt; p.y -= p.v * dt; continue; }
+      if (p.k > 0 && (p.k -= dt) <= 0) { p.k = -0.001; if (this.szakasz < 3 || p.f === 1) this.szol('tikk'); }
     }
-    this.polcok = this.polcok.filter((p) => {
-      const el = p.y < Math.max(-1.6, this.sav - 1.1);
-      if (el && p.k < 0 && p.y > this.sav - 3 && p.w > 1.2) this.szol('loccs');
-      return !el;
-    });
-    for (const p of this.polcok) p.block.top = p.y;
-    const c = this.csucs, mp = this.t - this.csucsKor;
-    if (c && mp > TORIK.parkany) for (const p of this.polcok) if (p.f !== 2 && p.k === 0) p.k = REPED;
-    if (c && this.tort < TORIK.mp.length && mp >= TORIK.mp[this.tort]) {
+    this.polcok = this.polcok.filter((p) => p.y > Math.max(-1.6, this.sav - 1.1));
+    const c = this.csucs;
+    if (c && this.tort < TORIK.mp.length && this.t - this.terv.szakasz[2] >= TORIK.mp[this.tort]) {
       // Mindkét végéből letörik egy darab, és a savba esik.
       const uj = this.csucsW * TORIK.marad[this.tort++], darab = (c.w - uj) / 2;
       for (const o of [-1, 1]) { const d = this.polc(o * (uj + darab) / 2, c.y, Math.max(0.35, darab), 2); d.k = -0.01; }
-      c.w = uj; c.block = { ...c.block, w: uj + 0.4 } as Block;
+      c.w = uj;
       this.szol('ajto');
     }
   }
-  private leszakad(p: P): void {
-    const rajta = this.terhe(p);
-    p.k = -0.001;
-    this.szol('puff');
-    for (const i of rajta) this.leesik(i, 'polc', 0);
+
+  /** Rácsaptak: az ép polc megreped, a megrepedt letörik. Emeletenként egy szilárd polc mindig megmarad, különben senki sem jutna föl. */
+  private repeszt(p: P): void {
+    if (p.f === 1) { p.k = p.k || 0.06; return; }
+    if (p.f === 0) p.f = 3;
+    else if (p.f === 3 && p.k === 0 && this.polcok.some((q) => q !== p && q.k === 0 && (q.f === 0 || q.f === 3) && Math.abs(q.y - p.y) < 0.1)) p.k = 0.04;
   }
 
   // --------------------------------------------------------------- a játékosok
 
-  /** Ki kapaszkodik a lábába. */
-  private fogo(i: number): number { return this.szemely.findIndex((p, j) => p.mod === 2 && p.kit === i && this.lives[j] > 0); }
-  /** Ő és mindenki, aki alatta lóg. */
-  private lanc(i: number): number[] { const ki = [i]; for (let j = this.fogo(i); j >= 0 && !ki.includes(j); j = this.fogo(j)) ki.push(j); return ki; }
-
-  private modba(i: number, mod: Mod): void { const p = this.szemely[i]; if (mod) this.arena.actors[i].angle = 0; p.mod = mod; p.mt = 0; p.ero = 0; p.raz = 0; p.kap = 0; p.le = 0; p.kapal = 0; if (mod === 1 || mod === 2) p.szunet = 0.12; }
-  /** Elengedi, amit fog, és akik a lábán lógtak, azok is esnek. */
-  private elenged(i: number, vy = -1): void {
-    for (const j of this.lanc(i).slice(1)) this.szabadul(j, vy);
-    if (this.szemely[i].mod !== 0) this.szabadul(i, vy);
-  }
-  private szabadul(i: number, vy: number): void {
-    const a = this.arena.actors[i];
-    this.modba(i, 0);
-    this.szemely[i].kit = this.szemely[i].polc = -1;
-    this.szemely[i].szunet = Math.max(this.szemely[i].szunet, 0.2);
-    a.place(a.x, a.y, 0, a.angle);
-    a.grounded = false; a.vy = vy;
-  }
-  /** Leesett valami miatt: megjegyzi, mi volt az, és egy pillanatig tehetetlen. */
-  private leesik(i: number, ok: Ok, stun: number, vy = -2): void {
-    const a = this.arena.actors[i], p = this.szemely[i];
-    this.elenged(i, vy);
-    a.grounded = false; a.vy = Math.min(a.vy, vy); a.stun = Math.max(a.stun, stun);
-    p.ok = ok; p.okt = 0;
-  }
-
-  private felhuz(i: number): void {
-    const p = this.szemely[i];
-    if (p.mod !== 1 || p.mt < 0.1 || this.fogo(i) >= 0 ) return;
-    const polc = p.polc;
-    this.modba(i, 3);
-    p.polc = polc;
-    this.arena.emit({ type: 'jump', slot: i });
-  }
-
-  /** Álltában a fölötte lévő lábát kapja el, ugorva a polc szélét. Így mindig ő dönti el, mászik-e vagy ránt. */
-  private kap(i: number): void {
-    const { actors, emit } = this.arena, a = actors[i], p = this.szemely[i];
-    let kit = -1, ar = Infinity;
-    if (a.grounded) for (const j of this.elok()) {
-      const q = this.szemely[j], b = actors[j], dy = b.y - a.y, dx = Math.abs(b.x - a.x);
-      if (j === i || q.mod === 3 || q.ved > 0 || q.csuszos > 0 || (q.mod === 0 && !b.grounded) || dy < LABERT.le || dy > LABERT.fel || dx > LABERT.x || this.fogo(j) >= 0 || this.lanc(i).includes(j)) continue;
-      if (dx + Math.abs(dy - this.lab) * 0.5 < ar) { ar = dx + Math.abs(dy - this.lab) * 0.5; kit = j; }
-    }
-    if (kit >= 0) {
-      this.modba(i, 2);
-      p.kit = kit;
-      // Új láncszem: mindenki fölötte elölről kezdheti a rázást, így nő a lánc.
-      for (const j of this.felette(i)) this.szemely[j].raz = 0;
-      p.ox = a.x - actors[kit].x; p.oy = a.y - (actors[kit].y - this.lab);
-      emit({ type: 'grab', slot: i, by: kit, cue: 'csipp' });
-      return;
-    }
-    if (a.grounded) return;
-    const jo = this.polcok.filter((s) => s.k >= 0 && s.y < this.plafon && s.y - a.y > NYUL.le && s.y - a.y < NYUL.fel && tavol(s, a.x) < NYUL.x).sort((s, z) => tavol(s, a.x) - tavol(z, a.x))[0];
-    if (!jo) return;
-    // Ha már lóg ott valaki, mellé kapaszkodik.
-    const szel = Math.max(0, jo.w / 2 - 0.35), masok = this.elok().filter((j) => j !== i && this.szemely[j].mod === 1 && this.szemely[j].polc === jo.id).map((j) => this.szemely[j].u);
-    const itt = a.x - jo.x, szabad = [itt, ...masok.flatMap((m) => [m - 0.95, m + 0.95])].map((u) => Math.max(-szel, Math.min(szel, u))).filter((u) => masok.every((m) => Math.abs(m - u) > 0.9) && Math.abs(u - itt) < 1.4);
-    // Tele van a széle: marad a többiek lába.
-    if (!szabad.length) return;
-    const u = szabad.sort((n, m) => Math.abs(n - itt) - Math.abs(m - itt))[0];
-    this.modba(i, 1);
-    p.polc = jo.id; p.u = u;
-    p.ox = a.x - (jo.x + u); p.oy = a.y - (jo.y - this.log);
-    emit({ type: 'grab', slot: i, cue: 'tikk' });
-  }
+  private modba(i: number, mod: Mod): void { const p = this.szemely[i]; p.mod = mod; p.mt = 0; }
 
   private mozog(dt: number): void {
-    const { actors, emit } = this.arena;
-    const lep = (i: number) => {
-      const p = this.szemely[i], a = actors[i];
-      p.mt += dt;
-      const e = Math.exp(-20 * dt);
-      p.ox *= e; p.oy *= e;
-      if (p.mod === 1 || p.mod === 3) {
-        const s = this.keres(p.polc);
-        if (!s || s.k < 0) { this.leesik(i, 'polc', 0); return; }
-        a.x = s.x + p.u + p.ox; a.vx = a.vy = a.vz = 0; a.grounded = false;
-        if (p.mod === 1) {
-          a.y = s.y - this.log + p.oy;
-          if (this.lefele(i, dt)) this.elenged(i); else if (tolja(this.arena, i)) this.felhuz(i);
-        } else {
-          const u = clamp01(p.mt / MASZIK);
-          a.y = s.y - this.log * (1 - smooth(u));
-          if (u >= 1) { this.modba(i, 0); p.polc = -1; a.place(a.x, s.y, 0, a.angle); p.csuszos = 0.25; }
-        }
-        return;
-      }
-      if (p.mod === 2) {
-        const b = actors[p.kit], fold = this.polcok.filter((s) => s.k >= 0 && s.y <= a.y + 0.3 && tavol(s, a.x) < 0.2).reduce((m, s) => Math.max(m, s.y), -99);
-        a.x = b.x + p.ox; a.y = Math.max(b.y - this.lab + p.oy, fold); a.vx = a.vy = a.vz = 0; a.grounded = a.y === fold;
-        if (this.lefele(i, dt)) this.elenged(i);
-        return;
-      }
-      // Szabadon: a közös mozgás, de csak a lába alatti polcok léteznek számára, így alulról át lehet ugrani rajtuk.
-      const { wishX, wishZ } = a, fogjak = this.fogo(i) >= 0;
-      const x = Math.abs(wishX) < 0.12 || fogjak ? 0 : Math.sign(wishX) * Math.min(1, Math.abs(wishX) * 1.25);
-      a.wishX = x; a.wishZ = 0;
-      Object.assign(a.mods, { speed: 0.74, jump: 1, mass: 1, grip: 1 });
-      const level: Level = { blocks: ((p.baj === 'papir' && p.ota < PAPIR) || (p.baj === 'rant' && p.ota < 0.5) ? [] : this.polcok).filter((s) => s.k >= 0 && s.y <= a.y + 0.3).map((s) => s.block), killY: -30 };
-      const elott = a.y;
-      a.step(dt, level);
-      a.wishX = wishX; a.wishZ = wishZ;
-      if (Math.abs(x) > 0.1) a.angle = Math.sign(x) * 1.15; else if (a.grounded && Math.abs(a.vx) < 1) a.angle = 0;
-      a.z = 0; a.vz = 0;
-      // A papírrá vágott lassan, lengve hull.
-      if (p.baj === 'papir' && p.ota < 1.4) a.vy = Math.max(a.vy, -3.6);
-      // Akit lerántottak, az a rántó polcán is átesik, eggyel lejjebb már megkapaszkodhat.
-      if (p.baj === 'rant' && p.ota < 0.6) a.vy = Math.max(a.vy, -7);
-      if (Math.abs(a.x) > FEL + 2.2) { a.x = Math.sign(a.x) * (FEL + 2.2); a.vx = 0; }
-      // A kép teteje fölé senki sem repül ki.
-      if (a.y > TETO - 1.6 && a.vy > 0) a.vy *= Math.exp(-14 * dt);
-      if (a.y > TETO) { a.y = TETO; a.vy = Math.min(0, a.vy); }
-      for (const e of a.drainEvents()) emit({ type: e, slot: i });
-      if (a.grounded && elott > -50 && this.lefele(i, dt)) {
-        const s = this.alatta(a);
-        if (s && !fogjak && this.polcok.some((q) => q !== s && q.k >= 0 && q.y < s.y - 0.5 && q.y > this.szint + 0.3 && tavol(q, a.x) < 1.5)) { a.y -= 0.36; a.vy = -3; a.grounded = false; }
-      }
-      p.all = a.speed > 1.5 ? 0 : p.all + dt;
-      if (!a.grounded && fogjak) this.elenged(i);
-      if (p.kap > 0) { p.kap -= dt; if (a.stun <= 0) this.kap(i); }
-    };
+    const { actors } = this.arena;
     this.lives.forEach((n, i) => {
       const p = this.szemely[i], a = actors[i];
-      p.ved = Math.max(0, p.ved - dt); p.ota += dt; p.okt += dt; p.bosszu = Math.max(0, p.bosszu - dt); p.szunet = Math.max(0, p.szunet - dt); p.csuszos = Math.max(0, p.csuszos - dt);
+      p.bosszu = Math.max(0, p.bosszu - dt);
       if (n < 0) return;
-      if (p.mod === 4) this.repul(i, dt);
-      else if (n === 0) { a.place(...this.felhon(i)); return; }
-      else if (p.mod !== 2) lep(i);
+      p.ota += dt; p.pat += dt; p.okt += dt;
+      if (n === 0 && p.mod !== 4) { a.place(...this.felhon(i)); return; }
+      if (p.megall > 0) { p.megall -= dt; a.freeze = 0.01; return; }
+      a.freeze = 0;
+      p.ved = Math.max(0, p.ved - dt); p.szunet = Math.max(0, p.szunet - dt); p.kert = Math.max(0, p.kert - dt); p.mt += dt;
+      a.z = a.vz = 0;
+      if (p.mod === 4) this.savban(i); else this.lep(i, dt);
     });
-    // A lábba kapaszkodók felülről lefelé, mert a helyük a fölöttük lévőétől függ.
-    for (const i of this.elok()) if (this.szemely[i].mod < 2 && this.fogo(i) >= 0) for (const j of this.lanc(i).slice(1)) if (this.szemely[j].mod === 2) lep(j);
-    for (const c of this.utkozik()) {
-      actors[c.by].z = actors[c.on].z = 0;
-      if (c.type !== 'stomp') continue;
-      // Fejre ugrás: a felső kicsit pattan, az alsót félrelöki, és kormányzás nélkül ő is lepottyan róla. A csúcson így lehet helyet cserélni.
-      const f = actors[c.by], l = actors[c.on];
-      f.vy = PATTAN; f.vx = -(Math.sign(l.x - f.x) || 1) * 4.5 + f.wishX * 5; f.vz = 0;
-      l.stun = Math.min(l.stun, 0.2);
-      if (l.grounded) l.vx = (Math.sign(l.x - f.x) || 1) * 7;
-      this.ujBaj(c.on, 'fej');
-      this.szemely[c.on].ok = 'fej'; this.szemely[c.on].okt = 0;
-      emit({ type: 'hit', slot: c.on, by: c.by, cue: 'hopp' });
+    // Az első leckében mindenki csak a karral ismerkedik: egymáson átmennek.
+    if (this.bemutato.lecke?.id !== 'pattogas') this.talalkoznak(dt);
+  }
+
+  private lep(i: number, dt: number): void {
+    const { actors, stickX } = { actors: this.arena.actors, stickX: this.arena.stick(i).x }, p = this.szemely[i], a = actors[i];
+    // Kis holtjáték, aztán gyorsan a teljes sebesség: ujjal is könnyen elérhető a széle.
+    const x = Math.abs(stickX) < 0.1 ? 0 : Math.sign(stickX) * Math.min(1, Math.abs(stickX) * 1.3), lapos = (p.baj === 'fej' || p.baj === 'nyom' || p.baj === 'suly') && p.ota < 0.4;
+    a.angle = x ? Math.sign(x) * Math.min(1.1, 0.4 + Math.abs(x) * 0.7) : 0;
+    if (p.mod === 1) {
+      // Összenyomódva: egy pillanat, és már lő is ki.
+      a.vx += (x * TEMPO - a.vx) * (1 - Math.exp(-FORDUL * dt));
+      a.x += a.vx * 0.4 * dt; this.fal(i);
+      if (a.y < this.sav - 0.25) { this.savba(i); return; }
+      if (p.mt < TALP) return;
+      this.modba(i, 0);
+      a.vy = p.rug; a.grounded = false; p.csapott = false;
+    }
+    if (p.mod === 0 && p.kert > 0 && !p.csapott && p.pat > 0.14 && !p.at) { this.modba(i, 2); p.csapott = true; p.kert = 0; a.vy = 0; this.szol('suhan'); }
+    if (p.mod === 2) {
+      // Megáll a levegőben, és közben magától ráfordul arra, aki alatta van.
+      const c = this.celpont(i);
+      a.vx = c === null ? x * 2 : Math.max(-14, Math.min(14, (c - a.x) / Math.max(0.03, CSAP.elo - p.mt)));
+      a.vy = 1.5; a.x += a.vx * dt; a.y += a.vy * dt; this.fal(i);
+      if (p.mt >= CSAP.elo) { this.modba(i, 3); a.vy = -CSAP.v; }
+      return;
+    }
+    if (p.mod === 3) { a.vx = x * 2.5; a.vy = -CSAP.v; } else {
+      a.vx += (x * TEMPO * (lapos ? 0.45 : 1) - a.vx) * (1 - Math.exp(-FORDUL * dt));
+      a.vy = Math.max(-21, a.vy - G * dt);
+      // A kép teteje fölé senki sem repül ki: puhán megáll.
+      if (a.y > PLAFON - 1.2 && a.vy > 0) a.vy *= Math.exp(-9 * dt * clamp01((a.y - PLAFON + 1.2) / 1.2));
+      if (a.y > PLAFON && a.vy > 0) a.vy = 0;
+    }
+    a.x += a.vx * dt;
+    this.fal(i);
+    const elott = a.y;
+    a.y += a.vy * dt;
+    if (a.vy <= 0) this.erkezik(i, elott);
+    if (a.vy <= 0 && a.y < this.sav - 0.25) this.savba(i);
+  }
+  /** A két szélső oszlop rugós: visszapattan róluk. */
+  private fal(i: number): void {
+    const a = this.arena.actors[i], szel = FEL - 0.35;
+    if (Math.abs(a.x) <= szel) return;
+    const o = Math.sign(a.x);
+    a.x = o * szel;
+    if (a.vx * o > 0) a.vx = -o * Math.max(4.5, Math.abs(a.vx) * 0.75);
+  }
+  /** Aki alatta van, és köztük nincs polc: annak a helye. */
+  private celpont(i: number): number | null {
+    const { actors } = this.arena, a = actors[i];
+    let c: number | null = null, d = CSAP.cel * this.meret;
+    for (const j of this.elok()) {
+      const b = actors[j];
+      if (j === i || this.szemely[j].ved > 0 || b.y > a.y - 0.8 || Math.abs(b.x - a.x) > d || this.polcok.some((p) => p.k >= 0 && p.y > b.y + 0.4 && p.y < a.y && tavol(p, b.x) < SZEL)) continue;
+      c = b.x; d = Math.abs(b.x - a.x);
+    }
+    return c;
+  }
+
+  /** Leért egy polcra: fölpattan róla, átesik rajta, vagy beleveri magát. */
+  private erkezik(i: number, elott: number): void {
+    const p = this.szemely[i], a = this.arena.actors[i];
+    const itt = this.polcok.filter((q) => q.k >= 0 && q.id !== p.atment && q.y <= elott + 0.03 && q.y >= a.y && tavol(q, a.x) < SZEL).sort((q, r) => r.y - q.y)[0];
+    if (!itt) return;
+    if (p.at > 0) { p.at--; p.atment = itt.id; this.arena.emit({ type: 'drop', slot: i }); return; }
+    const csap = p.mod === 3, rugo = this.rugok.find((r) => r.p === itt.id && Math.abs(itt.x + r.u - a.x) < RUGO.r + 0.35);
+    a.y = itt.y; a.grounded = true; a.vy = 0; p.pat = 0; p.atment = -1;
+    // Akit a gejzír hozott, az az első talajfogás után még kap egy lélegzetnyi időt.
+    if (p.ved > 0) p.ved = Math.max(p.ved, 1);
+    // Két pattanás sosem egészen egyforma: különben akik együtt indulnak, örökké egy magasságban ugrálnának.
+    p.rug = UGRAS.polc * this.arena.rng.range(0.97, 1.04);
+    this.modba(i, 1);
+    if (rugo) {
+      rugo.k = 0; p.rug = UGRAS.rugo; this.ujBaj(i, 'rugo');
+      this.arena.emit({ type: 'safe', slot: i, cue: 'hopp' });
+    } else if (csap) {
+      p.megall = 0.08; this.repeszt(itt);
+      p.ok = 'melle'; p.okt = 0;
+      this.arena.emit({ type: 'land', slot: i, cue: 'puff' });
+    } else this.arena.emit({ type: 'land', slot: i });
+    if (itt.f === 1 && !itt.k) { itt.k = REPED; p.ok = 'polc'; p.okt = 0; }
+  }
+
+  /** Fejre pattanás és ZUHANÁS. Aki oldalról ér a másikhoz, azt csak puhán tolja. */
+  private talalkoznak(dt: number): void {
+    const { actors } = this.arena, jo = this.elok(), k = this.meret;
+    for (const [n, x] of jo.entries()) for (const y of jo.slice(n + 1)) {
+      const [i, j] = actors[x].y >= actors[y].y ? [x, y] : [y, x], a = actors[i], b = actors[j], p = this.szemely[i], q = this.szemely[j], dx = b.x - a.x, dy = a.y - b.y;
+      if (dy > b.height || p.mod === 4 || q.mod === 4) continue;
+      const csap = p.mod === 3;
+      if (q.ved <= 0 && q.szunet <= 0 && Math.abs(dx) < (csap ? CSAP.x : FEJ.x) * k && dy > b.height * (csap ? 0.1 : 0.42) && a.vy < 0 && a.vy - b.vy < -3 && p.megall <= 0 && !p.at) { this.raesik(i, j, csap); continue; }
+      if (p.ved > 0 || q.ved > 0 || Math.abs(dx) > TOL * k || p.mod > 1 || q.mod > 1) continue;
+      const el = (TOL * k - Math.abs(dx)) * 8 * dt * (dx < 0 ? 1 : -1);
+      a.x += el; b.x -= el; this.fal(i); this.fal(j);
     }
   }
-  /** Csak azok tolják egymást, akik közt nincs polc: aki fölöttünk áll, annak a lábát el kell érni, nem kilökni alóla magunkat. */
-  private utkozik(): { type: string; by: number; on: number }[] {
-    const { actors } = this.arena, jo = this.elok().filter((i) => this.szemely[i].mod === 0 && this.fogo(i) < 0), ki: { type: string; by: number; on: number }[] = [];
-    for (const [n, i] of jo.entries()) for (const j of jo.slice(n + 1)) {
-      const [fent, lent] = actors[i].y > actors[j].y ? [actors[i], actors[j]] : [actors[j], actors[i]];
-      if (Math.abs(fent.x - lent.x) > 2 || this.polcok.some((p) => p.k >= 0 && p.y > lent.y + 0.3 && p.y < fent.y + 0.1 && tavol(p, fent.x) < 0.3)) continue;
-      for (const c of collideActors([actors[i], actors[j]])) ki.push({ type: c.type, by: c.by ? j : i, on: c.on ? j : i });
-    }
-    return ki;
+  private raesik(i: number, j: number, csap: boolean): void {
+    const { actors, emit } = this.arena, a = actors[i], b = actors[j], p = this.szemely[i];
+    // Fölül: nagyot pattan, és újra lecsaphat.
+    a.y = Math.max(a.y, b.y + b.height * 0.6); a.vy = csap ? UGRAS.talalat : UGRAS.fej; a.grounded = false; p.csapott = false; p.pat = 0.1;
+    this.modba(i, 0);
+    this.ujBaj(i, 'kilo');
+    p.megall = csap ? 0.1 : 0.045;
+    this.lenyom(j, csap ? 2 : 1, csap ? 'nyom' : 'fej', csap ? 'zuhanas' : 'fejre');
+    emit({ type: 'hit', slot: j, by: i, cue: csap ? 'pukk' : 'hopp' });
   }
-  private lefele(i: number, dt: number): boolean {
-    const p = this.szemely[i], { x, z } = this.arena.stick(i);
-    p.le = z > 0.72 && Math.abs(x) < 0.55 ? p.le + dt : 0;
-    if (p.le < 0.13) return false;
-    p.le = -0.4;
-    return true;
+  /** Összelapul, és ennyi polcon esik át. */
+  private lenyom(j: number, db: number, baj: Baj, ok: Ok): void {
+    const b = this.arena.actors[j], q = this.szemely[j];
+    this.modba(j, 0);
+    b.grounded = false; b.vy = db > 1 ? -17 : -9; b.vx *= 0.3;
+    q.at = db; q.atment = -1; q.szunet = FEJ.szunet; q.megall = db > 1 ? 0.1 : 0.045; q.ok = ok; q.okt = 0;
+    this.ujBaj(j, baj);
   }
   private felhon(i: number): [number, number, number] {
     const n = this.lives.map((_, k) => k).filter((k) => this.szemely[k].esett !== null).indexOf(i), o = n % 2 ? 1 : -1;
-    return [o * (FELHO.x + (n >> 1) * FELHO.koz), FELHO.y, 0];
-  }
-
-  /** A lábat rángatók: a legalsó számít. Kettőnél helyet cserélnek, hosszabb láncnál mindenki leszakad. */
-  private rangat(dt: number): void {
-    const { actors, emit } = this.arena;
-    for (const i of this.elok()) {
-      const p = this.szemely[i];
-      if (p.mod !== 2) continue;
-      if (this.fogo(i) >= 0) { p.ero = Math.max(0, p.ero - dt); continue; }
-      const fent = p.kit, lanc = this.felette(i), ido = lanc.length > 2 ? RANT.lanc : RANT.ido, elott = p.ero;
-      p.ero += dt / ido;
-      if (Math.floor(elott * 4) !== Math.floor(p.ero * 4)) this.szol('tikk');
-      if (p.ero < 1) continue;
-      const a = actors[fent], q = this.szemely[fent];
-      if (lanc.length > 2) {
-        // Emberlánc: a legalsó mindenkit magával ránt.
-        for (const j of lanc) {
-          this.szabadul(j, -3);
-          actors[j].vx = this.arena.rng.range(-2.5, 2.5); actors[j].stun = 0.55; actors[j].grounded = false;
-          if (this.alatta(actors[j])) actors[j].y -= 0.4;
-          const s = this.szemely[j];
-          s.ok = 'lanc'; s.okt = 0; s.csuszos = 1;
-          this.ujBaj(j, 'rant');
-          emit({ type: 'drop', slot: j, by: i });
-        }
-        this.szol('puki');
-        return;
-      }
-      const polc = q.mod === 1 ? this.keres(q.polc) : this.alatta(a), logott = q.mod === 1, u = q.u, o = a.x >= (polc?.x ?? 0) ? 1 : -1;
-      // Helyet cserélnek: ő föl, a másik le.
-      this.szabadul(fent, -4);
-      if (!logott) { a.y -= 0.4; a.x += o * 0.5; }
-      a.vx = o * 2.2; a.stun = 0.3; a.grounded = false;
-      q.ok = 'rant'; q.okt = 0; q.csuszos = 1;
-      this.ujBaj(fent, 'rant');
-      emit({ type: 'drop', slot: fent, by: i, cue: 'suhan' });
-      if (polc) {
-        const b = actors[i], ux = logott ? u : Math.max(-polc.w / 2 + 0.2, Math.min(polc.w / 2 - 0.2, b.x - polc.x));
-        this.modba(i, logott ? 1 : 3);
-        p.kit = -1; p.polc = polc.id; p.u = ux; p.ox = b.x - (polc.x + ux); p.oy = b.y - (polc.y - this.log); p.csuszos = 0.4;
-      } else this.szabadul(i, -1);
-    }
-  }
-  /** A lánc fölfelé: ő, akit fog, akit az fog... */
-  private felette(i: number): number[] { const ki = [i]; for (let p = this.szemely[i]; p.mod === 2 && !ki.includes(p.kit); p = this.szemely[p.kit]) ki.push(p.kit); return ki; }
-
-  /** Lerázza, aki a lábán lóg. */
-  private raz(i: number): void {
-    const p = this.szemely[i], j = this.fogo(i);
-    if (++p.raz < RANT.raz + RANT.tobb * (this.lanc(i).length - 2)) return;
-    p.raz = 0; p.csuszos = 0.9;
-    for (const k of this.lanc(i).slice(1)) {
-      this.szabadul(k, -3);
-      const s = this.szemely[k];
-      this.arena.actors[k].stun = 0.25; s.szunet = 0.6; s.ok = 'raz'; s.okt = 0;
-      this.ujBaj(k, 'raz');
-    }
-    this.arena.emit({ type: 'safe', slot: i, by: j, cue: 'puff' });
+    return [o * (FELHO.x + (n >> 1) % 2 * FELHO.koz), FELHO.y, 0];
   }
 
   // ------------------------------------------------------------------- a sav
 
-  private savaz(dt: number): void {
-    const { actors } = this.arena, l = this.szint;
-    for (const i of this.elok()) {
-      const p = this.szemely[i], a = actors[i];
-      p.azik = a.y < l ? p.azik + dt : Math.max(0, p.azik - dt * 2);
-      if (p.azik > AZIK || a.y < l - 0.7) this.savba(i);
-    }
-  }
   private savba(i: number): void {
     const p = this.szemely[i], a = this.arena.actors[i];
-    this.elenged(i, -1);
-    if (p.ved <= 0) this.talal(i, p.okt < 2.6 && p.ok ? p.ok : 'sav', 'csont');
-    else { this.ujBaj(i, 'csont'); this.arena.emit({ type: 'fell', slot: i, cue: 'loccs' }); }
+    // A védettség a többiektől véd: aki a gejzírből vissza is esik, mert nem talált polcot, az újra veszít egyet.
+    if (p.ved <= 0 || (p.baj === 'gejzir' && p.ota > 0.5)) this.talal(i, p.okt < 3 && p.ok ? p.ok : 'sav');
+    else this.arena.emit({ type: 'fell', slot: i, cue: 'loccs' });
+    this.ujBaj(i, 'csont');
     this.modba(i, 4);
-    p.azik = 0;
-    a.place(Math.max(-FEL - 1.4, Math.min(FEL + 1.4, a.x)), this.sav - 0.6, 0);
-    a.grounded = false;
+    p.at = 0; p.atment = -1; p.csapott = false; p.kert = 0;
+    a.vx = a.vy = 0; a.grounded = false;
   }
-  /** A csontváz integet, aztán a gejzír fölrepíti a torony tetejére. */
-  private repul(i: number, dt: number): void {
-    const p = this.szemely[i], a = this.arena.actors[i], elott = p.mt;
-    p.mt += dt;
-    if (p.mt < CSONT) { a.y = this.sav - 0.6; return; }
-    if (!this.lives[i]) { this.modba(i, 0); a.place(...this.felhon(i)); return; }
-    if (elott < CSONT) { p.honnan = { x: a.x, y: this.sav - 0.6 }; this.szol('suhan'); }
-    // A célja vele együtt mozog a toronnyal.
-    const c = this.erkezo(i), u = clamp01((p.mt - CSONT) / GEJZIR), v = 1 - (1 - u) ** 2.2;
-    p.cel = c;
-    a.x = p.honnan.x + (c.x - p.honnan.x) * smooth(u); a.y = p.honnan.y + (c.y + 2.6 - p.honnan.y) * v; a.vx = a.vy = 0;
-    if (u < 1) return;
+  /** A csontváz integet, aztán a gejzír kilövi, és a levegőben már ő kormányoz. */
+  private savban(i: number): void {
+    const p = this.szemely[i], a = this.arena.actors[i];
+    a.y = this.sav - 0.6;
+    if (p.mt < CSONT) return;
     this.modba(i, 0);
-    const x = a.x, y = a.y;
-    a.place(x, y, 0); a.grounded = false; a.vy = 1;
-    // A csúcson csak a leérkezésig védett: aki nem kormányoz rá, annak a visszaesés is egy élet.
-    p.ved = this.csucs ? 0.5 : VEDETT; p.ok = null; p.azik = 0;
-  }
-  /** Magasan lévő, ép polc, ahol kevesen vannak. Induláskor választ, utána kitart mellette. */
-  private erkezo(i: number): { x: number; y: number } {
-    const p = this.szemely[i], { actors, rng } = this.arena;
-    let s = this.keres(p.polc);
-    if (!s || s.k !== 0) {
-      const jo = this.polcok.filter((q) => q.k === 0 && q.f !== 1 && q.y > this.szint + (this.csucs ? 0.4 : 2) && q.y < (this.csucs ? 9 : this.plafon - 0.8));
-      const ar = (q: P) => Math.abs(q.y - 6) * (this.csucs ? 0.3 : 1) + 1.5 * this.elok().filter((j) => Math.abs(actors[j].y - q.y) < 1 && tavol(q, actors[j].x) < 0.6).length + rng.range(0, 1.2);
-      s = jo.map((q) => ({ q, a: ar(q) })).sort((a, b) => a.a - b.a)[0]?.q ?? this.csucs ?? this.polcok[0];
-      p.polc = s?.id ?? -1;
-      p.u = s ? rng.range(-0.35, 0.35) * s.w : 0;
-    }
-    return s ? { x: s.x + p.u, y: s.y } : { x: 0, y: 5 };
+    if (!this.lives[i]) { a.place(...this.felhon(i)); return; }
+    a.vy = UGRAS.gejzir + this.arena.rng.range(-1, 1); p.ved = VEDETT; p.ok = null; p.pat = 0.1;
+    this.ujBaj(i, 'gejzir');
+    this.szol('suhan');
   }
 
   private ujBaj(i: number, baj: Baj): void { this.szemely[i].baj = baj; this.szemely[i].ota = 0; }
-  /** Egy életet visz. Utána rövid ideig semmi sem árthat neki. */
-  private talal(i: number, mi: string, baj: Baj): void {
-    const p = this.szemely[i];
-    if (p.ved > 0 || this.talalt.has(i)) return;
+  /** Egy életet visz. */
+  private talal(i: number, mi: string): void {
+    if (this.talalt.has(i)) return;
     this.talalt.add(i);
     if (!this.bemutato.fut) this.elvitt[mi] = (this.elvitt[mi] ?? 0) + 1;
-    p.ved = VEDETT;
-    this.ujBaj(i, baj);
-    this.arena.emit(baj === 'csont' ? { type: 'fell', slot: i, cue: 'loccs' } : { type: 'hit', slot: i, cue: 'suhan' });
+    this.arena.emit({ type: 'fell', slot: i, cue: 'loccs' });
   }
 
   /** Az egy lépésben ért találatok egyszerre számítanak, így a sorrend senkinek sem előny. */
@@ -664,13 +491,7 @@ export class Torony implements Rules<DontoState> {
     if (!arena.practice && !this.bemutato.fut) {
       for (const i of talalt) this.lives[i]--;
       if (!this.maradt().length) for (const i of talalt) this.lives[i] = 1;
-      for (const i of talalt) if (!this.lives[i]) {
-        this.szemely[i].esett = this.t;
-        this.elenged(i);
-        // Aki nem a savban esett ki, az is integet még egyet onnan.
-        if (this.szemely[i].mod !== 4) this.modba(i, 4);
-        arena.emit({ type: 'out', slot: i, cue: 'ki' });
-      }
+      for (const i of talalt) if (!this.lives[i]) { this.szemely[i].esett = this.t; arena.emit({ type: 'out', slot: i, cue: 'ki' }); }
       const elok = this.maradt();
       if (elok.length === 1) {
         this.win = elok;
@@ -681,138 +502,89 @@ export class Torony implements Rules<DontoState> {
     talalt.clear();
   }
 
-  /** Eldőlt: a csapdák eltűnnek, a sav visszahúzódik, a győztes a legfelső polcra kerül. */
+  /** Eldőlt: a sav visszahúzódik, a győztes a legfelső polcra kerül. */
   private lecseng(dt: number): void {
     const { actors } = this.arena;
-    this.bardok = []; this.rugok = []; this.tasak = null;
+    this.rugok = []; this.sulyok = []; this.tasak = null;
     this.sav += ((this.csucs ? 1 : 0.4) - this.sav) * (1 - Math.exp(-1.5 * dt));
-    for (const p of this.polcok) { if (p.k > 0) p.k = 0; if (p.k < 0) { p.k -= dt; p.v += 26 * dt; p.y -= p.v * dt; p.block.top = p.y; } }
+    for (const p of this.polcok) { if (p.k > 0) p.k = 0; if (p.k < 0) { p.k -= dt; p.v += 26 * dt; p.y -= p.v * dt; } }
     this.polcok = this.polcok.filter((p) => p.y > this.sav - 1.2);
-    const jo = this.polcok.filter((p) => p.k === 0), hely = this.csucs ?? jo.sort((a, b) => Math.abs(a.y - 5) - Math.abs(b.y - 5))[0];
+    const hely = this.csucs ?? this.polcok.filter((p) => p.k === 0).sort((a, b) => Math.abs(a.y - 5) - Math.abs(b.y - 5))[0];
     this.lives.forEach((n, i) => {
       const p = this.szemely[i], a = actors[i];
-      p.ota += dt; p.ved = 0;
+      p.ota += dt; p.mt += dt; p.pat += dt; p.ved = 0;
       if (n < 0) return;
-      if (n === 0) { p.mt += dt; if (p.mod !== 4 || p.mt > CSONT) { p.mod = 0; a.place(...this.felhon(i)); } return; }
-      if (p.mod || (this.win.length && hely && a.grounded && Math.abs(a.y - hely.y) > 0.2) || a.y < this.sav) {
-        this.modba(i, 0);
-        if (hely) a.place(hely.x, hely.y + 3, 0);
-        a.grounded = false;
-      }
-      a.move(0, 0);
-      a.step(dt, { blocks: this.polcok.filter((s) => s.k >= 0 && s.y <= a.y + 0.3).map((s) => s.block), killY: -30 });
-      if (a.grounded) a.angle = 0;
-      a.drainEvents();
+      if (n === 0) { if (p.mod !== 4 || p.mt > CSONT) { p.mod = 0; a.place(...this.felhon(i)); } return; }
+      if (!this.win.length) return;
+      // A győztes fölülről pottyan a csúcsra, és ott ünnepel.
+      if (p.mod !== 1 && (p.mod || a.y < (hely?.y ?? 0) || Math.abs(a.x - (hely?.x ?? 0)) > 0.1)) { if (hely) a.place(hely.x, Math.max(a.y, hely.y + 2.5), 0); a.vy = 0; }
+      p.mod = 0; a.freeze = 0; a.vx = 0; a.angle = 0;
+      const fold = hely?.y ?? 0;
+      a.vy -= G * dt; a.y += a.vy * dt; a.grounded = a.y <= fold;
+      if (a.grounded) { a.y = fold; a.vy = 0; p.mod = 1; }
     });
   }
 
-  // ---------------------------------------------------------------- a csapdák
+  // -------------------------------------------------- rugó, súly, tasak
 
   private szol(cue: Effect): void { this.arena.emit({ type: 'cue', slot: -1, cue }); }
 
-  /** Mindig élő játékos közelébe céloz; aki áll, azt szívesebben. */
-  private celpont(ol = 0): Actor | undefined {
-    const { rng, actors } = this.arena, jo = this.elok().filter((i) => !ol || Math.sign(actors[i].x || ol) === ol);
-    return jo.map((i) => ({ i, k: rng.next() - this.szemely[i].all * 0.6 })).sort((a, b) => a.k - b.k).map(({ i }) => actors[i])[0];
-  }
-  /** Egy polc a célpont közelében, amelyik még jó darabig a sav fölött lesz. */
-  private hova(ol = 0): { p: P; x: number } | null {
-    const { rng } = this.arena, c = this.celpont(ol), jo = this.polcok.filter((p) => p.k === 0 && (p === this.csucs || p.y > this.sav + 1.5) && p.y < (this.bemutato.fut ? 4 : this.plafon) && (!this.bemutato.fut || p.y > 1));
-    if (!jo.length) return null;
-    const x = c?.x ?? 0, y = c?.y ?? 6, p = jo.sort((a, b) => Math.abs(a.y - y) + tavol(a, x) * 0.6 - Math.abs(b.y - y) - tavol(b, x) * 0.6)[0], szel = Math.max(0, p.w / 2 - 0.75);
-    return { p, x: Math.max(p.x - szel, Math.min(p.x + szel, x + rng.range(-1, 1) * (this.csucs ? 0.2 : 1))) };
-  }
-
-  /** Egyszerre egy csapda, felváltva. A 2. szakaszban néha a kettő együtt. */
-  private kiad(): void {
-    const { rng } = this.arena, k = this.szakasz;
-    // Amíg sokan vannak a csúcson, elég nekik egymás: csapda csak az utolsó háromnak jön.
-    if (k === 3) {
-      // Aki a csúcson csak áll vagy egy helyben ugrál, az alá rugó nő: kivárni nem lehet.
-      if (this.elok().some((i) => this.szemely[i].all > 2.5)) { this.rugoz(); this.kovetkezo = this.t + 3; return; }
-      if (this.maradt().length > 3) { this.kovetkezo = this.t + 0.5; return; }
+  /** Új rugó: a kieső valamelyik élő játékos közelébe teszi. */
+  private rugoz(p?: P, u?: number): void {
+    const { rng, actors } = this.arena;
+    if (!p) {
+      const c = rng.pick(this.elok().length ? this.elok() : [0]), jo = this.polcok.filter((q) => q.k === 0 && q.f !== 1 && q.y > this.sav + 0.8 && q.y < PLAFON && !this.rugok.some((r) => r.p === q.id));
+      p = jo.sort((a, b) => Math.hypot(tavol(a, actors[c].x), a.y - actors[c].y) - Math.hypot(tavol(b, actors[c].x), b.y - actors[c].y))[0];
+      if (!p) return;
+      const szel = Math.max(0, p.w / 2 - 1);
+      u = Math.max(-szel, Math.min(szel, actors[c].x - p.x));
     }
-    this.utolso = this.utolso === 'bard' || this.bardok.length ? 'rugo' : 'bard';
-    this.dob(this.utolso);
-    if (k === 2 && rng.chance(0.35)) this.dob(this.utolso === 'bard' ? 'rugo' : 'bard');
-    this.kovetkezo = this.t + [5.5, 4.8, 6.2][k - 1];
+    this.rugok.push({ id: ++this.id, p: p.id, u: u ?? 0, k: RUGO.jelzes });
+    if (!this.bemutato.fut) this.szol('csipp');
   }
-  dob(c: Csapda): void {
-    const { rng } = this.arena;
-    if (c === 'rugo') this.rugoz();
-    if (c === 'bard' && !this.bardok.length) {
-      // Úgy lóg be, hogy a legalsó pontján épp a célpont polca fölött seper el.
-      const h = this.csucs ? { p: this.csucs } : this.hova(), y = h?.p.y ?? 5, x = Math.max(-2.6, Math.min(2.6, this.csucs ? 0 : (h?.p.x ?? 0) + rng.range(-0.8, 0.8)));
-      this.bardok.push({ id: ++this.id, x, y: y + BARD.hossz + 0.3, ol: rng.chance(0.5) ? -1 : 1, k: JELZES.bard, volt: 0 });
-      this.szol('ajto');
-    }
-  }
-  /** Rugó valakinek a közelébe. A kieső azt is megmondhatja, melyik oldalra. */
-  private rugoz(ol = 0): void {
-    const h = this.hova(ol);
-    if (!h || this.rugok.length > 2) return;
-    this.rugok.push({ id: ++this.id, x: h.x, y: h.p.y, p: h.p.id, k: JELZES.rugo });
+  /** Súly a legmagasabban lévő fölé. Mindenen átesik, ami az útjába kerül. */
+  private sulyoz(): void {
+    const { actors, rng } = this.arena, i = this.elok().sort((a, b) => actors[b].y - actors[a].y)[0];
+    if (i === undefined || this.sulyok.length > 1) return;
+    this.sulyok.push({ id: ++this.id, x: Math.max(1 - FEL, Math.min(FEL - 1, actors[i].x + rng.range(-1, 1))), y: TETO - 0.6, k: SULY.jelzes, volt: new Set() });
     this.szol('csipp');
   }
 
-  private csapdak(dt: number): void {
-    const { actors, emit, rng } = this.arena;
-    for (const r of this.rugok) {
-      const p = this.keres(r.p), elott = r.k;
-      if (!p || p.k < 0 || p.y < this.szint) { r.k = -9; continue; }
-      r.y = p.y; r.k -= dt;
-      for (const m of [1.5, 1, 0.5]) if (elott > m && r.k <= m) this.szol('csipp');
-      // Egy pillanatig azt is feldobja, aki épp ekkor érkezik rá.
-      if (r.k > 0 || r.k < -0.35) continue;
-      if (elott > 0) { this.szol('hopp'); if (p.f === 1 && !p.k) p.k = 0.4; }
+  private eszkozok(dt: number): void {
+    const { actors, emit } = this.arena;
+    for (const r of this.rugok) if (r.k > RUGO.kesz) r.k = Math.max(RUGO.kesz, r.k - dt); else if (r.k <= 0 && (r.k -= dt) < -RUGO.vissza) r.k = RUGO.kesz;
+    this.rugok = this.rugok.filter((r) => { const p = this.keres(r.p); return p && p.k >= 0 && p.y > this.sav - 0.3; });
+    for (const s of this.sulyok) {
+      const elott = s.k;
+      s.k -= dt;
+      if (s.k > 0) continue;
+      if (elott > 0) this.szol('suhan');
+      const y = s.y;
+      s.y -= SULY.v * dt;
+      for (const p of this.polcok) if (p.k >= 0 && p.y <= y && p.y > s.y && tavol(p, s.x) < 0.4) { this.repeszt(p); this.szol('puff'); }
       for (const i of this.elok()) {
-        const a = actors[i];
-        if (this.szemely[i].mod !== 0 || !a.grounded || Math.abs(a.y - r.y) > 0.1 || Math.abs(a.x - r.x) > RUGO_R + 0.35) continue;
-        this.elenged(i);
-        // Két emeletet repít föl, és kicsit kifelé: a szélén állónak vissza kell kormányoznia.
-        a.push(Math.sign(a.x || rng.range(-1, 1)) * 3.2, this.bemutato.fut ? 15.5 : 18.5, 0);
-        this.ujBaj(i, 'rugo');
-        this.szemely[i].ok = 'rugo'; this.szemely[i].okt = -0.8;
-        emit({ type: 'safe', slot: i, cue: 'hopp' });
+        const a = actors[i], q = this.szemely[i];
+        if (s.volt.has(i) || q.ved > 0 || Math.abs(a.x - s.x) > SULY.r + 0.35 || s.y > a.y + a.height || s.y < a.y - 0.3) continue;
+        s.volt.add(i);
+        this.lenyom(i, 1, 'suly', 'suly');
+        emit({ type: 'hit', slot: i, cue: 'pukk' });
       }
+      if (s.y < this.sav && y >= this.sav) this.szol('loccs');
     }
-    this.rugok = this.rugok.filter((r) => r.k > -0.7);
-
-    for (const b of this.bardok) {
-      const elott = b.k;
-      b.k -= dt;
-      if (b.k > 0) continue;
-      const fel = BARD.ido / 2, menet = Math.floor((-b.k + fel / 2) / fel);
-      if (elott > 0 || menet !== b.volt) { b.volt = menet; this.szol('suhan'); }
-      const h = bardHegy(b), ir = -b.ol * Math.sign(Math.sin(-b.k / BARD.ido * 2 * Math.PI));
-      for (const i of this.elok()) {
-        const a = actors[i], p = this.szemely[i], dy = h.y - Math.max(a.y + 0.2, Math.min(a.y + a.height * 0.9, h.y));
-        if (p.ved > 0 || (p.ok === 'bard' && p.okt < 1.8) || Math.hypot(h.x - a.x, dy) > BARD.r + a.radius * 0.45) continue;
-        // A bárd nem visz életet: papírvékonyra vágva hull lefelé, polcokon át. Csak a sav öl, ezért ér valamit magasan lenni.
-        // A láncot is elvágja: aki alatta lógott, az is esik.
-        for (const j of this.lanc(i).slice(1)) { this.szemely[j].ok = 'lanc'; this.szemely[j].okt = 0; }
-        this.leesik(i, 'bard', PAPIR, 1);
-        a.push(ir * 2.5, 0, 0);
-        p.ved = 0.1; this.ujBaj(i, 'papir');
-        emit({ type: 'hit', slot: i, cue: 'suhan' });
-      }
-      for (const p of this.polcok) if (p.f === 1 && !p.k && tavol(p, h.x) < BARD.r && Math.abs(h.y - p.y) < 0.5) p.k = 0.8;
-    }
-    this.bardok = this.bardok.filter((b) => -b.k < BARD.ido * BARD.db);
-
+    this.sulyok = this.sulyok.filter((s) => s.y > this.sav - 1.5);
   }
 
   private tasakol(): void {
     const { actors, emit, rng } = this.arena;
-    if (this.tasakDb < this.terv.tasak.length && this.t >= this.terv.tasak[this.tasakDb]) {
+    if (this.tasakDb < this.terv.tasak.length && this.t >= this.terv.tasak[this.tasakDb] && !this.bemutato.fut) {
       this.tasakDb++;
-      const p = this.polcok.filter((q) => q.k === 0 && q.f === 0 && q.y > this.sav + 1.9).sort((a, b) => a.y - b.y)[0];
+      const p = this.polcok.filter((q) => q.k === 0 && q.f !== 1 && q.y > this.sav + 1.7).sort((a, b) => a.y - b.y)[0];
       if (p && this.szakasz < 3) { this.tasak = { p: p.id, u: rng.range(-0.3, 0.3) * p.w }; this.szol('ding'); }
     }
     const f = this.tasak, p = f && this.keres(f.p);
     if (!f) return;
     if (!p || p.k < 0 || p.y < this.sav - 0.5) { this.tasak = null; return; }
-    const x = p.x + f.u, i = this.elok().find((j) => Math.abs(actors[j].x - x) < 1 && actors[j].y < p.y + 1 && actors[j].y + actors[j].height > p.y - 0.1);
+    const x = p.x + f.u, i = this.elok().find((j) => Math.abs(actors[j].x - x) < 1.05 && actors[j].y < p.y + 1.5 && actors[j].y > p.y - 0.1);
     if (i === undefined) return;
     if (!this.arena.practice) this.lives[i] = Math.min(MAXELET, this.lives[i] + 1);
     this.tasak = null;
@@ -823,27 +595,25 @@ export class Torony implements Rules<DontoState> {
 
   private allapot(): Kep { return (this.kep ??= this.rogzit()); }
   /** Ennyi mp múlva törik le valami. */
-  private valtIg(): number { return (this.szakasz === 1 ? this.terv.szakasz[1] : this.szakasz === 2 ? this.csucsKor : this.csucsKor + (TORIK.mp[this.tort] ?? Infinity)) - this.t; }
+  private valtIg(): number { return (this.szakasz < 3 ? this.terv.szakasz[this.szakasz] : this.terv.szakasz[2] + (TORIK.mp[this.tort] ?? Infinity)) - this.t; }
   private rogzit(): Kep {
     const v = this.valtIg(), tas = this.tasak, tp = tas && this.keres(tas.p);
     return {
       szakasz: this.szakasz, valt: !this.bemutato.fut && v < VALT && v > 0 ? r(v) : 0, ut: r(this.ut), sav: r(this.sav),
-      plafon: this.plafon, polcok: this.polcok.filter((p) => p.y < TETO + 1.2).map((p) => ({ id: p.id, x: r(p.x), y: r(p.y), w: r(p.w), f: p.f, k: r(p.k) })),
-      bardok: this.bardok.map((b) => ({ id: b.id, x: r(b.x), y: r(b.y), ol: b.ol, k: r(b.k) })), rugok: this.rugok.map((f) => ({ id: f.id, x: r(f.x), y: r(f.y), k: r(f.k) })),
+      polcok: this.polcok.filter((p) => p.y < TETO + 0.6).map((p) => ({ id: p.id, x: r(p.x), y: r(p.y), w: r(p.w), f: p.f, k: r(p.k) })),
+      rugok: this.rugok.flatMap((f) => { const p = this.keres(f.p); return p && p.y < TETO + 0.6 ? [{ id: f.id, x: r(p.x + f.u), y: r(p.y), k: r(f.k) }] : []; }),
+      sulyok: this.sulyok.map((s) => ({ id: s.id, x: r(s.x), y: r(s.y), k: r(s.k) })),
       tasak: tas && tp ? { x: r(tp.x + tas.u), y: r(tp.y) } : null,
-      fog: this.szemely.map((p) => [p.mod, p.mod === 2 ? p.kit : p.mod === 1 || p.mod === 3 ? p.polc : 0, r(p.mod === 2 ? Math.min(1, p.ero) : p.mod === 0 ? p.kap : p.mt), p.raz]),
-      baj: this.szemely.map((p) => p.baj), ota: this.szemely.map((p) => r(Math.min(9, p.ota))),
+      moz: this.szemely.map((p) => [p.mod, r(Math.min(9, p.pat))]), baj: this.szemely.map((p) => p.baj), ota: this.szemely.map((p) => r(Math.min(9, p.ota))),
     };
   }
   state(): DontoState {
-    const { plafon: _, ...kep } = this.allapot();
+    const kep = this.allapot(), lecke = this.bemutato.lecke?.id;
     return {
-      kind: 'donto', phase: this.win.length ? 'vege' : this.bemutato.fut && this.bemutato.lecke?.id === 'maszas' && this.bemutato.ota < 1.5 ? 'be' : 'megy', t: this.t, win: this.win, lives: this.lives, ved: this.szemely.map((p) => r(p.ved)),
+      kind: 'donto', phase: this.win.length ? 'vege' : this.bemutato.fut && lecke === 'pattogas' && this.bemutato.ota < 0.1 ? 'be' : 'megy', t: this.t, win: this.win, lives: this.lives, ved: this.szemely.map((p) => r(p.ved)),
       szalag: 0, pres: null, kar: { x: 0, v: 0, ir: 1, k: null }, trutyi: null, darabok: [], lap: ['pres', 'kar'], szavazat: [], voting: false,
-      rush: this.szakasz === 3 && !this.tasak, bemutato: this.bemutato.allapot(), torony: { ...kep, polcok: kep.polcok.filter((p) => p.y < TETO + 0.6).map((p) => [p.id, p.x, p.y, p.w, p.f, p.k]) },
+      rush: this.szakasz === 3, bemutato: this.bemutato.allapot(), torony: { ...kep, polcok: kep.polcok.map((p) => [p.id, p.x, p.y, p.w, p.f, p.k]) },
     };
   }
 }
 const r = (n: number) => Math.round(n * 100) / 100;
-/** Fölfelé vagy oldalra tolja a kart: ettől húzódzkodik föl. Aki csak nyomkod, az lógva marad. */
-const tolja = (arena: Arena, i: number) => { const { x, z } = arena.stick(i); return z < 0.45 && Math.hypot(x, z) > 0.4; };

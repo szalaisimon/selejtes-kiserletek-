@@ -6,7 +6,7 @@ import type { FinalId } from './dontok.ts';
 import type { Viselt } from './kiegeszitok.ts';
 import type { Zarojelentes } from './lelet.ts';
 import type { Mutacio } from './mutaciok.ts';
-import { ETELEK, SZTAROK, type Etel, type Sztar } from './etelek.ts';
+import { HANGOK, SZTAROK, type Hang, type Sztar } from './etelek.ts';
 import type { Controls } from './modes.ts';
 import type { BoardState, PhoneBoard } from './palya.ts';
 
@@ -136,14 +136,17 @@ export type DisplayMsg =
  *  `dobb`: szívdobbanás, `csipp`: műszer rövid sípja, `loccs`: kifut vagy átcsap a folyadék. */
 const KOZOS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'ajto', 'hopp', 'dobb', 'csipp', 'loccs'] as const;
 /** A Pukivacsora hangjai: itt a hang maga a feladvány, ezért egyik sem maradhat ki, és mind mindig ugyanúgy szól. */
-export type PukiHang = `${Sztar}-${Etel}`;
-export const PUKIK: readonly PukiHang[] = SZTAROK.flatMap((s) => ETELEK.map((e): PukiHang => `${s}-${e}`));
+export type PukiHang = `${Sztar}-${Hang}`;
+const pukik = (list: readonly Hang[]) => SZTAROK.flatMap((s) => list.map((h): PukiHang => `${s}-${h}`));
+/** Az első öt fajta a régi helyén maradt, a 2.0 hangjai a lista végén állnak. */
+const PUKIK_REGI = pukik(HANGOK.slice(0, 5)), PUKIK_UJ = pukik(HANGOK.slice(5));
+export const PUKIK: readonly PukiHang[] = [...PUKIK_REGI, ...PUKIK_UJ];
 /** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás, `duda`: papírtrombita,
  *  `mutans`: valami bugyogva elfajzik, `cuppan`: trutyi csapódik a képernyőre, `szalag`: a biztonsági kamera visszateker.
  *  A lista végén állnak, mert a hang véletlenje a sorszámból jön: így a régiek egy mintányit sem változnak. */
 const HELYI = ['brekeg', 'gong', 'dorges', 'duda', 'mutans', 'cuppan', 'szalag'] as const;
 export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number];
-export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK, ...HELYI];
+export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK_REGI, ...HELYI, ...PUKIK_UJ];
 
 /** `boom`, `safe`, `drop`, `deliver`: a minijátékok saját eseményei (robbanás, megúszta, elejtette, leadta). `out`: kiesett. `cue`: csak hang. `slot` -1, ha senkié. */
 export type WorldEvent = {

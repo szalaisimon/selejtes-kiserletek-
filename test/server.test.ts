@@ -120,8 +120,8 @@ test('játékváltáskor a telefon mindig az új kiosztást kapja, a gombok elju
     const rev = p.screens().at(-1).rev;
     d.send({ t: 'pick', id });
     await waitFor(() => p.screens().at(-1).rev > rev && d.match()?.mode === id, id);
-    // A Röntgen gombjainak felirata körönként más.
-    if (id === 'rontgen') assert.deepEqual(p.screens().at(-1).controls.buttons.map((b: { action: string }) => b.action), controls.buttons.map((b) => b.action));
+    // A Röntgen gombjainak felirata körönként, a Pukivacsoráé vacsoránként más.
+    if (id === 'rontgen' || id === 'puki') assert.deepEqual(p.screens().at(-1).controls.buttons.map((b: { action: string }) => b.action), controls.buttons.map((b) => b.action));
     else assert.deepEqual(p.screens().at(-1).controls, controls, id);
     assert.equal(d.match().mode, id);
     for (const { action } of controls.buttons) { p.send({ t: 'press', action, seq: ++seq }); await waitFor(() => d.states().at(-1)?.figures[slot].seq === seq, id); }

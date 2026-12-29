@@ -11,7 +11,19 @@
 - **Kórlap** - minden kör után orvosi lelet, a végén zárójelentés, diagnózissal és kezeléssel.
 - **Te döntöd el, mennyi legyen** - a Beállításokban a mutáció lehet sosem, néha vagy mindig, a Próba menüben pedig bármelyiket külön is kipróbálhatod.
 
-A sima körök szabályai, a tábla és a döntők nem változtak.
+A tábla és a döntők szabályai nem változtak.
+
+## Az alapjátékok is megújultak
+
+A cél: ugyanaz a játék estéről estére, sőt menetről menetre más legyen. Az irányítás sehol sem változott.
+
+- **Pukivacsora:** 12 étel, 12 hang és 12 felhő, vacsoránként más öt, más párosítással.
+- **Gumikar:** teljesen új, világos pálya nagy lényekkel. Mindegyiken rajta van, mennyit ér, és látszik, melyiket kapnád el.
+- **Röntgen, Vágd ketté!, Futószalag, Csontdaru, Klóncsirke, Sugármosoda:** új tárgyak, formák, ételek, csontok, madarak és járművek.
+- **Prés, Söprögető, Zörög a lift, Dől a ház, Szkenner-teszt, Defibrillátor, Hörcsögkerék:** menetenként más, névvel kiírt kedv vagy ritmus.
+- **Csempejárat, Hol a béka?, Kiömlött!, Zuhanórepülés, Trutyicsík, Kriokarate:** új bemutatók, keverések, akadályok és alakzatok.
+- **Mutagén-terítés, Két kosár, Utolsó talpon, Mutáns-kötélhúzás, Instabil lombik:** új esemény menet közben, például festékbomba, lufi vagy vándorló gejzír.
+- **Forró lombik, Csurig, Szemdekázás:** többféle lombik, lé és szem, mind máshogy viselkedik.
 
 ## Mind a 29 mutáció
 

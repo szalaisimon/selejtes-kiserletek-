@@ -21,7 +21,7 @@ const LECKEK: readonly Lecke[] = [
 const ELES = { szakasz: [0, 15, 32], szappan: 3, zokni: 10, tasak: 7, valt: 17.5 };
 const PROBA = { szakasz: [0, 99, 99], szappan: 3, zokni: 99, tasak: 7, valt: 99, vege: 15 };
 /** Szakaszonként a dob szögsebessége, és két gépi szappan, zokni, irányváltás közt eltelő idő. */
-const FORGAS = [0.68, 0.82, 0.96], SZUNET = [5.5, 4.5, 3.6], ZOKNIK = [99, 13, 10], VALTAS = [99, 9.5, 7.5], TASAKOK = 12;
+const FORGAS = [0.68, 0.82, 0.96], SZUNET = [5.5, 4.5, 3.6], ZOKNIK = [13, 13, 10], VALTAS = [99, 9.5, 7.5], TASAKOK = 12;
 /** Ennél gyorsabban csak a legvégén forog, akkor is lassan emelkedve: aki teljes erőből fut, az itt még épp hogy helyben marad. */
 const CSUCSFORGAS = 1.34;
 /** A bemelegítésben kicsit gyorsabban ér körbe a szappan, hogy a dobója is meglássa. */
@@ -83,7 +83,7 @@ export class Mosas implements Rules<DontoState> {
   constructor(private readonly arena: Arena, ugyes: Ugyesseg = BOTOK, private readonly bantas = true) {
     const { actors, rng, playing } = arena;
     // Sok élettel indulva hamarabb jönnek a szakaszok, különben a kelleténél hosszabb lenne a meccs.
-    const bent = actors.map((_, i) => i).filter(playing), sok = clamp01((bent.reduce((a, i) => a + arena.lives(i), 0) / Math.max(1, bent.length) - 3) / 6);
+    const bent = actors.map((_, i) => i).filter(playing), sok = clamp01((bent.reduce((a, i) => a + arena.lives(i), 0) / Math.max(1, bent.length) - 3) / 4);
     this.sok = sok;
     this.terv = arena.practice ? PROBA : { ...ELES, szakasz: [0, 15 - 7 * sok, 32 - 17 * sok], valt: 17.5 - 8 * sok };
     const { szappan, zokni, tasak, valt } = this.terv;
@@ -187,7 +187,7 @@ export class Mosas implements Rules<DontoState> {
     if (this.bemutato.fut || this.mod !== 'megy') return;
     const n = this.szakasz - 1;
     if (t >= kov.valt) { this.modba('jelez'); return; }
-    if (t >= kov.zokni) { this.zokniz(-1); kov.zokni = t + ZOKNIK[n] * (elok < 3 ? 0.8 : 1); }
+    if (t >= kov.zokni) kov.zokni = t + (this.zokniz(-1) ? ZOKNIK[n] * (elok < 3 ? 0.8 : 1) : 0.5); // Ha nincs neki hely, mindjárt újra próbálja.
     // A gép csak akkor ad szappant, ha a játékosok nem dobtak eleget.
     if (t >= kov.szappan) { if (this.szappan.length < tar(elok, n + 1) - (elok < 3 ? 1 : 2)) this.szappanoz(-1, Math.PI); kov.szappan = t + SZUNET[n]; }
     if (t >= kov.tasak && this.szakasz < 3 && !this.tasak) { const th = this.szabad(Math.PI, 0.5); if (th !== null) { this.tasak = { id: ++this.id, th, k: 0, el: 1, by: -1, ut: 0 }; kov.tasak = t + TASAKOK; this.szol('csipp'); } }

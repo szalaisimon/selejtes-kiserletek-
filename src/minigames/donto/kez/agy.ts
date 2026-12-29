@@ -60,7 +60,7 @@ export function agy(root: Object3D) {
       for (let i = 0; i < 6; i++) oszlop(belso, i % 5 ? KERET : white, kx, -0.35, (i - 2.5) * 1.62, i % 5 ? 0.09 : 0.18, 2.3);
       for (const z of [-1, 1]) oval(belso, KORALL, kx, 0.95, z * 4.05, 0.26);
     }
-    return { csuklo, belso, szog: 0, v: 0 };
+    return { csuklo, belso, szog: 0, v: 0, le: 0 };
   });
   // Lábtámla elöl: rajta a kiírás. Fejtámla hátul.
   box(root, white, 0, -1.35, FEL_Z + 0.95, 14.6, 1.75, 0.5, 0.24);
@@ -105,13 +105,16 @@ export function agy(root: Object3D) {
       }
       pa.needsUpdate = true; g.computeVertexNormals();
       darab.forEach((d, n) => {
-        const o = n - 1, le = s.szakasz >= 3 && o !== 0 && s.ol === o, raz = s.szakasz === 2 && s.ol === o && o ? 1 - s.valt / 3 : 0;
+        const o = n - 1, kozepso = o === 0, le = kozepso ? s.szakasz === 4 : s.szakasz >= 3 && s.ol === o, raz = (kozepso ? s.szakasz === 3 : s.szakasz === 2 && s.ol === o) && s.valt ? 1 - s.valt / 3 : 0, ir = kozepso ? s.ol || 1 : o;
         if (elso) { d.szog = le ? 1.2 : 0; d.v = 0; }
         // Kioldódik a retesz: remeg, megbiccen, aztán lecsapódik, és kileng.
         const cel = le ? 1.2 : 0.06 * raz * raz;
         d.v += ((cel - d.szog) * (le ? 60 : 90) - d.v * (le ? 5.5 : 14)) * Math.min(dt, 0.033); d.szog += d.v * Math.min(dt, 0.033);
         if (d.szog > 1.32) { d.szog = 1.32; d.v *= -0.35; }
-        d.csuklo.rotation.z = -o * (d.szog + 0.012 * raz * Math.sin(time * 41 + n));
+        // A közepe annál a szélénél csuklik, ahol a megmaradt szárny tartja; amelyik már lelógott, az vele együtt leszakad.
+        if (kozepso) { d.csuklo.position.x = -ir * HASAD; d.belso.position.x = ir * HASAD; }
+        const esik = !kozepso && s.szakasz === 4 && s.ol === o; d.le = esik ? d.le + dt : 0; d.csuklo.position.y = -0.3 - 14 * d.le * d.le; d.csuklo.visible = d.csuklo.position.y > -14 && !(elso && esik);
+        d.csuklo.rotation.z = -ir * (d.szog + 0.012 * raz * Math.sin(time * 41 + n));
       });
       elso = false;
     },

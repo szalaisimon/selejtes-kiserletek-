@@ -13,6 +13,8 @@ function game(seed: number, lives: number[], humans = 0) {
   w.seats.forEach((s, i) => { s.out = i >= lives.length; if (i < humans) w.setBot(i, false); });
   w.lives = lives.concat(Array(6 - lives.length).fill(4));
   w.setMode('donto');
+  // A bemelegítést külön teszt nézi, itt minden a rajt után kezdődik.
+  (w.rules as unknown as Donto).bemutato.atugor();
   return { w, state: () => w.extra() as DontoState };
 }
 type Game = ReturnType<typeof game>;
@@ -26,12 +28,38 @@ function play(g: Game, look?: (s: DontoState, e: WorldEvent[]) => void): { t: nu
 /** Más ügyességű botokkal játszik. */
 function skill(g: Game, u: Ugyesseg): Game {
   const old = g.w.rules as unknown as { arena: Arena };
-  g.w.rules = new Donto(old.arena, u) as World['rules'];
+  const uj = new Donto(old.arena, u);
+  uj.bemutato.atugor();
+  g.w.rules = uj as World['rules'];
   return g;
 }
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
 
 describe('donto: Selejtező', () => {
+  test('bemelegítés: előbb a szalag, aztán a három gép egyenként, életvesztés nélkül, a 3-2-1 alatt nyugalom', () => {
+    for (const proba of [false, true]) {
+      const w = new World(5);
+      w.lives.fill(3); w.setMode('donto', proba);
+      const r = w.rules as unknown as Donto, latott = new Map<string, Set<string>>();
+      let k = 0;
+      for (; r.bemutato.fut && k < 60 * 60; k++) {
+        w.step(DT);
+        const s = w.extra() as DontoState, van = { pres: !!s.pres, kar: !!s.kar.v || s.kar.k !== null, trutyi: !!s.trutyi };
+        if (!s.bemutato) break;
+        const megy = Object.entries(van).filter(([, v]) => v).map(([id]) => id);
+        assert.ok(megy.length <= 1);
+        if (s.bemutato.n === s.bemutato.db) assert.deepEqual(megy, []);
+        for (const id of megy) latott.set(id, (latott.get(id) ?? new Set()).add(s.bemutato.cim));
+        assert.ok(s.bemutato.mit.length <= 56);
+        assert.equal(s.t, 0); assert.deepEqual(s.lives, Array(6).fill(3));
+      }
+      assert.deepEqual([...latott].map(([id, c]) => [id, ...c]), [['pres', 'PRÉS'], ['kar', 'KAR'], ['trutyi', 'TRUTYI']]);
+      assert.ok(k / 60 > 25 && k / 60 < 36, `${k / 60} mp`);
+      let utana = 0;
+      while (proba && !w.done) { w.step(DT); utana += DT; assert.ok(utana < 25); }
+      if (proba) assert.deepEqual((w.extra() as DontoState).lives, Array(6).fill(3));
+    }
+  });
   test('1-9 élettel, 2-6 fővel 100 magon: 60-110 mp a közepe, mindig véget ér, NaN nincs', () => {
     const times: number[] = [];
     for (let seed = 1; seed <= 100; seed++) {

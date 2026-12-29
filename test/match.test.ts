@@ -25,6 +25,8 @@ function until(m: Match, screen: string, who: number[], max = 90) {
   assert.fail(`nem jött el: ${screen}, itt áll: ${m.screen}`);
 }
 
+/** A döntő bemelegítését átugorja, ha van. */
+const rajt = (m: Match) => (m.world.rules as { bemutato?: { atugor(): void } } | null)?.bemutato?.atugor();
 /** Rögtön véget vet a futó játéknak: a tesztnek nem kell végigülnie. */
 const end = (m: Match) => { const w = m as unknown as { flow: { finish(): void }; finish(): void }; w.flow.finish(); w.finish(); };
 /** Véget vet a játéknak, és játszma közben az ünneplést is átugorja. */
@@ -119,7 +121,7 @@ describe('játszma', () => {
   test('az utolsó ember mellett a gépek is versenyben maradnak, az utolsó túlélő nyer', () => {
     const { m, who } = joined(2); begin(m, who); m.board!.at[1] = GOAL-1; finish(m); board(m, who);
     m.world.finalId='szalag'; // Ez a próba kifejezetten a szalag darálójával ejti ki a játékosokat.
-    m.next(); until(m, 'play', who);
+    m.next(); until(m, 'play', who); rajt(m);
     const rule = m.world.rules as unknown as { lives: number[]; pres: unknown; win: number[] };
     run(m, 2.65, who); rule.pres = null;
     rule.lives[0] = 1; m.world.actors[0].x = -8;
@@ -293,7 +295,7 @@ describe('beállítások', () => {
   });
   for (const n of [2, 3]) test(`minden játék végigjátszható ${n} gépi játékossal is`, () => {
     for (const mode of [...MODES, FINALE]) for (const skill of [0, 1, 2] as const) {
-      const m = new Match(7); set(m, { bots: n, skill }); m.pick(mode.id); assert.equal(playing(m).length, n); m.next(); until(m, 'play', []); until(m, 'results', [], mode.seconds + 2);
+      const m = new Match(7); set(m, { bots: n, skill }); m.pick(mode.id); assert.equal(playing(m).length, n); m.next(); until(m, 'play', []); rajt(m); until(m, 'results', [], mode.seconds + 2);
       assert.ok(m.info().result!.winners.length >= 1, mode.id); assert.ok(m.world.seats.every((s) => Number.isFinite(s.score)), mode.id);
     }
   });

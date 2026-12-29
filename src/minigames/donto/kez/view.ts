@@ -12,7 +12,7 @@ import { bard as bardKellek, bevonat, bomba as bombaKellek, fekvo, jel, lapul, n
 import type { DontoState } from '../state.ts';
 import { agy, fej as fejKellek, korterem, type Utes } from './agy.ts';
 import { orias, resz } from './kez3d.ts';
-import { BARD, bardHely, bardZ, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, JELZES, kozepe, MAROK_R, NEZO, ROBBAN, szelek, TAPS_Z, TENYER, TU_R, ZSINOR, type KezState } from './state.ts';
+import { BARD, bardHely, bardZ, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, JELZES, kozepe, MAROK_R, NEZO, ROBBAN, szelek, talX, TAPS_Z, TENYER, TU_R, ZSINOR, type KezState } from './state.ts';
 
 const CUKOR = '#ea7d92', TINTA = '#2a3440';
 /** A takaróra fektetett jelek ennyivel kerülnek a felülete elé, hogy ne villogjanak. */
@@ -74,7 +74,7 @@ export function kez(): View<DontoState> {
   root.add(csillag.mesh, toll.mesh, csepp.mesh);
 
   // ------------------------------------------------------------ a cukorka
-  const cukrok = [0, 1].map(() => {
+  const cukrok = [0, 1, 2].map(() => {
     const node = put(root, new Group()), test = put(node, new Group());
     const g = resz().rak(new SphereGeometry(0.56, 24, 18).scale(1.12, 1, 1), CUKOR, 0, 0, 0);
     for (let i = 0; i < 3; i++) g.rak(new TorusGeometry(0.555 - 0.05 * Math.abs(i - 1), 0.075, 8, 30).rotateY(Math.PI / 2), '#fff4ee', (i - 1) * 0.36, 0, 0);
@@ -85,17 +85,17 @@ export function kez(): View<DontoState> {
     return { node, test, feny, gyuru, id: -1, x: 0, y: 0, z: 0, volt: -9, ugr: new Rugo(1, 4, 0.3), nyom: Array.from({ length: 6 }, () => { const o = oval(root, '#f7b9c4', 0, -20, 0, 0.2); o.castShadow = false; return o; }) };
   });
   // A csík: vastag keret a cukorkás fölött, a végén szív. Messziről ez mondja meg, kinél van, és mennyi kell még.
-  const HOSSZ = 2.9, VAST = 0.58, csikok = COLORS.map((color) => {
+  const HOSSZ = 2.3, VAST = 0.42, csikok = COLORS.map((color) => {
     const node = put(root, new Group()); node.rotation.x = -shot.pitch * Math.PI / 180;
     const lap = (g: ShapeGeometry | PlaneGeometry, c: string, rend: number, x = 0, z = 0) => { const { m } = elol(c, rend), o = put(node, new Mesh(g, m), x, 0, z); o.renderOrder = rend; return o; };
     lap(sav(HOSSZ + 0.36, VAST + 0.36), ink, 40, -HOSSZ / 2 - 0.18); lap(sav(HOSSZ + 0.2, VAST + 0.2), white, 41, -HOSSZ / 2 - 0.1); lap(sav(HOSSZ, VAST), '#c9d6dc', 42, -HOSSZ / 2);
     const tolt = lap(new PlaneGeometry(1, VAST * 0.98).translate(0.5, 0, 0), color, 43, -HOSSZ / 2 + VAST / 2 * 0.9), eleje = lap(new CircleGeometry(VAST * 0.49, 20) as unknown as ShapeGeometry, color, 43, -HOSSZ / 2 + VAST / 2), vege = lap(new CircleGeometry(VAST * 0.49, 20) as unknown as ShapeGeometry, color, 43);
     const jv = put(node, new Group(), HOSSZ / 2 + 0.12, 0, 0);
     const korong = (r: number, c: string, rend: number) => { const { m } = elol(c, rend), o = put(jv, new Mesh(new CircleGeometry(r, 28), m)); o.renderOrder = rend; return o; };
-    korong(0.62, ink, 44); korong(0.55, white, 45);
-    const szv = put(jv, new Mesh(sziv(0.34), elol(SZIN.sziv, 46).m), 0, 0.02, 0); szv.renderOrder = 46;
+    korong(0.5, ink, 44); korong(0.44, white, 45);
+    const szv = put(jv, new Mesh(sziv(0.27), elol(SZIN.sziv, 46).m), 0, 0.02, 0); szv.renderOrder = 46;
     // Hajrában szív helyett rengés: egymásba érő gyűrűk.
-    const hul = put(jv, new Group()); for (const r of [0.14, 0.28, 0.42]) { const o = put(hul, new Mesh(new RingGeometry(r - 0.07, r, 26), elol(TINTA, 46).m)); o.renderOrder = 46; }
+    const hul = put(jv, new Group()); for (const r of [0.11, 0.22, 0.33]) { const o = put(hul, new Mesh(new RingGeometry(r - 0.07, r, 26), elol(TINTA, 46).m)); o.renderOrder = 46; }
     node.visible = false;
     return { node, tolt, eleje, vege, jv, szv, hul };
   });
@@ -122,10 +122,6 @@ export function kez(): View<DontoState> {
     root.add(g1, g2);
     return { id: -1, node, le, dug, g1, g2, kereszt };
   });
-  // Bilincs: két karika és tizenkét láncszem.
-  const lanc = put(root, new Group()), karika = [0, 1].map(() => { const g = put(lanc, new Group()); const a = rim(g, SZIN.fem2, 0, 0, 0, 0.74, 0.14); a.castShadow = true; box(g, TINTA, 0, 0.74, 0, 0.4, 0.34, 0.34, 0.08); return g; });
-  const szemG = new TorusGeometry(0.2, 0.065, 8, 16), szemek = Array.from({ length: 13 }, () => { const m = put(lanc, new Mesh(szemG, enamel('#8197a6'))); m.castShadow = true; return m; });
-  const lancJel = fekvo(new PlaneGeometry(1, 0.2, 24, 1), arny(null, TINTA)); root.add(lancJel);
   const parnaG = new CapsuleGeometry(0.34, 0.5, 6, 14).rotateZ(Math.PI / 2).scale(1, 0.72, 1.15), parnak = Array.from({ length: 7 }, () => { const node = put(root, new Group()), m = put(node, new Mesh(parnaG, enamel('#fbf8fb'))); m.castShadow = true; const s = COLORS.map((c) => { const r = rim(node, c, 0, 0, 0, 0.29, 0.07); r.rotation.y = Math.PI / 2; r.scale.set(1.2, 0.85, 1); return r; }); return { id: -1, node, s }; });
   const rengM = arny(null, '#ffffff'), rengGy = fekvo(new RingGeometry(0.72, 1, 72), rengM), rengB = arny(null, '#ffffff'), rengK = fekvo(new RingGeometry(0.9, 1, 72), rengB); root.add(rengGy, rengK);
 
@@ -136,14 +132,14 @@ export function kez(): View<DontoState> {
   // A lábtámlán lévő kiírás és alatta a kórlap.
   const felirat = gauge(root, 0, -1.2, FEL_Z + 1.34, 12.4, 1.2, 16);
 
-  let szakasz = 0, remeg = 0, celX = 0, celZ = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], konf = 0;
+  let szakasz = 0, remeg = 0, bem = 1, celX = 0, celZ = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], konf = 0;
   const utes: Utes[] = Array.from({ length: 4 }, () => ({ x: 0, z: 0, t: 9, ero: 0 })); let kovU = 0;
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, holVolt = COLORS.map(() => 0), forgas = COLORS.map(() => 0);
   const ut = (x: number, z: number, ero: number) => { const u = utes[kovU = (kovU + 1) % utes.length]; u.x = x; u.z = z; u.t = 0; u.ero = ero; };
   const talaj = (x: number, z: number, time: number) => agyam.magas(x, z, time, utes, elozo);
   const fektet = (o: Object3D, x: number, z: number, time: number, fel = 0.06) => o.position.set(x, talaj(x, z, time) + fel, z);
   // Ami a takaróra van festve, az a ráncait is követi, a leszakadt oldalon pedig lehajlik.
-  const foltok = [...jelek.flatMap((j) => [j.belul, j.kor, j.gy, j.gyt]), celGy, celT, celK, ...nyilak, savJ, bardJel, ...bardArny, ...tuk.flatMap((o) => [o.g1, o.g2]), lancJel, ...gyuruk, ...cukrok.map((c) => c.gyuru), ...bombak.flatMap((b) => [b.gyuru, b.telik])]
+  const foltok = [...jelek.flatMap((j) => [j.belul, j.kor, j.gy, j.gyt]), celGy, celT, celK, ...nyilak, savJ, bardJel, ...bardArny, ...tuk.flatMap((o) => [o.g1, o.g2]), ...gyuruk, ...cukrok.map((c) => c.gyuru), ...bombak.flatMap((b) => [b.gyuru, b.telik])]
     .map((m, n) => { const g = m.geometry.getAttribute('position'); m.frustumCulled = false; return { m, g, alap: Float32Array.from(g.array), fel: 0.05 + (n % 5) * 0.006 }; });
   const simit = (bal: number, jobb: number, ol: number, time: number) => {
     for (const { m, g, alap, fel } of foltok) {
@@ -191,7 +187,7 @@ export function kez(): View<DontoState> {
         if (!elso) {
           remeg = 0.5;
           if (k === 2) ut(0, -3.5, 1.5);
-          if (k === 3) { ut(t.ol * 5, 0, 1.1); for (const z of [-3, 0, 3]) { toll.burst(t.ol * 2.2, 0.4, z, 7, '#ffffff', 6, 0.26, 0, 1.2); particles.burst(t.ol * 2.2, 0.2, z, 6, '#ffffff', 6); } }
+          if (k > 2) { const x = t.ol * (k === 3 ? 2.2 : -1.8); ut(x + t.ol * 2, 0, 1.1); for (const z of [-3, 0, 3]) { toll.burst(x, 0.4, z, 7, '#ffffff', 6, 0.26, 0, 1.2); particles.burst(x, 0.2, z, 6, '#ffffff', 6); } }
         }
         szakasz = k;
       }
@@ -213,16 +209,16 @@ export function kez(): View<DontoState> {
         if (m === 'sopor' && Math.random() < dt * 40) toll.burst(h.x + h.a * 1.6, 0.3, h.z - 3 + Math.random() * 5, 1, '#ffffff', 4, 0.16, 0, 0.8);
         if (m === 'faj') { faj = 1; if (Math.random() < dt * 24) particles.burst(o.node.position.x, o.node.position.y + 0.6, o.node.position.z + 1.6, 1, '#6b6470', 1.6); }
 
-        // Az árnyéka a takarón: lesben halvány, ütésnél tenyér alakú és kitelik, markolásnál kör.
-        const fog = m === 'nyul' || m === 'fog', ut2 = m === 'emel' || m === 'csap' || m === 'csel', les = m === 'les';
-        j.node.visible = !!h && (fog || ut2 || les || m === 'csip');
+        // Az árnyéka a takarón: lesben nincs, csak az ujja mutat, ütésnél tenyér alakú és kitelik, markolásnál kör.
+        const fog = m === 'nyul' || m === 'fog', ut2 = m === 'emel' || m === 'csap' || m === 'csel';
+        j.node.visible = !!h && (fog || ut2 || m === 'csip');
         if (!h || !j.node.visible) return;
         fektet(j.node, h.tx, h.tz, time, 0.1);
         const kesz = m === 'emel' ? clamp01(h.k / IDO.emel) * 0.72 : m === 'csap' ? 0.72 + 0.28 * clamp01(h.k / IDO.zar) : m === 'csel' ? clamp01(h.k / IDO.emel) * 0.72 * (1 - smooth((h.k - IDO.emel * 0.9) / 0.2)) : 0;
         const villog = m === 'csap' ? 0.12 * Math.sin(time * 46) : 0;
-        j.kor.visible = ut2 || les; j.belul.visible = ut2 || les; j.gy.visible = j.gyt.visible = fog || m === 'csip';
-        j.kor.material.opacity = les ? 0.3 : ut2 ? 0.95 * (m === 'csel' ? 1 - smooth((h.k - IDO.emel * 0.9) / 0.3) : 1) : 0;
-        j.belul.material.opacity = les ? 0.1 : 0.18 + 0.42 * kesz + villog;
+        j.kor.visible = j.belul.visible = ut2; j.gy.visible = j.gyt.visible = fog || m === 'csip';
+        j.kor.material.opacity = ut2 ? 0.95 * (m === 'csel' ? 1 - smooth((h.k - IDO.emel * 0.9) / 0.3) : 1) : 0;
+        j.belul.material.opacity = 0.18 + 0.42 * kesz + villog;
         const ny = ut2 ? 0.35 + 0.65 * kesz : 1; j.belul.scale.setScalar(ny);
         j.kor.scale.setScalar(m === 'emel' || m === 'csel' ? 1 + 0.35 * (1 - smooth(h.k / 0.4)) : 1);
         const fk = m === 'nyul' ? clamp01(h.k / IDO.nyul) * 0.7 : m === 'fog' ? 0.7 + 0.3 * clamp01(h.k / IDO.fog) : 0.2;
@@ -254,7 +250,7 @@ export function kez(): View<DontoState> {
       const nez = t.cukor[0], cx = nez?.x ?? 0, cz = nez?.z ?? 2;
       const gyoz = vege && s.win.length ? poses[s.win[0]] : null;
       arc.mutat(time, dt, gyoz?.x ?? cx, gyoz?.y ?? (nez?.y ?? 1), gyoz?.z ?? cz, t.kezek[0]?.m === 'alszik' ? 0.25 : 1, faj, izgat);
-      terem.tal.visible = !!t.ol; if (t.ol) terem.tal.position.x = t.ol * 6.4;
+      terem.tal.visible = !!t.ol; if (t.ol) terem.tal.position.x += (talX(k, t.ol) - terem.tal.position.x) * (elso ? 1 : 1 - Math.exp(-5 * dt));
       terem.mutat(time, vege ? 0 : gond);
 
       // ------------------------------------------------------ a cukorkák
@@ -271,7 +267,7 @@ export function kez(): View<DontoState> {
         const f = gazda ? 1 - Math.exp(-40 * dt) : 1;
         o.x += ((gazda?.x ?? c.x) - o.x) * f; o.y += (ty - o.y) * f; o.z += ((gazda?.z ?? c.z) + (gazda ? 0.1 : 0) - o.z) * f;
         const r = gazda ? gond * 0.09 : 0;
-        o.node.position.set(o.x + r * Math.sin(time * 61), o.y + r * Math.sin(time * 53), o.z); o.node.scale.setScalar(m * (gazda ? 1.12 : 1.2));
+        o.node.position.set(o.x + r * Math.sin(time * 61), o.y + r * Math.sin(time * 53), o.z); o.node.scale.setScalar(m * (gazda ? 0.95 : 1.2));
         const repulo = c.h === -1 && c.y > 0.4;
         if (repulo) o.test.rotation.z -= dt * 17; else o.test.rotation.z += (0.25 * Math.sin(time * 2.6) - o.test.rotation.z % (Math.PI * 2)) * Math.min(1, dt * 12);
         o.test.rotation.y = repulo ? 0 : 0.5 * Math.sin(time * 1.7);
@@ -284,7 +280,7 @@ export function kez(): View<DontoState> {
         if (!gazda || vege) return;
         const b = csikok[c.h], u = clamp01(t.csik[c.h]), hajra = k === 4, lukt = u > 0.75 ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
         b.node.visible = true;
-        b.node.position.set(Math.max(bal - 1, Math.min(jobb + 1, o.x)), o.y + 1.2, o.z); b.node.scale.setScalar(0.92 * (0.8 + 0.2 * m) + 0.06 * lukt);
+        b.node.position.set(Math.max(bal - 1, Math.min(jobb + 1, o.x)), o.y + 1, o.z); b.node.scale.setScalar(0.92 * (0.8 + 0.2 * m) + 0.06 * lukt);
         const w = (HOSSZ - VAST) * u; b.tolt.scale.x = Math.max(0.001, w); b.tolt.position.x = b.eleje.position.x; b.vege.position.x = b.eleje.position.x + w; b.eleje.visible = u > 0.02; b.vege.visible = u > 0.02;
         b.szv.visible = !hajra; b.hul.visible = hajra; b.jv.scale.setScalar(1 + 0.22 * lukt + 0.1 * u);
       });
@@ -323,19 +319,11 @@ export function kez(): View<DontoState> {
         const a = bardArny[n]; a.visible = !!h && h.x > bal && h.x < jobb && bz < FEL_Z;
         if (h && a.visible) { fektet(a, h.x, bz, time, 0.08); a.scale.set(BARD.fel, 1, BARD.z); a.material.opacity = 0.42 * (1 - smooth(h.y / 3)); }
       });
-      const l = t.bilincs; lanc.visible = !!l; lancJel.visible = !!l && l.k > 0;
-      if (l) {
-        const p = poses[l.a], q = poses[l.b], zart = l.k <= 0, jon = zart ? 1 : smooth(1 - l.k / JELZES.bilincs), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1, lebeg = zart ? 0 : 3.1 * (1 - smooth((JELZES.bilincs - l.k - 0.9) / 0.5)), pat = zart ? reng(-l.k, 30, 6) : 0;
-        [p, q].forEach((v, i) => { const g = karika[i], y = v.y + talaj(v.x, v.z, time) + 0.62 + lebeg; g.position.set(v.x, y, v.z); g.rotation.set(Math.PI / 2 - (zart ? 0.12 : 0.5 * Math.sin(time * 7 + i)), 0, zart ? 0 : time * 2); g.scale.setScalar((zart ? 0.95 : 1.15) * (1 + 0.25 * pat)); });
-        const ya = karika[0].position.y, yb = karika[1].position.y, log = zart ? Math.max(0, 1 - d / 3.1) * 0.55 : 0.5;
-        szemek.forEach((m, i) => { const u = (i + 0.5) / szemek.length; m.visible = zart || i / szemek.length < jon; m.position.set(p.x + dx * u, ya + (yb - ya) * u - 4 * log * u * (1 - u) + 0.1 * pat * Math.sin(i), p.z + dz * u); m.rotation.set(i % 2 ? Math.PI / 2 : 0, -Math.atan2(dz, dx), 0); m.scale.set(Math.max(0.8, d / 13 / 0.3), 1, 1); });
-        if (lancJel.visible) { fektet(lancJel, (p.x + q.x) / 2, (p.z + q.z) / 2, time, 0.06); lancJel.scale.set(d, 1, 1); lancJel.rotation.y = -Math.atan2(dz, dx); lancJel.material.opacity = 0.25 + 0.3 * jon; }
-      }
       parosit(parnak, t.parna).forEach((q, n) => { const o = parnak[n]; o.node.visible = !!q; if (!q) return; o.node.position.set(q.x, q.y, q.z); o.node.rotation.set(time * 9, 0, time * 15); o.node.scale.setScalar(1.15); o.s.forEach((r, i) => (r.visible = i === q.by)); if (Math.random() < dt * 16) toll.burst(q.x, q.y, q.z, 1, '#ffffff', 1.4, 0.15, 0, 0.8); });
       rengGy.visible = rengK.visible = !!t.renges && t.renges.r > 0;
       if (t.renges && rengGy.visible) { const g = t.renges; rengGy.position.set(g.x, 0.3, g.z); rengK.position.set(g.x, 0.95, g.z);
         // A gyűrű szélessége a sugarától függetlenül nagyjából állandó: kívül ott jár, ahol a szabály méri.
-        rengGy.scale.setScalar(g.r + 0.3); rengK.scale.setScalar(g.r + 0.3); rengM.color.set(COLORS[g.by]); rengM.opacity = 0.55 * (1 - smooth((g.r - 9) / 6)); rengB.opacity = 1.6 * rengM.opacity; }
+        rengGy.scale.setScalar(g.r + 0.3); rengK.scale.setScalar(g.r + 0.3); rengM.color.set(COLORS[g.by]); rengM.opacity = 0.55 * (1 - smooth((g.r - 4) / 5)); rengB.opacity = 1.6 * rengM.opacity; }
 
       // ------------------------------------------------------ játékosok
       const eltol = poses.map(() => 0);
@@ -402,16 +390,18 @@ export function kez(): View<DontoState> {
       if (vege && (konf -= dt) <= 0) { konf = 0.3; const g = poses[s.win[0]]; if (g) particles.burst(g.x + (Math.random() - 0.5) * 4, 3 + Math.random() * 2, g.z - 0.4, 7, COLORS[s.win[0]], 7); }
       simit(bal, jobb, k >= 3 ? t.ol : 0, time);
       // -------------------------------------------- felirat és rázkódás
-      const mp = Math.ceil(t.valt), utes2 = t.kezek.some((h) => h.m === 'emel' || h.m === 'csap' || h.m === 'csel'), csippent = t.kezek.some((h) => h.m === 'csip' || h.m === 'pocok');
-      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : celGy.visible ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `HAJRÁ: ${mp}`, '#ffc27a'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : k === 4 ? ['TELE CSÍK = RENGÉS A TÖBBIEKRE', '#ffe3a8'] : s.t > 4 && s.t < 9 ? ['TARTSD MEG: TELE CSÍK = +1 ÉLET', '#ffe3a8'] : [FINALS.kez, '#d9efe0'];
+      const mp = Math.ceil(t.valt), utes2 = t.kezek.some((h) => h.m === 'emel' || h.m === 'csap' || h.m === 'csel'), markol = t.kezek.some((h) => h.m === 'nyul' || h.m === 'fog'), csippent = t.kezek.some((h) => h.m === 'csip' || h.m === 'pocok');
+      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : celGy.visible ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `MÉG EGY DARAB LECSÚSZIK: ${mp}`, '#ffc27a'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : markol ? ['FEL AKAR KAPNI! DOBD EL!', '#ffb9a8'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8']  : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : s.bemutato ? [FINALS.kez, '#d9efe0'] : k > 2 && s.t % 8 < 4 && s.lives.some((n) => n > 3) ? ['3 ÉLET FÖLÖTT TÖBBET VESZÍTESZ!', '#ffe3a8'] : k === 4 ? ['TELE CSÍK: RENGÉS A TÖBBIEKRE', '#ffe3a8'] : ['TARTSD, AZTÁN DOBD MÁSRA!', '#d9efe0'];
       felirat(szo, szin);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.5;
       // Ha lecsuklott az egyik szárny, lassan a megmaradt fél felé fordul.
       const kf = elso ? 1 : 1 - Math.exp(-1.4 * dt);
-      pan += ((k >= 3 ? 0.66 * kozep : 0) - pan) * kf; tavol += ((k >= 3 ? 1 : 0) - tavol) * kf;
-      shot.width = 24.2 - 1.9 * tavol; shot.height = shot.width * 9 / 16; shot.z = KAMERA.z + 0.55 * tavol;
-      shot.x = pan + r * Math.sin(time * 71); shot.y = KAMERA.y + r * Math.sin(time * 83 + 1);
+      pan += ((k >= 3 ? 0.6 * kozep : 0) - pan) * kf; tavol += ((k >= 3 ? 1 : 0) - tavol) * kf;
+      bem += ((s.bemutato ? 1 : 0) - bem) * kf;
+      // A bemelegítés felirata alatt a kéz és a Páciens arca is kiférjen.
+      shot.width = 24.2 - 1.9 * tavol + 3.4 * bem; shot.height = shot.width * 9 / 16; shot.z = KAMERA.z + 0.55 * tavol;
+      shot.x = pan + r * Math.sin(time * 71); shot.y = KAMERA.y + 1.5 * bem + r * Math.sin(time * 83 + 1);
     },
   };
 }

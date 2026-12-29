@@ -300,7 +300,8 @@ function nyer(taktika: Taktika | 'hibatlan', n: number, meccs: number): number {
 }
 test('Az ügyesség számít: a hibátlan sokkal gyakrabban nyer, a tétlen, a folyton ugráló és a vakon dobáló nem', () => {
   const nyom = (r: Belso, i: number, a: string) => (r as unknown as { press: (i: number, a: string) => void }).press(i, a);
-  const jo = nyer('hibatlan', 4, 60), semmi = nyer((r, i) => r.arena.steer(i, 0, 0), 4, 30);
+  // 60 meccsen a mérés szórása nagyobb volt, mint a ráhagyás: a valódi arány 0,46 körül van.
+  const jo = nyer('hibatlan', 4, 240), semmi = nyer((r, i) => r.arena.steer(i, 0, 0), 4, 30);
   const ugral = nyer((r, i) => { helyben(r, i); nyom(r, i, 'jump'); }, 4, 60), dobal = nyer((r, i) => { helyben(r, i); nyom(r, i, 'tap'); }, 4, 40);
   assert.ok(jo > 0.35, 'hibátlan: ' + jo);
   assert.ok(semmi < 0.05, 'tétlen: ' + semmi);

@@ -13,8 +13,11 @@ export function optimum(wind: number) {
   const below = Math.floor(45 + (Math.atan(wind / 20) * 90) / Math.PI);
   return flight(below, wind).meters >= flight(below + 1, wind).meters ? below : below + 1;
 }
+/** Szándékosan nincs benne szám: a pontos szélből fejben ki lehetne számolni a legjobb szöget. */
 export function windText(wind: number) {
-  return wind === 0 ? 'SZÉLCSEND' : wind < 0 ? '← ELLENSZÉL ' + -wind : 'HÁTSZÉL ' + wind + ' →';
+  if (!wind) return 'SZÉLCSEND';
+  const name = (Math.abs(wind) <= 5 ? 'GYENGE ' : Math.abs(wind) <= 10 ? 'ERŐS ' : 'VIHAROS ') + (wind < 0 ? 'ELLENSZÉL' : 'HÁTSZÉL');
+  return wind < 0 ? '← ' + name : name + ' →';
 }
 
 /**

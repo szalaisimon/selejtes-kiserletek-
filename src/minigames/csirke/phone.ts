@@ -22,7 +22,6 @@ export const szog: Factory = ({ duration, param: wind, saved }, submit, color) =
       c.fillText(windText(wind), 4, 6);
       c.fillStyle = color;
       c.textAlign = 'right';
-      c.fillText('CSAK BECSLÉS!', 96, 6);
       c.fillStyle = '#87ada9';
       c.fillRect(4, 30, 92, 0.5);
       // Kezdeti irány, aztán széttartó legyező: a vége széles sáv, nem egy pont.

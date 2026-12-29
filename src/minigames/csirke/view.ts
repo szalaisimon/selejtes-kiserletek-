@@ -30,9 +30,13 @@ function chicken(parent: Group, color: string) {
     box(head, ink, 0.2, 0.31, d * 0.42, 0.36, 0.078, 0.12, 0.03).rotation.z = -0.42;
   }
   for (let j = 0; j < 3; j++) {
-    oval(head, '#ffb39e', -0.33 + 0.23 * j, 0.5, 0, 0.16, 0.18 + j * 0.03, 0.14);
     oval(bird, white, -0.8, 1.06, 0.15 * (j - 1), 0.23, 0.57, 0.17).rotation.z = 0.42 + j * 0.34;
   }
+  // Sál és sapka a gazdája színében: repülés közben is látszik, melyik kié.
+  const sal = rim(bird, color, 0.36, 1.02, 0, 0.46, 0.15);
+  sal.rotation.set(Math.PI / 2, 0.5, 0);
+  oval(head, color, -0.1, 0.42, 0, 0.44, 0.3, 0.42);
+  oval(head, white, -0.16, 0.76, 0, 0.13);
   const feet = [-1, 1].map((s) => oval(bird, '#ffce94', s * 0.22, 0.12, s * 0.16, 0.28, 0.13, 0.17));
   return { bird, head, feet, wings };
 }
@@ -112,6 +116,8 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
       const landed = s.distances.filter((d, i) => d >= 0 && poses[i].shown);
       const short = Math.min(...landed),
         longest = Math.max(...landed);
+      // A táblák egyszerre nyílnak, amikor már mindenki földet ért: addig egyik sem lóg más pályájára.
+      const mind = Math.max(0, ...s.distances.map((d, i) => (d >= 0 ? flight(s.angles[i], s.wind).duration : 0)));
       const revenge = reveal && s.t > 4.5 && short < longest;
       // Lengve áll be, erős szélben vízszintesen lobog.
       szel += (s.wind - szel) * (1 - Math.exp(-dt * 3));
@@ -239,11 +245,13 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
         line.visible = reveal && t > 0;
         line.position.x = -9.5 + Math.max(0, f.x(u)) * 0.105;
         line.scale.x = Math.max(0.001, f.x(u) * 0.21);
-        flag.visible = mark.visible = landedAt >= 0;
-        if (flag.visible) {
+        const nyilt = t - mind;
+        mark.visible = landedAt >= 0;
+        flag.visible = nyilt >= 0;
+        if (mark.visible) {
           mark.position.x = -9.5 + d * 0.21;
           flag.position.x = mark.position.x + (d < 21 ? 3.14 : -3.14);
-          flag.scale.setScalar(smooth(landedAt / 0.17) + 0.08 * pulse(landedAt, 0.11, 0.21));
+          flag.scale.setScalar(smooth(nyilt / 0.17) + 0.08 * pulse(nyilt, 0.11, 0.21) + 0.001);
           distance(a + '°  ·  ' + d.toFixed(1) + ' m', COLORS[i]);
         }
       });

@@ -1,5 +1,8 @@
 import {Rng} from '../../game/rng.ts';
-import {lab} from './labor.ts';
+import { kez } from './kez/view.ts';
+import { fagyaszto } from './fagyaszto/view.ts';
+import { torony } from './torony/view.ts';
+import { mosas } from './mosas/view.ts';
 import {talca} from './talca/view.ts';
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RepeatWrapping, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace,
@@ -11,7 +14,7 @@ import { clamp01, smooth } from '../kozos.ts';
 import { Kedv, Rugo, Zapor, zsele } from '../formak.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { okol } from './okol.ts';
-import { alatta, CSAP, DARAB_Y, ERKELY, GEPEK, HALF_X, HALF_Z, KAR_ALL, MAXELET, MEZO, mezoX, mezoZ, OSZLOP, RES, SOR, type Csik, type DontoState } from './state.ts';
+import { alatta, CSAP, DARAB_Y, ERKELY, GEPEK, HALF_X, HALF_Z, KAR_ALL, MAXELET, MEZO, mezoX, melyikDonto, mezoZ, OSZLOP, RES, SOR, type Csik, type DontoState } from './state.ts';
 
 const TRUTYI = '#8fdc2a', FENY = '#1f8fe0';
 /** A présfejek innen, a kép fölül jönnek. */
@@ -338,6 +341,8 @@ export async function conveyor(load: Load): Promise<View<DontoState>> {
 }
 const FEHER = new Color('#ffffff');
 
+const SAJAT_NEZET = { kez, fagyaszto, torony, mosas, talca };
+
 /** Egy sorsolás alatt csak a kiválasztott színpad látszik. */
 export async function loadDonto(load:Load):Promise<View<DontoState>>{
  const belt=await conveyor(load),root=new Group(),cache=new Map<string,View<DontoState>>();
@@ -349,12 +354,12 @@ export async function loadDonto(load:Load):Promise<View<DontoState>>{
   reset(){current.reset?.()},
   handle(e,ctx){current.handle?.(e,ctx)},
   update(s,ctx){
-   const id=s.talca?'talca':s.wave?.id;
-   if(id&&!cache.has(id)){
-     const view=id==='talca'?talca():lab(id);cache.set(id,view);root.add(view.root);
+   const id=melyikDonto(s);
+   if(id!=='szalag'&&!cache.has(id)){
+     const view=SAJAT_NEZET[id]();cache.set(id,view);root.add(view.root);
    }
    current.root.visible=false;
-   current=id?cache.get(id)!:belt;
+   current=cache.get(id)??belt;
    current.root.visible=true;current.update(s,ctx);
   }
  };

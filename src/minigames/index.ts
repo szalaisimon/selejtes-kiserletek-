@@ -1,5 +1,9 @@
+import type { FinalId } from '../shared/dontok.ts';
 import { Talca } from './donto/talca/rules.ts';
-import { Variant } from './donto/variant.ts';
+import { Kez } from './donto/kez/rules.ts';
+import { Fagyaszto } from './donto/fagyaszto/rules.ts';
+import { Torony } from './donto/torony/rules.ts';
+import { Mosas } from './donto/mosas/rules.ts';
 import { Gumikar } from './gumikar/rules.ts';
 import type { GumikarState } from './gumikar/state.ts';
 import { Zuhanas } from './zuhanas/rules.ts';
@@ -64,6 +68,8 @@ export type ExtraState = PukiState | VagasState | MosodaState | CsirkeState | Ka
   | DontoState | KarState | KorongState | KosarState | CsikState | SzemState | HazState | LiftState | PresState | ReaktorState | SzallitasState;
 export type RulesId = ExtraState['kind'];
 
+/** Minden döntőnek saját szabálya van. */
+const DONTOK: Record<FinalId, new (arena: Arena) => Rules<DontoState>> = { szalag: Donto, kez: Kez, fagyaszto: Fagyaszto, torony: Torony, mosas: Mosas, talca: Talca };
 export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
   beka: (a) => new Beka(a),
   kerek: (a) => new Kerek(a),
@@ -80,7 +86,7 @@ export const RULES: Record<RulesId, (arena: Arena) => Rules<ExtraState>> = {
   mutagen: (a) => new Mutagen(a),
   kabel: (a) => new Kabel(a),
   kapszula: (a) => new Kapszula(a),
-  donto: (a) => a.finalId === 'talca' ? new Talca(a) : a.finalId && a.finalId !== 'szalag' ? new Variant(a, a.finalId) : new Donto(a),
+  donto: (a) => new DONTOK[a.finalId ?? 'szalag'](a),
   defib: (a) => new Defib(a),
   csurig: (a) => new Csurig(a),
   csempe: (a) => new Csempe(a),

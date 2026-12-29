@@ -4,6 +4,7 @@ import { PHASE } from '../src/game/phases.ts';
 import { SHORT_ROUNDS } from '../src/game/palya.ts';
 import { placings } from '../src/game/scoring.ts';
 import { CELEBRATE, Match, MIN_FIGURES } from '../src/server/match.ts';
+import { melyikDonto } from '../src/minigames/donto/state.ts';
 import { World } from '../src/server/world.ts';
 import { DEFAULT_OPTIONS, type GameOptions } from '../src/shared/protocol.ts';
 import { FINAL_IDS } from '../src/shared/dontok.ts';
@@ -104,7 +105,7 @@ describe('játszma', () => {
   });
   test('aki eléri az agyat, elindítja a döntőt; az életek a testrészekből jönnek, az ébresztő eggyel többet kap', () => {
     const { m, who } = joined(3); begin(m, who); m.board!.parts[1] = [...PARTS]; m.board!.parts[0] = ['agy']; m.board!.at[1] = GOAL-1; finish(m); board(m, who);
-    assert.equal(m.finale, true); assert.equal(m.world.lives[1], 9); assert.ok(m.world.lives[0] >= 2 && m.world.lives[0] <= 7); assert.equal(m.info().finale, true); assert.deepEqual(m.phone(0).controls, FINALE.controls); assert.deepEqual(m.world.lives, m.info().board!.lives);
+    assert.equal(m.finale, true); assert.equal(m.world.lives[1], 9); assert.ok(m.world.lives[0] >= 2 && m.world.lives[0] <= 7); assert.equal(m.info().finale, true); assert.deepEqual(m.phone(0).controls, m.world.rules!.controls?.(0) ?? FINALE.controls); assert.deepEqual(m.world.lives, m.info().board!.lives);
   });
   test('a döntő próbáján az utolsó élet is megmarad és a rajt újraosztja az életeket', () => {
     const {m,who}=joined(6); begin(m,who); m.board!.at[0]=GOAL-1; finish(m); board(m,who);
@@ -148,7 +149,7 @@ describe('játszma', () => {
         assert.equal(m.info().finalId, id);
         const state = m.world.extra();
         assert.ok(state?.kind === 'donto');
-        assert.equal(state.talca ? 'talca' : state.wave?.id ?? 'szalag', id);
+        assert.equal(melyikDonto(state), id);
         assert.deepEqual(state.lives.filter(x => x >= 0), who.map(() => 3));
       };
       verify();
@@ -164,7 +165,7 @@ describe('játszma', () => {
     }
     const { m } = joined(2);
     assert.equal(m.pick('donto', 'nincs' as never), false);
-    assert.equal(m.pick('beka', 'polcok'), false);
+    assert.equal(m.pick('beka', 'torony'), false);
     assert.equal(m.screen, 'lobby');
   });
   test('egy játék kipróbálása ismétlődik, és nem ér véget a játszma', () => {

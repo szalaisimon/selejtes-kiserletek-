@@ -41,9 +41,13 @@ export const DARABFAJTA = 6, DARAB_Y = 0.42;
 export interface Darab { id: number; slot: number; mi: number; x: number; y: number; z: number }
 export interface Csik { x: number; w: number; /** A rés közepe, z. */ res: number }
 export interface DontoState {
-  wave?:import('./layouts.ts').Wave;
   /** A Billenő tálca saját állapota. */
   talca?: import('./talca/state.ts').TalcaState;
+  /** A többi saját szabályú döntőé. Mindig legfeljebb egy van kitöltve, a kijelző ebből tudja, melyik pályát rajzolja. */
+  kez?: import('./kez/state.ts').KezState;
+  fagyaszto?: import('./fagyaszto/state.ts').FagyasztoState;
+  torony?: import('./torony/state.ts').ToronyState;
+  mosas?: import('./mosas/state.ts').MosasState;
   kind: 'donto';
   /** `be`: a szalag elindul, `megy`, `vege`: eldőlt a győzelem. */
   phase: 'be' | 'megy' | 'vege'; t: number;
@@ -66,3 +70,7 @@ export interface DontoState {
   /** Miből választanak a kiesettek, és ki mire szavazott (0, 1, -1: még semmire). */
   lap: [Gep, Gep]; szavazat: number[]; voting: boolean; rush: boolean;
 }
+
+/** Melyik döntő állapota ez. A saját mező hiánya a Szalag. */
+export const SAJAT = ['kez', 'fagyaszto', 'torony', 'mosas', 'talca'] as const;
+export const melyikDonto = (s: DontoState) => SAJAT.find((id) => s[id]) ?? 'szalag';

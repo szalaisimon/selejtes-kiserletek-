@@ -125,6 +125,8 @@ try {
     await start(i);
     // A Röntgen gombjainak felirata körönként más.
     if (MODES[i].id === 'rontgen') { for (const p of phones) await p.waitForFunction(() => [...document.querySelectorAll('#buttons.negy .pad')].filter((b) => b.textContent.length > 2).length === 4); await shot(laptop, 'rontgen-proba'); await shot(phones[0], 'tel-rontgen'); continue; }
+    // A Pukivacsora étlapja vacsoránként más: öt étel kell, mindkét telefonon ugyanaz.
+    if (MODES[i].id === 'puki') { const lap = []; for (const p of phones) { await p.waitForFunction(() => { const b = [...document.querySelectorAll('#buttons .pad')]; return b.length === 5 && b.every((x) => x.textContent.length > 2); }); lap.push(await p.locator('#buttons').textContent()); } assert.equal(lap[0], lap[1]); continue; }
     for (const p of phones) {
       await p.waitForFunction(([s, l]) => !document.getElementById('game').hidden && document.getElementById('stick').hidden === !s
         && document.getElementById('buttons').textContent === l && !!document.getElementById('buttons').hidden === !l, [stick, label], { timeout: 3000 * slow }).catch(async (e) => {

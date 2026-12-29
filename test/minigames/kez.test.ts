@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../../src/server/world.ts';
 import { Kez, type Csapda, type Tamadas } from '../../src/minigames/donto/kez/rules.ts';
-import { BARD, bardHely, bardZ, BILINCS, FEL_X, FEL_Z, HASAD, HUPPAN_R, IDO, JELZES, TAPS_Z, TELIK, TENYER, ZSINOR, type KezMod } from '../../src/minigames/donto/kez/state.ts';
+import { BARD, bardHely, bardZ, FEL_X, FEL_Z, HASAD, HUPPAN_R, IDO, JELZES, szelek, TAPS_Z, TELIK, TENYER, ZSINOR, type KezMod } from '../../src/minigames/donto/kez/state.ts';
 import { ASZ } from '../../src/minigames/donto/bot.ts';
 import type { DontoState } from '../../src/minigames/donto/state.ts';
 import type { Arena } from '../../src/minigames/rules.ts';
@@ -16,7 +16,7 @@ interface Belso {
   t: number; kovetkezo: number; szakasz: number; ol: number; lives: number[]; win: number[];
   szemely: { ved: number; csik: number; gyava: number; kezben: number; parna: number; bosszu: number; fogva: { mi: string } | null; baj: string }[];
   kezek: Kezb[]; cukor: Cuki[]; bomba: { id: number; x: number; y: number; z: number; k: number; vx: number; vy: number; vz: number; volt: number }[]; tu: { id: number; x: number; z: number; k: number; cel: number }[];
-  bard: number | null; bilincs: { a: number; b: number; k: number } | null; renges: { x: number; z: number; r: number; by: number } | null; parna: unknown[];
+  bard: number | null; renges: { x: number; z: number; r: number; by: number } | null; parna: unknown[];
   dob: (c: Csapda) => void; tamad: (h: Kezb, mi?: Tamadas) => void; epit: () => void;
 }
 function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
@@ -25,6 +25,8 @@ function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
   w.lives.fill(elet);
   w.seats.forEach((s, i) => { s.out = i >= n; w.setBot(i, bot); });
   w.setMode('donto');
+  // A bemelegítést külön teszt nézi, itt minden a rajt után kezdődik.
+  (w.rules as Kez).bemutato.atugor();
   const r = w.rules as unknown as Belso;
   const nyugton = () => { r.kovetkezo = Infinity; for (const h of r.kezek) h.var = 99; for (const c of r.cukor) c.hever = 0; };
   const fut = (mp: number, kozben?: (t: number) => void): WorldEvent[] => Array.from({ length: Math.round(mp * 60) }, (_, k) => { kozben?.(k * dt); if (!bot) nyugton(); return w.step(dt); }).flat();
@@ -37,7 +39,7 @@ function game(n: number, { bot = false, elet = 5, seed = 4 } = {}) {
 /** A 3. szakaszba ugrik: a jobb szárny lent, két kéz lesben. */
 function harmadik(n: number, elet = 5) {
   const g = game(n, { elet });
-  g.r.t = 34.99; g.r.szakasz = 2; g.r.ol = 1;
+  g.r.t = 31.99; g.r.szakasz = 2; g.r.ol = 1;
   g.fut(3.2, () => { for (let i = 0; i < n; i++) g.allj(i, -7 + i * 1.7, -3.5); });
   assert.equal(g.r.szakasz, 3);
   return g;
@@ -247,29 +249,6 @@ test('Bárdok: előbb leereszkednek, elölről pásztáznak; köztük át lehet 
   for (let k = 0; k < BARD.ido; k += 0.05) { for (const arany of [1, 0.72]) { const x = [0, 1].map((n) => bardHely(n, k, 0, arany).x); assert.ok(x[1] - x[0] > 2 * BARD.fel + 1.7, String(k)); } }
 });
 
-test('Bilincs: aki időben elszalad, arra nem csukódik rá; különben a lánc nem enged, a bárd és a bomba elvágja, és magától is lejár', () => {
-  const { r, w, fut, allj, add } = game(2);
-  allj(0, -1, 0); allj(1, 1, 0); add(0);
-  r.dob('bilincs');
-  assert.ok(r.bilincs!.k >= 1.3);
-  fut(JELZES.bilincs + 0.05, () => { allj(0, -4, 0); allj(1, 4, 0); });
-  assert.equal(r.bilincs, null, 'messze voltak');
-  allj(0, -1, 0); allj(1, 1, 0);
-  r.dob('bilincs');
-  fut(JELZES.bilincs + 0.05);
-  w.setMove(0, -1, 0); w.setMove(1, 1, 0);
-  fut(1);
-  assert.ok(w.actors[1].x - w.actors[0].x < BILINCS.lanc + 0.4, 'a lánc visszatart');
-  w.setMove(0, 0, 0); w.setMove(1, 0, 0);
-  r.bomba = [bomba((w.actors[0].x + w.actors[1].x) / 2, 3.4, 0.05)];
-  fut(0.1);
-  assert.equal(r.bilincs, null, 'a robbanás elszakítja');
-  allj(0, -1, 0); allj(1, 1, 0); r.bomba = [];
-  r.dob('bilincs');
-  fut(JELZES.bilincs + BILINCS.ido + 0.1);
-  assert.equal(r.bilincs, null, 'magától lejár');
-});
-
 test('Söprés: a korláttól a leszakadt oldal felé visz; aki átugorja, megússza', () => {
   const { r, w, fut, allj } = harmadik(3);
   allj(0, -2, 1); allj(1, -2, 3); allj(2, -7.2, -4);
@@ -288,7 +267,7 @@ test('Taps: a sáv előre látszik; aki kilép belőle, megússza, aki benne mar
   const c = r.cukor[0]; Object.assign(c, { h: 0 }); r.szemely[0].kezben = 9;
   r.tamad(r.kezek[0], 'taps');
   assert.deepEqual(r.kezek.map((h) => h.m), ['tapsk', 'tapsk']);
-  const e = fut(IDO.tapsk + IDO.taps + 0.1, (t) => { r.szemely[0].csik = 0; allj(0, -3, 0); if (t > IDO.tapsk - 0.45) w.setMove(1, 0, 1); });
+  const e = fut(IDO.tapsk + IDO.taps + 0.1, (t) => { r.szemely[0].csik = 0; allj(0, -3, 0); if (t > IDO.tapsk - 0.7) w.setMove(1, 0, 1); });
   assert.deepEqual(talalat(e), [0]);
   assert.ok(w.actors[1].z > TAPS_Z && r.lives[1] === 5);
 });
@@ -313,15 +292,15 @@ test('Hajrá: gyógyulás nincs, a tele csík rengést küld; aki ugrik, megúss
   const e = fut(2, (t) => { for (const h of r.kezek) h.k = 0; const g = r.renges; if (g && g.r > 0 && !elso) elso = t; if (!ugrott && g && g.r > 2.4) { ugrott = true; w.press(1, 'jump', 1); } });
   assert.ok(elso > 0.6, 'van idő felkészülni: ' + elso);
   assert.deepEqual(talalat(e), [2]);
-  assert.deepEqual(r.lives.slice(0, 3), [5, 5, 4]);
+  assert.deepEqual(r.lives.slice(0, 3), [5, 5, 3]);
   assert.equal((w.extra() as DontoState).rush, true);
 });
 
-test('Szakaszok: gyűrődik a takaró, jön a második kéz és a második cukorka, lecsúszik az ágy egyik fele, és mind előre látszik', () => {
+test('Szakaszok: gyűrődik a takaró, jön a második kéz, lecsúszik az ágy egyik fele, majd a közepe is, és mind előre látszik', () => {
   const { r, w, kez } = game(4, { bot: true, elet: 9 });
   const latott: number[] = [], jelzes = new Map<number, number>();
   let ol = 0, cukor = 0;
-  for (let k = 0; k < 60 * 62; k++) {
+  for (let k = 0; k < 60 * 55; k++) {
     w.step(dt); r.lives.fill(9, 0, 4);
     const s = kez();
     if (!latott.includes(s.szakasz)) latott.push(s.szakasz);
@@ -333,7 +312,9 @@ test('Szakaszok: gyűrődik a takaró, jön a második kéz és a második cukor
   assert.deepEqual(latott, [1, 2, 3, 4]);
   for (const k of [1, 2, 3]) assert.ok(jelzes.get(k)! > 2.9);
   assert.ok(ol > 2.7, 'látszik, melyik fele megy');
-  assert.equal(cukor, 2);
+  assert.equal(cukor, 1);
+  const [bal, jobb] = szelek(4, kez().ol);
+  assert.equal(jobb - bal, FEL_X - HASAD);
 });
 
 test('Kieső: injekciót vagy bombát küldhet be, de csak várakozás után', () => {
@@ -364,16 +345,59 @@ test('Egyszerre ért utolsó találat: mindkettő kap még egy esélyt, a győzt
   assert.deepEqual(r.win, [1]);
 });
 
-test('Próba: senki sem veszít életet, minden szakasz látszik', () => {
+test('Bemelegítés: előbb a cukorka, aztán a kéz, majd egyenként a három csapda, életvesztés nélkül, utána indul az óra', () => {
+  for (const proba of [false, true]) {
+    const w = new World(3);
+    w.finalId = 'kez'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 6; });
+    w.setMode('donto', proba);
+    const r = w.rules as Kez, latott = new Map<string, Set<string>>();
+    let k = 0;
+    for (; r.bemutato.fut && k < 60 * 60; k++) {
+      w.step(dt);
+      const s = w.extra() as DontoState, q = s.kez!, van = { kez: q.kezek.some((h) => ['emel', 'csap', 'lent'].includes(h.m)), bard: q.bard !== null, tu: q.tu.length > 0, bomba: q.bomba.length > 0 };
+      if (!s.bemutato) break;
+      assert.ok(Object.values(van).filter(Boolean).length <= 1, 'egyszerre csak egyféle veszély van');
+      if (s.bemutato.n === s.bemutato.db) assert.ok(!Object.values(van).some(Boolean), 'a 3-2-1 alatt nyugalom van');
+      for (const [id, v] of Object.entries(van)) if (v) latott.set(id, (latott.get(id) ?? new Set()).add(s.bemutato.cim));
+      assert.ok(s.bemutato.mit.length <= 56, s.bemutato.mit);
+      assert.equal(q.szakasz, 1); assert.equal(s.t, 0); assert.deepEqual(s.lives, Array(6).fill(3));
+    }
+    assert.deepEqual([...latott].map(([id, c]) => [id, ...c]), [['kez', 'LECSAP A KÉZ'], ['bard', 'BÁRDOK'], ['tu', 'INJEKCIÓ'], ['bomba', 'BOMBA']]);
+    assert.ok(k / 60 > 28 && k / 60 < 36, `${k / 60} mp`);
+  }
+});
+
+test('Próba: a bemelegítés után csak a nyugodt első szakasz jön, senki sem veszít életet', () => {
   const w = new World(3);
   w.finalId = 'kez'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 4; });
   w.setMode('donto', true);
-  const latott = new Set<number>();
   let k = 0;
-  for (; !w.done && k < 60 * 90; k++) { w.step(dt); latott.add((w.extra() as DontoState).kez!.szakasz); }
-  assert.deepEqual([...latott], [1, 2, 3, 4]);
+  for (; !w.done && k < 60 * 90; k++) { w.step(dt); assert.equal((w.extra() as DontoState).kez!.szakasz, 1); }
   assert.deepEqual((w.extra() as DontoState).lives.slice(0, 4), [3, 3, 3, 3]);
-  assert.ok(k / 60 < 65);
+  assert.ok(k / 60 < 60);
+});
+
+test('Egyszerre legfeljebb két veszély van a takarón, az első szakaszban csak egy', () => {
+  for (const seed of [1, 2, 3]) {
+    const { w, kez } = game(6, { bot: true, elet: 6, seed });
+    for (let k = 0; k < 60 * 150 && !w.done; k++) {
+      w.step(dt);
+      const q = kez(), kezek = q.kezek.filter((h) => ['emel', 'csel', 'csap', 'nyul', 'fog', 'tart', 'hajit', 'soprok', 'sopor', 'tapsk', 'taps'].includes(h.m)), taps = kezek.some((h) => h.m === 'tapsk' || h.m === 'taps');
+      const db = (taps ? 1 : kezek.length) + q.bomba.length + q.tu.filter((t) => t.k > 0).length + (q.bard === null ? 0 : 1) + (q.renges && q.renges.r > 0 ? 1 : 0);
+      assert.ok(db <= (q.szakasz === 1 ? 1 : 2), `${q.szakasz}. szakasz: ${db}`);
+    }
+  }
+});
+
+test('Hajrá: három élet fölött duplán fáj, de háromról mindig csak egy megy el', () => {
+  for (const [elet, marad] of [[5, 3], [4, 2], [3, 2], [1, 0]]) {
+    const { r, fut, allj } = game(3, { elet });
+    r.szakasz = 4; r.ol = 1; r.t = 50; r.lives[1] = r.lives[2] = 5; r.epit();
+    allj(0, -4, 0); allj(1, -7, 4); allj(2, -7, -4);
+    r.bomba = [bomba(-3.6, 0, 0.05)];
+    fut(0.1);
+    assert.equal(r.lives[0], marad);
+  }
 });
 
 test('Hibátlan reakcióval, egymás bántása nélkül a veszélyek nagy része kikerülhető, a hajrá is', () => {
@@ -382,17 +406,18 @@ test('Hibátlan reakcióval, egymás bántása nélkül a veszélyek nagy része
   for (let seed = 0; seed < 4; seed++) for (const n of [2, 4, 6]) {
     const { w } = game(n, { bot: true, elet: 12, seed: seed * 7919 + 3 });
     const { arena } = w.rules as unknown as { arena: Arena }, rules = new Kez(arena, ASZ, false);
+    rules.bemutato.atugor();
     w.rules = rules;
     for (let i = 0; i < n; i++) w.resetSlot(i);
     const ossz = () => Object.values(rules.elvitt).reduce((a, b) => a + b, 0);
-    for (let k = 0; k < 60 * 54; k++) w.step(dt);
+    for (let k = 0; k < 60 * 47; k++) w.step(dt);
     const elso = ossz();
     for (let k = 0; k < 60 * 25; k++) w.step(dt);
     elvitt[0] += elso; elvitt[1] += ossz() - elso;
     fej += n;
   }
   console.log('hibátlan bot, fejenként:', (elvitt[0] / fej).toFixed(2), 'és', (elvitt[1] / fej).toFixed(2));
-  assert.ok(elvitt[0] / fej < 1.6, 'az első 54 mp-ben fejenként ' + (elvitt[0] / fej).toFixed(2) + ' élet');
+  assert.ok(elvitt[0] / fej < 1.6, 'az első 47 mp-ben fejenként ' + (elvitt[0] / fej).toFixed(2) + ' élet');
   assert.ok(elvitt[1] / fej < 2.2, 'a hajrá 25 mp-ében fejenként ' + (elvitt[1] / fej).toFixed(2) + ' élet');
 });
 

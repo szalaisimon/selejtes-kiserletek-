@@ -129,7 +129,7 @@ export function orias(root: Object3D, o: -1 | 1) {
         case 'hajit': { const u = k / IDO.hajit; t = u < 0.8 ? T.csipet : T.nyitott; csip = 1; irany(0, u < 0.55 ? 0.35 : -0.75, 0.8, 0, 1, 0.3); gyors = 26; break; }
         case 'csip': t = k > IDO.csip * 0.8 ? T.csipet : T.karom; csip = 1; irany(0, -0.6, 0.8, 0, 1, 0.5); break;
         case 'pocok': t = k > IDO.pocok ? T.nyitott : T.csipet; csip = 1; irany(h.tx - h.x, -0.8, h.tz - h.z, 0, 1, 0.4); gyors = 16; break;
-        case 'soprok': case 'sopor': t = h.m === 'sopor' ? T.domboru : T.lapos; irany(h.m === 'sopor' ? h.a * 0.12 : -h.a * 0.25 * smooth((k - 0.95) / 0.3), 0, 1, -h.a * (h.m === 'sopor' ? 0.14 : 0), 1, 0); gyors = 20; break;
+        case 'soprok': case 'sopor': t = h.m === 'sopor' ? T.domboru : T.lapos; irany(h.m === 'sopor' ? h.a * 0.12 : -h.a * 0.25 * smooth((k - 1.4) / 0.3), 0, 1, -h.a * (h.m === 'sopor' ? 0.14 : 0), 1, 0); gyors = 20; break;
         case 'tapsk': case 'taps': t = T.lapos; irany(0, 0.35, 1, o, 0, 0); gyors = 16; break;
         case 'faj': t = T.faj; irany(o * 0.3 + 0.35 * Math.sin(k * 23), 0.9, 0.6, 0, 0.6, -1); gyors = 26; raz = 0.4; break;
         // Fölfelé tartott hüvelykujj: a tenyere befelé néz.
@@ -156,7 +156,7 @@ export function orias(root: Object3D, o: -1 | 1) {
         if (h.m === 'les') { if (i) { a += 0.14 * Math.sin(time * 5.2 - i * 0.9); b += 0.1 * Math.sin(time * 5.2 - i * 0.9 + 0.6); } else { a += 0.07 * Math.sin(time * 3.1); b += 0.12 * Math.max(0, Math.sin(time * 1.3)) ** 6; } }
         if (h.m === 'emel' || (h.m === 'csel' && k < 0.7)) a -= 0.1 * Math.sin(time * 31 + i * 1.4) * smooth(k / 0.6);
         if (h.m === 'nyul') { a += 0.28 * Math.sin(time * 10 - i * 0.9); b += 0.22 * Math.sin(time * 10 - i * 0.9 + 0.8); }
-        if (h.m === 'soprok') { const d = k - 0.5 - (3 - i) * 0.045, du = d > 0 && d < 0.72 ? Math.max(0, Math.sin(d / 0.24 * Math.PI)) : 0; a -= 0.75 * du; b += 0.25 * du; }
+        if (h.m === 'soprok') { const d = k - 0.7 - (3 - i) * 0.045, du = d > 0 && d < 0.72 ? Math.max(0, Math.sin(d / 0.24 * Math.PI)) : 0; a -= 0.75 * du; b += 0.25 * du; }
         if (h.m === 'vissza') a += 0.18 * Math.sin(k * 15 - i);
         if (h.m === 'faj') { a += 0.25 * Math.sin(time * 27 + i * 2.1); }
         if (h.m === 'tart' && i > 1) a += 0.12 * Math.sin(time * 9 - i);

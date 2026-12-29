@@ -2,7 +2,7 @@ import type { Actor } from '../../../game/actor.ts';
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { bardZ, BILINCS, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, MAROK_R, RENGES_V, ROBBAN, SOPOR_X, szelek, TAPS_Z, TENYER, TU_R, type Keze, type KezState } from './state.ts';
+import { bardZ, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, MAROK_R, RENGES_V, ROBBAN, SOPOR_X, szelek, TAPS_Z, TENYER, TU_R, type Keze, type KezState } from './state.ts';
 
 /** Ennyi irányba néz körül, mielőtt elindul. */
 const IRANY = 12;
@@ -135,6 +135,7 @@ export class KezBot {
     let ar = 0.05 * Math.abs(x - kozep) + Math.max(0, 1.6 * lebeg - szel) * 1.6 + Math.max(0, 1.2 - (FEL_Z - Math.abs(z))) * 0.5;
     // A lecsúszó szárnyról előre elindul.
     if (s.szakasz === 2 && s.ol && s.valt > 0 && x * s.ol > 1) ar += 14 + x * s.ol;
+    if (s.szakasz === 3 && s.valt > 0 && x * s.ol > -2.6) ar += 18 + x * s.ol;
     s.kezek.forEach((h, n) => {
       const dx = x - h.tx, dz = z - h.tz;
       if (CSAP.has(h.m) && this.tudja(this.kulcs(h, n))) { if (h.m !== 'lent') ar += h.m === 'csap' ? (inEllipszis(dx, dz, 0.6) ? 16 - 3 * Math.hypot(dx / TENYER.x, dz / TENYER.z) : 0) : Math.max(0, MAROK_R + 0.5 - Math.hypot(dx, dz)) * 8; }
@@ -149,8 +150,6 @@ export class KezBot {
     }
     for (const b of s.bomba) if (this.tudja('b' + b.id)) ar += Math.max(0, ROBBAN + 0.4 - Math.hypot(x - b.x, z - b.z)) * (b.k < 1.4 ? 6 : 1);
     if (s.bard !== null && this.tudja('bard')) { const bz = bardZ(s.bard + 0.35); ar += Math.max(0, 1.5 - Math.abs(z - bz)) * 7 + (z > bz ? 2.5 : 0); } else if (s.bard === null) this.latta.delete('bard');
-    const b = s.bilincs;
-    if (b && b.k > 0 && (b.a === slot || b.b === slot)) { const o = actors[b.a === slot ? b.b : b.a]; ar += Math.max(0, BILINCS.szakad + 0.5 - Math.hypot(x - o.x, z - o.z)) * 0.8; }
     for (const i of elok) if (i !== slot) {
       const t = actors[i], d = Math.hypot(x - t.x, z - t.z), gazda = s.cukor.some((c) => c.h === i);
       ar += Math.max(0, 2.8 - d) * 1.3;

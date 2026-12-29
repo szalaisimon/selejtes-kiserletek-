@@ -38,7 +38,7 @@ export class Kerek extends Rounds<KerekState> {
     const rng = this.arena.rng;
     this.mag = rng.int(1, 0x7ffffff);
     this.m = musor(this.mag, this.round);
-    this.speeds = this.arena.actors.map((_, i) => rng.range(0.84, 1.16) * szint(this.arena, i, 5.05, 5.65, 6.4));
+    this.speeds = this.arena.actors.map((_, i) => rng.range(0.84, 1.16) * szint(this.arena, i, 5.05, 5.7, 6.28));
     this.kovetkezo = this.speeds.map((v) => rng.range(0.12, 0.3) + 1 / v);
     this.tud = this.speeds.map(() => []);
     this.baj = this.speeds.map(() => 0);
@@ -94,7 +94,7 @@ export class Kerek extends Rounds<KerekState> {
       const e = this.m.find((x) => ms >= x.at + TURELEM && ms < x.at + 1600 && !this.tud[i].includes(x.at));
       if (e) {
         this.tud[i].push(e.at);
-        const elnez = rng.next() < szint(this.arena, i, 0.65, 0.45, 0.24);
+        const elnez = rng.next() < szint(this.arena, i, 0.65, 0.45, 0.28);
         if (e.mi !== 'banan' && elnez) gomb = -gomb;
         if (e.mi === 'banan' && !elnez) {
           this.kovetkezo[i] = (e.at + BANAN) / 1000 + rng.range(0.03, 0.2);

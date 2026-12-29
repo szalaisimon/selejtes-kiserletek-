@@ -69,6 +69,8 @@ export interface Rules<S = unknown> {
   readonly tension?: number | null;
   /** Nagy visszaszámlálás a kijelző közepén két menet között: 3, 2, 1, majd 0 = RAJT! Előttük a 4 = DUPLA!, ha a következő menet duplán számít. `null` vagy hiányzik: nincs. */
   readonly count?: number | null;
+  /** A döntők bemelegítése. A játszma ebből tudja, végigment-e már a próbában, és élesben ezen át ugorja át. */
+  readonly bemutato?: import('./donto/bemutato.ts').Bemutato;
   /** Vége, mielőtt az idő letelt volna. */
   readonly done: boolean;
   /** A kamera elfordulása fokban (`Shot.yaw`). A kar ehhez igazodik: felfelé húzva a figura a képen is felfelé megy. A botok karja (`arena.steer`) világirányban marad. */

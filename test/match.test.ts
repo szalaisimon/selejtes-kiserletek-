@@ -236,6 +236,30 @@ describe('létszám', () => {
   });
 });
 
+describe('a döntő bemelegítése', () => {
+  type Warm = { bemutato: { fut: boolean; count: number | null } };
+  const rules = (m: Match) => m.world.rules as unknown as Warm;
+  /** A próbában kivárja a bemelegítés végét. */
+  const watch = (m: Match, who: number[]) => { for (let i = 0; i < 60 * 60 && rules(m).bemutato.fut; i++) m.step(DT, who); assert.equal(m.screen, 'practice'); assert.equal(rules(m).bemutato.fut, false); };
+  for (const id of FINAL_IDS) test(`${id}: ha a próbában végigment, élesben kimarad, különben lemegy`, () => {
+    const { m, who } = joined(3); m.step(DT, who); m.pick('donto', id); assert.equal(rules(m).bemutato.fut, true); watch(m, who);
+    // A próba magától újraindul, és a bemelegítés közepén nyomnak KÉSZ-t: attól még látták.
+    const old = m.world.rules!; Object.defineProperty(old, 'done', { value: true }); m.step(DT, who); assert.notEqual(m.world.rules, old); run(m, 1, who); assert.equal(rules(m).bemutato.fut, true);
+    m.next(); until(m, 'countdown', who); until(m, 'play', who); assert.equal(rules(m).bemutato.fut, false); assert.equal(rules(m).bemutato.count, 0, 'RAJT!'); assert.equal((m.world.extra() as { bemutato?: unknown }).bemutato, undefined);
+    run(m, 1, who); assert.equal(rules(m).bemutato.count, null);
+    for (let i = 0; i < 60 * 200 && !m.world.done; i++) m.step(DT, who); assert.equal(m.screen, 'results', 'a kihagyott bemelegítéssel is végigmegy'); assert.equal(m.info().result!.winners.length, 1);
+    // A következő döntőnél a jelzés törlődik; átugrott próba után élesben lemegy.
+    m.next(); assert.equal(m.screen, 'practice'); run(m, 2, who); m.next(); until(m, 'play', who); assert.equal(rules(m).bemutato.fut, true);
+    // Aki a lefutása után érkezett, még nem látta.
+    m.toLobby(); m.pick('donto', id); watch(m, who); m.join(4); const all = [...who, 4]; run(m, 1, all); m.next(); until(m, 'play', all); assert.equal(rules(m).bemutato.fut, true);
+    m.toLobby(); m.pick('donto', id); watch(m, all); m.next(); until(m, 'countdown', all); assert.equal(rules(m).bemutato.fut, false); m.join(5); assert.equal(rules(m).bemutato.fut, true, 'a visszaszámlálás alatt érkező miatt is lemegy');
+  });
+  test('a visszatérő játékos nem új ember, és a hiba miatt újrainduló döntő is emlékszik', () => {
+    const { m, who } = joined(3); begin(m, who); m.board!.at[0] = GOAL - 1; finish(m); board(m, who); assert.ok(m.finale); watch(m, who); m.world.setBot(1, true); m.world.setBot(1, false); m.comeBack(1);
+    m.next(); until(m, 'play', who); assert.equal(rules(m).bemutato.fut, false); m.rescue(); assert.equal(m.screen, 'countdown'); assert.equal(rules(m).bemutato.fut, false);
+  });
+});
+
 describe('hibás játék', () => {
   /** Mint a szerver: ha a lépés kivételt dob, a játszma megmenti magát. */
   const step = (m: Match, who: number[]) => { try { m.step(DT, who); m.world.extra(); who.forEach((i) => m.phone(i)); return false; } catch { m.rescue(); return true; } };

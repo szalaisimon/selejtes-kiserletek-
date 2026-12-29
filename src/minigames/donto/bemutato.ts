@@ -46,8 +46,8 @@ export class Bemutato {
     else { this.k = 0; this.raj = 0.7; }
     return { uj, vege: this.n > this.leckek.length };
   }
-  /** Tesztekhez és mérésekhez: mintha már lezajlott volna. */
-  atugor(): void { this.n = this.leckek.length + 1; this.k = this.raj = 0; }
+  /** Mintha már lezajlott volna. `rajt`: a RAJT! felirat ilyenkor is kiíródik, amikor elindul az éles döntő. */
+  atugor(rajt = false): void { this.n = this.leckek.length + 1; this.k = 0; this.raj = rajt ? 0.7 : 0; }
 
   allapot(): BemutatoAllapot | undefined {
     if (!this.fut) return undefined;

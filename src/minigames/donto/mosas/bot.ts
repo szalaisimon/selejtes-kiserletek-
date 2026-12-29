@@ -1,7 +1,7 @@
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { DEREK, FUT, kul, lejto, R, SZAPPAN, UGRAS, NEHEZ, ZOKNI, TASAK_H, type MosasState } from './state.ts';
+import { DEREK, FUT, koz, kul, lejto, R, SZAPPAN, UGRAS, NEHEZ, ZOKNI, TASAK_H, type MosasState } from './state.ts';
 
 /** Amit egy játékosról a képen is látni. */
 export interface Test {
@@ -19,7 +19,7 @@ export class MosasBot {
   private latta = new Map<string, { mikor: number; csuszas: number }>();
   /** Merre és milyen gyorsan forog a dob: ezt is késve fogja fel, ezért szalad túl az irányváltáskor. */
   private w = 0;
-  /** Hol szeret futni, a dob forgásával szemben, és mikor gondolja újra. */
+  /** Mennyivel áll odébb a helyénél, és mikor gondolja újra. */
   private hely = 0;
   private ujra = 0;
   /** Mikor szállt utoljára a saját szappana. */
@@ -30,10 +30,11 @@ export class MosasBot {
     const { arena, slot, u } = this, { rng } = arena, lass = lassu(arena, slot);
     this.ido += dt;
     this.w += (s.w - this.w) * (1 - Math.exp(-dt / (0.05 + 0.5 * u.react * lass)));
-    if ((this.ujra -= dt) <= 0) { this.ujra = rng.range(1.2, 3); this.hely = rng.range(-0.4, 0.5); }
-    let cel = -s.ir * this.hely, siet = 0;
-    // Helyet keres magának a többiek közt, hogy lásson és ugrani tudjon.
-    for (const t of tarsak) if (t.i !== p.i) { const d = kul(p.th, t.th) || (p.i - t.i) * 0.01; if (Math.abs(d) < 0.32) cel += Math.sign(d) * (0.32 - Math.abs(d)) * 1.3; }
+    if ((this.ujra -= dt) <= 0) { this.ujra = rng.range(1.2, 3); this.hely = rng.range(-0.05, 0.05) * u.react * 5; }
+    // Mindenki a saját helyét tartja a sorban: a dob ívén egyenletesen elosztva, kicsit a forgással szemben.
+    let elottem = 0;
+    for (const t of tarsak) if (t.i !== p.i && (t.th < p.th || (t.th === p.th && t.i < p.i))) elottem++;
+    let cel = -s.ir * (0.08 + this.hely) + (elottem - (tarsak.length - 1) / 2) * koz(tarsak.length) / R, siet = 0;
 
     // Ami felém tart a falon: mikor ér ide a közepe?
     const jon = (kulcs: string, th: number, k: number, fel: number, zokni: boolean) => {

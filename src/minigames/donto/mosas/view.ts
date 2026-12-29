@@ -12,10 +12,10 @@ import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
 import { jel, lapul, oszlop, parosit, reng, SZIN } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
-import { CSUSZ, DEREK, DOBAS, FELUL, kul, MERET, PALYA, R, szog, TASAK_H, VALT, ZOKNI as ZM, type Targy } from './state.ts';
+import { alak, CSUSZ, DEREK, DOBAS, FELUL, kul, MERET, PALYA, R, szog, TASAK_H, VALT, ZOKNI as ZM, type Targy } from './state.ts';
 
 /** A dob szájának és hátlapjának mélysége, és hogy hol futnak benne a játékosok: mind ugyanazon az íven, csak kicsit egymás mögött. */
-const ELOL = 0.9, HATUL = -3.6, sav = (i: number) => 0.05 - i * 0.34;
+const ELOL = 0.9, HATUL = -3.6, sav = (sor: number) => 0.15 - sor * 0.75;
 const FAL = '#e3d5de', CSEMPE = '#d6c5d1', GEP = '#f4faf7', MENTA = '#a9d9c8', MENTA2 = '#7fbfae', ZOKNI = '#33465c', CSIK = '#f3e7cf';
 /** Szakaszonként a dob színe: menta, hideg kék, felhevült barack. A belseje sima, hogy csak a játékosok látszódjanak benne. */
 const DOBSZIN = ['#d5ece4', '#c9e2f0', '#f3d9c9'].map((c) => new Color(c)), HATSZIN = ['#c9e6dc', '#bcd9ea', '#efcdba'].map((c) => new Color(c)), FOGSZIN = ['#74bfa8', '#6fa8d2', SZIN.sotet].map((c) => new Color(c));
@@ -160,8 +160,8 @@ export function mosas(): View<DontoState> {
   const szankok = COLORS.map(() => { const g = put(dobG, new Group()), m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.2 }), t = put(g, new Mesh(new RoundedBoxGeometry(2, 0.34, 1.3, 4, 0.16), m)); t.castShadow = true; for (let i = 0; i < 7; i++) put(g, new Mesh(habG, habM), -1 + i * 0.33, 0.02 + (i % 2) * 0.12, 0.62).scale.setScalar(0.2 + (i % 3) * 0.06); g.visible = false; return { g, m: szine(t) }; });
 
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, nulla = () => COLORS.map(() => 0);
-  const px = nulla(), py = nulla(), fel = nulla(), volt = COLORS.map(() => false), cx = nulla(), cy = nulla(), eltol = nulla(), ir = nulla(), fel0 = nulla(), csatt = nulla(), kint = nulla(), pukkan = nulla(), epp = nulla(), bok = nulla(), kesz = nulla();
-  let elso = true, fi = 0, remeg = 0, tanit = 0, tarcsaA = -0.95, zid = -1, zth = 0, tth = 0, tid = -1, fordul = 1, kattan = 0;
+  const px = nulla(), py = nulla(), fel = nulla(), volt = COLORS.map(() => false), cx = nulla(), cy = nulla(), eltol = nulla(), ir = nulla(), fel0 = nulla(), csatt = nulla(), kint = nulla(), pukkan = nulla(), epp = nulla(), bok = nulla(), kesz = nulla(), melyseg = nulla();
+  let elso = true, fi = 0, remeg = 0, tanit = 0, tarcsaA = -0.95, zid = -1, zth = 0, tth = 0, tid = -1, termet = 1, fordul = 1, kattan = 0;
 
   function reset() { elso = true; remeg = 0; zid = tid = -1; volt.fill(false); csatt.fill(9); kint.fill(9); pukkan.fill(9); epp.fill(9); for (const c of cimkek) c.mesh.userData.ott = false; for (const z of szappanok) { z.id = -1; z.node.visible = false; } kedv.reset(); }
   reset();
@@ -254,7 +254,9 @@ export function mosas(): View<DontoState> {
       buborekok.forEach((b, i) => { const u = (time * (0.07 + i * 0.008) + i * 0.29) % 1, x = Math.sin(i * 2.3) * 3.6 + 0.5 * Math.sin(time * 0.9 + i * 2), r = (0.2 + (i % 3) * 0.12) * Math.min(1, u * 8, (1 - u) * 14); b.position.set(x, -4.6 + 8.6 * u, HATUL + 0.7 + (i % 2) * 0.3); b.scale.setScalar(r + 0.001); });
 
       // ------------------------------------------------------------ játékosok
-      const n = figures.reduce((m, f) => m + (f.out ? 0 : 1), 0), nagy = MERET / playerScale('donto', n);
+      const n = figures.reduce((m, f) => m + (f.out ? 0 : 1), 0), elok = s.lives.reduce((m, v) => m + (v > 0 ? 1 : 0), 0), nagy = MERET / playerScale('donto', n);
+      // Ha fogynak, a maradók visszanőnek.
+      termet += (alak(elok) - termet) * puha(3);
       poses.forEach((p, i) => {
         const f = figures[i], el = s.lives[i], ru = ruha[i], ved = vedok[i], sz = szankok[i], hj = hajszal[i];
         ru.node.visible = cimkek[i].mesh.visible = ved.visible = keszlet[i].g.visible = csipesz[i].visible = sz.g.visible = hj.visible = false;
@@ -262,7 +264,7 @@ export function mosas(): View<DontoState> {
         csatt[i] += dt; pukkan[i] += dt; epp[i] += dt; bok[i] = Math.max(0, bok[i] - dt * 5.5);
         if (!f || f.out || el < 0) { volt[i] = false; return; }
         p.node.rotation.order = 'ZYX'; p.node.rotation.x = 0;
-        const baj = t.baj[i], ota = t.ota[i], fz = t.fazis[i], zz = sav(i);
+        const baj = t.baj[i], ota = t.ota[i], fz = t.fazis[i];
         if (el === 0 && !fz) {
           // Kiterítve: a szárítókötélen lóg, csipesszel a fején.
           kint[i] = volt[i] ? 0 : kint[i] + dt;
@@ -275,6 +277,11 @@ export function mosas(): View<DontoState> {
         }
         // Saját simítás: a figura síkban repül, a falon viszont a körívre illeszkedik.
         const tx = f.x, tyy = f.y - R + DEREK;
+        // A szomszédok más-más sorban futnak a dob mélyében, így a hátsó feje is kilátszik.
+        let sor = 0; const itt = szog(tx, tyy);
+        for (let j = 0; j < 6; j++) if (j !== i && s.lives[j] > 0 && !t.fazis[j]) { const m = szog(figures[j].x, figures[j].y - R + DEREK); if (m < itt || (m === itt && j < i)) sor++; }
+        melyseg[i] += (sav(fz ? 0 : sor % (elok > 4 ? 3 : 2)) + 0.02 * i - melyseg[i]) * (volt[i] ? puha(5) : 1);
+        const zz = melyseg[i];
         if (!volt[i] || Math.hypot(tx - px[i], tyy - py[i]) > 3) { px[i] = tx; py[i] = tyy; if (!volt[i]) fel[i] = szog(tx, tyy); volt[i] = true; }
         else { px[i] += f.vx * dt; py[i] += f.vy * dt; const q = puha(28); px[i] += (tx - px[i]) * q; py[i] += (tyy - py[i]) * q; }
         if (!f.air) { const d = Math.hypot(px[i], py[i]) || 1; px[i] *= PALYA / d; py[i] *= PALYA / d; }
@@ -307,14 +314,14 @@ export function mosas(): View<DontoState> {
         const ux = -Math.sin(fel[i]), uy = Math.cos(fel[i]);
         p.node.position.set(x - ux * DEREK * sy, y + R - uy * DEREK * sy, zz);
         if (fz === 3 || (fz === 0 && !f.air)) p.node.position.set(si * R, R - c * R, zz); // A talpa mindig a falon.
-        p.node.rotation.z = fel[i]; p.node.scale.multiplyScalar(nagy); p.node.scale.x *= sx; p.node.scale.y *= sy; p.node.scale.z *= sx;
+        p.node.rotation.z = fel[i]; p.node.scale.multiplyScalar(nagy * termet); p.node.scale.x *= sx; p.node.scale.y *= sy; p.node.scale.z *= sx;
         if (baj === 'zokni' && fz > 0 && fz < 3) {
           // Beleesett: a zokni szárából csak a lába látszik.
           ru.node.visible = true; ru.alap.color.set(t.kie[i] < 0 ? ZOKNI : COLORS[t.kie[i]]); ru.node.position.set(x + ux * 0.45, y + uy * 0.45, zz + 0.1); ru.node.rotation.z = fel[i] + 0.12 * Math.sin(ota * 21); ru.node.scale.setScalar(1.6 * smooth(ota / 0.1));
         }
         p.clip = fz === 1 || fz === 2 ? clip : kedv.valt(i, clip, dt, 0);
         if (el === 0) return;
-        if (s.ved[i] > 0 && !fz) { ved.visible = true; ved.position.set(px[i], py[i], zz + 1); ved.scale.setScalar(1.65 + 0.12 * Math.sin(time * 13)); ved.material.opacity = 0.65 + 0.3 * Math.sin(time * 13); }
+        if (s.ved[i] > 0 && !fz) { ved.visible = true; ved.position.set(px[i], py[i], zz + 1); ved.scale.setScalar(termet * (1.65 + 0.12 * Math.sin(time * 13))); ved.material.opacity = 0.65 + 0.3 * Math.sin(time * 13); }
         if (epp[i] < 0.45) { const u = epp[i] / 0.45; hj.visible = true; allit(hj, a, 0.25, zz + 0.9); hj.scale.set(0.5 + 1.9 * smooth(u), (0.5 + 1.9 * smooth(u)) * 0.4, 1); hj.material.opacity = 1 - u * u; }
       });
 

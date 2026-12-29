@@ -7,7 +7,7 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { MosasBot, type Test } from './bot.ts';
 import {
-  CSUSZ, DEREK, DOBAS, FUT, KOR, kul, lejto, NEHEZ, PALYA, R, SZAPPAN, SZEL, tar, TASAK_H, tolt, UGRAS, VALT, ZOKNI,
+  CSUSZ, DEREK, DOBAS, FUT, KOR, koz, kul, lejto, NEHEZ, PALYA, R, SZAPPAN, SZEL, tar, TASAK_H, tolt, UGRAS, VALT, ZOKNI,
   type Baj, type Mod, type MosasState, type Targy, type Zokni,
 } from './state.ts';
 
@@ -27,8 +27,8 @@ const CSUCSFORGAS = 1.34;
 /** A bemelegítésben kicsit gyorsabban ér körbe a szappan, hogy a dobója is meglássa. */
 const TANFORGAS = 0.76;
 const VEDETT = 1.7;
-/** Ennél közelebb állva lassan szétcsúsznak. */
-const KOZ = 1.75;
+/** Legfeljebb ilyen gyorsan tolják szét egymást. Aki nem fut, azt a szomszédja sem tartja meg. */
+const TOL = 4.6;
 /** Két ugrás közt ennyit van a talpán: aki folyton ugrál, az nem ugrik át mindent. */
 const ROGYASZT = 0.13;
 /** A dobója ennyi elfordulásig még nem csúszhat el a saját szappanán. */
@@ -43,6 +43,7 @@ interface Szemely extends Test {
   /** A földet érése óta eltelt idő, a megnyomott ugrás, és a megcsúszás ideje. */ talp: number; ugrik: number; ota: number;
   baj: Baj; fazis: 0 | 1 | 2 | 3; kie: number;
   /** Zuhanás közben a derék sebessége, csúszás közben a gyorsulása és iránya. */ vx: number; vy: number; gy: number; s: -1 | 1;
+  /** Húzza-e a kart. */ fut: boolean;
   bosszu: number; nez: number; esett: number | null; bot: MosasBot;
   /** Melyik tárgy fölött jár éppen, és mekkora volt a legkisebb hézag. */ folott: number; hezag: number;
 }
@@ -95,7 +96,7 @@ export class Mosas implements Rules<DontoState> {
     const sor = rng.shuffle(actors.map((_, i) => i).filter(playing));
     this.szemely = actors.map((_, i) => ({
       i, th: (Math.max(0, sor.indexOf(i)) - (sor.length - 1) / 2) * 1.6 / R, om: 0, h: 0, v: 0, x: 0, y: 0, vx: 0, vy: 0, gy: 0, s: 1, talp: 9, ugrik: 0, ved: 0, tolt: 1, baj: '', fazis: 0, kie: -1, ota: 9,
-      bosszu: 2.5, nez: 0, folott: 0, hezag: 0, esett: this.lives[i] < 0 ? null : Infinity, bot: new MosasBot(arena, i, ugyes, bantas),
+      fut: false, bosszu: 2.5, nez: 0, folott: 0, hezag: 0, esett: this.lives[i] < 0 ? null : Infinity, bot: new MosasBot(arena, i, ugyes, bantas),
     }));
     for (const p of this.szemely) this.falra(p);
   }
@@ -279,6 +280,7 @@ export class Mosas implements Rules<DontoState> {
       p.tolt = Math.min(1, p.tolt + dt / toltes);
       if (p.fazis) { this.csuszik(p, dt); continue; }
       const st = arena.stick(p.i), kar = Math.max(-1, Math.min(1, (st.x * Math.cos(p.th) - st.z * Math.sin(p.th)) * 1.5)), irany = Math.sign(kar);
+      p.fut = Math.abs(kar) > 0.1;
       if (p.ugrik > 0 && !p.h && p.talp > ROGYASZT) { p.v = UGRAS; p.h = 0.001; p.ugrik = 0; arena.emit({ type: 'jump', slot: p.i }); }
       const fut = kar * FUT * lejto(p.th, irany) / R;
       if (p.h > 0) {
@@ -293,15 +295,16 @@ export class Mosas implements Rules<DontoState> {
       this.falra(p);
       if (Math.abs(kar) > 0.15) p.nez = irany * 1.15; else p.nez *= Math.exp(-5 * dt);
     }
-    // Egymáson átfuthatnak, de aki egymásban áll, lassan szétcsúszik, hogy mindenki látszódjon.
-    const e = this.elok();
+    // Egymáson átfuthatnak, de aki egymásban áll, lágyan szétcsúszik, hogy mindenki látszódjon.
+    const e = this.elok(), hely = koz(e.length) + 0.25;
     for (const i of e) for (const j of e) {
       const p = this.szemely[i], q = this.szemely[j];
       if (i >= j || p.fazis || q.fazis) continue;
       const d = kul(p.th, q.th) * R;
-      if (Math.abs(d) >= KOZ) continue;
-      const el = Math.min(1.7, (KOZ - Math.abs(d)) * 7) * (d < 0 ? -1 : 1) / R * dt;
-      p.th += el; q.th -= el;
+      if (Math.abs(d) >= hely) continue;
+      const el = Math.min(TOL, (hely - Math.abs(d)) * 9) * (d < 0 ? -1 : 1) / R * dt;
+      if (p.fut || el * this.w > 0) p.th += el;
+      if (q.fut || el * this.w < 0) q.th -= el;
     }
   }
 

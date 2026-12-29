@@ -51,5 +51,7 @@ export interface MosasState {
 export const szog = (x: number, y: number) => Math.atan2(x, -y);
 /** Szögkülönbség -PI és PI között. */
 export const kul = (a: number, b: number) => { const d = (a - b) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
-/** Mennyire gyorsan fut ezen a szögön abba az irányba: a lejtőn fölfelé lassabban, lefelé kicsit gyorsabban. */
-export const lejto = (th: number, irany: number) => { const s = Math.sin(th) * irany; return s > 0 ? 1 - 0.85 * s : 1 - 0.3 * s; };
+/** Mennyire gyorsan fut ezen a szögön abba az irányba: a lejtőn fölfelé lassabban, lefelé kicsit gyorsabban. A dob oldalán már nem jut följebb. */
+export const lejto = (th: number, irany: number) => { const s = Math.sin(th) * irany; return s > 0 ? (1 - 0.6 * s) * Math.min(1, Math.max(0, (1 - s) / 0.13)) : 1 - 0.3 * s; };
+/** Ennyi hely jut egy futónak a dob ívén, és ekkora a figurája: ha sokan vannak, kisebb, hogy ne takarják egymást. */
+export const koz = (elok: number) => (elok > 4 ? 1.65 : 1.9), alak = (elok: number) => (elok > 5 ? 0.84 : elok > 4 ? 0.9 : 1);

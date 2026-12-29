@@ -2,30 +2,38 @@ import { SIDES, type Controls } from '../../shared/modes.ts';
 import type { Action } from '../../shared/protocol.ts';
 import { award, beaten, clamp01, hiba, lineup, szint } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
-import { ALUL, DARALO, SZEL, SZINTEK, TEST, VALL, VASTAG, type Sor, type Szel, type Targy, type ZuhanasState } from './state.ts';
+import { ALUL, SZEL, SZINTEK, TEST, VALL, VASTAG, VIHAR, type Sor, type Szel, type Targy, type ZuhanasState } from './state.ts';
 
 export const MENETEK = 3;
 export const IDO = {
   /** Az első menet előtt már lement a 3-2-1, a többi előtt saját jön. */
   elso: 0.6, ujra: 3, dupla: 1, vege: 2.4, csend: 0.6,
   /** Ütközés után ennyi ideig sérthetetlen, és ennyi hibátlan mp visz egy szinttel lejjebb. */
-  ved: 1.1, gyogyul: 6,
-  /** Ekkor indul lefelé a daráló, és ilyen gyorsan jön. Így minden menetnek vége lesz. */
-  daral: 24, ereszkedik: 0.85,
+  ved: 1.4, gyogyul: 5.5,
+  /** Ekkor indul lefelé a viharfelhő, és ilyen gyorsan jön. Így minden menetnek vége lesz. */
+  lejon: 24, ereszkedik: 0.85,
+  /** Ennyi ideig célozza a villám, akit meg fog csapni. Egyszerre csak egyet, ezért mindig marad győztes. */
+  villam: 0.85,
+  /** Ennyi ideig rázza az áram ott, ahol eltalálta, utána pöndörödik fel a felhő tetejére. */
+  raz: 0.75,
   /** A kiesett ennyi mp-enként dobhat csavart. */
   csavar: 2.2,
 };
 /** Vízszintes sebesség, és mekkorát lök a szél, illetve a csavar. */
-export const FUT = 10.5, FUJ = 13, LOK = 9;
+export const FUT = 10.5, FUJ = 11, LOK = 9;
 /** Két bábu összekoccan: a sebességkülönbségük ekkora részét adják át egymásnak, aztán legalább ennyi ideig átbújhatnak egymáson. */
 export const KOCCAN = 0.55, ATBUJ = 0.8;
 /** Két egymás utáni rés közt legfeljebb ennyit kell oldalra menni. */
 export const ELERHETO = 6.2;
+/** Egy rés félszélessége a menet elején (0) és a végén (1). */
+export const res = (k: number) => 1.95 - 0.75 * k;
+/** Idáig jön le a vihar: a legalsó szinten lévők feje fölé. */
+const LEGALJA = SZINTEK[0] + TEST + 0.2;
 const KIESETT = 3, SULYT = 0.95;
 const DOBD: Controls = { stick: false, arrows: true, buttons: [SIDES.buttons[0], { action: 'tap', label: 'DOBD!' }, SIDES.buttons[1]] };
 const r = (n: number) => Math.round(n * 100) / 100;
 
-/** Mindenki zuhan, és csak jobbra-balra mozoghat. Az ütközés egy szinttel a daráló felé lök, a harmadik kiejt. */
+/** Mindenki zuhan, és csak jobbra-balra mozoghat. Az ütközés egy szinttel a viharfelhő felé lök, a harmadik után megcsapja a villám. */
 export class Zuhanas implements Rules<ZuhanasState> {
   private phase: ZuhanasState['phase'] = 'indul';
   private t = 0;
@@ -48,6 +56,10 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private readonly tiszta: number[];
   private readonly ki: number[];
   private readonly toltes: number[];
+  /** Akik harmadszor is ütköztek, és a felhőben várják a villámot, érkezési sorrendben. */
+  private fogva: number[] = [];
+  private readonly raz: number[];
+  private villam: { slot: number; left: number } | null = null;
   /** Páronként ennyi ideig nem ütköznek még egymásnak. */
   private readonly atbuj: number[][];
   private alap: number[];
@@ -57,7 +69,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
   constructor(private readonly arena: Arena) {
     const none = () => arena.actors.map(() => 0);
     this.arrows = none(); this.tap = none();
-    this.szint = none(); this.ved = none(); this.tiszta = none(); this.toltes = none(); this.atbuj = arena.actors.map(none);
+    this.szint = none(); this.ved = none(); this.tiszta = none(); this.toltes = none(); this.raz = none(); this.atbuj = arena.actors.map(none);
     this.ki = arena.actors.map(() => Infinity);
     this.alap = lineup(arena, 2.6);
     this.terv = arena.actors.map(() => ({ id: -1, x: 0 }));
@@ -74,11 +86,11 @@ export class Zuhanas implements Rules<ZuhanasState> {
   }
   get tension(): number | null {
     if (this.phase === 'vege') return this.t < IDO.csend ? null : 0.1;
-    return this.phase === 'indul' ? 0.15 : 0.3 + 0.7 * clamp01(this.t / IDO.daral);
+    return this.phase === 'indul' ? 0.15 : 0.3 + 0.7 * clamp01(this.t / IDO.lejon);
   }
   /** Esési sebesség: folyamatosan gyorsul. */
-  private get tempo(): number { return 6.2 + 5.2 * clamp01(this.t / 26); }
-  private get daralo(): number { return this.phase === 'megy' ? DARALO - Math.max(0, this.t - IDO.daral) * IDO.ereszkedik : DARALO; }
+  private get tempo(): number { return 6 + 4.7 * clamp01(this.t / 26); }
+  private get vihar(): number { return this.phase === 'megy' ? Math.max(LEGALJA, VIHAR - Math.max(0, this.t - IDO.lejon) * IDO.ereszkedik) : VIHAR; }
 
   spawn(slot: number): { x: number; z: number; angle: number } { return { x: this.alap?.[slot] ?? 0, z: 0, angle: 0 }; }
   controls(slot: number): Controls | null { return this.szint[slot] === KIESETT && this.phase === 'megy' ? DOBD : null; }
@@ -95,7 +107,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     }
     if (action !== 'tap' || this.phase !== 'megy' || this.szint[slot] !== KIESETT || this.toltes[slot] > 0) return;
     this.toltes[slot] = IDO.csavar;
-    this.csavarok.push({ id: ++this.id, x: this.arena.actors[slot].x, y: this.daralo - 1.2 });
+    this.csavarok.push({ id: ++this.id, x: this.arena.actors[slot].x, y: this.vihar - 0.6 });
     this.arena.emit({ type: 'throw', slot, cue: 'suhan' });
   }
 
@@ -111,7 +123,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     if (this.phase !== 'megy') { arena.steer(slot, 0, 0); return; }
     if (this.szint[slot] === KIESETT) {
       // Az élen állót célozza, és ha fölötte van, dob.
-      const cel = arena.actors.map((_, i) => i).filter((i) => this.el(i)).sort((p, q) => this.szint[p] - this.szint[q] || p - q)[0];
+      const cel = arena.actors.map((_, i) => i).filter((i) => this.szabad(i)).sort((p, q) => this.szint[p] - this.szint[q] || p - q)[0];
       if (cel === undefined) return;
       const d = arena.actors[cel].x - a.x;
       arena.steer(slot, Math.max(-1, Math.min(1, d)), 0);
@@ -134,7 +146,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
       cel = plan.x;
     } else {
       const s = this.sulyok.filter((o) => o.y < y && o.y > y - 7).sort((p, q) => q.y - p.y)[0];
-      cel = s && this.szint[slot] ? s.x : a.x * 0.6;
+      cel = s && this.szint[slot] ? s.x : this.alap[slot];
     }
     const d = cel - a.x - a.vx * 0.08;
     arena.steer(slot, Math.abs(d) < 0.12 ? 0 : Math.max(-1, Math.min(1, d * 1.6)), 0);
@@ -162,6 +174,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
       this.palya(dt);
       this.mozog(dt);
       this.utkozik();
+      this.csap(dt);
       const bent = arena.actors.filter((_, i) => this.el(i)).length;
       if (bent <= 1) { this.phase = 'vege'; this.t = 0; }
     } else {
@@ -180,14 +193,14 @@ export class Zuhanas implements Rules<ZuhanasState> {
     this.alap = lineup(this.arena, 2.6);
     this.phase = 'indul'; this.t = 0; this.fizetve = false; this.kovSor = 1.1; this.hanyadik = 0; this.resek = [0];
     this.sorok = []; this.szelek = []; this.sulyok = []; this.csavarok = [];
-    this.tap.fill(0); this.szint.fill(0); this.ved.fill(0); this.tiszta.fill(0); this.toltes.fill(0); this.ki.fill(Infinity); for (const sor of this.atbuj) sor.fill(0);
+    this.fogva = []; this.villam = null; this.tap.fill(0); this.szint.fill(0); this.ved.fill(0); this.tiszta.fill(0); this.toltes.fill(0); this.raz.fill(0); this.ki.fill(Infinity); for (const sor of this.atbuj) sor.fill(0);
     this.arena.actors.forEach((a, i) => { a.x = this.alap[i]; a.z = a.vx = a.vz = a.vy = 0; a.y = SZINTEK[0] - 0.9; a.angle = 0; a.stun = 0; a.grounded = false; });
   }
   private gorget(dt: number): void {
     const d = this.v * dt;
     for (const list of [this.sorok, this.szelek, this.sulyok]) for (const o of list) o.y += d;
     for (const c of this.csavarok) c.y -= 8.5 * dt;
-    const bent = (o: { y: number }) => o.y < DARALO + 3 && o.y > ALUL - 1;
+    const bent = (o: { y: number }) => o.y < VIHAR + 3 && o.y > ALUL - 1;
     this.sorok = this.sorok.filter(bent); this.szelek = this.szelek.filter(bent); this.sulyok = this.sulyok.filter(bent); this.csavarok = this.csavarok.filter(bent);
   }
   private palya(dt: number): void {
@@ -195,15 +208,15 @@ export class Zuhanas implements Rules<ZuhanasState> {
     if ((this.kovSor -= dt) > 0) return;
     const { rng } = this.arena, n = ++this.hanyadik, k = clamp01(this.t / 26);
     // A sorok távolsága egységben mért, így a gyorsulással sűrűbben jönnek.
-    this.kovSor = (8.6 - 1.7 * k) / this.v;
+    this.kovSor = (9 - 1.7 * k) / this.v;
     if (n % 5 === 0) { this.szelek.push({ id: ++this.id, y: ALUL + 3.8, dir: rng.chance(0.5) ? 1 : -1 }); }
-    if (n % 4 === 3) this.sulyok.push({ id: ++this.id, x: rng.range(-SZEL + 1, SZEL - 1), y: ALUL + 4.2 });
+    if (n % 3 === 2) this.sulyok.push({ id: ++this.id, x: rng.range(-SZEL + 1, SZEL - 1), y: ALUL + 4.2 });
     this.sorok.push(this.sor(k));
   }
   /** Két-három különálló rés, és az előző sor bármelyik réséből elérhető legalább az egyik. */
   private sor(k: number): Sor {
     const { rng, actors, playing } = this.arena, letszam = actors.filter((_, i) => playing(i) && this.el(i)).length;
-    const db = letszam > 3 ? (k < 0.6 ? 3 : 2) : 2, fel = 1.75 - 0.75 * k, teljes = SZEL + VALL;
+    const db = letszam > 3 ? (k < 0.6 ? 3 : 2) : 2, fel = res(k), teljes = SZEL + VALL;
     // Két rés közepe legalább `koz` távol van: a szabad helyen sorsolunk, és utána húzzuk szét őket.
     const koz = 2 * fel + 1.6, szabad = 2 * (teljes - fel) - (db - 1) * koz;
     let kozep: number[] = [], legjobb = Infinity;
@@ -232,6 +245,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
       this.toltes[i] = Math.max(0, this.toltes[i] - dt);
       this.ved[i] = Math.max(0, this.ved[i] - dt);
       a.stun = Math.max(0, a.stun - dt);
+      if (this.fogva.includes(i) || this.raz[i] > 0) { a.vx = 0; this.helyez(i, dt); return; }
       const want = a.stun > 0 ? 0 : x * FUT * (kiesett ? 0.8 : 1);
       const response = a.stun > 0 ? 2.5 : x === 0 ? 42 : 27;
       a.vx += (want - a.vx) * (1 - Math.exp(-response * dt));
@@ -240,8 +254,6 @@ export class Zuhanas implements Rules<ZuhanasState> {
         for (const s of this.szelek) if (Math.abs(s.y - y) < 2.1) a.vx += s.dir * FUJ * dt * response / 5;
         this.tiszta[i] += dt;
         if (this.szint[i] > 0 && this.tiszta[i] >= IDO.gyogyul) this.lejjebb(i);
-        // Aki túl sokáig ugyanott van, azt utoléri a leereszkedő daráló.
-        if (this.daralo - 0.4 < y + TEST) this.kiesik(i);
       }
       a.x += a.vx * dt;
       if (Math.abs(a.x) > SZEL) { a.x = Math.sign(a.x) * SZEL; a.vx = 0; }
@@ -251,7 +263,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     // Különben két játékos közé szorulva semerre sem lehetne menni. A védett szabadon átmegy a többieken.
     for (let i = 0; i < arena.actors.length; i++) for (let j = i + 1; j < arena.actors.length; j++) {
       const szabad = this.atbuj[i][j] = Math.max(0, this.atbuj[i][j] - dt);
-      if (!this.el(i) || !this.el(j) || this.szint[i] !== this.szint[j] || this.ved[i] > 0 || this.ved[j] > 0) continue;
+      if (!this.szabad(i) || !this.szabad(j) || this.szint[i] !== this.szint[j] || this.ved[i] > 0 || this.ved[j] > 0) continue;
       const a = arena.actors[i], b = arena.actors[j], d = b.x - a.x;
       if (Math.abs(d) >= 2 * VALL) continue;
       if (szabad) { this.atbuj[i][j] = Math.max(szabad, 0.1); continue; } // Amíg fedik egymást, nem koccannak újra.
@@ -260,9 +272,11 @@ export class Zuhanas implements Rules<ZuhanasState> {
       this.atbuj[i][j] = ATBUJ;
     }
   }
-  /** A magasság mindig rugalmasan követi a szintet. A kiesett a daráló előtt lebeg. */
+  /** A magasság mindig rugalmasan követi a szintet. Akit elkapott, az a felhő aljában ragad, a kiesett a felhő tetején ül. */
   private helyez(i: number, dt: number): void {
-    const a = this.arena.actors[i], n = this.szint[i], cel = n === KIESETT ? Math.min(6.1, this.daralo - 0.9) : SZINTEK[n];
+    const a = this.arena.actors[i], n = this.szint[i];
+    if ((this.raz[i] -= dt) > 0) { a.vy = a.angle = 0; return; }
+    const cel = n === KIESETT ? this.vihar + 0.75 : this.fogva.includes(i) ? this.vihar - 1.35 : SZINTEK[n];
     const elott = a.y;
     a.y += (cel - 0.9 - a.y) * (1 - Math.exp(-9 * dt));
     a.vy = dt > 0 ? (a.y - elott) / dt : 0;
@@ -273,7 +287,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
   private utkozik(): void {
     const { arena } = this;
     arena.actors.forEach((a, i) => {
-      if (!this.el(i)) return;
+      if (!this.szabad(i)) return;
       const y = SZINTEK[this.szint[i]];
       const suly = this.sulyok.findIndex((s) => Math.abs(s.y - y) < TEST + 0.45 && Math.abs(s.x - a.x) < SULYT);
       if (suly >= 0) {
@@ -290,7 +304,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
       for (const s of this.sorok) {
         if (Math.abs(s.y - y) > TEST + VASTAG || !s.tomb.some(([x, w]) => Math.abs(a.x - x) < w + VALL * 0.8)) continue;
         this.tiszta[i] = 0;
-        if (this.szint[i] === 2) { this.kiesik(i); return; }
+        if (this.szint[i] === 2) { this.fogva.push(i); arena.emit({ type: 'hit', slot: i, cue: 'pukk' }); return; }
         this.szint[i]++; this.ved[i] = IDO.ved;
         arena.emit({ type: 'hit', slot: i, cue: 'pukk' });
         return;
@@ -302,8 +316,29 @@ export class Zuhanas implements Rules<ZuhanasState> {
     this.ved[i] = Math.max(this.ved[i], 0.4); // Lefelé jövet ne ütközhessen rögtön.
     this.arena.emit({ type: 'safe', slot: i, cue: 'ding' });
   }
+  /** Még játszik, és nem ragadt a felhőben. */
+  private szabad(i: number): boolean { return this.el(i) && !this.fogva.includes(i); }
+  /** A villám mindig egyet céloz: előbb azt, aki már a felhőben ragadt, aztán akit a leereszkedő vihar utolér. */
+  private csap(dt: number): void {
+    const { arena } = this;
+    if (this.villam && !this.el(this.villam.slot)) this.villam = null;
+    if (!this.villam) {
+      // Utolérte: aki a legfeljebb van, és azon belül, aki a legutóbb ütközött.
+      const elert = arena.actors.map((_, i) => i).filter((i) => this.szabad(i) && this.vihar - 0.4 < SZINTEK[this.szint[i]] + TEST);
+      const slot = this.fogva.find((i) => this.el(i)) ?? arena.rng.shuffle(elert).sort((p, q) => this.szint[q] - this.szint[p] || this.tiszta[p] - this.tiszta[q])[0];
+      if (slot === undefined) return;
+      this.villam = { slot, left: IDO.villam };
+      arena.emit({ type: 'cue', slot: -1, cue: 'csipp' });
+      return;
+    }
+    // Akit közben a harmadik ütközés is elkapott, az beragad, de a villáma már úton van.
+    if ((this.villam.left -= dt) > 0) return;
+    const { slot } = this.villam;
+    this.villam = null; this.fogva = this.fogva.filter((i) => i !== slot);
+    this.kiesik(slot);
+  }
   private kiesik(i: number): void {
-    this.szint[i] = KIESETT; this.ki[i] = this.t; this.toltes[i] = 1.2;
+    this.szint[i] = KIESETT; this.ki[i] = this.t; this.toltes[i] = 1.6; this.raz[i] = IDO.raz;
     const a = this.arena.actors[i]; a.stun = 0; a.vx = 0;
     this.arena.emit({ type: 'out', slot: i, cue: 'ki' });
   }
@@ -311,7 +346,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
   state(): ZuhanasState {
     const p = <T extends { x?: number; y: number }>(o: T): T => ({ ...o, y: r(o.y), ...(o.x === undefined ? {} : { x: r(o.x) }) });
     return {
-      kind: 'zuhanas', phase: this.phase, menet: this.menet, t: r(this.t), v: r(this.v), daralo: r(this.daralo),
+      kind: 'zuhanas', phase: this.phase, menet: this.menet, t: r(this.t), v: r(this.v), vihar: r(this.vihar), villam: this.villam && { slot: this.villam.slot, left: r(this.villam.left) }, fogva: [...this.fogva],
       sorok: this.sorok.map(p), szelek: this.szelek.map(p), sulyok: this.sulyok.map(p), csavarok: this.csavarok.map(p),
       szint: [...this.szint], vedett: this.ved.map((v) => v > 0), toltes: this.toltes.map(r),
     };

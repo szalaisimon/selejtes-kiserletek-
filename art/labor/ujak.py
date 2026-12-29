@@ -1,7 +1,7 @@
-"""A három eleve prémium játék képei: Zuhanórepülés, Röntgen, Csontdaru.
+"""Két eleve prémium játék képei: Röntgen, Csontdaru.
 
-Futtatás (bpy kell hozzá): python3 art/labor/ujak.py <akna|aknaoldal|rontgen|csontdaru|targyak|test> [szélesség] [minták] [kimeneti mappa]
-Kimenet: public/premium/*.webp. Az `akna` és az `aknaoldal` függőlegesen ismétlődő csempe, merőleges kamerával.
+Futtatás (bpy kell hozzá): python3 art/labor/ujak.py <rontgen|csontdaru|targyak|test> [szélesség] [minták] [kimeneti mappa]
+Kimenet: public/premium/*.webp.
 A `rontgen` és a `csontdaru` kamerája ugyanaz, mint a src/minigames/<jatek>/view.ts `shot` értéke.
 A `targyak` és a `test` valódi átvilágítás: minden felület hozzáad egy kis fényt, a széle többet, ezért az él világít.
 """
@@ -17,56 +17,6 @@ def ment(png,nev,ki,szurke=False,minoseg=90,elet=True):
     cv2.imwrite(os.path.join(ki,nev+'.webp'),(i*255+.5).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,minoseg])
 def orto(w,h):
     c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.sensor_fit='HORIZONTAL'; c.ortho_scale=w; c.clip_end=200; o=bpy.data.objects.new('c',c); lib.S.collection.objects.link(o); o.location=(0,0,60); lib.S.camera=o; return o
-
-# ------------------------------------------------------------------ akna: a kép síkja xy, a fal előtte z irányban domborodik
-MAG=16
-def ismetel(f):
-    for k in (-1,0,1):
-        with grp(f'i{k}',loc=(0,k*MAG,0)): f()
-def fenyfal():
-    world(.75,top='#ffffff',bot='#cfe4ee')
-    for loc,e,c in (((-10,14,26),2.6,'#fff1dd'),((16,4,20),.8,'#cfeaff')):
-        l=bpy.data.lights.new('nap','SUN'); l.energy=e; l.color=lin(c); l.angle=math.radians(7); o=bpy.data.objects.new('nap',l); lib.S.collection.objects.link(o); o.rotation_euler=(-Vector(loc)).to_track_quat('-Z','Y').to_euler()
-def panelek(P,W,oszlop,sorok,szin):
-    g=.16; w=W/oszlop; y=-MAG/2
-    boxes('hatlap',[(0,0,-.35,W+2,MAG+.01,.3)],P['TOLO'])
-    for j,h in enumerate(sorok):
-        for i in range(oszlop):
-            x=-W/2+w*(i+.5); m=szin[(i*2+j*3)%len(szin)]
-            stack('panel',rr(w-g,h-g,.5,8),[(0,-.2),(0,.04,.14),(.14,.04),(.24,.0,.05),(.3,0)],m,loc=(x,y+h/2,0),seg=4)
-            for sx in (-1,1):
-                for sy in (-1,1): screw(.15,P['ST'],P['INK'],loc=(x+sx*(w/2-.62),y+h/2+sy*(h/2-.62),0),rot=(0,0,37*i+21*j))
-        y+=h
-def fuggocso(P,x,r,m,z=.9,gy=(2,-5)):
-    cyl('fcso',r,MAG+.02,m,b=0,n=48,loc=(x,MAG/2,z),rot=(90,0,0))
-    for y in gy:
-        cyl('perem',r+.2,.7,P['ST'],b=.08,n=48,loc=(x,y+.35,z),rot=(90,0,0)); boxes('bilincs',[(x,y,z*.5,r*2+.9,.34,z)],P['ST2'],bev=.05)
-def racs_(P,x,y,w,h,szem=False):
-    lap('rkeret',w,h,.28,.35,.09,P['W'],loc=(x,y,0)); lap('rlyuk',w-.6,h-.6,.06,.2,.02,P['INK'],loc=(x,y,.26))
-    if szem:
-        for s in (-1,1): eyeball(P,.42,look=(.2*s,-.35,1),loc=(x+s*.55,y+.05,.25))
-    for k in range(int((h-.7)/.42)+1): lap('lamella',w-.7,.14,.1,.05,.03,P['W2'],loc=(x,y-h/2+.42+k*.42,.42),rot=(28,0,0))
-def matrica(P,s,x,y,w,h,m,sz,t='INK',rot=0):
-    with grp('matrica',loc=(x,y,.04),rot=(0,0,rot)): lap('mat',w,h,.03,.16,.01,m,loc=(0,0,0)); text(s,sz,P[t],loc=(0,0,.045),font='tabla',ex=.004)
-def akna(P):
-    W=26; sarga=mat('sarga','#ffd84a',.5); sz=[mat('pa','#dff0f1',.32,coat=.4),mat('pb','#c4e3e6',.32,coat=.4),mat('pc','#eef6f3',.32,coat=.4),mat('pd','#b2dcd3',.32,coat=.4)]
-    def f():
-        panelek(P,W,4,(5,6,5),sz)
-        fuggocso(P,-9.0,.55,mat('csokek','#5fb4de',.25,coat=.6),gy=(3,-5)); fuggocso(P,-7.7,.3,mat('csofeher','#f4f8f9',.25,coat=.6),z=.7,gy=(3,-5)); fuggocso(P,9.2,.72,mat('csomenta','#7fcdb4',.25,coat=.6),z=1.0,gy=(6,-2))
-        racs_(P,-3.2,-5.5,3.6,2.6,True); racs_(P,3.4,5.6,3.6,2.4); racs_(P,3.3,-.2,2.6,2.6)
-        matrica(P,'SELEJT  ↓',-3.2,5.5,4,1.15,sarga,.8,rot=-3); matrica(P,'LEFELÉ TILOS',3.4,-5.6,4.2,1.0,P['PAP'],.62,rot=2); matrica(P,'13. EMELET',-3.3,.2,3.2,.95,P['B2'],.62)
-        for x,y in ((6.4,-5.5),(-5.9,.6),(6.3,4.6)): cs('lampa',[(.62,0),(.62,.2,.06),(.44,.24),(.4,.16)],P['ST2'],n=40,loc=(x,y,0)); ball('lampab',.42,mat('lampaf','#fff3c4',.3,emit=2.2),loc=(x,y,.14))
-        tube('drot',[(-1,-8,.2),(-.6,-4,.35),(-1.1,0,.2),(-.4,4,.35),(-1,8,.2)],.09,P['RUB'])
-    ismetel(f); fenyfal(); orto(W,MAG); return W
-def aknaoldal(P):
-    W=20; sz=[mat('oa','#b9dde4',.35,coat=.4),mat('ob','#cfe9ea',.35,coat=.4),mat('oc','#a3d3da',.35,coat=.4)]
-    def f():
-        panelek(P,W,3,(8,8),sz)
-        fuggocso(P,-3.4,.5,mat('csofeher','#f4f8f9',.25,coat=.6),gy=(4,-4)); fuggocso(P,3.0,.4,mat('csokorall','#f3a493',.3,coat=.5),z=.8,gy=(0,))
-        for y in (-6,-2,2,6): boxes('letra',[(-7.2,y,.7,2.2,.2,.2)],P['ST'],bev=.05); 
-        boxes('letraszar',[(-8.3,0,.7,.22,MAG+.02,.22),(-6.1,0,.7,.22,MAG+.02,.22)],P['ST'],bev=0)
-        racs_(P,-.2,4,2.6,2.6); boxes('csik',[(8.4,-MAG/2+(k+.5)*2,.03,1.2,1,.03) for k in range(8)],P['INK']); boxes('csikh',[(8.4,0,.015,1.2,MAG+.02,.02)],mat('sarga','#ffd84a',.5))
-    ismetel(f); fenyfal(); orto(W,MAG); return W
 
 # ------------------------------------------------------------------ röntgen: nagy képernyő a falon, előtte pult
 def rontgen(P):
@@ -203,8 +153,6 @@ if __name__=='__main__':
     if mit=='targyak': targyak(ki,w or 384,spp or 24)
     elif mit=='test': test(ki,w or 1072,spp or 24)
     else:
-        S=reset(); lib.S=S; P=pr.P0=hpal(); alap(P); w=w or (2240 if mit in KAM else 1536); spp=spp or 48
-        if mit in KAM:
-            globals()[mit](P); k=KAM[mit]; megvilagit((0,0,3),redony=False); jatekkamera(*k,tavol=1); c=S.camera.data; c.angle=2*math.atan(math.tan(c.angle/2)*lib.TULLOG); h=int(w*9/16)
-        else: W=globals()[mit](P); h=int(w*MAG/W)
+        S=reset(); lib.S=S; P=pr.P0=hpal(); alap(P); w=w or 2240; spp=spp or 48
+        globals()[mit](P); k=KAM[mit]; megvilagit((0,0,3),redony=False); jatekkamera(*k,tavol=1); c=S.camera.data; c.angle=2*math.atan(math.tan(c.angle/2)*lib.TULLOG); h=int(w*9/16)
         render('/tmp/'+mit+'.png',w,h,spp,adaptive=.03 if spp>30 else .1); ment('/tmp/'+mit+'.png',mit,ki)

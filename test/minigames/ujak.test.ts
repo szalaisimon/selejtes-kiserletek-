@@ -4,8 +4,8 @@ import type { Csontdaru } from '../../src/minigames/csontdaru/rules.ts';
 import { DOL, ESES, ROVAS, type CsontdaruState } from '../../src/minigames/csontdaru/state.ts';
 import { IDO as R, VALASZ } from '../../src/minigames/rontgen/rules.ts';
 import { CSOPORTOK, ertek, HOSSZ, KOROK, TARGYAK, type RontgenState } from '../../src/minigames/rontgen/state.ts';
-import { ELERHETO, FUT, IDO, MENETEK } from '../../src/minigames/zuhanas/rules.ts';
-import { DARALO, SZEL, SZINTEK, VALL, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
+import { ELERHETO, FUT, IDO, MENETEK, res } from '../../src/minigames/zuhanas/rules.ts';
+import { SZEL, SZINTEK, VALL, VIHAR, type Sor, type ZuhanasState } from '../../src/minigames/zuhanas/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
 import { stat } from 'node:fs/promises';
@@ -35,11 +35,12 @@ describe('zuhanórepülés', () => {
     w.release(0, 'left'); run(0.1); assert.ok(a.vx > 8);
     w.release(0, 'right'); run(0.1); assert.ok(Math.abs(a.vx) < 0.2);
   });
-  test('az ütközés egy szinttel feljebb visz és rövid védelmet ad, a harmadik kiejt, és a másik nyeri a menetet', () => {
+  test('az ütközés egy szinttel feljebb visz és rövid védelmet ad, a harmadik után rövid jelzéssel lecsap a villám, és a másik nyeri a menetet', () => {
     const { w, r, s, run, until } = start(3); w.actors.forEach((a, i) => { a.x = i * 5 - 5; }); w.actors[0].x = 0; w.actors[1].x = 8; w.actors[2].x = -8;
     fal(r, 0); let e = run(0.4); assert.equal(s().szint[0], 1); assert.equal(e.filter((x) => x.type === 'hit').length, 1); assert.equal(s().vedett[0], true);
     r.sorok = []; fal(r, 0); run(0.3); assert.equal(s().szint[0], 1, 'védett'); r.sorok = []; run(IDO.ved);
     fal(r, 0); run(0.4); assert.equal(s().szint[0], 2); r.sorok = []; run(IDO.ved); fal(r, 0); e = run(0.4);
+    assert.deepEqual(s().fogva, [0], 'a felhőben ragadt'); assert.equal(s().villam?.slot, 0, 'a villám előbb jelez'); assert.ok(!e.some((x) => x.type === 'out')); r.sorok = []; e = run(IDO.villam);
     assert.equal(s().szint[0], 3); assert.ok(e.some((x) => x.type === 'out' && x.slot === 0)); r.sorok = [];
     assert.deepEqual(w.controls(0).buttons.map((b) => b.label), ['BAL', 'DOBD!', 'JOBB']); assert.deepEqual(w.controls(1).buttons.map(b => b.label), ['BAL', 'JOBB']);
     r.szint[1] = 3; until(() => s().phase === 'vege'); run(1); assert.ok(w.seats[2].score > w.seats[0].score);
@@ -52,8 +53,14 @@ describe('zuhanórepülés', () => {
     const { w, r, s, run } = start(3); w.actors[1].x = 0.3; w.actors[2].x = 8; r.szint[0] = 3; w.actors[0].x = 0; run(0.1);
     w.press(0, 'tap', 1); w.press(0, 'tap', 2); assert.equal(s().csavarok.length, 1); const e = run(1.2); assert.ok(e.some((x) => x.type === 'hit' && x.slot === 1)); assert.equal(s().szint[1], 0); assert.ok(w.actors[1].x > 0.8);
   });
-  test('a daráló végül mindenkit elér, így hibátlan játékosokkal is vége lesz', () => {
-    const { r, s, until } = start(4); let lent = DARALO; until(() => s().phase === 'vege', () => { r.sorok = []; r.kovSor = 1e9; lent = Math.min(lent, s().daralo); }, 45); assert.ok(lent < SZINTEK[1]);
+  test('a vihar végül mindenkit elér, egyenként csap le, előtte mindig jelez, és egy győztes marad', () => {
+    const { r, s, until } = start(4); let lent = VIHAR, celzott = -1, ota = 0; const kiestek: number[] = [];
+    until(() => s().phase === 'vege', () => {
+      r.sorok = []; r.kovSor = 1e9; const m = s(); lent = Math.min(lent, m.vihar);
+      m.szint.forEach((n, i) => { if (n === 3 && i < 4 && !kiestek.includes(i)) { kiestek.push(i); assert.equal(celzott, i); assert.ok(ota >= IDO.villam - 0.05, `csak ${ota} mp jelzés`); } });
+      if (m.villam) { ota = m.villam.slot === celzott ? ota + DT : DT; celzott = m.villam.slot; } else if (!kiestek.includes(celzott)) ota = 0;
+    }, 45);
+    assert.ok(lent < SZINTEK[1]); assert.equal(s().szint.slice(0, 4).filter((n) => n < 3).length, 1, 'pontosan egy győztes');
   });
   test('minden sorban van elég széles rés, és az előző résekből odaérhetsz', () => {
     for (let seed = 1; seed <= 12; seed++) {
@@ -71,7 +78,7 @@ describe('zuhanórepülés', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const { w } = game<ZuhanasState>('zuhanas', 2 + (seed % 5), 0, seed), r = w.rules as unknown as Sorsolo;
       for (let n = 0; n < 60; n++) {
-        const elozo = r.resek, k = (n % 21) / 20; r.sor(k); const uj = r.resek, fel = 1.75 - 0.75 * k;
+        const elozo = r.resek, k = (n % 21) / 20; r.sor(k); const uj = r.resek, fel = res(k);
         for (const x of elozo) assert.ok(uj.some((y) => Math.abs(x - y) <= ELERHETO), `${x} -> ${uj}`);
         assert.ok(uj.some((y) => elozo.every((x) => Math.abs(x - y) > 1.8)), 'nem lehet végig egy helyben maradni');
         uj.forEach((x, i) => { assert.ok(Math.abs(x) + fel <= SZEL + VALL + 1e-9); if (i) assert.ok(x - uj[i - 1] >= 2 * fel + 1.6 - 1e-9, `összeért: ${uj}`); });

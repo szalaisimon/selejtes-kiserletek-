@@ -82,7 +82,7 @@ A **fognál** elfogynak a lépéseid. A következő körben legalább ötöst ke
 
 Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kapsz egy testrészt attól, akinek a legtöbb van. Ha te állsz az élen, te adsz a legkevesebbet gyűjtőnek.
 
-A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fújjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egymás lábán lógva másztok a sav elől. A **Nagymosásban** a forgó dob tetejéről zuhantok egymásra. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
+A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fújjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egymás lábán lógva másztok a sav elől. A **Nagymosásban** a forgó dobban futtok, és a szappan, amit a többiek alá dobsz, körbeér hozzád is. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
 
 <table>
 <tr>

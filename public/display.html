@@ -8,7 +8,7 @@
 <style>
 /* Minden méret a képernyő magasságához igazodik: a kanapéról is olvasható legyen. */
 html,body{background:#a9d6ef;color:var(--ink);font-size:max(14px,3vh);cursor:default;-webkit-user-select:none;user-select:none}
-#iris{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 52% 51%,transparent var(--hole),#521e27 calc(var(--hole) + 7vmax),#160b17 calc(var(--hole) + 12vmax))}
+#iris{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 52% 51%,transparent var(--hole),var(--iris,#521e27) calc(var(--hole) + 5vmax),var(--iris2,#160b17) calc(var(--hole) + 12vmax))}
 @media(prefers-reduced-motion:reduce){#iris{display:none}}
 #view{position:fixed;inset:0;width:100%;height:100%}
 section{position:fixed;inset:0;pointer-events:none}

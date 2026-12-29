@@ -2,8 +2,8 @@ import {FINAL_IDS,FINALS,type FinalId} from '../shared/dontok.ts';
 import { symbolSvg, upper } from '../shared/characters.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { findMode, MODES } from '../shared/modes.ts';
-import { DRAW, DRAW_TIME, PARTS, walkAt, walkTime, type BoardState } from '../shared/palya.ts';
-import { screenText, stepText, waitText } from '../shared/palyaszoveg.ts';
+import { DRAW, DRAW_TIME, EVENT_REVEAL, EVENT_TIME, PARTS, walkAt, walkTime, type BoardState, type Organ } from '../shared/palya.ts';
+import { eventText, screenText, stepText, waitText } from '../shared/palyaszoveg.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { ROLL_TIME } from './kockak.ts';
 
@@ -35,6 +35,8 @@ export class BoardLabels {
   private remaining: number | null = null;
   private current = '';
   private message = '';
+  /** A szobaesemény első mondata: amíg nem derül ki, mi lesz belőle. */
+  private build: { title: string; text: string } | null = null;
 
   constructor(private root: HTMLElement, private at: (slot: number) => { x: number; y: number }, private who: (slot: number) => { human: boolean; online: boolean }) {
     this.row.append(...this.cards);
@@ -61,8 +63,8 @@ export class BoardLabels {
     }
     this.marker.hidden = !isTurn;
     this.current = title; this.message = text;
-    if (h.textContent !== title) h.textContent = title;
-    if (p.textContent !== text) p.textContent = text;
+    this.build = b.event ? eventText(b, name).before : null;
+    if (!this.build) { if (h.textContent !== title) h.textContent = title; if (p.textContent !== text) p.textContent = text; }
     const active = b.phase === 'valasztas' && !b.chosen ? b.chooser : turn;
     for (const i of SLOTS) {
       const card = this.cards[i], had = before?.parts[i] ?? b.parts[i];
@@ -135,6 +137,15 @@ export class BoardLabels {
     });
   }
 
+  /** A be- és kijárat szűkülő képe a szoba színében zárul. */
+  private iris(organ: Organ): void {
+    if (this.szoba === organ) return;
+    this.szoba = organ;
+    const { style } = this.root.ownerDocument.documentElement;
+    style.setProperty('--iris', { gyomor: '#c98f62', szaj: '#c4707f', agy: '#9b86cc' }[organ]); style.setProperty('--iris2', { gyomor: '#7a4c3a', szaj: '#7d3f55', agy: '#574a86' }[organ]);
+  }
+  private szoba: Organ | null = null;
+
   /** Kocka és ráadás külön látszik, a végösszeg a lépés alatt is olvasható. */
   tick(left: number | null): void {
     this.remaining = left;
@@ -150,9 +161,11 @@ export class BoardLabels {
       if (this.drawTitle.textContent !== label) this.drawTitle.textContent = label;
     }
     if (!b || b.turn === null) return;
-    const i = b.turn, d = b.dice[i], bonus = b.bonus[i];
+    const i = b.turn, d = b.dice[i], bonus = b.bonus[i], near = b.plan.rooms.find((r) => r.entry === b.at[i] || r.steps.includes(b.at[i]) || b.paths[i].some((id) => r.steps.includes(id)));
+    if (near) this.iris(near.organ);
     let title = this.current, text = this.message, rest = 0;
-    if (d && (b.phase === 'dobas' || b.phase === 'lepes')) {
+    if (this.build && left !== null && left > EVENT_TIME - EVENT_REVEAL) ({ title, text } = this.build);
+    else if (d && (b.phase === 'dobas' || b.phase === 'lepes')) {
       const n = d.reduce((a,b) => a+b, 0) + bonus;
       if (b.phase === 'lepes' || performance.now() - this.rolledAt >= ROLL_TIME * 1000) {
         title = `${n} LÉPÉS`;

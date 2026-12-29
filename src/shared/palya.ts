@@ -72,6 +72,17 @@ export type Length = 'rovid' | 'kozepes' | 'hosszu';
 /** A mezőazonosítók stabilak. Az út hossza a terv éleiből adódik, nem a sorszámokból. */
 export type Organ = 'gyomor' | 'szaj' | 'agy';
 export interface Room { organ: Organ; entry: number; steps: number[]; exit: number }
+/**
+ * A szobák saját eseménye: azzal történhet, aki ott állt meg. Kicsit arrébb teszi, de a szobából sosem viszi ki.
+ * gyomor: `boff` (egy böffentés buborékban felviszi, és arrébb pottyantja). szaj: `ragaszt` (a nyelv valaki máshoz ragasztja), `izlik` (eggyel beljebb nyalja), `kopi` (eggyel hátrébb köpi).
+ * agy: `csere` (egy rossz gondolat megcserél két bábut), `otlet` (eggyel előre), `felejt` (eggyel hátra).
+ */
+export type RoomEventKind = 'boff' | 'ragaszt' | 'izlik' | 'kopi' | 'csere' | 'otlet' | 'felejt';
+export interface RoomEvent { organ: Organ; kind: RoomEventKind; slot: number; from: number; to: number; /** A másik érintett. Csak cserénél mozdul. */ other: number | null }
+/** Ilyen eséllyel történik meg, körönként és szobánként legfeljebb egyszer. */
+export const ROOM_CHANCE = 0.4;
+/** Ennyi mp egy esemény, és ennyinél derül ki, mi lett a vége. */
+export const EVENT_TIME = 4.6, EVENT_REVEAL = 1.4;
 export interface Plan {
   sneeze:number; surgery:number;
   tooth: number;
@@ -97,7 +108,7 @@ export const walkAt = (t: number, steps: number): number => Math.max(0, Math.min
 export const walkTime = (paths: readonly (readonly number[])[]) => { const n = Math.max(0, ...paths.map((p) => p.length - 1)); return n > 0 ? n * HOP + SETTLE : 0; };
 
 /** A játékos dob, esetleg utat választ, majd a szerver léptet és elszámolja a mezőt. */
-export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'mutet' | 'tusszentes' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'kijarat' | 'agy';
+export type BoardPhase = 'szabaly' | 'helyezes' | 'dobas' | 'ut' | 'mutet' | 'tusszentes' | 'esemeny' | 'fog' | 'lepes' | 'szedes' | 'valasztas' | 'sorsolas' | 'kijarat' | 'agy';
 export const PAGES = 4;
 /** Szerver és kijelző ugyanazt az idővonalat használja. */
 export const DRAW = { preview: 1.8, spin: 4.2, result: 2.5 };
@@ -130,6 +141,8 @@ export interface BoardState {
   fork: (number | null)[];
   /** Kik kaptak vagy vesztettek testrészt a mostani szakaszban. */
   gains: Gain[];
+  /** Az éppen zajló szobaesemény. A bábuk helye (`at`) ilyenkor már a végállapot. */
+  event: RoomEvent | null;
   palmed: number[];
   /** Ki ért oda elsőként az egyes kapukhoz. `null`: még szabad, -1: már senkié. `opened`: amelyiket épp most vitték el. */
   gates: (number | null)[]; opened: number[];

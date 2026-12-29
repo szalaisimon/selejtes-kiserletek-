@@ -7,6 +7,7 @@ import { BoardScene } from '../src/display/palya.ts';
 import { CSOVEK, LANCOK, LANGOK, MODEL } from '../src/display/palyaadat.ts';
 import { Board } from '../src/game/palya.ts';
 import { Rng } from '../src/game/rng.ts';
+import { course } from '../src/game/terv.ts';
 import { FIRST, HOP, LEG, WALK_DELAY, walkTime, type BoardState } from '../src/shared/palya.ts';
 
 /** A szállított modell és a valódi animációk, csak a böngészős textúrák nélkül. */
@@ -161,4 +162,34 @@ test('a villámlás és a lámpa sosem villog olyan sűrűn, hogy fényérzéken
     assert.ok(csucsok.length, 'villámlik');
     for (const t of csucsok) assert.ok(csucsok.filter((u) => u >= t && u < t + 1).length <= 3, `${b.phase}: ${t.toFixed(1)} mp-nél háromnál többször villan egy másodperc alatt`);
   }
+});
+
+test('a szobákban senki sem ugrik egyik képkockáról a másikra, és a soron lévő végig a képen van', async () => {
+  const scene = await patient(), dt = 1 / 30, none = () => false, latott = new Set<string>();
+  for (let seed = 1; seed <= 6; seed++) {
+    const rng = new Rng(seed), plan = course(rng, 'hosszu'), board = new Board(rng, plan.rounds, plan.start, plan);
+    Object.assign(board, { tooth: 0 });
+    // Rögtön a szobák előtt állnak, hogy ne a testen teljen az idő.
+    const room = plan.rooms[seed % 3]; board.at.fill(room.entry);
+    let time = 0; const last = Array.from({ length: 6 }, () => ({ shown: false, x: 0, y: 0, z: 0 }));
+    scene.open();
+    for (let r = 0; r < 2 && !board.over; r++) {
+      board.open([1, 2, 3, 4, 5, 6], Array(6).fill(true), none, ['pres', 'szem', 'csik']);
+      for (let bent = '', kor = 0; !board.done; ) {
+        board.step(dt, none); if (board.done) break;
+        const b = structuredClone(board.state()); scene.set(b); scene.sync(board.left); scene.update(dt, time += dt);
+        const { shot, seats } = scene.chambers, most = shot ? plan.rooms.find((x) => x.steps.includes(b.at[b.turn!]) || b.paths[b.turn!].some((id) => x.steps.includes(id)))?.organ ?? 'agy' : '';
+        kor = most && most === bent ? kor + 1 : 0; bent = most;
+        seats.forEach((s, i) => {
+          const p = last[i];
+          assert.ok(!shot || [s.x, s.y, s.z, s.scale, s.tilt, s.angle].every(Number.isFinite));
+          if (kor && s.shown && p.shown) assert.ok(Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) < 1.5, `${most}, ${b.phase}, ${i}. bábu ugrott: ${Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z).toFixed(2)}`);
+          Object.assign(p, { shown: s.shown, x: s.x, y: s.y, z: s.z });
+        });
+        if (kor > 20) assert.ok(Math.abs(seats[b.turn!].x - shot!.x) < shot!.width / 2, `${most}: a soron lévő kiment a képből`);
+        if (b.event) latott.add(b.event.organ);
+      }
+    }
+  }
+  assert.deepEqual([...latott].sort(), ['agy', 'gyomor', 'szaj'], 'mindhárom szoba eseménye lefutott');
 });

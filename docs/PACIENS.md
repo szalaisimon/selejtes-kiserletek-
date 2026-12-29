@@ -14,11 +14,21 @@ A gyorsgombokkal érdemes kezdeni. Az **Egyik sem** után épp a kedvenc témái
 
 | Gyomorszoba | Szájüreg |
 |---|---|
-| ![Konzervdoboz, pirítós és egy gazdátlan cipő a savban](kepek/paciens/gyomor.jpg) | ![Lengő nyelvcsap a fogak fölött](kepek/paciens/szaj.jpg) |
+| ![Böffentés: a buborék felviszi a bábut a sav fölé](kepek/paciens/gyomor.jpg) | ![A nyelv valaki máshoz viszi a bábut az alsó fogsoron](kepek/paciens/szaj.jpg) |
 | **Agyszoba** | **Ébredés kívülről** |
-| ![A pulzáló középső mező a cél](kepek/paciens/agy.jpg) | ![A Páciens kinyitja a szemét](kepek/paciens/ebredes.jpg) |
+| ![A rossz gondolat villámai helyet cserélnek két bábuval](kepek/paciens/agy.jpg) | ![A Páciens kinyitja a szemét](kepek/paciens/ebredes.jpg) |
 | **Tüsszentés** | **Műtét** |
 | ![Három mezővel hátrébb](kepek/paciens/tusszentes.jpg) | ![A testrész az új gazdához repül](kepek/paciens/mutet.jpg) |
+
+A három szoba három külön hely, saját eseménnyel. Aki egy szobában áll meg, azzal 40% eséllyel történik valami, de egy szobában egy körben legfeljebb egyszer. Az esemény a szobából nem visz ki, és átlagosan ugyanannyit visz előre, mint hátra.
+
+| Szoba | Milyen | Mi történik |
+|---|---|---|
+| Gyomor | Kerek savtó egy nagy buborék körül, úszó ételeken vezet az út. | **Böff!** Egy buborék felviszi a bábut, és két mezővel arrébb pottyantja. |
+| Száj | Szemből látszik, az alsó fogsoron vezet az út a nyelv előtt. | A nyelv **odaragasztja** valaki mellé, aki legfeljebb három mezőre áll. Ha nincs ilyen, eggyel beljebb nyalja vagy eggyel hátrébb köpi. |
+| Agy | Felhők között emelkedő lépcső, a szundikáló agy tetején a gomb a cél. | A **rossz gondolat** megcserél két közeli bábut. Ha nincs kit, egy jó ötlet eggyel előre viszi, vagy a bábu elfelejti, miért jött, és eggyel visszalép. |
+
+Egy hosszú játszmában szobánként átlagosan 1-2 esemény jut, a rövidben minden második estén egy. 6000 mért táblán (háromszor 2000) a körök száma a szobaesemények előtt és után 6,14 és 6,15, 9,85 és 9,81, illetve 12,77 és 12,76.
 
 Minden úton közös a fog. A megállás kötelező, a töréshez csak a kocka számít. Az első kudarc után négyes, a második után már hármas is elég. Ha elfogyott a megszerezhető hatféle testrész, újabb példányt nem lehet gyűjteni. Műtétnél csak a fogadónál hiányzó darab ültethető át.
 

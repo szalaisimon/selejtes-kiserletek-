@@ -21,12 +21,34 @@ const award = (b: BoardState, i: number, name: Name) => {
 export const blocked = (b:BoardState,i:number) => b.at[i]===b.plan.tooth&&b.tooth>0;
 const toothHint=(n:number)=>'Dobj legalább '+n+({3:'-at!',4:'-et!',5:'-öt!'}[n]??'!');
 
+/** A szobaesemény két mondata: amíg készül, és ami lett belőle. */
+export function eventText(b: BoardState, name: Name): { before: { title: string; text: string }; after: { title: string; text: string } } {
+  const e = b.event!, who = name(e.slot), other = e.other === null ? '' : name(e.other);
+  const steps = Math.abs(b.plan.left[e.from] - b.plan.left[e.to]), far = `${['', 'egy', 'két', 'három'][steps] ?? steps} mezővel ${b.plan.left[e.to] < b.plan.left[e.from] ? 'előrébb' : 'hátrébb'}`;
+  const before = {
+    gyomor: { title: 'KOROG A GYOMOR…', text: 'Valami nagyon készülődik odalent.' },
+    szaj: { title: 'JÖN A NYELV…', text: 'A Páciens kóstolna valamit.' },
+    agy: { title: 'GONDOLKODIK…', text: 'A Páciensnek eszébe jutott valami.' },
+  }[e.organ];
+  const after = {
+    boff: { title: 'BÖFF!', text: `${who} ${far} pottyant le.` },
+    ragaszt: { title: 'ÖSSZENYALTA ŐKET!', text: `${who} és ${other} egy mezőre ragadt.` },
+    izlik: { title: 'EZ ÍZLETT NEKI!', text: `${who} egy mezővel beljebb került.` },
+    kopi: { title: 'PFUJ, KIKÖPTE!', text: `${who} egy mezővel hátrébb repült.` },
+    csere: { title: 'ROSSZ GONDOLAT!', text: `Helyet cserélt ${who} és ${other}.` },
+    otlet: { title: 'JÓ ÖTLET!', text: `${who} egy mezővel előrébb került.` },
+    felejt: { title: 'ELFELEJTETTE!', text: `${who} egy mezőt visszalép, mert elfelejtette, miért jött.` },
+  }[e.kind];
+  return { before, after };
+}
+
 export function screenText(b: BoardState, name: Name): { title: string; text: string } {
   const i = b.turn!, who = b.turn === null ? '' : name(i);
   switch (b.phase) {
     case 'szabaly': return RULES[b.page];
     case 'helyezes': return { title: 'DOBÁSI SORREND', text: 'A minijáték helyezése szerint dobtok, a győztes pedig testrészt, a második két, a harmadik egy plusz lépést kap.' };
     case 'tusszentes':return {title:'HAPCI!',text:who+' három mezőt repül vissza.'};
+    case 'esemeny': return eventText(b, name).after;
     case 'mutet':{
       const g=b.gains.find(g=>g.from!==null);
       return {title:'MŰTÉT',text:g?name(g.from!)+' elveszít egy '+PART_ACC[g.part]+'. Megkapja '+name(g.to!)+'!':'Nincs átültethető testrész.'};
@@ -69,7 +91,7 @@ export function phoneText(b: BoardState, slot: number, asked: boolean, name: Nam
     return say(`${b.place[slot]}. HELY`, [reward, index === 0 ? 'Te dobsz először.' : `A dobási sorrendben a ${index+1}. vagy.`].filter(Boolean).join(' '));
   }
   if (b.phase === 'agy') return say(b.wakers.includes(slot) ? 'FELÉBRESZTETTED!' : 'JÖN A DÖNTŐ!', `${b.lives[slot]} élettel indulsz, és az nyer, aki utoljára marad talpon.`);
-  if (b.phase==='fog'||b.phase==='tusszentes'||b.phase==='mutet') {const m=screenText(b,name);return say(m.title,m.text)}
+  if (b.phase==='fog'||b.phase==='tusszentes'||b.phase==='esemeny'||b.phase==='mutet') {const m=screenText(b,name);return say(m.title,m.text)}
   if(i===slot&&b.phase==='lepes'&&blocked(b,slot))return say('MEGFOGOTT!', 'Itt meg kell állnod. A következő körben '+toothHint(b.tooth).toLocaleLowerCase('hu'));
   if(asked&&b.phase==='dobas'&&blocked(b,slot))return say('FOGHÚZÁS',toothHint(b.tooth)+' Csak a kocka számít.',[{label:'DOBJ!'}]);
   if (asked && b.phase === 'dobas') return say('TE JÖSSZ!', bonus ? `Dobj a kockával, és a helyezésedért még ${bonus === 2 ? 'két' : 'egy'} lépést kapsz hozzá.` : 'Dobj a kockával, és a bábud magától lép annyit, amennyit dobtál.', [{ label: 'DOBJ!' }]);

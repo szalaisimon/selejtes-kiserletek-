@@ -1,19 +1,21 @@
-import { Group } from 'three';
+import { CanvasTexture, Group, Mesh, MeshStandardMaterial, NearestFilter, PlaneGeometry, SRGBColorSpace } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
-import { box, cap, gauge, ink, oval, pulse, put, rim, splash, white } from '../asztal.ts';
+import { box, enamel, cap, gauge, ink, oval, pulse, put, rim, splash, white } from '../asztal.ts';
 import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Shot, View } from '../view.ts';
 import { HARAP, type KerekState } from './rules.ts';
-import { BANAN, BANANOS, BIRJA, BOTLAS, CEL, JELZES, PORGES, kioszt, most, porges, utolso } from './state.ts';
+import { BANAN, BANANOS, BIRJA, BOTLAS, CEL, CSERES, LEPES, PORGES, RAJT, jelzes, kioszt, most, porges, savkoz, utolso } from './state.ts';
 
 /** Az aréna színei. Telített csak a játékos, a banán az egyetlen sárga a pályán. */
 const MARVANY = '#f1efee', ARANY = '#f3dba6', BANANSARGA = '#ffd95e', SZOR = '#f0cfa2', SORENY = '#8a6a5c', KOROM = '#4d5a63';
+/** A sávok két homokszíne: ettől válik el egymástól a hat pálya. */
+const SAV = ['#dfc6a8', '#ecdac3'], KULLO = '#e9e4e0';
 const NEZOK = ['#efcfc6', '#cfe0ea', '#ddd5ee', '#f3e4be', '#cde2d3'];
-/** Egy lépés hossza, a kerék sugara. */
-const LEPES = 0.25, R = 1.6;
+/** A kerék sugara. */
+const R = 1.6;
 /** Meddig látszik a baj a kijelzőn, mp. */
-const IDO = [0, 0.78, 1.45, 1.1];
+const IDO = [0, 0.78, 1.45, 1.1, 1.05];
 
 /** Banánhéj: három lelógó cikk és egy csonk. */
 function banan(root: Group) {
@@ -61,6 +63,19 @@ function oroszlan(root: Group) {
   oval(farok, SORENY, -0.66, 0.46, 0, 0.19);
   return { g, test, fej, felso, also, labak, farok, x: -16, z: 0, v: 0, volt: -1, fazis: 0 };
 }
+/** Kockás célvonal a sávok fölött, egyetlen lap. */
+function celvonal() {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = 2; c.height = 24;
+  for (let i = 0; i < 48; i++) { g.fillStyle = ((i >> 1) + i) % 2 ? '#4f6675' : '#fbf6ee'; g.fillRect(i % 2, i >> 1, 1, 1); }
+  const map = new CanvasTexture(c);
+  map.colorSpace = SRGBColorSpace; map.magFilter = NearestFilter; map.generateMipmaps = false; map.minFilter = NearestFilter;
+  const m = new Mesh(new PlaneGeometry(1.3, 18.1), new MeshStandardMaterial({ map, roughness: 0.6 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(RAJT + CEL * LEPES + 0.65, 0.066, 0);
+  m.receiveShadow = true;
+  return m;
+}
 /** Eredményjelző: középen a hír, két oldalt a két gomb pontosan úgy, ahogy a telefonon éppen állnak. */
 function jelzo(root: Group, pitch: number, yaw: number) {
   const allvany = put(root, new Group()), g = put(allvany, new Group());
@@ -84,10 +99,11 @@ function jelzo(root: Group, pitch: number, yaw: number) {
 }
 export async function loadKerek(): Promise<View<KerekState>> {
   // A kamera párja: art/labor/helyszin_kerek.py.
-  const shot: Shot = { x: 0, y: 2.7, z: 0, width: 31, height: 15.5, pitch: 31, yaw: 18, fov: 21, tavol: 1 }, root = new Group();
+  const shot: Shot = { x: -0.5, y: 2.1, z: 0, width: 29, height: 14.5, pitch: 35, yaw: 11, fov: 21, tavol: 1 }, root = new Group();
   root.add(await backdrop('kerek', shot), shadowCatcher(44, 26, 0, 0, 0));
   const tabla = jelzo(root, shot.pitch, shot.yaw!);
-  tabla.allvany.position.set(-2.6, 6.1, -10.4);
+  tabla.allvany.position.set(-2.1, 3.95, -10.6);
+  root.add(celvonal());
   const o = oroszlan(root);
 
   // Élő szurkolók csak a két szélen, a többiek a háttérképen ülnek.
@@ -104,18 +120,19 @@ export async function loadKerek(): Promise<View<KerekState>> {
   const futok = COLORS.map((color) => {
     const wheel = put(root, new Group()), dol = put(wheel, new Group()), cage = put(dol, new Group());
     for (const s of [-1, 1]) {
-      rim(cage, s > 0 ? color : white, 0, 0, s * 0.72, R - 0.09, s > 0 ? 0.1 : 0.12);
-      rim(cage, ARANY, 0, 0, s * 0.72, R + 0.02, 0.05);
+      rim(cage, s > 0 ? color : KULLO, 0, 0, s * 0.62, R - 0.06, s > 0 ? 0.1 : 0.08);
+      rim(cage, ARANY, 0, 0, s * 0.62, R + 0.03, 0.045);
     }
-    // Szögletes fokok: a kerék forgása messziről is leolvasható, ezért egy fok végig a játékosé.
-    for (let j = 0; j < 14; j++) {
-      const a = (j * Math.PI) / 7;
-      box(cage, j % 7 === 0 ? color : white, (R - 0.08) * Math.cos(a), (R - 0.08) * Math.sin(a), 0, 0.12, 0.3, 1.44, 0.05).rotation.z = a;
+    // Vékony, ritka fokok, hogy ne takarják a figurát. Két széles fok a játékosé: azon látszik messziről a forgás.
+    for (let j = 0; j < 10; j++) {
+      const a = (j * Math.PI) / 5;
+      box(cage, j % 5 === 0 ? color : KULLO, (R - 0.04) * Math.cos(a), (R - 0.04) * Math.sin(a), 0, 0.07, j % 5 ? 0.09 : 0.24, 1.24, 0.03).rotation.z = a;
     }
     const lane = put(root, new Group());
-    const elv = box(lane, MARVANY, 0, 0.03, 0, 25, 0.05, 0.1, 0.02), kapu = box(lane, color, -12.1, 0.1, 0, 0.9, 0.18, 1.7, 0.08);
+    const sav = box(lane, SAV[0], -0.6, 0.012, 0, 1, 0.024, 1, 0.005), elv = box(lane, '#fbf1e4', -0.6, 0.03, 0, 24.8, 0.05, 0.11, 0.02), kapu = box(lane, color, -12.2, 0.1, 0, 0.9, 0.18, 1.7, 0.08);
     const nyom = box(lane, color, 0, 0.035, 0, 1, 0.03, 0.3, 0.012);
-    for (const v of [elv, nyom]) v.castShadow = false;
+    for (const v of [sav, elv, nyom]) v.castShadow = false;
+    sav.receiveShadow = nyom.receiveShadow = true;
     kapu.receiveShadow = true;
     const csillag = Array.from({ length: 4 }, () => {
       const c = put(wheel, new Group());
@@ -134,8 +151,8 @@ export async function loadKerek(): Promise<View<KerekState>> {
     const cedula = put(lane, new Group()), ido = gauge(cedula, 0, 0, 0, 4.2, 1.1, shot.pitch);
     cedula.rotation.y = (shot.yaw! * Math.PI) / 180;
     return {
-      wheel, dol, cage, lane, elv, nyom, csillag, por, fust, baber, cedula, ido, banan: banan(root), konfetti: splash(lane, color, 14), loccs: splash(root, BANANSARGA, 9),
-      steps: 0, v: 0, gurul: 0, round: -1, until: 0, baj: 0, bajAt: -9, bajX: 0, finish: -1, elrugva: -9,
+      wheel, dol, cage, lane, sav, elv, nyom, csillag, por, fust, baber, cedula, ido, banan: banan(root), konfetti: splash(lane, color, 14), loccs: splash(root, BANANSARGA, 9),
+      steps: 0, v: 0, gurul: 0, ki: 0, round: -1, until: 0, baj: 0, bajAt: -9, bajX: 0, finish: -1, elrugva: -9,
     };
   });
   let kor = -1, elsoBent = -9;
@@ -159,7 +176,7 @@ export async function loadKerek(): Promise<View<KerekState>> {
       }
 
       // --- Eredményjelző: a jelzés alatt megnő, három lámpa számol, aztán a két gomb átugrik egymáson.
-      const e = megy ? most(s.musor, ms) : undefined, jon = !!e && ms < e.at, u = e ? (ms - e.at + JELZES) / JELZES : 0;
+      const e = megy ? most(s.musor, ms) : undefined, jon = !!e && ms < e.at, u = e ? (ms - e.at + jelzes(e)) / jelzes(e) : 0;
       const irany = megy ? kioszt(s.musor, ms) : foto ? tabla.irany : 1;
       if (irany !== tabla.irany) { tabla.irany = irany; tabla.csere = time; }
       if (e?.mi === 'csel' && !jon && tabla.utolso !== e.at) { tabla.utolso = e.at; tabla.csel = time; }
@@ -168,15 +185,15 @@ export async function loadKerek(): Promise<View<KerekState>> {
       const resz = jon ? 0.03 + 0.05 * u : 0;
       tabla.g.scale.setScalar(1 + 0.42 * tabla.nagy + 0.07 * pulse(time - tabla.csere, 0, 0.4));
       // A célfotónál a pontok a kép tetején vannak, a tábla lejjebb ereszkedik.
-      tabla.le += ((foto || s.phase === 'count' ? 1 : 0) - tabla.le) * (1 - Math.exp(-dt * 8));
-      tabla.g.position.y = -1.75 * tabla.le;
+      tabla.le += ((foto || s.phase === 'count' ? 1 : 0) - tabla.le) * (1 - Math.exp(-dt * 22));
+      tabla.g.position.y = -1.5 * tabla.le;
       tabla.g.rotation.z = resz * Math.sin(time * 46);
-      const cs = smooth((time - tabla.csere) / 0.34), ficam = pulse(time - tabla.csel, 0, 0.42);
+      const cs = smooth((time - tabla.csere) / 0.42), ficam = pulse(time - tabla.csel, 0, 0.42);
       tabla.lapok.forEach((lap, j) => {
         const oldal = j ? 1 : -1, cel = oldal * tabla.irany, x = oldal * -tabla.irany * (1 - cs) + cel * cs;
-        lap.position.set(3.9 * x * (1 - 0.55 * ficam), (j ? 1 : -1) * 1.15 * Math.sin(Math.PI * cs) * (cs < 1 ? 1 : 0) - 0.12 * ficam, 0.2 + j * 0.3 * Math.sin(Math.PI * cs));
-        lap.rotation.z = (j ? 1 : -1) * 0.5 * Math.sin(Math.PI * cs) + (jon && e.mi !== 'banan' ? 0.09 * Math.sin(time * 40 + j * 2) : 0) + 0.3 * ficam * (j ? 1 : -1);
-        lap.scale.setScalar(1 + (jon && e.mi !== 'banan' ? 0.09 * Math.sin(time * 23) : 0));
+        lap.position.set(3.9 * x * (1 - 0.55 * ficam), (j ? 0.1 : -0.95) * Math.sin(Math.PI * cs) - 0.12 * ficam, 0.35 + (j ? 1.1 : 0.4) * Math.sin(Math.PI * cs));
+        lap.rotation.z = (j ? 1 : -1) * 0.22 * Math.sin(Math.PI * cs) + (jon && e.mi !== 'banan' ? 0.09 * Math.sin(time * 40 + j * 2) : 0) + 0.3 * ficam * (j ? 1 : -1);
+        lap.scale.setScalar(1 + 0.22 * Math.sin(Math.PI * cs) + (jon && e.mi !== 'banan' ? 0.09 * Math.sin(time * 23) : 0));
       });
       tabla.lampak.forEach(([be, ki], j) => {
         be.parent!.visible = !!e;
@@ -197,22 +214,27 @@ export async function loadKerek(): Promise<View<KerekState>> {
         kar.forEach((v, i) => (v.rotation.z = (i ? -1 : 1) * (2.3 - 2.1 * k)));
       });
 
-      const size = count > 4 ? 0.74 : count > 2 ? 0.92 : 1.12, terul = count <= 2 ? 1.6 : count === 3 ? 1.2 : count > 4 ? 1.12 : 1.1, kerulet = R * size;
-      const szel = (count > 4 ? 2.54 : 3.64) * terul;
+      let sorszam = 0;
+      const size = count > 4 ? 0.79 : count > 2 ? 0.95 : 1.15, kerulet = R * size;
+      const szel = savkoz(count);
       poses.forEach((p, i) => {
-        const w = futok[i], { wheel, dol, cage, lane, elv, nyom, csillag, por, fust, baber, cedula, ido, banan, konfetti, loccs } = w;
+        const w = futok[i], { wheel, dol, cage, lane, sav, elv, nyom, csillag, por, fust, baber, cedula, ido, banan, konfetti, loccs } = w;
         wheel.visible = lane.visible = p.shown;
         if (!p.shown) { banan.visible = baber.visible = false; for (const v of por) v.visible = false; loccs(-1, 0, 0, 0); return; }
-        const f = s.runners[i], [n, at, , until, mi] = f, z = p.z * terul;
+        const f = s.runners[i], [n, at, , until, mi] = f, z = p.z;
         if (w.round !== s.round) Object.assign(w, { round: s.round, steps: n, v: 0, until: 0, baj: 0, bajAt: -9, finish: -1, elrugva: -9 });
         if (until > w.until && !foto) Object.assign(w, { until, baj: mi, bajAt: time, bajX: w.steps, elrugva: mi === BANANOS ? time : w.elrugva });
 
         // Rugós követés: a 250 ms-onként érkező lépésekből folyamatos, lendületes gurulás lesz. Előre nem találunk ki lépést.
-        const db = Math.max(1, Math.ceil(dt / 0.016)), h = Math.min(dt, 0.1) / db, visszagurul = w.baj === PORGES && time - w.bajAt < IDO[PORGES];
+        const db = Math.max(1, Math.ceil(dt / 0.016)), h = Math.min(dt, 0.1) / db, visszagurul = (w.baj === PORGES || w.baj === CSERES) && time - w.bajAt < IDO[w.baj];
         const k = foto ? 150 : visszagurul ? (time - w.bajAt < 0.62 ? 0 : 46) : 62, c = 2 * Math.sqrt(k) * 0.86;
         for (let j = 0; j < db; j++) { w.v += (k * (n - w.steps) - (k ? c : 9) * w.v) * h; w.steps += w.v * h; }
-        const tempo = clamp01(w.v / 7.5), x = -10 + w.steps * LEPES;
-        w.gurul -= (w.v * LEPES * dt) / kerulet;
+        // Célba érés után továbbgurulnak és széthúzódnak: minden második messzebbre, a győztes a legelőre.
+        const besz = w.finish >= 0 ? smooth((time - w.finish) / 0.8) : 0, elol = foto && n === CEL && at === elso ? smooth((s.t - 0.35) / 0.6) : 0;
+        const kigurul = besz * (0.35 + 1.5 * (sorszam % 2)) * (1 - elol) + 2.5 * elol, nagy = 1 + 0.2 * elol;
+        const tempo = clamp01(w.v / 7.5), x = RAJT + w.steps * LEPES + kigurul;
+        w.gurul -= (w.v * LEPES * dt + kigurul - w.ki) / kerulet;
+        w.ki = kigurul;
 
         const baj = time - w.bajAt < IDO[w.baj] && w.baj ? w.baj : 0, b = baj ? (time - w.bajAt) / IDO[baj] : 1;
         const all = megy && ms < until, fut = !foto && !baj && n < CEL && n > 0 && ms - at < 620;
@@ -238,25 +260,32 @@ export async function loadKerek(): Promise<View<KerekState>> {
           kor2 = -Math.PI * 4 * smooth(rep / 0.8) + 0.4 * vissza(clamp01((harap - 0.72) / 0.5));
           hop = 2.5 * pulse(harap, 0, 0.74) + 0.5 * pulse(harap, 0.74, 0.26); lap = 0.35 * pulse(harap, 0.7, 0.14);
         } else if (w.finish >= 0) { hop = 0.55 * pulse(time - w.finish, 0.05, 0.36); lap = 0.16 * pulse(time - w.finish, 0.39, 0.15); }
+        if (baj === CSERES) {
+          // A csere elnézése a legnagyobb bukfenc: két teljes fordulat a levegőben, közben hátragurul.
+          kor2 = Math.PI * 4 * smooth((b - 0.05) / 0.62) + 0.35 * vissza(clamp01((b - 0.7) / 0.3)) - 0.25 * pulse(b, 0, 0.09);
+          hop = 1.25 * pulse(b, 0.05, 0.42) + 0.55 * pulse(b, 0.47, 0.22); lap = 0.3 * pulse(b, 0, 0.1) + 0.32 * pulse(b, 0.44, 0.1) + 0.2 * pulse(b, 0.68, 0.1);
+        }
         const erk = s.phase === 'count' ? smooth((-s.t - 2.25 + 0.05 * i) / 0.6) : 0;
-        const y = 0.04 + (R + 0.02) * size * (1 - lap * 0.5) + hop + erk * 6;
+        const y = 0.04 + (R + 0.02) * size * nagy * (1 - lap * 0.5) + hop + erk * 6;
         const elore = harap > 0 ? 0.9 * smooth(rep) : 0;
         wheel.position.set(x + elore, y, z);
-        wheel.scale.set(size * (1 + lap * 0.5), size * (1 - lap), size);
+        wheel.scale.set(size * nagy * (1 + lap * 0.5), size * nagy * (1 - lap), size * nagy);
         dol.rotation.set(oldal * Math.sin(b * 9), oldal * 0.5, 0);
         cage.rotation.z = w.gurul - (elore / kerulet) + kor2;
 
         lane.position.z = z;
         elv.position.z = szel / 2;
-        nyom.scale.x = Math.max(0.001, x + 11.6);
-        nyom.position.x = (x - 11.6) / 2;
+        sav.scale.set(24.6, 1, szel);
+        sav.material = enamel(SAV[sorszam++ % 2]);
+        nyom.scale.x = Math.max(0.001, x + 11.7);
+        nyom.position.x = (x - 11.7) / 2;
 
         // A figura a kerék alján fut, bajban a kerékkel együtt forog a kerék közepe körül.
         const ford = foto ? smooth(s.t / 0.36) : w.finish >= 0 ? smooth((time - w.finish) / 0.34) : 0, forog = !!baj || (harap > 0 && harap < 1.2);
-        const mely = 1.38 * size, a = forog ? kor2 : 0;
+        const mely = 1.44 * size * nagy, a = forog ? kor2 : 0;
         // Futás közben a lendülettől kicsit felszalad a kerék elejére.
         const fel = forog ? 0 : 0.24 * tempo + 0.05 * Math.sin(w.steps * Math.PI) * tempo;
-        p.node.scale.multiplyScalar(size);
+        p.node.scale.multiplyScalar(size * nagy * 1.1);
         p.node.position.set(x + elore + mely * Math.sin(a + fel), y - mely * Math.cos(a + fel) * (1 - lap * 0.6), z);
         p.node.rotation.set(0, (1.3 - 0.1 * tempo) * (1 - ford) + (win ? 0.32 : 0.55) * ford, a + fel - 0.2 * tempo, 'ZXY');
         if (forog) p.node.scale.y *= 1 - lap * 0.6;
@@ -295,7 +324,7 @@ export async function loadKerek(): Promise<View<KerekState>> {
         banan.visible = (ban && bt > -0.72 && bt < BANAN / 1000 + 0.2) || ide < 0.8;
         if (banan.visible) {
           const bx = x + kerulet * 0.55 + 0.75, q = clamp01((bt + 0.72) / 0.72);
-          if (ide < 0.8) { banan.position.set(-10 + w.bajX * LEPES + 1.2 - ide * 3.4, 0.05 + 6 * ide * (0.8 - ide) * 1.5, z + ide * 1.2); banan.rotation.set(ide * 9, 0, ide * 13); banan.scale.setScalar(size * 1.25 * Math.min(1, (0.8 - ide) * 5)); }
+          if (ide < 0.8) { banan.position.set(RAJT + w.bajX * LEPES + 1.2 - ide * 3.4, 0.05 + 6 * ide * (0.8 - ide) * 1.5, z + ide * 1.2); banan.rotation.set(ide * 9, 0, ide * 13); banan.scale.setScalar(size * 1.25 * Math.min(1, (0.8 - ide) * 5)); }
           else {
             banan.position.set(bx + (1 - q) * (3 + i * 0.4), 0.03 + (1 - q) * 5.5 + 9 * q * (1 - q), z * q + (1 - q) * -12);
             banan.rotation.set((1 - q) * 9, i, (1 - q) * 7);
@@ -303,8 +332,8 @@ export async function loadKerek(): Promise<View<KerekState>> {
             banan.scale.set(size * 1.4 * (1 + 0.4 * csatt) * el + 0.001, size * 1.4 * (1 - 0.5 * csatt) * el + 0.001, size * 1.4 * (1 + 0.4 * csatt) * el + 0.001);
           }
         }
-        loccs(ide, -10 + w.bajX * LEPES + 0.8, 0.2, z, 1.1);
-        konfetti(w.finish < 0 ? -1 : time - w.finish, 10, 1.35, 0, 1.4);
+        loccs(ide, RAJT + w.bajX * LEPES + 0.8, 0.2, z, 1.1);
+        konfetti(w.finish < 0 ? -1 : time - w.finish, RAJT + CEL * LEPES, 1.35, 0, 1.4);
 
         // A győztes babérkoszorúja a célfotó után ereszkedik le.
         const bab = foto && win ? smooth((s.t - 0.5) / 0.45) : 0;
@@ -314,7 +343,7 @@ export async function loadKerek(): Promise<View<KerekState>> {
         baber.scale.setScalar(size * 1.15);
 
         ido(foto ? (n === CEL ? (kes ? '+' + kes + ' ms' : (at / 1000).toFixed(3) + ' mp') : n + ' / ' + CEL) : '', COLORS[i]);
-        cedula.position.set(x < -3 ? x + 4.6 : x - (i === vesztes ? 7 : 4.4), 0.75, 0.2);
+        cedula.position.set(n === CEL ? 2.4 : x < -3 ? x + 4.6 : x - 6.4, 0.75, 0.2);
         cedula.scale.setScalar(0.02 + 0.98 * smooth((s.t - 0.06) / 0.22));
         cedula.visible = foto;
       });
@@ -324,7 +353,7 @@ export async function loadKerek(): Promise<View<KerekState>> {
       if (vesztes >= 0) o.volt = vesztes;
       o.g.visible = s.phase !== 'count' && van;
       if (van && s.phase !== 'count') {
-        const w = futok[kit], cx = -10 + w.steps * LEPES, cz = poses[kit].z * terul, harap = foto && vesztes >= 0 ? s.t - HARAP : -9;
+        const w = futok[kit], cx = RAJT + w.steps * LEPES + w.ki, cz = poses[kit].z, harap = foto && vesztes >= 0 ? s.t - HARAP : -9;
         const kivar = megy && s.t < 2.2, tav = foto ? (harap > -0.32 ? kerulet + 0.55 : kerulet + 2.1) : kerulet + 1.75 + 0.35 * Math.sin(time * 2.3), hova = kivar ? -16 : cx - tav;
         const regi = o.x;
         o.x += (hova - o.x) * (1 - Math.exp(-dt * (foto ? 11 : 3.6)));

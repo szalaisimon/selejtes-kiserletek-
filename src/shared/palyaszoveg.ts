@@ -5,11 +5,14 @@ import { findMode } from './modes.ts';
 type Name = (slot: number) => string;
 const list = (who: readonly string[]) => (who.length < 2 ? who.join('') : `${who.slice(0, -1).join(', ')} és ${who[who.length - 1]}`);
 
+/** Ezért nem annyi élettel indul valaki a döntőben, amennyit gyűjtött. */
+const CLOSE = 'Hogy szoros legyen, a döntőben senki sem indul hatnál több élettel, és kettőnél nagyobb hátránnyal sem.';
+
 export const RULES = [
   { title: 'IRÁNY AZ AGY!', text: 'Minden minijáték után kockával dobtok, és annyit léptek az agy felé, amennyit dobtatok. Ha valaki odaér, a kör végén jön a döntő, amely eldönti, ki nyeri az egész játékot.' },
   { title: 'SORBAN DOBTOK', text: 'Aki jobb helyen végez a minijátékban, előbb dobhat, és jutalmat is kap érte, mert az elsőnek egy testrész, a másodiknak két, a harmadiknak egy plusz lépés jár.' },
   { title: 'LEGYETEK ELSŐK A KAPUKNÁL!', text: 'Aki elsőként ér egy kapuhoz, egy plusz életet kap a döntőre, az agyért pedig az első kettőt. Ezért érdemes nagyot dobni, mert a többieknek a kapu már semmit sem ad.' },
-  { title: 'GYŰJTSETEK TESTRÉSZEKET!', text: 'Testrészt akkor kaptok, ha kék mezőn álltok meg, vagy áthaladtok a tenyéren. Érdemes gyűjteni, mert minden testrész egy plusz életet ad a döntőben.' },
+  { title: 'GYŰJTSETEK TESTRÉSZEKET!', text: 'Testrészt akkor kaptok, ha kék mezőn álltok meg, vagy áthaladtok a tenyéren. Érdemes gyűjteni, mert minden testrész egy plusz életet ad a döntőre. ' + CLOSE },
 ];
 
 const extra = FORKS.map(f => f.armEnd - f.arm - (f.shortEnd - f.short));
@@ -58,13 +61,13 @@ export function screenText(b: BoardState, name: Name): { title: string; text: st
     case 'ut': return { title: 'VÁLASZÚT', text: b.ready[i] ? (b.route[i][b.fork[i]!] ? 'Irány a tenyér!' : 'Irány az agy!') : `A sárga úton hamarabb érsz az agyhoz, a kék viszont ${extra[b.fork[i]!]} mezővel hosszabb, de a tenyéren testrészt kapsz.` };
     case 'lepes': return { title: 'LÉPÉS', text: '' };
     case 'szedes':
-      if (b.at[i] === GOAL) return { title: b.wakers[0] === i ? 'ELSŐ AZ AGYNÁL!' : 'CÉLBA ÉRT!', text: `${who} ${b.wakers[0] === i ? 'elsőként érte el az agyat, ezért két' : 'elérte az agyat, ezért egy'} plusz élettel indul a döntőben.${b.opened.length ? ` A kapuért is jár neki ${b.opened.length > 1 ? 'két' : 'egy'} élet.` : ''}` };
+      if (b.at[i] === GOAL) return { title: b.wakers[0] === i ? 'ELSŐ AZ AGYNÁL!' : 'CÉLBA ÉRT!', text: `${who} ${b.wakers[0] === i ? 'elsőként érte el az agyat, ezért két' : 'elérte az agyat, ezért egy'} plusz életet kap a döntőre.${b.opened.length ? ` A kapuért is jár neki ${b.opened.length > 1 ? 'két' : 'egy'} élet.` : ''}` };
       if (b.opened.length) return { title: 'ELSŐ A KAPUNÁL!', text: `${who} ért ide elsőként, ezért ${b.opened.length > 1 ? 'két' : 'egy'} plusz életet kap a döntőre.${b.gains.length ? ' ' + award(b,i,name) : ''}` };
       return { title: b.palmed.length ? 'TENYÉR' : 'TESTRÉSZ', text: award(b,i,name) };
     case 'valasztas': return { title: 'FELZÁRKÓZÁS', text: `${name(b.chooser!)} lemaradt a többiektől, ezért most választhat játékot.` };
     case 'sorsolas': return { title: b.finalDraw?'DÖNTŐPÁLYA':b.chooser === null ? 'SORSOLÁS' : 'KIVÁLASZTVA', text: 'Nézd a kijelzőt!' };
     case 'kijarat':return {title:'MEGMOZDULT!',text:'Ezt most ki nyomta meg?'};
-    case 'agy': return { title: 'JÖN A DÖNTŐ!', text: b.wakers.length ? `${name(b.wakers[0])} ért elsőként az agyhoz, ezért két plusz élettel indul.${b.wakers.length > 1 ? ` ${list(b.wakers.slice(1).map(name))} később ért oda, ezért ${b.wakers.length > 2 ? 'egy-egy' : 'egy'} plusz életet kap.` : ''}` : 'Lejátszottátok az utolsó kört, ezért a döntő akkor is elindul, ha senki sem érte el az agyat.' };
+    case 'agy': return { title: 'JÖN A DÖNTŐ!', text: (b.wakers.length ? `${name(b.wakers[0])} ért elsőként az agyhoz, ezért két plusz életet kap.${b.wakers.length > 1 ? ` ${list(b.wakers.slice(1).map(name))} később ért oda, ezért ${b.wakers.length > 2 ? 'egy-egy' : 'egy'} plusz életet kap.` : ''}` : 'Lejátszottátok az utolsó kört, ezért a döntő akkor is elindul, ha senki sem érte el az agyat.') + ' ' + CLOSE };
   }
 }
 
@@ -90,7 +93,7 @@ export function phoneText(b: BoardState, slot: number, asked: boolean, name: Nam
     const reward = bonus ? `A helyezésedért ${bonus === 2 ? 'két' : 'egy'} plusz lépést kapsz.` : b.gains.some(g => g.to === slot) ? 'Kaptál egy testrészt!' : '';
     return say(`${b.place[slot]}. HELY`, [reward, index === 0 ? 'Te dobsz először.' : `A dobási sorrendben a ${index+1}. vagy.`].filter(Boolean).join(' '));
   }
-  if (b.phase === 'agy') return say(b.wakers.includes(slot) ? 'FELÉBRESZTETTED!' : 'JÖN A DÖNTŐ!', `${b.lives[slot]} élettel indulsz, és az nyer, aki utoljára marad talpon.`);
+  if (b.phase === 'agy') return say(b.wakers.includes(slot) ? 'FELÉBRESZTETTED!' : 'JÖN A DÖNTŐ!', `${b.start[slot]} élettel indulsz, és az nyer, aki utoljára marad talpon.${b.start[slot] === b.lives[slot] ? '' : ` Gyűjtöttél ${b.lives[slot]} életet, de a szoros döntőért ${b.start[slot] < b.lives[slot] ? 'hat a legtöbb' : 'a lemaradók felzárkóznak'}.`}`);
   if (b.phase==='fog'||b.phase==='tusszentes'||b.phase==='esemeny'||b.phase==='mutet') {const m=screenText(b,name);return say(m.title,m.text)}
   if(i===slot&&b.phase==='lepes'&&blocked(b,slot))return say('MEGFOGOTT!', 'Itt meg kell állnod. A következő körben '+toothHint(b.tooth).toLocaleLowerCase('hu'));
   if(asked&&b.phase==='dobas'&&blocked(b,slot))return say('FOGHÚZÁS',toothHint(b.tooth)+' Csak a kocka számít.',[{label:'DOBJ!'}]);

@@ -36,6 +36,13 @@ export const PALMS: readonly number[] = [at('kar1', 5), at('kar2', 5)];
 export const GATES: readonly number[] = [at('has', 5), at('has', 16), at('mell', 1)];
 /** Ennyi plusz élet jár egy kapuért, az agyért elsőként, és az agyért később. */
 export const GATE_LIVES = 1, BRAIN_LIVES = [2, 1] as const;
+/** A döntőben ennyi a legtöbb induló élet, és legfeljebb ennyivel indulhat bárki kevesebbel, mint a legtöbb élettel érkező. */
+export const FINAL_MAX = 6, FINAL_GAP = 2;
+/** A döntő igazított induló életei. `own`: a táblán gyűjtött életek, `playing`: ki játszik. A sorrendet nem fordítja meg, csak a különbséget szűkíti. */
+export function startLives(own: readonly number[], playing: readonly boolean[]): number[] {
+  const top = Math.min(FINAL_MAX, Math.max(0, ...own.filter((_, i) => playing[i])));
+  return own.map((n) => Math.min(FINAL_MAX, Math.max(n, top - FINAL_GAP)));
+}
 /** A rövid játszma innen, a has szélétől indul. */
 export const SHORT_START = at('has', 6);
 export const FIELDS: readonly Field[] = (() => {
@@ -148,8 +155,8 @@ export interface BoardState {
   gates: (number | null)[]; opened: number[];
   /** Aki a következő játékot választja, a kínálat, és a döntése. */
   chooser: number | null; offer: string[]; chosen: string | null;
-  /** Akik felébresztették a Pácienst; üres, ha magától ébredt. `lives`: ennyi élettel indulnak a döntőben. */
-  wakers: number[]; lives: number[];
+  /** Akik felébresztették a Pácienst; üres, ha magától ébredt. `lives`: a táblán gyűjtött életek, `start`: ennyivel indulnak a döntőben (`startLives`). */
+  wakers: number[]; lives: number[]; start: number[];
   /** A meccs számai a végi díjakhoz. */
   stats: BoardStats[];
 }
@@ -166,7 +173,7 @@ export interface PhoneBoard {
   parts: Part[];
   /** Ennyi mező van még az agyig. */
   left: number;
-  /** Ennyi élettel indulna most a döntőben. */
+  /** Ennyi élettel indulna most a döntőben, az igazítás után. */
   lives: number;
   title: string; text: string;
   /** Amit most eldönthet. `id`: erre a kérdésre válaszol, így egy elkésett koppintás nem szól bele a következőbe. */

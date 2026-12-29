@@ -1,5 +1,5 @@
 import {
-  backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, EVENT_TIME, ROOM_CHANCE, walkTime,
+  backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, startLives, PAGES, PALMS, PARTS, EVENT_TIME, ROOM_CHANCE, walkTime,
   type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Room, type RoomEvent, type RoomEventKind, type Route,
 } from '../shared/palya.ts';
 import {FINAL_IDS,type FinalId} from '../shared/dontok.ts';
@@ -224,21 +224,24 @@ export class Board {
     this.gates = this.gates.map((g) => (g === slot ? -1 : g));
     if (this.phase === 'szabaly') this.playing[slot] = true;
   }
-  /** Ennyi élettel indul a döntőben: egy alapból, egy minden testrészért és minden elsőként elért kapuért, és még kettő annak, aki elsőként ért az agyhoz (egy, aki utána). */
+  /** Ennyi életet gyűjtött a döntőre: egy alapból, egy minden testrészért és minden elsőként elért kapuért, és még kettő annak, aki elsőként ért az agyhoz (egy, aki utána). */
   lives(slot: number): number { const woke = this.wakers.indexOf(slot);
     return 1 + this.parts[slot].length + GATE_LIVES * this.gates.filter((g) => g === slot).length + (woke < 0 ? 0 : BRAIN_LIVES[woke ? 1 : 0]);
   }
+
+  /** Ennyi élettel indul a döntő. `playing`: ki játszik a döntőben, alapból a tábla játékosai. */
+  finalLives(playing: readonly boolean[] = this.playing): number[] { return startLives(each((i) => this.lives(i)), playing); }
 
   state(): BoardState {
     return {
       finalDraw:this.over&&this.phase==='sorsolas', plan: this.plan, tooth:this.tooth, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
       dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, event: this.event, palmed: this.palmed, gates: this.gates, opened: this.opened,
-      chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
+      chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), start: this.finalLives(), stats: this.stats,
     };
   }
   phone(slot: number, name: (slot: number) => string): PhoneBoard {
     const id = this.asked(slot), { title, text, buttons, fast } = phoneText(this.state(), slot, id !== null, name);
-    return { parts: this.parts[slot], left: this.plan.left[this.at[slot]], lives: this.lives(slot), title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
+    return { parts: this.parts[slot], left: this.plan.left[this.at[slot]], lives: this.finalLives()[slot], title, text, ask: id !== null && buttons.length ? { id, buttons, fast } : null };
   }
   /** Mennyire feszült a helyzet, 0-1. Az agyhoz közeledve egyre jobban. */
   get tension(): number {

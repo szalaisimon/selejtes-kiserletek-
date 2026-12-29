@@ -128,14 +128,16 @@ export class Match {
   /** Új ember kapta a helyet. A később jövő a leghátul állóval egy szintről indul. */
   join(slot: number): void {
     this.board?.seat(slot, this.owners.filter((s) => s !== slot));
-    if (this.board) this.world.lives[slot] = this.board.lives(slot);
     this.lobbyReady.delete(slot);
     this.taught.delete(slot);
     this.flow.setReady(slot, false);
+    if (this.board) this.world.lives[slot] = this.finalLives()[slot];
     // A döntőben egy gép átvétele nem törölheti a már elért helyezést.
     if (!this.finale || this.world.seats[slot].out) this.world.resetSlot(slot);
     this.owners = [...new Set([...this.owners, slot])];
   }
+  /** A döntő induló életei: a táblán gyűjtött életek, igazítva, hogy ne dőljön el előre. */
+  private finalLives(): number[] { return this.board!.finalLives(this.world.seats.map((s) => !s.out)); }
 
   /** Hosszú távollét után tért vissza. Ha a helye közben kimaradt a körből, most visszaül, a testrészei megvannak. */
   comeBack(slot: number): void { if (this.world.seats[slot].out) this.world.resetSlot(slot); }
@@ -245,7 +247,7 @@ export class Match {
     this.lobbyReady.clear();
     this.seatFigures();
     if (this.board && finale) this.world.finalId = this.lastFinal = this.board.chosen as FinalId;
-    if (this.board && finale) this.world.lives = this.world.seats.map((_, i) => this.board!.lives(i));
+    if (this.board && finale) this.world.lives = this.finalLives();
     this.world.setMode(id, true);
     // A döntőben kizárólag az utolsó túlélő állítja meg a játékot.
     this.flow = new RoundFlow(finale ? null : mode.seconds);

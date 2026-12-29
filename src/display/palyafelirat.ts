@@ -74,7 +74,7 @@ export class BoardLabels {
       const index = b.order.indexOf(i);
       card.style.order = String(index);
       top.children[1].textContent = upper(name(i));
-      top.lastElementChild!.firstElementChild!.textContent = String(b.lives[i]);
+      top.lastElementChild!.firstElementChild!.textContent = String(b.phase === 'agy' ? b.start[i] : b.lives[i]); // Gyűjtés közben a saját, a döntő előtt már az induló élet.
       if (b.phase !== 'lepes' || i !== turn) footer.textContent = away(b.plan.left[b.at[i]]); // A lépőé mezőről mezőre fogy, lásd `tick`.
       PARTS.forEach((part, n) => {
         const box = parts.children[n], on = b.parts[i].includes(part);
@@ -84,7 +84,7 @@ export class BoardLabels {
       const now = active === i;
       card.classList.toggle('most', now);
       card.classList.toggle('kesz', b.ready[i] && b.phase === 'szabaly');
-      badge.textContent = b.phase === 'agy' ? b.lives[i] + ' ÉLET'
+      badge.textContent = b.phase === 'agy' ? b.start[i] + ' ÉLET'
         : b.phase === 'helyezes' ? `${b.place[i]}. HELY${b.bonus[i] ? '  +'+b.bonus[i] : ''}`
         : now ? (b.phase === 'valasztas' ? 'VÁLASZT' : 'MOST')
         : isTurn && index === b.order.indexOf(turn)+1 ? 'UTÁNA' : '';

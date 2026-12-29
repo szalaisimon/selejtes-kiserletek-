@@ -61,7 +61,7 @@ describe('játszma', () => {
       assert.ok(offer.length && offer.every(id=>family(id)!==family(mode))); assert.equal(chooser,null); assert.equal(place.filter((x) => x !== null).length, MIN_FIGURES);
       board(m, who); const now = m.info(); if (!m.finale) assert.ok(offer.includes(now.mode) || now.board?.chooser !== null);
     }
-    const { lives, wakers } = m.info().board!; assert.ok(wakers.length || round === m.info().board!.rounds); assert.equal(m.screen, 'practice'); m.next(); assert.equal(m.info().mode, FINALE.id); assert.deepEqual(m.world.lives, lives);
+    const { start: lives, wakers } = m.info().board!; assert.ok(wakers.length || round === m.info().board!.rounds); assert.equal(m.screen, 'practice'); m.next(); assert.equal(m.info().mode, FINALE.id); assert.deepEqual(m.world.lives, lives);
     until(m, 'final', who, 200); const res = m.info().result!; assert.deepEqual(res.winners, [res.place.indexOf(1)]); assert.deepEqual(res.totals, m.info().board!.parts.map((x) => x.length));
     m.next(); m.next(); assert.equal(m.info().round <= 1, true); assert.ok(m.info().board!.parts.every((x) => !x.length) && m.info().board!.at.every((x) => x === m.info().board!.plan.start), 'az új játszma a választott pálya elején indul');
   });
@@ -105,9 +105,10 @@ describe('játszma', () => {
     assert.deepEqual(ask.buttons.map(x=>x.game),offer); m.decide(chooser!,ask.id,1);
     until(m, 'practice', who); assert.equal(m.phone(0).board, null); assert.equal(m.info().mode, offer[1]);
   });
-  test('aki eléri az agyat, elindítja a döntőt; az életek a testrészekből jönnek, az ébresztő eggyel többet kap', () => {
+  test('aki eléri az agyat, elindítja a döntőt; az életek a testrészekből jönnek, igazítva', () => {
     const { m, who } = joined(3); begin(m, who); m.board!.parts[1] = [...PARTS]; m.board!.parts[0] = ['agy']; m.board!.at[1] = GOAL-1; finish(m); board(m, who);
-    assert.equal(m.finale, true); assert.equal(m.world.lives[1], 9); assert.ok(m.world.lives[0] >= 2 && m.world.lives[0] <= 7); assert.equal(m.info().finale, true); assert.deepEqual(m.phone(0).controls, m.world.rules!.controls?.(0) ?? FINALE.controls); assert.deepEqual(m.world.lives, m.info().board!.lives);
+    assert.equal(m.finale, true); assert.equal(m.board!.lives(1), 9, 'a tábla számlálója marad'); assert.equal(m.world.lives[1], 6); assert.ok(m.world.lives[0] >= 4 && m.world.lives[0] <= 6); assert.equal(m.info().finale, true); assert.deepEqual(m.phone(0).controls, m.world.rules!.controls?.(0) ?? FINALE.controls); assert.deepEqual(m.world.lives, m.info().board!.start);
+    m.join(3); assert.equal(m.world.lives[3], m.info().board!.start[3], 'aki a döntőbe száll be, ugyanígy igazított élettel indul'); assert.ok(m.world.lives[3] >= 4);
   });
   test('a döntő próbáján az utolsó élet is megmarad és a rajt újraosztja az életeket', () => {
     const {m,who}=joined(6); begin(m,who); m.board!.at[0]=GOAL-1; finish(m); board(m,who);

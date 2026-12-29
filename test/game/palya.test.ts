@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { Board, BOARD, MAX_ROUNDS, SHORT_ROUNDS } from '../../src/game/palya.ts';
 import { Rng } from '../../src/game/rng.ts';
 import {
-  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, WALK_DELAY, walkAt, walkTime,
+  after, before, TRACK, FIELD_COUNT, FIELDS, FIRST, FORKS, GATES, GOAL, HOP, SHORT_START, LEG, PAGES, PALMS, PART_ACC, PARTS, SECTIONS, togo, WALK_DELAY, walkAt, walkTime, startLives,
   type Part, type Route,
 } from '../../src/shared/palya.ts';
 import { awards, phoneText, RULES, screenText, stepText, szor, waitText } from '../../src/shared/palyaszoveg.ts';
@@ -172,6 +172,23 @@ describe('egy kör', () => {
     throws([3], [2], [1], [1]);
     until(() => b.phase === 'szedes'); assert.deepEqual(b.state().opened, [0]); assert.match(screenText(b.state(), name).title, /KAPU/); assert.deepEqual(lives(), [2, 1, 1, 1]);
     until(() => b.phase === 'agy'); assert.deepEqual(b.state().gates, [0, null, null]); assert.deepEqual(b.wakers, [2, 3]); assert.deepEqual(lives(), [2, 1, 3, 2]);
+  });
+  test('a döntő igazított életei: legfeljebb hat, és senki sincs kettőnél jobban lemaradva', () => {
+    const all = (n: number) => Array.from({ length: n }, () => true);
+    assert.deepEqual(startLives([9, 5, 1], all(3)), [6, 5, 4]); assert.deepEqual(startLives([4, 1, 3], all(3)), [4, 2, 3]);
+    assert.deepEqual(startLives([1, 1], all(2)), [1, 1]); assert.deepEqual(startLives([2, 1], all(2)), [2, 1]);
+    assert.deepEqual(startLives([3, 1, 12], [true, true, false]).slice(0, 2), [3, 1], 'aki nem játszik, nem számít bele');
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = new Rng(seed), own = Array.from({ length: 6 }, () => rng.int(1, 12)), got = startLives(own, all(6));
+      assert.ok(Math.max(...got) <= 6 && Math.max(...got) - Math.min(...got) <= 2, `${own}`);
+      own.forEach((a, i) => own.forEach((b, k) => { if (a >= b) assert.ok(got[i] >= got[k], 'a sorrend nem fordul meg'); }));
+    }
+  });
+  test('a telefon és a döntő előtti kártya az igazított életet mutatja, a tábla számlálója a gyűjtöttet', () => {
+    const { b, throws, until } = table([GOAL - 1, 0], { parts: [[...PARTS], []] }); throws([1], [1]); until(() => b.phase === 'agy');
+    const s = b.state(); assert.deepEqual(s.lives.slice(0, 2), [9, 1 + b.parts[1].length]); assert.deepEqual(s.start.slice(0, 2), [6, 4]);
+    assert.match(b.phone(0, name).text, /^6 élettel/); assert.match(b.phone(1, name).text, /^4 élettel.*felzárkóz/); assert.equal(b.phone(1, name).lives, 4);
+    assert.match(screenText(s, name).text, /hatnál több/); assert.match(RULES.at(-1)!.text, /hatnál több/);
   });
   test('egy dobás több kaput is elvihet; aki elmegy, annak a kapuját az utódja nem örökli', () => {
     const { b, throws, until } = table([GATES[0] - 1, 0], { gates: true }); throws([6, 6], [1]); until(() => b.phase === 'szedes');

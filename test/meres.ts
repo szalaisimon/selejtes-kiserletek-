@@ -31,7 +31,7 @@ for (const [index, length] of (['rovid', 'kozepes', 'hosszu'] as const).entries(
         if (b.wakers.length) arrived++;
         const w = new World(seed);
         w.seats.forEach((s, i) => (s.out = !seats[i]));
-        w.lives = b.state().lives;
+        w.lives = b.state().start;
         w.finalId = id;
         w.setMode('donto');
         let ticks = 0;

@@ -225,6 +225,28 @@ test('csak a VIP telefonja indít: szakadás után visszakapja, figuraváltásko
   b.leave(); c.leave(); d.ws.terminate();
 });
 
+test('hibás szabály a szerveren: a játszma a táblával folytatódik, a hiba a naplóba kerül', async () => {
+  await emptied();
+  const p = await phone('hibas-szabaly'), d = await display(), { match, world } = server, log: string[] = [], original = console.error;
+  console.error = (...a: unknown[]) => { log.push(a.join(' ')); };
+  try {
+    await sleep(60);
+    match.next();
+    for (let i = 0; i < 60 && match.screen === 'board'; i++) { match.next(); await sleep(20); }
+    assert.equal(match.screen as string, 'practice');
+    const { id } = world.mode;
+    match.next();
+    for (let i = 0; i < 100 && (match.screen as string) !== 'play'; i++) await sleep(50);
+    world.rules = { step() { throw new Error('szándékos hiba'); }, state: () => ({}) as never, done: false };
+    await waitFor(() => match.screen === 'results' && d.match()?.screen === 'results', 'ünneplés');
+    assert.ok(match.board);
+    match.next();
+    await waitFor(() => p.screens().at(-1).screen === 'board', 'tábla');
+    assert.ok(log.some((l) => /szándékos hiba/.test(l)) && log.some((l) => l.includes(`Hibas jatek: ${id}, play. Folytatas: results`)), log.join('|'));
+    assert.ok(d.states().at(-1).figures.length, 'a kijelző tovább kap képet');
+  } finally { console.error = original; d.send({ t: 'lobby' }); await sleep(50); p.leave(); d.ws.terminate(); }
+});
+
 test('csak az engedélyezett fájlokat adja ki', async () => {
   const get = (p: string) => fetch(`http://127.0.0.1:${server.port}${p}`).then((r) => r.status);
   assert.equal(await get('/'), 200);

@@ -180,6 +180,16 @@ try {
     await shot(laptop, `sorsolas-${reducedMotion}`);
     await laptop.waitForSelector('#practice', { state: 'visible', timeout: 10000 * slow });
     assert.equal((await laptop.locator('#note b').textContent()).trim(), winner, 'a kisorsolt játék indul');
+    // Futó játszmából egyetlen Esc nem lép ki, a 2 mp-en belüli második igen. A felirat magától eltűnik.
+    await laptop.keyboard.press('Escape');
+    assert.equal(await laptop.locator('#kilepes').innerText(), 'Még egy Esc: vége a játszmának');
+    await shot(laptop, 'esc');
+    await laptop.waitForSelector('#kilepes', { state: 'hidden', timeout: 4000 * slow });
+    await laptop.waitForTimeout(300);
+    assert.ok(await laptop.locator('#practice').isVisible(), 'egy Esc után tovább megy');
+    await laptop.keyboard.press('Escape'); await laptop.waitForTimeout(2400);
+    await laptop.keyboard.press('Escape'); await laptop.waitForTimeout(300);
+    assert.ok(await laptop.locator('#practice').isVisible(), 'két távoli Esc sem lép ki');
     await laptop.keyboard.press('Escape');
     await phones[0].waitForSelector('#card', { state: 'visible' });
     await laptop.waitForTimeout(800);

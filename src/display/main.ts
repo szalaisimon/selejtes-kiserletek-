@@ -455,6 +455,16 @@ $('options-close').onclick = () => hide($('options'), true);
 $('options').onclick = (e) => { if (e.target === $('options')) hide($('options'), true); };
 $('games').onclick = (e) => { if (e.target === $('games') && !editing) closePicker(); };
 for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => sound.unlock());
+/** Futó játszmából csak a 2 mp-en belüli második Esc lép ki, hogy egy véletlen nyomás ne vigye el az estét. */
+const ESC_MS = 2000;
+let escAt = -Infinity, escTimer = 0;
+function leave() {
+  const running = !!match?.board && match.screen !== 'lobby' && match.screen !== 'final', now = performance.now(), sure = now - escAt < ESC_MS;
+  clearTimeout(escTimer);
+  hide($('kilepes'), !running || sure);
+  escAt = running && !sure ? now : -Infinity;
+  if (!running || sure) send({ t: 'lobby' }); else escTimer = window.setTimeout(() => hide($('kilepes'), true), ESC_MS);
+}
 // Játékot betű nem indít, mert egy véletlen gomb elvinné a játszmát. Kipróbálni csak a Próba menüből lehet.
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -462,7 +472,7 @@ addEventListener('keydown', (e) => {
   if (!$('games').hidden && (e.key === ' ' || e.key === 'Enter' || (editing && e.key.length === 1))) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
   else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { closePicker(); hide($('options'), !$('options').hidden); }
-  else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) closePicker(); else send({ t: 'lobby' }); }
+  else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) closePicker(); else leave(); }
   else if (e.key.toLowerCase() === 'm') sound.toggle();
   else if (e.key.toLowerCase() === 'z') cycleVolume('music');
   else if (e.key.toLowerCase() === 'h') cycleVolume('effects');

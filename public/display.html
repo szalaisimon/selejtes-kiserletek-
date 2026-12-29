@@ -263,6 +263,7 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 #qr{width:min(49vh,30vw)!important;height:min(49vh,30vw)!important}
 #settings #music,#settings #effects{font-variant-numeric:tabular-nums}
 #volume{position:fixed;right:3vh;bottom:3vh;padding:1vh 2vh;background:var(--ink);color:var(--enamel);font-size:4vh;pointer-events:none}
+#kilepes{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:1.6vh 3vh 1.9vh;background:var(--enamel);color:var(--ink);font-size:5.4vh;white-space:nowrap;pointer-events:none;box-shadow:0 0 0 .55vh var(--ink)}
 #perf{position:fixed;left:0;bottom:0;padding:4px 10px;font-size:15px;background:var(--ink);color:var(--enamel)}
 #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#a9d6ef;font:900 8vh/1.1 Tabla,sans-serif;text-align:center;padding:8vh}
 @keyframes stamp{from{opacity:0;transform:rotate(-7deg) scale(1.9)}}
@@ -383,6 +384,7 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
 <div id="help" class="sign" hidden><div></div></div>
 <div id="hang" hidden><svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M4 22h13L34 8v48L17 42H4z"/><path d="M42 24 58 40M58 24 42 40" stroke="currentColor" stroke-width="7"/></svg><span></span></div>
 <div id="volume" class="big" hidden></div>
+<div id="kilepes" class="big" hidden>Még egy Esc: vége a játszmának</div>
 <div id="perf" hidden></div>
 <div id="msg">A labor bemelegszik...</div>
 <script src="/display.js"></script>

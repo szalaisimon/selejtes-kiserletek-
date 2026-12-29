@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { PHASE } from '../src/game/phases.ts';
 import { SHORT_ROUNDS } from '../src/game/palya.ts';
 import { placings } from '../src/game/scoring.ts';
-import { CELEBRATE, Match, MIN_FIGURES } from '../src/server/match.ts';
+import { CELEBRATE, Match, MAX_FAULTS, MIN_FIGURES } from '../src/server/match.ts';
 import { melyikDonto } from '../src/minigames/donto/state.ts';
 import { World } from '../src/server/world.ts';
 import { DEFAULT_OPTIONS, type GameOptions } from '../src/shared/protocol.ts';
@@ -233,6 +233,59 @@ describe('létszám', () => {
     const { m } = joined(1); m.move(0, 5); begin(m, [5]); m.board!.parts[5] = ['agy', 'lab']; run(m, 30, [], [5]); assert.equal(m.screen, 'practice', 'akit visszavárunk, arra vár');
     m.world.setBot(5, true); until(m, 'play', []); finish(m); board(m, []); assert.equal(m.world.seats[5].out, false, 'a gép viszi tovább');
     const had = m.board!.parts[5].length; m.world.setBot(5, false); m.comeBack(5); assert.equal(m.board!.parts[5].length, had); assert.ok(had >= 1);
+  });
+});
+
+describe('hibás játék', () => {
+  /** Mint a szerver: ha a lépés kivételt dob, a játszma megmenti magát. */
+  const step = (m: Match, who: number[]) => { try { m.step(DT, who); m.world.extra(); who.forEach((i) => m.phone(i)); return false; } catch { m.rescue(); return true; } };
+  const safe = (m: Match, who: number[], test: () => boolean, max = 60) => { for (let i = 0; i < max * 60; i++) { if (test()) return; step(m, who); } assert.fail(`nem jött el, itt áll: ${m.screen}`); };
+  const bad = () => { throw new Error('szándékos hiba'); };
+  const state = (m: Match) => ({ parts: m.board!.parts.map((p) => p.length), at: [...m.board!.at], round: m.info().round });
+  test('minijátékban: lezárul az addigi pontokkal, jön a tábla, és megy tovább a játszma', () => {
+    for (const method of ['step', 'state'] as const) {
+      const { m, who } = joined(3); begin(m, who); m.next(); until(m, 'play', who); m.world.seats.forEach((s, i) => { s.score = [2, 9, 5, 0][i] ?? 0; });
+      const { board: table } = m, { round } = state(m); m.world.rules = { step() {}, state: () => ({}) as never, done: false, [method]: bad };
+      assert.equal(step(m, who), true); assert.equal(m.screen, 'results'); assert.equal(m.board, table, 'a tábla megmaradt');
+      assert.deepEqual(m.info().result!.place.slice(0, 4), [3, 1, 2, 4]); assert.deepEqual(m.info().result!.winners, [1]); assert.equal(m.world.extra(), null);
+      safe(m, who, () => m.screen === 'board'); assert.equal(m.board!.parts[1].length, 1); board(m, who); assert.equal(m.screen, 'practice'); assert.equal(m.info().round, round + 1); assert.ok(m.world.rules);
+    }
+  });
+  test('próbában és rajtnál is: a próba pontjai nem számítanak, mindenki egyforma', () => {
+    for (const phase of ['practice', 'countdown']) {
+      const { m, who } = joined(2); begin(m, who); if (phase === 'countdown') { m.next(); m.step(DT, who); } assert.equal(m.screen, phase);
+      m.world.seats[0].score = 50; m.world.rules!.state = bad; assert.equal(step(m, who), true);
+      assert.equal(m.screen, 'results'); assert.deepEqual(m.info().result!.place.filter((x) => x !== null), [1, 1, 1, 1]);
+    }
+  });
+  test('döntőben: a döntő újraindul ugyanazzal a pályával és életekkel, a tábla állása megmarad', () => {
+    for (const phase of ['practice', 'countdown', 'play'] as const) {
+      const { m, who } = joined(3); begin(m, who); m.board!.parts[1] = [...PARTS]; m.board!.at[1] = GOAL - 1; finish(m); board(m, who); assert.ok(m.finale);
+      if (phase !== 'practice') { m.next(); until(m, phase, who); }
+      const before = { ...state(m), finalId: m.world.finalId, lives: [...m.world.lives] }; m.world.rules!.step = m.world.rules!.state = bad as never;
+      if (step(m, who) === false) assert.fail('nem dobott');
+      assert.equal(m.screen, phase === 'practice' ? 'practice' : 'countdown', 'élesben rögtön a visszaszámlálás jön'); assert.equal(m.finale, true);
+      assert.deepEqual({ ...state(m), finalId: m.world.finalId, lives: [...m.world.lives] }, before);
+      if (phase === 'practice') m.next();
+      until(m, 'play', who); assert.deepEqual((m.world.rules as unknown as { lives: number[] }).lives, before.lives.map((l, i) => (m.world.seats[i].out ? -1 : l)));
+      rajt(m); finish(m); assert.equal(m.screen, 'final');
+    }
+  });
+  test('ismétlődő hiba a váróba visz, végtelen kör nélkül; egy rendben lezárt játék után újra van türelem', () => {
+    const broken = (m: Match, times: number) => { const set = m.world.setMode; let left = times; m.world.setMode = function (this: World, ...a: Parameters<World['setMode']>) { if (left-- > 0) { m.world.rules = null; bad(); } return set.apply(this, a); }; };
+    const { m, who } = joined(2); begin(m, who); m.board!.at[0] = GOAL - 1; finish(m); while (!m.board!.done) { for (const i of who) { const ask = m.board!.asked(i); if (ask) m.decide(i, ask, 0); } m.board!.step(DT, (i) => who.includes(i)); }
+    broken(m, Infinity); assert.equal(step(m, who), true); assert.equal(m.screen, 'lobby', 'a döntő fel sem épül'); assert.equal(m.board, null);
+    // Minden minijáték elromlik: az első három után tovább, a negyediknél váró.
+    const n = joined(2, 5); begin(n.m, n.who); let faults = 0;
+    while (n.m.screen !== 'lobby') { if (n.m.live) { n.m.world.rules = { step: bad, state: () => ({}) as never, done: false }; } if (step(n.m, n.who)) faults++; for (const i of n.who) { const ask = n.m.board?.asked(i); if (ask) n.m.decide(i, ask, 0); } assert.ok(faults <= MAX_FAULTS + 1); }
+    assert.equal(faults, MAX_FAULTS + 1);
+    const o = joined(2, 6); begin(o.m, o.who);
+    for (let k = 0; k < MAX_FAULTS * 2; k++) { o.m.world.rules = { step: bad, state: () => ({}) as never, done: false }; assert.equal(step(o.m, o.who), true); assert.equal(o.m.screen, 'results', `${k}`); o.m.next(); board(o.m, o.who); if (o.m.finale) break; o.m.next(); until(o.m, 'play', o.who); (o.m.world as unknown as { rules: object }).rules = { step() {}, state: () => ({}), done: true }; o.m.step(DT, o.who); assert.equal(o.m.screen, 'results'); o.m.next(); board(o.m, o.who); if (o.m.finale) break; }
+    assert.notEqual(o.m.screen, 'lobby');
+  });
+  test('egyetlen játék próbáján a hiba a váróba visz, és a végeredményt nem viszi el', () => {
+    const { m, who } = joined(1); m.pick('lift'); m.world.rules!.step = bad; assert.equal(step(m, who), true); assert.equal(m.screen, 'lobby');
+    begin(m, who); m.board!.at[0] = GOAL - 1; finish(m); board(m, who); finish(m); assert.equal(m.screen, 'final'); m.world.rules!.state = bad; assert.equal(step(m, who), true); assert.equal(m.screen, 'final'); assert.equal(step(m, who), false);
   });
 });
 

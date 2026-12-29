@@ -9,7 +9,7 @@ import {
 } from '../shared/protocol.ts';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS } from '../shared/characters.ts';
-import { MODES } from '../shared/modes.ts';
+import { FINALE } from '../shared/modes.ts';
 import { lanAddresses } from './addresses.ts';
 import { Match } from './match.ts';
 
@@ -154,11 +154,11 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
   };
   /** Egy hibás minijáték se állítsa le az estét: naplózzuk (egyformát csak egyszer), és megy tovább. */
   let reported = '';
-  const attempt = (run: () => void, rescue?: () => void) => {
+  const attempt = (run: () => void, rescue?: (e: unknown) => void) => {
     try { run(); } catch (e) {
-      if (String(e) !== reported) console.error('  Hiba jatek kozben:', e);
+      const fresh = String(e) !== reported;
       reported = String(e);
-      rescue?.();
+      if (rescue) rescue(fresh ? e : null); else if (fresh) console.error('  Hiba jatek kozben:', e);
     }
   };
 
@@ -290,7 +290,14 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
 
   // A Windows időzítői pontatlanok, ezért a ténylegesen eltelt idő alapján lépünk.
   let last = now(), debt = 0;
-  const loop = setInterval(() => attempt(tick, () => { match.toLobby(); world.setMode(MODES[0].id); }), 4);
+  /** Ha egy játék szabálya hibás, a játszma menthető része megmarad. Játszma közben az ismétlődő hibát is naplózzuk, a játék nevével. */
+  const rescue = (error: unknown) => {
+    const running = !!match.board;
+    const where = `${world.mode.id === FINALE.id ? `donto (${world.finalId})` : world.mode.id}, ${match.screen}`, more: unknown[] = [];
+    match.rescue((e) => { more.push(e); });
+    if (running || error) console.error(`  Hibas jatek: ${where}. Folytatas: ${match.screen}.`, error ?? reported, ...more);
+  };
+  const loop = setInterval(() => attempt(tick, rescue), 4);
   function tick() {
     const time = now(), gap = time - last;
     last = time;

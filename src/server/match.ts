@@ -13,6 +13,8 @@ import { World } from './world.ts';
 export const MIN_FIGURES = 4;
 /** Ennyi ideig ünneplik a minijáték győztesét, mielőtt a tábla jön. */
 export const CELEBRATE = 3.2;
+/** Ennyi hibát él túl egymás után a játszma. Egy rendben befejezett játék nullázza. */
+export const MAX_FAULTS = 3;
 
 /** A játszma: váró, a szabály, majd körönként próba -> 3-2-1 -> játék -> pálya. Amikor valaki felébreszti a Pácienst, jön a döntő, utána a végeredmény. Hálózatról nem tud. */
 export class Match {
@@ -51,6 +53,8 @@ export class Match {
   options: GameOptions = { ...DEFAULT_OPTIONS };
   /** Az ünneplésből hátralévő mp, és ami utána a táblára kerül. */
   private party = 0;
+  /** Hibák az utolsó rendben befejezett játék óta. */
+  private faults = 0;
   private waiting: { place: (number | null)[]; playing: boolean[] } | null = null;
 
   constructor(seed = Date.now()) {
@@ -99,8 +103,8 @@ export class Match {
       return [];
     }
     const changed = this.flow.step(dt, owners, owners.length === 0);
-    if (changed === 'countdown') this.world.setMode(this.world.mode.id); // Tiszta lap, mindenki a helyén.
-    if (changed === 'results') { this.finish(); return []; }
+    if (changed === 'countdown') this.lineUp();
+    if (changed === 'results') { this.end(); return []; }
     if (this.screen === 'results') { if (this.flow.left === 0) this.begin(this.world.mode.id); return []; }
     this.go(this.flow.phase);
     if (!this.live) return [];
@@ -108,7 +112,7 @@ export class Match {
     if (this.board && this.screen === 'play') count(this.board.stats, this.world.mode.id, events);
     if (this.world.done) {
       if (this.screen === 'practice') this.world.setMode(this.world.mode.id, true); // A próba újrakezdődik, amíg mindenki kész nem lesz.
-      else { this.flow.finish(); this.finish(); }
+      else { this.flow.finish(); this.end(); }
     }
     return events;
   }
@@ -188,6 +192,7 @@ export class Match {
     this.board = new Board(this.rng,plan.rounds,plan.start,plan);
     this.board.previousFinal=this.lastFinal;
     this.round = 0;
+    this.faults = 0;
     this.result = null;
     this.seatFigures();
     const playing = this.world.seats.map(s => !s.out);
@@ -246,6 +251,38 @@ export class Match {
     this.result = null;
   }
 
+  /**
+   * Egy játék szabálya kivételt dobott. A játszma nem vész el: a minijáték az addigi pontokkal lezárul, és jön a tábla, a döntő újraindul.
+   * Ha a hiba `MAX_FAULTS`-nál többször ismétlődik, vagy nem megy játszma, a váró jön. `log`: minden közben jött hibát megkap.
+   */
+  rescue(log: (e: unknown) => void = () => {}): void {
+    for (;;) {
+      this.world.rules = null; // A hibás szabályt és pályaelemet többé senki sem kérdezi meg, a következő játék újat hoz.
+      this.world.elements = [];
+      if (!this.board || this.idle || ++this.faults > MAX_FAULTS) {
+        if (this.screen !== 'final') this.toLobby();
+        return;
+      }
+      try { this.recover(); return; } catch (e) { log(e); }
+    }
+  }
+  private recover(): void {
+    const board = this.board!, starting = this.screen === 'board' && board.done; // Már a játék felépítése hibás.
+    if (starting ? board.over : this.finale) {
+      const live = this.screen === 'countdown' || this.screen === 'play';
+      this.round--;
+      this.begin(FINALE.id);
+      if (live) { this.flow.skipPractice(); this.flow.step(0, []); this.lineUp(); this.go(this.flow.phase); }
+    } else if (starting || this.live || this.screen === 'countdown') {
+      // Élesben az addigi pont számít. A próbában még senkinek sincs, ott mindenki egyforma.
+      for (const s of this.world.seats) if (this.screen !== 'play' || !Number.isFinite(s.score)) s.score = s.falls = 0;
+      this.finish();
+    } // A táblán és az ünneplés alatt elég, hogy a hibás szabály eltűnt.
+  }
+
+  /** Tiszta lap a rajthoz, mindenki a helyén. */
+  private lineUp(): void { this.world.setMode(this.world.mode.id); }
+
   private begin(id: string): void {
     const mode = findMode(id)!, finale = id === FINALE.id;
     if (this.board && !finale) {
@@ -281,6 +318,8 @@ export class Match {
     });
   }
 
+  /** Rendben ért véget a játék. */
+  private end(): void { this.faults = 0; this.finish(); }
   /** Vége a játéknak: a helyezésért a pályán jár jutalom. A döntő után végeredmény, egyetlen játéknál eredménytábla. */
   private finish(): void {
     const { seats } = this.world, playing = seats.map((s) => !s.out), who = playing.flatMap((p, i) => (p ? [i] : []));

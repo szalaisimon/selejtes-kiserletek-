@@ -15,7 +15,9 @@ for (const m of [...MODES, FINALE]) {
     assert.doesNotMatch(`${m.name}${m.verb}${m.hint}${m.leiras}`, /\u2014/);
   });
   test(`${m.name}: a leírás megnevezi, amit a telefonon csinálni kell`, () => {
-    for (const b of m.controls.buttons) assert.ok(m.leiras.includes(b.label), `hiányzik a gomb: ${b.label}`);
+    // A Pukivacsora gombjain játékonként más ételek vannak, ott a leírás együtt nevezi meg őket.
+    if (m.controls.buttons.some((b) => b.etel)) assert.match(m.leiras, /ételek gombjaival/);
+    else for (const b of m.controls.buttons) assert.ok(m.leiras.includes(b.label), `hiányzik a gomb: ${b.label}`);
     if (m.controls.stick) assert.match(m.leiras, /húzd az ujjad a telefonon/i);
     // A „kar” a testrészt is jelenti, ezért az irányítást nem hívjuk így.
     assert.doesNotMatch(m.leiras, /\bkar(t|ral)?\b/i);

@@ -3,7 +3,7 @@ import type { Modifiers } from '../game/actor.ts';
 import type { ArenaId } from '../game/arenas.ts';
 import type { ElementKind } from '../game/elements.ts';
 import type { RulesId } from '../minigames/index.ts';
-import { ETELEK, ETEL_NEV, type Etel } from './etelek.ts';
+import { ETELEK, ETEL_NEV, FOGAS, type Etel } from './etelek.ts';
 import type { Action } from './protocol.ts';
 
 /** Amit egy játék a telefontól kér. Csak ez jelenik meg rajta. */
@@ -150,9 +150,9 @@ export const MODES: readonly Mode[] = [
   { id: 'vagas', name: 'Vágd ketté!', family: 'szemmertek', verb: 'FELEZZ!', hint: 'A piócát két vonallal harmadold, a vágások ne keresztezzék egymást!',
     leiras: 'Húzz egy vonalat a telefonon, hogy két egyenlő részt kapj. Minél pontosabb vagy, annál több pont jár, a piócát pedig dupla pontért két vágással harmadold.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'vagas', hideClock: true, controls: { stick: false, gesture: 'vagas', buttons: [] } },
-  { id: 'puki', name: 'Pukivacsora', family: 'memoria', verb: 'MIT EVETT?', hint: 'Minden étel a maga módján pukizik. Hibátlan sorért plusz két pont jár!',
-    leiras: 'Jegyezd meg, melyik étel hogyan pukizik, mert utána csak a hangot hallod. A PIZZA, RÁNTOTT HÚS, HÚSLEVES, KRUMPLI és HALRUDACSKA gombbal tippelj sorban, és minden jó tipp egy pont.', seconds: 89, arena: null, score: 'sajat', items: 0,
-    rules: 'puki', hideClock: true, controls: { stick: false, buttons: ETELEK.map((etel, i) => ({ action: (['v1', 'v2', 'v3', 'v4', 'v5'] as const)[i], label: ETEL_NEV[etel], etel })) } },
+  { id: 'puki', name: 'Pukivacsora', family: 'memoria', verb: 'MIT EVETT?', hint: 'Ma melyik étel hogyan pukizik? Minden vacsorán más! Hibátlan sorért plusz két pont jár.',
+    leiras: 'Jegyezd meg az étlapról, melyik étel hogyan pukizik, mert minden vacsorán más, és utána csak a hangot hallod. Az ételek gombjaival tippelj sorban a telefonon, és minden jó tipp egy pont.', seconds: 94, arena: null, score: 'sajat', items: 0,
+    rules: 'puki', hideClock: true, controls: { stick: false, buttons: ETELEK.slice(0, FOGAS).map((etel, i) => ({ action: (['v1', 'v2', 'v3', 'v4', 'v5'] as const)[i], label: ETEL_NEV[etel], etel })) } },
 ];
 
 /** A hat pálya közös irányítása. Külön is kipróbálhatók a döntők, a minijátékok sorsolásában nem szerepelnek. */

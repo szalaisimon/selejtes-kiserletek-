@@ -29,16 +29,16 @@ A futásban, a csirkereptetésben és a mosásban minden megelőzött ellenfél 
 
 A **Próba** menüből indítható. Konor és Kolen, a két sztár egyre hosszabb vacsorát ad elő, a szobának pedig ki kell találnia, mit ettek. Olvasni sem kell hozzá tudni, mert a telefon gombjain az ételek rajza is ott van.
 
-| Étel | Hang | Felhő |
-| --- | --- | --- |
-| Pizza | hosszú, nyúlós trombitálás, a végén rotyogva elfogy | nagy, kerek |
-| Rántott hús | száraz, szakadozott recsegés | szögletes kockák |
-| Húsleves | nedves bugyborékolás, a végén szürcsölés | spirál |
-| Krumpli | egyre sűrűbb kis prütyök, a végén egy nagy | sok apró pamacs |
-| Halrudacska | rövid, sípoló nyikk és egy cuppanás | buborékok |
+Minden vacsora más. Az étlapra tizenkét ételből öt kerül, mindegyikhez külön sorsoljuk a hangot és a felhőt, szintén tizenkettő közül. Két egymást követő vacsorán ételből, hangból és felhőből is legalább három új, és ami az előzőn összetartozott, az most biztosan nem.
 
-- **Étlap:** az elején mind az öt étel bemutatkozik, felváltva Konorral és Kolennel, hogy mindkettőjük hangját megszokd. A próbakör szabad kóstoló. Magától is végigmegy az étlapon, utána a gombok szólaltatják meg a hangokat, sorban, egymásba vágás nélkül.
-- **Menetek:** 1, 2, 3, 4, majd 5 puki. Az első kettő Konoré, a következő kettő Kolené, az ötödikben felváltva jönnek. Ugyanaz az étel sosem jön kétszer egymás után.
+| Készlet | Elemei |
+| --- | --- |
+| Ételek | pizza, rántott hús, húsleves, krumpli, halrudacska, babfőzelék, büdös sajt, tükörtojás, káposzta, hotdog, fánk, csili |
+| Hangok | nyúlós trombita, száraz recsegés, bugyborékolás szürcsöléssel, sűrűsödő pattogás, sípoló nyikk, lefulladó csónakmotor, három kürtszó, elengedett lufi, beragadó és kiszakadó, sziréna, suttogó, ami a végén lebukik, öt lépcsőfok lefelé |
+| Felhők | gomoly, kockák, csiga, pamacsok, buborékok, szív, csillag, karika, gombafelhő, viharfelhő, kígyó, tölcsér |
+
+- **Étlap:** az elején mind az öt étel bemutatkozik, felváltva Konorral és Kolennel, hogy mindkettőjük hangját megszokd, a végén pedig 2,6 mp-ig az egész étlap egyszerre látszik a felhőkkel. A próbakör szabad kóstoló, és ugyanaz az étlapja, mint az utána jövő éles körnek. Magától is végigmegy az ételeken, utána a gombok szólaltatják meg a hangokat, sorban, egymásba vágás nélkül.
+- **Menetek:** 1, 2, 3, 4, majd 5 puki. Vacsoránként sorsoljuk, ki kezd: övé az első két menet, a társáé a következő kettő, az ötödikben felváltva jönnek. Ugyanaz az étel sosem jön kétszer egymás után.
 - **Tippelés:** 7 mp, a gyorsaság nem számít. A VISSZA gomb az utolsó ételt törli. Ha mindenki kész, 0,9 mp múlva zárunk, de egy visszavonás újra megnyitja a teljes időt.
 - **Pont:** jó helyen lévő ételenként 1, hibátlan sorért +2, az utolsó menetben minden dupla. A legtöbb elérhető pont 32.
 - **Késés:** a szerver a valódi nyomás ideje szerint dönt, és a zárás után 0,7 mp-ig várja az úton lévő tippeket. A fedők csak ezután kerülnek le.
@@ -56,7 +56,7 @@ A mosodában a három autóhoz sorban 49, 53 és 57 sikeres áthúzás kell. Egy
 | Mosások közti alapidő, mp | 0,266 / 0,225 / 0,197 | 0,245 / 0,229 / 0,218 |
 | Vágás legnagyobb oldalhibája a rajz szélességének százalékában | 8 / 4 / 1,65 | 7 / 4 / 2,45 |
 
-A játékonkénti biztonsági időkorlát 89 mp. A vágások 0,55–1,09 mp-enként jelennek meg, az utolsó vágás kezdetétől még 3,32 mp-ig látható az összes névre szóló mérleg. A százalék és a pont a vágás után 0,38 mp-nél jelenik meg. A szerver a részek területét az elforgatott kontúrból számolja, az azonos oldalra eső külön darabokat összeadja. A pontokat századpontig tartja nyilván. A kijelzett egész százalékok összege mindig 100.
+A játékonkénti biztonsági időkorlát 89 mp, a Pukivacsoráé a 2.0 óta 94 mp. A vágások 0,55–1,09 mp-enként jelennek meg, az utolsó vágás kezdetétől még 3,32 mp-ig látható az összes névre szóló mérleg. A százalék és a pont a vágás után 0,38 mp-nél jelenik meg. A szerver a részek területét az elforgatott kontúrból számolja, az azonos oldalra eső külön darabokat összeadja. A pontokat századpontig tartja nyilván. A kijelzett egész százalékok összege mindig 100.
 
 ## Mérések
 

@@ -5,7 +5,7 @@ import { loudness, RATE } from '../src/display/synth.ts';
 import { ALAPHANGOK, alaphang, type Hely } from '../src/display/alaphang.ts';
 import { World } from '../src/server/world.ts';
 import { TRACKS } from '../src/display/zene.ts';
-import { ETELEK } from '../src/shared/etelek.ts';
+import { HANGOK } from '../src/shared/etelek.ts';
 import { EFFECTS, PUKIK, type PukiHang } from '../src/shared/protocol.ts';
 import { CROAK, LEAP } from '../src/minigames/beka/rules.ts';
 import { UTEM } from '../src/minigames/puki/state.ts';
@@ -97,14 +97,14 @@ describe('hangok', () => {
       }
     }
   });
-  test('az öt puki messziről is más, Konor és Kolen pedig ugyanazt más hangon mondja', () => {
+  test('a tizenkét puki messziről is más, Konor és Kolen pedig ugyanazt más hangon mondja', () => {
     const kep = Object.fromEntries(PUKIK.map((p) => [p, hangkep(sample(p))]));
-    for (const s of ['konor', 'kolen'] as const) for (const a of ETELEK) for (const b of ETELEK) {
+    for (const s of ['konor', 'kolen'] as const) for (const a of HANGOK) for (const b of HANGOK) {
       if (a < b) assert.ok(hasonlo(kep[`${s}-${a}`], kep[`${s}-${b}`], 0) < 0.72, `${s}: ${a} és ${b} összetéveszthető`);
     }
-    for (const a of ETELEK) {
-      const jo = ETELEK.map((b) => hasonlo(kep[`konor-${a}`], kep[`kolen-${b}`], 8));
-      assert.equal(ETELEK[jo.indexOf(Math.max(...jo))], a, `${a}: ${jo.map((x) => x.toFixed(2))}`);
+    for (const a of HANGOK) {
+      const jo = HANGOK.map((b) => hasonlo(kep[`konor-${a}`], kep[`kolen-${b}`], 8));
+      assert.equal(HANGOK[jo.indexOf(Math.max(...jo))], a, `${a}: ${jo.map((x) => x.toFixed(2))}`);
       assert.ok(sample(`kolen-${a}`).length < sample(`konor-${a}`).length, 'Kolen a gyorsabb');
     }
     // A következő puki sosem vág bele az előzőbe.
@@ -220,12 +220,12 @@ describe('lejátszás', () => {
       sound.screen({ screen, mode: 'puki' } as never);
       const had = started.length;
       for (const p of PUKIK) { ctx.currentTime += 0.02; sound.world([fart(p)], []); sound.world([fart(p)], []); }
-      sound.world([fart('konor-hal'), fart('kolen-hal'), { type: 'score', slot: 2, points: 3, cue: 'pont' }], []);
+      sound.world([fart('konor-nyikk'), fart('kolen-lufi'), { type: 'score', slot: 2, points: 3, cue: 'pont' }], []);
       const mine = started.slice(had);
       assert.equal(mine.length, 2 * PUKIK.length + 3, 'egy sem maradt ki');
       PUKIK.forEach((p, i) => { for (const s of mine.slice(2 * i, 2 * i + 2)) assert.ok(s.rate === 1 && s.length === sample(p).length && s.offset === 0, p); });
     }
-    sound.toggle(); const n = cues(); sound.world([fart('konor-pizza')], []); assert.equal(cues(), n, 'némítva csend');
+    sound.toggle(); const n = cues(); sound.world([fart('konor-nyulos')], []); assert.equal(cues(), n, 'némítva csend');
   });
   test('Gumikarban hat játékos fogásai is csendesek, csak a bomba és az arany szól', async () => {
     const { sound, cues, ctx } = await fake();

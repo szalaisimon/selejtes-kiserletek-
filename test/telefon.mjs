@@ -278,7 +278,8 @@ try {
   await check('Pukivacsora: öt rajzos gomb, látszik a beadott sor, és az utolsó visszavonható', async () => {
     await pick('puki');
     assert.deepEqual(await page.locator('.pad').evaluateAll((l) => l.map((e) => [e.dataset.action, e.textContent, !!e.querySelector('svg')])),
-      [['v1', 'PIZZA', true], ['v2', 'RÁNTOTT HÚS', true], ['v3', 'HÚSLEVES', true], ['v4', 'KRUMPLI', true], ['v5', 'HALRUDACSKA', true]]);
+      current.controls.buttons.map((b) => [b.action, b.label, true]));
+    assert.equal(new Set(current.controls.buttons.map((b) => b.etel)).size, 5);
     assert.match(await page.locator('#sor').innerText(), /KÓSTOLJ/);
     await page.tap('[data-action="v5"]'); await wait(60);
     assert.deepEqual(sent.filter((m) => m.t === 'press').map((m) => m.action), ['v5']);

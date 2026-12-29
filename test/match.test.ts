@@ -337,8 +337,8 @@ describe('karakterválasztás', () => {
 describe('amit a telefon mutat', () => {
   test('irányítás csak próbán, visszaszámláláskor és játékban van, és mindig a játéké', () => {
     const { m, who } = joined(1); assert.equal(m.phone(0).controls, null);
-    // A Röntgen gombjai körönként mást írnak, azt a saját tesztje nézi.
-    for (const mode of MODES.filter((x) => x.id !== 'rontgen')) {
+    // A Röntgen gombjai körönként, a Pukivacsoráé vacsoránként mást írnak, azt a saját tesztjük nézi.
+    for (const mode of MODES.filter((x) => x.id !== 'rontgen' && x.id !== 'puki')) {
       m.pick(mode.id); assert.deepEqual(m.phone(0), { screen: 'practice', slot: 0, taken: [], controls: mode.controls, ready: false, place: null, gained: 0, board: null }, mode.id);
       m.setReady(0, true); assert.equal(m.phone(0).ready, true); m.step(DT, who); assert.equal(m.phone(0).screen, 'countdown'); assert.deepEqual(m.phone(0).controls, mode.controls);
       until(m, 'play', who); assert.deepEqual(m.phone(0).controls, mode.controls); until(m, 'results', who); assert.equal(m.phone(0).controls, null); assert.ok(m.phone(0).place! >= 1);

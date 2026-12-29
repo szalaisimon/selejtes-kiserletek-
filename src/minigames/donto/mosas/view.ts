@@ -329,7 +329,7 @@ export function mosas(): View<DontoState> {
         c.mesh.visible = true; c.mutat(s.lives[i]); c.mesh.position.set(cx[i], cy[i], 1.45); c.mesh.scale.setScalar(0.8 * (1 + 0.7 * Math.max(0, reng(pukkan[i], 12, 5)) + (t.fazis[i] ? 0.25 : 0)));
         const ks = keszlet[i], tl = t.tolt[i];
         if (tl >= 1 && kesz[i] < 1) kesz[i] = 1; else if (tl < 1) kesz[i] = 0; else kesz[i] = Math.min(9, kesz[i] + dt);
-        ks.g.visible = !repul; ks.g.position.set(cx[i] + 0.44, cy[i] + 0.44, 1.5); ks.g.rotation.z = 0.35; ks.g.scale.setScalar(tl >= 1 ? 1.15 * (1 + 0.6 * Math.max(0, reng(kesz[i] - 1, 14, 5))) : 0.3 + 0.55 * tl); ks.e.material.opacity = tl >= 1 ? 1 : 0.45;
+        ks.g.visible = !repul; ks.g.position.set(cx[i] + 0.55, cy[i] + 0.5, 1.5); ks.g.rotation.z = 0.35; ks.g.scale.setScalar(tl >= 1 ? 1.05 * (1 + 0.6 * Math.max(0, reng(kesz[i] - 1, 14, 5))) : 0.3 + 0.55 * tl); ks.e.material.opacity = tl >= 1 ? 1 : 0.45;
       }
 
       // ---------------------------------------------------------------- kamera

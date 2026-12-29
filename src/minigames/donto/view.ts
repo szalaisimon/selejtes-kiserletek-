@@ -361,6 +361,8 @@ export async function loadDonto(load: Load): Promise<View<DontoState>> {
     update(s, ctx) {
       const next = mind[melyikDonto(s)];
       if (next !== current) { current.root.visible = false; current = next; current.root.visible = true; }
+      // A színpad csak az irányt állítja be képkockánként. A bukfencet mindig egyenes figurán kezdjük, különben a kiesők polcán is ferdén állna.
+      for (const p of ctx.poses) p.node.rotation.x = p.node.rotation.z = 0;
       current.update(s, ctx);
     },
   };

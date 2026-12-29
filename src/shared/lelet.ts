@@ -40,14 +40,17 @@ export const LELETEK: Readonly<Record<string, Jatek>> = {
 };
 
 /** Ami egy körben egy játékossal történt, az eseményekből számolva. */
-export interface Kortortenet { esett: number; utott: number; robbant: number; megusz: number; lokott: number; ugras: number; pont: number }
-export const ures = (): Kortortenet => ({ esett: 0, utott: 0, robbant: 0, megusz: 0, lokott: 0, ugras: 0, pont: 0 });
+export interface Kortortenet { esett: number; utott: number; robbant: number; megusz: number; lokott: number; ugras: number; pont: number; /** Egy pillanatban legfeljebb egy, akárhány esemény jár vele. */ baj: number }
+export const ures = (): Kortortenet => ({ esett: 0, utott: 0, robbant: 0, megusz: 0, lokott: 0, ugras: 0, pont: 0, baj: 0 });
 export function feljegyez(k: readonly Kortortenet[], events: readonly WorldEvent[]): void {
+  const esett = new Set<number>(), baj = new Set<number>();
   for (const e of events) {
     const own = k[e.slot];
     if (e.type === 'hit' && e.by !== undefined && e.by !== e.slot && k[e.by]) k[e.by].lokott++;
     if (!own) continue;
-    if (e.type === 'out' || e.type === 'fell') own.esett++;
+    // A lökés és az átadott lombik ütés ugyan, de nem baleset.
+    if (e.type === 'out' || e.type === 'fell' || e.type === 'boom' || (e.type === 'hit' && e.by === undefined)) { if (!baj.has(e.slot)) own.baj++; baj.add(e.slot); }
+    if (e.type === 'out' || e.type === 'fell') { if (!esett.has(e.slot)) own.esett++; esett.add(e.slot); }
     else if (e.type === 'hit') own.utott++;
     else if (e.type === 'boom') own.robbant++;
     else if (e.type === 'safe') own.megusz++;

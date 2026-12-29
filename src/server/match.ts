@@ -184,7 +184,7 @@ export class Match {
     if (this.vip === slot) this.vip = null; // A régi gazdája végleg elment, az új ember nem örökli a hellyel együtt.
     this.taught.delete(slot);
     this.flow.setReady(slot, false);
-    if (this.board) this.world.lives[slot] = this.finalLives()[slot];
+    if (this.board) { this.world.lives[slot] = this.finalLives()[slot]; this.kartonok[slot] = ujKarton(); } // Más kórlapját nem örökli.
     // A döntőben egy gép átvétele nem törölheti a már elért helyezést.
     if (!this.finale || this.world.seats[slot].out) this.world.resetSlot(slot);
     this.owners = [...new Set([...this.owners, slot])];
@@ -359,6 +359,7 @@ export class Match {
     // Ugyanannak a döntőnek az ismételt próbáján sem jön elő újra.
     if (!finale || this.board || !this.finale) this.warmed = false;
     this.round++;
+    this.kor = [];
     this.result = null;
     this.seatFigures();
     if (this.board && finale) this.world.finalId = this.lastFinal = this.board.chosen as FinalId;
@@ -419,7 +420,7 @@ export class Match {
     return place.map((hely, i) => {
       if (hely === null) return '';
       const kor = this.kor[i] ?? ures(), mode = this.world.mode.id;
-      if (this.board) { const k = this.kartonok[i]; k.korok.push({ mode, hely, db }); k.baj += kor.esett + kor.utott + kor.robbant; }
+      if (this.board && this.screen === 'play') { const k = this.kartonok[i]; k.korok.push({ mode, hely, db }); k.baj += kor.baj; }
       return lelet(this.orvos, mode, kor, hely, hely === vege && hely > 1, this.mutans, this.volt);
     });
   }

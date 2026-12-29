@@ -7,7 +7,7 @@ export const MUTACIOK: Readonly<Record<string, Mutacio>> = {
   pres: { nev: 'TÜRELMETLEN PRÉS', mit: 'A prés szinte azonnal lecsaphat, és már az első menetben is ijesztget.' },
   lift: { nev: 'HAZUDÓS LIFT', mit: 'A lift szinte minden megálló előtt becsap: elhalkul, aztán mégis továbbzörög.' },
   haz: { nev: 'SZÉDÜLŐ HÁZ', mit: 'A ház minden menetben megfordul, úgyhogy a jó helyed mindig átkerül a túloldalra.' },
-  szem: { nev: 'SZEMZÁPOR', mit: 'Már az elején több szem jön, és repülés közben sokkal gyakrabban gondolják meg magukat.' },
+  szem: { nev: 'SZEMZÁPOR', mit: 'A szemek repülés közben sokkal gyakrabban meggondolják magukat, és hármótól már az elején több jön.' },
   csik: { nev: 'TURBÓTRUTYI', mit: 'Mindenki gyorsabban csúszik, és minden csepptől kétszer akkorát nő a csíkja.' },
   kosar: { nev: 'TITKOS SÚLY', mit: 'A súlyok csak az ugrás után zuhannak le, és senki sem tudja, melyik kosárba.' },
   kar: { nev: 'BOLOND KEVERŐ', mit: 'A rúd folyton megáll és meggondolja magát, ráadásul hamarabb vadul meg.' },

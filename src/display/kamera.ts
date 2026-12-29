@@ -40,8 +40,9 @@ export class Kamera {
   constructor(private readonly tv: HTMLElement, private readonly vetito: HTMLCanvasElement) { vetito.width = W; vetito.height = H; }
 
   /** Új menet: tiszta szalag. */
-  indul(): void { this.elenged(this.kor); this.elenged(this.kesz); this.kor = []; this.kesz = []; this.jo = this.keres = null; }
-  private elenged(k: Kocka[]): void { for (const { kep } of k) if (!this.tar.includes(kep)) this.tar.push(kep); }
+  indul(): void { const regi = [...this.kor, ...this.kesz]; this.kor = []; this.kesz = []; this.jo = this.keres = null; this.elenged(regi); }
+  /** A vászon csak akkor írható újra, ha sem a körben, sem a megtartott jelenetben nincs már rá szükség. */
+  private elenged(k: Kocka[]): void { for (const e of k) if (!this.kor.includes(e) && !this.kesz.includes(e) && !this.tar.includes(e.kep)) this.tar.push(e.kep); }
   /** Akiről a megtartott jelenet szól. */
   get fo(): number { return this.jo?.slot ?? 0; }
 
@@ -49,7 +50,8 @@ export class Kamera {
   felvesz(szinpad: HTMLCanvasElement, now: number, hol: () => Hely[]): void {
     if (now - this.utolso < this.koz) return;
     this.utolso = now;
-    const kep = this.kor.length >= HELY ? this.kor.shift()!.kep : this.tar.pop() ?? vaszon(W, H), g = kep.getContext('2d')!, start = performance.now();
+    if (this.kor.length >= HELY) this.elenged([this.kor.shift()!]);
+    const kep = this.tar.pop() ?? vaszon(W, H), g = kep.getContext('2d')!, start = performance.now();
     // A vászon közepéből 16:9-es részt veszünk, bármilyen arányú is a képernyő.
     const s = Math.min(szinpad.width / W, szinpad.height / H), w = W * s, h = H * s;
     g.drawImage(szinpad, (szinpad.width - w) / 2, (szinpad.height - h) / 2, w, h, 0, 0, W, H);
@@ -64,17 +66,15 @@ export class Kamera {
     const [mi, suly] = s, regi = this.keres ?? this.jo;
     // Ha épp most vettünk fel egy ugyanilyen erős jelenetet, a tömeges kiesésből az első szereplő marad.
     if (regi && (suly < regi.suly || (suly === regi.suly && now - regi.at < 400))) return;
-    if (this.keres) this.megtart();
     this.keres = { mi, suly, slot: e.slot, at: now };
   }
   private megtart(): void {
     const p = this.keres!;
     this.keres = null;
-    this.elenged(this.kesz);
-    // A megtartott képek kikerülnek a körből, a felvétel új vásznakkal folytatódik.
+    // A képek a körben is bent maradnak, mert egy rögtön következő, nagyobb esemény előzménye is ez.
+    const regi = this.kesz;
     this.kesz = this.kor.filter((k) => k.at >= p.at - ELOTTE * 1000);
-    this.elenged(this.kor.filter((k) => !this.kesz.includes(k)));
-    this.kor = [];
+    this.elenged(regi);
     this.jo = p;
   }
 

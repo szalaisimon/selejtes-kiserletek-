@@ -179,7 +179,7 @@ function show(next: PhoneScreen) {
   }
   release();
   lift();
-  showBoard(board, slot);
+  showBoard(board, slot, !!next.trutyi);
   if (board) return;
   // A név nélkül belépőt az alanya nevén hívjuk.
   const name = CHARACTERS.some((c) => c.name === myName) ? CHARACTERS[slot].name : myName;
@@ -235,13 +235,13 @@ onContact($('kerdes'), 'down', (e) => { if (screen?.trutyi && !screen.board?.ask
 
 // --- A Páciens: egyszerre mindig csak egy kérdés van. A szövegek készen jönnek. ---
 let asked = '', askedAt = 0;
-function showBoard(board: PhoneBoard | null, me: number) {
+function showBoard(board: PhoneBoard | null, me: number, dobhat: boolean) {
   if (!board) { asked = ''; return; }
   const { title, text, ask, parts, left, lives } = board, box = $('kerdes');
   if ($('cim').textContent !== title) $('cim').textContent = title;
   if ($('mondat').textContent !== text) $('mondat').textContent = text;
   // A gombok csak új kérdésnél épülnek újra, különben az ujj alól tűnnének el.
-  const key = ask ? JSON.stringify(ask) : `nincs${me}`;
+  const key = ask ? JSON.stringify(ask) : `nincs${me}${dobhat}`;
   if (key !== asked) {
     if (ask) { feedback(60); askedAt = performance.now(); } // Fel a fejjel: most te jössz.
     asked = key;
@@ -265,7 +265,8 @@ function showBoard(board: PhoneBoard | null, me: number) {
       else b.addEventListener('click', () => { if (performance.now() - askedAt > 350) go(); });
       return b;
     }));
-    if (!ask) box.append(Object.assign(new Image(), { src: `/portre/${me}.webp`, alt: '' }), Object.assign(document.createElement('small'), { textContent: 'Unatkozol? Koppints ide: trutyi a kijelzőre!' })); // Amíg nincs dolgod, magadat látod.
+    if (!ask) box.append(Object.assign(new Image(), { src: `/portre/${me}.webp`, alt: '' })); // Amíg nincs dolgod, magadat látod.
+    if (!ask && dobhat) box.append(Object.assign(document.createElement('small'), { textContent: 'Unatkozol? Koppints ide: trutyi a kijelzőre!' }));
   }
   const bag = $('keszlet'), content = `v${parts.join()}`;
   if (bag.dataset.van !== content) {

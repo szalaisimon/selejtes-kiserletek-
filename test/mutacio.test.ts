@@ -5,13 +5,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Rng } from '../src/game/rng.ts';
 import { CELEBRATE, Match } from '../src/server/match.ts';
 import { startServer } from '../src/server/server.ts';
+import { Kamera } from '../src/display/kamera.ts';
 import { World } from '../src/server/world.ts';
 import { HULLAM, musor } from '../src/minigames/kerek/state.ts';
 import { csomag, kibont } from '../src/minigames/vagas/shape.ts';
-import { KEPALAIRAS, LELETEK, lelet, ujKarton, ures, zarojelentes } from '../src/shared/lelet.ts';
+import { feljegyez, KEPALAIRAS, LELETEK, lelet, ujKarton, ures, zarojelentes } from '../src/shared/lelet.ts';
 import { MODES } from '../src/shared/modes.ts';
 import { MUTACIOK } from '../src/shared/mutaciok.ts';
-import { DEFAULT_OPTIONS, type GameOptions } from '../src/shared/protocol.ts';
+import { DEFAULT_OPTIONS, type GameOptions, type WorldEvent } from '../src/shared/protocol.ts';
 import { openDisplay, openPhone } from './kliens.ts';
 
 const DT = 1 / 60;
@@ -208,4 +209,41 @@ test('a szerveren trutyit csak akkor és olyan sűrűn lehet dobni, ahogy szabad
     assert.equal(kapott().length, 2);
     phone.leave(); laptop.ws.terminate();
   } finally { await server.close(); }
+});
+
+test('SZÉDÜLŐ HÁZ: hat fővel is minden menetben megfordul', () => {
+  for (const fo of [2, 4, 6]) for (let seed = 1; seed <= 12; seed++) {
+    const w = new World(seed); w.seats.forEach((s, i) => { s.out = i >= fo; }); w.setMode('haz', false, true);
+    const fordult = new Map<number, boolean>();
+    for (let t = 0; !w.done && t < w.mode.seconds; t += DT) { w.step(DT); const r = w.rules as unknown as { round: number; turn: number; open: boolean }; if (r.open && !w.done) fordult.set(r.round, !!fordult.get(r.round) || !!r.turn); }
+    assert.ok(fordult.size >= 3 && [...fordult.values()].every(Boolean), `${fo} fő, mag ${seed}`);
+  }
+});
+
+test('egy baleset egynek számít, a lökés nem az, és a hely új gazdája üres kórlapot kap', () => {
+  const k = [ures(), ures()], e = (type: string, slot: number, by?: number) => ({ type, slot, by }) as unknown as WorldEvent;
+  feljegyez(k, [e('hit', 0), e('out', 0), e('fell', 0), e('hit', 1, 0)]);
+  assert.deepEqual([k[0].baj, k[0].esett, k[1].baj, k[1].utott, k[0].lokott], [1, 1, 0, 1, 1]);
+  const m = new Match(3); m.join(0); m.step(DT, [0]); m.start();
+  const { kartonok } = m as unknown as { kartonok: ReturnType<typeof ujKarton>[] };
+  kartonok[1].baj = 13; m.join(1);
+  assert.deepEqual(kartonok[1], ujKarton());
+});
+
+test('a visszajátszásnak akkor is van előzménye, ha kisebb esemény jött a nagy előtt', () => {
+  const vaszon = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) as unknown as HTMLCanvasElement;
+  const g = globalThis as { document?: unknown }, regi = g.document;
+  g.document = { createElement: vaszon };
+  try {
+    for (const elony of [0, 300, 740]) {
+      const kamera = new Kamera(vaszon() as unknown as HTMLElement, vaszon()), belso = kamera as unknown as { kesz: { at: number; kep: unknown }[]; kor: { kep: unknown }[]; tar: unknown[] };
+      kamera.indul();
+      const e = (type: string) => ({ type, slot: 2 }) as unknown as WorldEvent, out = 5000;
+      for (let t = 10; t < 5700; t += 10) { if (t === out - elony) kamera.esemeny(e('hit'), t); if (t === out) kamera.esemeny(e('out'), t); kamera.felvesz(vaszon(), t, () => []); }
+      assert.ok(kamera.zar(5700, 'próba', false, 0, false));
+      assert.ok(out - belso.kesz[0].at > 900, `${elony} ms: ${out - belso.kesz[0].at} ms előzmény`);
+      const szabad = new Set(belso.tar); assert.ok([...belso.kesz, ...belso.kor].every((f) => !szabad.has(f.kep)), 'használt vászon nem írható felül');
+      assert.ok(new Set([...belso.kesz, ...belso.kor].map((f) => f.kep)).size + szabad.size < 130);
+    }
+  } finally { g.document = regi; }
 });

@@ -194,7 +194,9 @@ export class Haz implements Rules<HazState> {
     this.where.forEach((w, i) => { if (w !== 'talpon' && arena.playing(i)) this.revive(i); }); // A közben beülő most száll be.
     const n = this.where.filter((w) => w === 'talpon').length, places = PLACES[Math.max(0, Math.min(PLACES.length - 1, n - 2))][this.round];
     const all = LAPOK.map((_, i) => i).filter((i) => LAPOK[i].length === places), turns = this.turning.includes(this.round) ? all.filter(moves) : [];
-    const fit = [turns, all].map((l) => l.filter((i) => i !== this.lap)).find((l) => l.length) ?? all;
+    const uj = (l: number[]) => l.filter((i) => i !== this.lap);
+    // Elfajzva a forgás fontosabb, mint hogy ne ugyanaz a fal jöjjön.
+    const fit = [uj(turns), arena.mutans ? turns : [], uj(all)].find((l) => l.length) ?? all;
     this.lap = rng.pick(fit);
     this.turn = turns.includes(this.lap) ? 1 : 0;
     this.flip = rng.chance(0.5);

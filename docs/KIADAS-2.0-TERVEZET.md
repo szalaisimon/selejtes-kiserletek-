@@ -19,7 +19,7 @@ A sima körök szabályai, a tábla és a döntők nem változtak.
 | Prés | TÜRELMETLEN PRÉS | A prés szinte azonnal lecsaphat, és már az első menetben is ijesztget. |
 | Zörög a lift | HAZUDÓS LIFT | A lift szinte minden megálló előtt becsap: elhalkul, aztán mégis továbbzörög. |
 | Dől a ház | SZÉDÜLŐ HÁZ | A ház minden menetben megfordul, úgyhogy a jó helyed mindig átkerül a túloldalra. |
-| Szemdekázás | SZEMZÁPOR | Már az elején több szem jön, és repülés közben sokkal gyakrabban gondolják meg magukat. |
+| Szemdekázás | SZEMZÁPOR | A szemek repülés közben sokkal gyakrabban meggondolják magukat, és hármótól már az elején több jön. |
 | Trutyicsík | TURBÓTRUTYI | Mindenki gyorsabban csúszik, és minden csepptől kétszer akkorát nő a csíkja. |
 | Két kosár | TITKOS SÚLY | A súlyok csak az ugrás után zuhannak le, és senki sem tudja, melyik kosárba. |
 | Söprögető | BOLOND KEVERŐ | A rúd folyton megáll és meggondolja magát, ráadásul hamarabb vadul meg. |

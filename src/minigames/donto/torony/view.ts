@@ -89,6 +89,7 @@ function sulyKeszlet(root: Object3D) {
 
 /** Savtorony: barackszínű esti égbe nyúló torony, alatta a mindent elborító sav. */
 export function torony(): View<DontoState> {
+  let emel = 0;
   const root = new Group(), shot: Shot = { x: 0, y: KOZEP, z: 0, width: 19.9, height: 11.2, pitch: 4, fov: 22 };
   const hatter = taj(root), fal = torzs(root), sav = savto(root, 64, 30, T.sav), torott = letort(root);
   const polcok = Array.from({ length: 24 }, () => polcKeszlet(root));
@@ -304,7 +305,10 @@ export function torony(): View<DontoState> {
       // A bemelegítésnél távolabbról néz, hogy a tábla alatt is mindenki látszódjon, a rajtnál pedig közel jön.
       tavolrol += ((s.bemutato && s.bemutato.n < s.bemutato.db ? 1 : 0) - tavolrol) * (elso ? 1 : 1 - Math.exp(-2.2 * dt));
       shot.width = 19.9 + 3.2 * tavolrol; shot.height = 11.2 + 1.8 * tavolrol;
-      shot.y = KOZEP + 0.5 * tavolrol + r * Math.sin(time * 83 + 1);
+      // Ha valaki kiugrana a kép tetején, a kamera lágyan utánaemelkedik, hogy mindenki végig látsszon.
+      const legfelso = figures.reduce((m, f, i) => (f && !f.out && s.lives[i] > 0 ? Math.max(m, f.y + 2.5) : m), 0);
+      emel += (Math.max(0, Math.min(1.8, legfelso - 10.3)) - emel) * (1 - Math.exp(-6 * dt));
+      shot.y = KOZEP + 0.5 * tavolrol + emel + r * Math.sin(time * 83 + 1);
     },
   };
 }

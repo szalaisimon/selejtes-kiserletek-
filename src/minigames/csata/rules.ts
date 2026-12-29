@@ -10,7 +10,7 @@ import {
 const AGYU: Controls = { stick: false, buttons: [{ action: 'hold', label: 'TÖLTSD!' }] };
 const IJ: Controls = { stick: true, buttons: [] };
 const KARD: Controls = { stick: false, buttons: [{ action: 'tap', label: 'ÜSD!' }] };
-const SUGAR: Controls = { stick: false, buttons: [{ action: 'tap', label: 'NYOMJAD!' }] };
+const SUGAR: Controls = { stick: false, buttons: [{ action: 'tap', label: 'NYOMD!' }] };
 
 /** Egy harcos fejében: ami csak a szabályé. */
 interface Elme { h: Harcos; tolt: number; var: number; tett: number; huz: { x: number; z: number } | null; gep: number; cel: number; terv: number }
@@ -388,12 +388,12 @@ export class Csata implements Rules<CsataState> {
         return;
       }
       if (e.gep > 0 || e.var > 0) return;
-      const x = ijhely(h), kesik = 0.42, cel = this.sarkany && rng.chance(0.7) ? gerinc(this.sarkany.o + kesik + 0.35, rng.chance(0.3) ? 0 : rng.int(1, 5))
+      const x = ijhely(h), kesik = 0.42, cel = this.sarkany && rng.chance(0.7) ? gerinc(this.sarkany.o + kesik + 0.35, rng.chance(kez(0.15, 0.35, 0.7)) ? 0 : rng.int(1, 5))
         : (() => { const d = [...this.denever].filter((k) => Math.abs(k.x) < EG.x - 1).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[rng.int(0, 1)] ?? this.denever[0]; return d ? { x: d.x + d.b * d.seb * (kesik + 0.35), y: d.alap } : null; })();
       if (!cel) { e.gep = 0.2; return; }
-      const tav = Math.hypot(cel.x - x, cel.y - EG.vall), a = Math.atan2(cel.y - EG.vall + EG.g / 2 * (tav / EG.nyil) ** 2, cel.x - x) + rng.range(-1, 1) * kez(0.22, 0.12, 0.05);
+      const tav = Math.hypot(cel.x - x, cel.y - EG.vall), a = Math.atan2(cel.y - EG.vall + EG.g / 2 * (tav / EG.nyil) ** 2, cel.x - x) + rng.range(-1, 1) * kez(0.36, 0.17, 0.05);
       e.huz = { x: -Math.cos(a), z: Math.max(0.02, Math.sin(a)) }; e.cel = kesik;
-      e.gep = kesik + rng.range(0.3, 0.9) * kez(1.5, 1, 0.6);
+      e.gep = kesik + rng.range(0.3, 0.9) * kez(2, 1, 0.6);
     } else {
       const l = this.labdak.filter((k) => !k.v && this.hadak[k.h] === e).sort((a, b) => b.t - a.t)[0];
       if (!l) return;

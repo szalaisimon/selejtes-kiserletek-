@@ -113,8 +113,8 @@ export const SOUNDS: Record<Effect, Recipe> = {
   } },
   // Csatakürt: két hosszú, nyers fúvás kvintre emelkedve, sok felhanggal.
   kurt: { level: -22, gap: 1.5, make: (rng) => {
-    const d = clip(2.1);
-    for (const [at, len, f0] of [[0, 0.62, C3 * 0.75], [0.6, 1.35, C3 * 1.122]] as const) {
+    const d = clip(1.98);
+    for (const [at, len, f0] of [[0, 0.58, C3 * 0.75], [0.56, 1.3, C3 * 1.122]] as const) {
       const f = (t: number) => f0 * (1 - 0.09 * Math.exp(-t / 0.05)) * (1 + 0.006 * Math.sin(TAU * 5.5 * t)), env = (t: number) => Math.min(1, t / 0.06) * Math.min(1, Math.max(0, len - t) / 0.22) * (0.8 + 0.2 * Math.min(1, t / 0.3));
       for (const [n, ero] of [[1, 0.6], [2, 0.75], [3, 0.6], [4, 0.4], [5, 0.26], [6, 0.16]] as const) tone(d, len, (t) => n * f(t), (t) => ero * env(t) * Math.min(1, 0.35 + t / (0.05 * n)), 1.1, at);
       breath(d, rng, len, () => 640, 0.8, (t) => 0.16 * env(t), at);
@@ -130,8 +130,8 @@ export const SOUNDS: Record<Effect, Recipe> = {
   } },
   // Elpendülő húr és egy suhanás.
   ij: { level: -27, gap: 0.09, make: (rng) => {
-    const d = modes(clip(0.42), [[196, 0.9, 0.06], [294, 0.4, 0.045], [588, 0.22, 0.02]], 0.002);
-    tone(d, 0.16, glide(330, 180, 0.06), bump(0.003, 0.03), 1.6);
+    const d = modes(clip(0.42), [[196, 0.9, 0.06], [294, 0.4, 0.045], [588, 0.22, 0.02]], 0.005);
+    tone(d, 0.16, glide(330, 180, 0.06), bump(0.006, 0.03), 1.4);
     return breath(d, rng, 0.3, glide(1500, 3200, 0.2), 1.5, (t) => 0.42 * swell(0.28)(t), 0.02);
   } },
   // Penge penge ellen: hideg, nem harmonikus csengés éles éllel.
@@ -141,7 +141,7 @@ export const SOUNDS: Record<Effect, Recipe> = {
   } },
   // Töltődő sugár: egyre magasabb, egyre gyorsabban lüktető zengés.
   sugar: { level: -24, gap: 2, make: (rng) => {
-    const len = 2.6, d = clip(2.8), env = (t: number) => Math.min(1, t / 0.5) * Math.min(1, Math.max(0, len - t) / 0.25) * (0.72 + 0.28 * Math.sin(TAU * (4 + 5 * t) * t));
+    const len = 1.85, d = clip(1.98), env = (t: number) => Math.min(1, t / 0.35) * Math.min(1, Math.max(0, len - t) / 0.25) * (0.72 + 0.28 * Math.sin(TAU * (5 + 6 * t) * t));
     for (const [n, ero] of [[1, 0.7], [1.005, 0.6], [2, 0.42], [3.01, 0.25]] as const) tone(d, len, (t) => n * C3 * (0.75 + 1.25 * (t / len) ** 1.6), (t) => ero * env(t), 2);
     return breath(d, rng, len, glide(300, 2600, len), 1.2, (t) => 0.5 * (t / len) * env(t));
   } },
@@ -152,6 +152,12 @@ export const SOUNDS: Record<Effect, Recipe> = {
     breath(d, rng, 1.6, glide(520, 120, 1.1), 0.7, (t) => 0.65 * bump(0.03, 0.3)(t), 0.03);
     for (let i = 0; i < 9; i++) { const at = 0.35 + i * 0.11 + rng.range(0, 0.06); breath(d, rng, 0.06, () => rng.range(500, 1500), 1.5, (t) => rng.range(0.1, 0.2) * bump(0.002, 0.014)(t), at); }
     return close(d, 0.3);
+  } },
+  // Hadidob: nagy bőr, mély test, rövid ütőcsattanás.
+  hadidob: { level: -28, gap: 0, make: (rng) => {
+    const d = tone(clip(0.6), 0.5, glide(128, 62, 0.09), bump(0.005, 0.1), 1.7);
+    modes(d, [[96, 0.4, 0.09], [153, 0.22, 0.06], [221, 0.12, 0.04]], 0.003);
+    return close(breath(d, rng, 0.07, glide(1500, 500, 0.04), 0.8, (t) => 0.5 * bump(0.003, 0.012)(t)), 0.15);
   } },
   // Sárkány: két elhangolt torok hördülése, amely üvöltésbe nyílik, aztán leesik.
   sarkany: { level: -21, gap: 1.6, make: (rng) => {
@@ -219,6 +225,7 @@ export class Sound {
   private clips = new Map<Effect, Take[]>();
   private next = new Map<Effect, number>();
   private mode = '';
+  private utem = -1;
   private lastBomb = -9;
   private practicing = false;
   private effects: GainNode | null = null;
@@ -315,10 +322,10 @@ export class Sound {
   }
 
   /** Egy eseményhez egy hang. A két változat felváltva szól, a tempójel mindig pontos. */
-  private play(effect: Effect, delay = 0, signal = false): void {
+  private play(effect: Effect, delay = 0, signal = false, ero = 1): void {
     const { ctx, effects } = this, takes = this.clips.get(effect);
     if (!ctx || !effects || this.muted || !this.fxLevel || !takes || ctx.state !== 'running') return;
-    const loud = FELADVANY.has(effect) ? 1 : this.voices.allow(effect, ctx.currentTime, signal);
+    const loud = FELADVANY.has(effect) || effect === 'hadidob' ? ero : this.voices.allow(effect, ctx.currentTime, signal);
     if (!loud) return;
     // Az előjelzés elől a felzúgás is kitér. A futam záró csengője alatt viszont szólhat.
     if (signal && effect !== 'ding') this.alap?.elul();
@@ -363,6 +370,14 @@ export class Sound {
     const at=Math.floor(16*(1-(1-u)**2));
     if(at!==this.reel&&at>0)this.play(at===16?'ding':'tikk');
     this.reel=at;
+  }
+  /** Hadidobok a nagy csata alatt. A játék órájára járnak, a végső sugárnál gyorsabban. `null`: csend. */
+  hadidob(ora: number | null, gyors = false): void {
+    if (ora === null) { this.utem = -1; return; }
+    const n = Math.floor(ora * (gyors ? 6 : 4.4)), e = gyors ? [1, 0.45, 0.7, 0.45][n % 4] : [1, 0, 0, 0.45, 0.8, 0, 0.55, 0.45, 1, 0, 0.45, 0, 0.8, 0.45, 0.55, 0.7][n % 16];
+    if (n === this.utem) return;
+    this.utem = n;
+    if (e) this.play('hadidob', 0, false, e);
   }
   board(before: BoardState | null, b: BoardState): void {
     if (!before) return;

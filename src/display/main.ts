@@ -6,6 +6,8 @@ import QRCode from 'qrcode';
 import { Vector3 } from 'three';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
+import { CsataFelirat } from './csatafelirat.ts';
+import { CSAPATOK, FELVONASOK } from '../minigames/csata/state.ts';
 import { CSATA, FAMILIES, FINALE, MODES } from '../shared/modes.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { PARTS } from '../shared/palya.ts';
@@ -131,6 +133,7 @@ function connect() {
       if ((msg.events.length || msg.fx.length) && !document.hidden) {
         stage.handle(msg.events, msg.fx, msg.figures);
         sound.world(msg.events, msg.fx);
+        if (match?.screen === 'play' && frameState.extra?.kind === 'csata') csatalap.esemeny(msg.events, frameState.extra, performance.now());
         for (const ev of msg.events) {
           if (match?.screen !== 'play' || held) continue;
           kamera.esemeny(ev, performance.now());
@@ -331,10 +334,14 @@ function lesson(b: BemutatoAllapot | undefined) {
   $('lecke-hol').innerHTML = Array.from({ length: b.db }, (_, i) => `<i class="${i < b.n ? 'kesz' : i === b.n ? 'most' : ''}"></i>`).join('');
   replay(box);
 }
+const csatalap = new CsataFelirat($('csata'), nameOf);
 function tick() {
   if (!match || held) return;
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
-  const donto = frameState.extra;
+  const donto = frameState.extra, csata = donto?.kind === 'csata' && s === 'play' ? donto : null;
+  csatalap.draw(s === 'board' && match.board?.phase === 'csata', csata, performance.now());
+  sound.hadidob(csata && !['robban', 'dij'].includes(csata.sz) ? csata.ora : null, csata?.sz === 'sugar');
+  if (s === 'practice' && donto?.kind === 'csata') { const f = FELVONASOK[donto.fel]; text($('verb'), donto.sz === 'sugar' ? 'NYOMJÁTOK!' : f.cim); text($('hint'), donto.sz === 'sugar' ? 'A végén mindenki együtt nyomkodja a gombot.' : `${f.teendo[0]}${f.teendo.slice(1).toLocaleLowerCase('hu')} ${f.magyar}`); }
   lesson((s === 'practice' || s === 'play') && donto?.kind === 'donto' ? donto.bemutato : undefined);
   sound.lottery(s==='board'&&match?.board?.phase==='sorsolas'?table.drawLeft(left):null);
   if (s === 'board') { table.tick(left); stage.boardClock(left); }
@@ -344,7 +351,7 @@ function tick() {
     count('');
   } else if (s === 'countdown' || s === 'play') {
     const go = s === 'play', show = go ? ((left !== null && left > mode.seconds - 0.6) || between === 0 ? 'RAJT!' : between === 4 ? 'DUPLA!' : between ? String(between) : '') : String(Math.max(1, seconds));
-    count(show);
+    count(go && mode.id === CSATA.id ? '' : show);
     const extra = frameState.extra;
     cls(screens.hud, 'rush', go && extra?.kind === 'donto' && extra.rush && extra.phase === 'megy');
     const remaining = extra?.kind === 'gumikar' ? extra.remaining : seconds;
@@ -440,15 +447,16 @@ function plus(slot: number, value: string) {
 function drawResults(m: MatchInfo) {
   const r = m.result;
   if (!r) return;
+  const cs = m.mode === CSATA.id && frameState.extra?.kind === 'csata' ? frameState.extra.pont : [0, 0], csata = cs[0] === cs[1] ? null : CSAPATOK[cs[1] > cs[0] ? 1 : 0].nev; // Csatában a csapat győz, az nem holtverseny.
   const final = m.screen === 'final', first = r.winners[0] ?? 0, tie = r.winners.length > 1, place = r.place[first] ?? 1;
   const human = !!players[first]?.human, anyHuman = players.some((p) => p.human);
   $('won-sym').innerHTML = r.winners.map(symbolSvg).join('');
   $('won-sym').style.display = 'flex';
   const name = $('won-name');
-  text(name, tie ? 'HOLTVERSENY' : upper(nameOf(first)));
+  text(name, csata ? csata : tie ? 'HOLTVERSENY' : upper(nameOf(first)));
   name.style.fontSize = '';
   if (name.scrollWidth > name.clientWidth) name.style.fontSize = `calc(min(23vh,13vw)*${(name.clientWidth / name.scrollWidth).toFixed(3)})`;
-  text($('stamp'), tie ? 'EGYFORMA SELEJT' : final ? `${['I', 'II', 'III', 'IV', 'V', 'VI'][place - 1]}. OSZTÁLYÚ` : human ? 'MEGFELELT' : 'CSAK EGY GÉP');
+  text($('stamp'), csata ? 'GYŐZÖTT' : tie ? 'EGYFORMA SELEJT' : final ? `${['I', 'II', 'III', 'IV', 'V', 'VI'][place - 1]}. OSZTÁLYÚ` : human ? 'MEGFELELT' : 'CSAK EGY GÉP');
   text($('won-line'), tie ? r.winners.map(nameOf).join(', ')
     : !final ? r.lelet[first] ? `„${r.lelet[first]}”` : ''
       : !anyHuman ? 'Emberre már szükség sincs.' : !human ? 'Egy gép maradt talpon. A labor büszke rá.' : 'Mindenki más mehet vissza a gyártósorra.');

@@ -74,7 +74,7 @@ export function eg() {
     return { g, t, sz }; });
   const orias = nyilvesszo(root, h, '#ffffff', 3.4), farok = new Mesh(kup(0.9, 11, 12).rotateZ(Math.PI / 2).translate(-6, 0, 0), jel('#fff2a0', 0.75)); orias.node.parent!.add(farok);
   const bumm = new Robbanasok(h, 12); root.add(bumm.root);
-  const shot: Shot = { x: 0, y: 5.75, z: 0, width: 27.6, height: 15.5, pitch: 2, fov: 26 };
+  const shot: Shot = { x: 0, y: 6.2, z: 0, width: 27.6, height: 16.4, pitch: 2, fov: 26 };
   let elet = 1, fv = 0, robbant = 0, kov = 0, tatva = 0;
   const kezek = [new Vector3(), new Vector3()] as [Vector3, Vector3];
 
@@ -131,7 +131,7 @@ export function eg() {
       if (lo) { const c = gerinc(sd!.o, 0), i = s.nyer === 1 ? 1 : -1, x0 = i * 7, u = clamp01(s.t / 1.5) ** 1.6, x = x0 + (c.x - x0) * u, y = 1 + (c.y - 1) * u; orias.node.position.set(x, y, 2); orias.node.rotation.z = farok.rotation.z = Math.atan2(c.y - 1, c.x - x0); farok.position.copy(orias.node.position); farok.scale.set(0.6 + 0.4 * u, 1 + 0.2 * Math.sin(ctx.time * 40), 1); if (ctx.time > kov) { kov = ctx.time + 0.05; ctx.particles.burst(x, y, 2, 2, '#fff2a0', 4); } }
       bumm.update(dt);
       const be = s.sz === 'cim' ? smooth(s.t / (s.t + s.left)) : 1, ra = vege && sd ? smooth((s.t - 0.2) / 1.1) * (1 - smooth((s.t - 3.4) / 0.9)) * 0.6 : 0, f = sd ? gerinc(sd.o, 0) : { x: 0, y: 8 };
-      shot.x = 3 * (1 - be) + f.x * ra; shot.y = 5.75 + 5.5 * (1 - be) + (f.y - 5.75) * ra; shot.width = 27.6 - 6 * (1 - be) - 9 * ra; shot.height = 15.5 - 3.4 * (1 - be) - 5 * ra; shot.pitch = 2 - 6 * (1 - be); shot.yaw = 9 * (1 - be);
+      shot.x = 3 * (1 - be) + f.x * ra; shot.y = 6.2 + 5.05 * (1 - be) + (f.y - 6.2) * ra; shot.width = 27.6 - 6 * (1 - be) - 9 * ra; shot.height = 16.4 - 4.3 * (1 - be) - 5.9 * ra; shot.pitch = 2 - 6 * (1 - be); shot.yaw = 9 * (1 - be);
     },
   };
 }

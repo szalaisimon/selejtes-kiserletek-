@@ -162,7 +162,7 @@ export const FINALE: Mode = { id: 'donto', name: 'Selejtező', verb: 'MARADJ EGY
 
 /** A játszma közepén mindig ez jön: a nagy csata. Külön áll, így nem sorsolható, nem zárható ki, és nem is fajulhat el. A gombokat felvonásonként a szabályok adják. */
 export const CSATA: Mode = { id: 'csata', name: 'A nagy csata', verb: 'CSATÁRA!', hint: 'Két legénység, három felvonás: ágyú, íj, kard. A végén mindenki együtt dönti le a királyt!',
-  leiras: 'Két csapat csatázik három felvonásban, a telefonod mindig az aktuális fegyvert mutatja: a hajón tartsd nyomva az ágyút, a sárkánynál húzd hátra az íjat, a várnál üsd vissza a golyót. Minden megnyert felvonás pontot ér, az ostrom duplán számít, és a győztes csapat minden tagja első.', seconds: 190, arena: null, score: 'sajat', items: 0,
+  leiras: 'Két csapat küzd három felvonásban, és a telefonod mindig az éppen soros fegyvert mutatja. A várostrom két pontot ér, a győztes csapat pedig közösen lesz első.', seconds: 190, arena: null, score: 'sajat', items: 0,
   rules: 'csata', hideClock: true, controls: { stick: true, buttons: [HOLD] } };
 
 /** A felhasználói próba után kivett játékok. Nem választhatók, a kijelző sem tölti be őket; a közös mechanikák tesztjei futnak rajtuk. */

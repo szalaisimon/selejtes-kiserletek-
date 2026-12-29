@@ -117,7 +117,7 @@ export function ijirany(x: number, z: number): number {
 
 // --- 3. felvonás: a vár ---
 export const VAR = { kiraly: { x: 0, y: 12.6, z: -13 }, torony: 8.2, z: 4.4, jo: 0.27, pontos: 0.1, vissza: 0.55 } as const;
-export const varhely = (h: Harcos): { x: number; z: number } => ({ x: -irany(h.cs) * (2.3 + 2.7 * h.h), z: VAR.z - 0.5 * h.h });
+export const varhely = (h: Harcos): { x: number; z: number } => ({ x: -irany(h.cs) * (2.4 + 3.1 * h.h), z: VAR.z - 0.5 * h.h });
 /** A labda útja: `t` 0-1 a királytól a harcosig. A csavart labda útközben oldalra kitér. */
 export function labdahely(l: { t: number; v: number; csavar: boolean }, h: Harcos): { x: number; y: number; z: number } {
   const p = varhely(h), k = VAR.kiraly, t = Math.min(1.25, l.t);

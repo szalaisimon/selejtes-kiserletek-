@@ -45,7 +45,7 @@ export async function loadCsata(_load: Load): Promise<View<CsataState>> {
       if (s.fel === 1) p.node.rotation.z = 0;
       p.clip = k.k > 0 ? null : vege ? (nyert ? 'Win' : dij ? 'Laugh' : s.fel === 1 && s.t > 1.5 ? 'Fall' : 'Fear') : s.sz === 'robban' ? (s.t > 1.8 ? 'Win' : 'Fear') : s.sz === 'vs' || s.sz === 'cim' ? 'Idle' : s.fel === 1 && k.c !== null ? 'Fear' : 'Idle';
       if (vege || s.sz === 'robban') p.hold = null;
-      if (s.fel > 1) p.node.scale.multiplyScalar(NAGY);
+      p.node.scale.multiplyScalar(s.fel > 1 ? NAGY : 1.16);
     });
   }
   return view;

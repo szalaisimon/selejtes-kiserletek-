@@ -143,11 +143,11 @@ const PUKIK_REGI = pukik(HANGOK.slice(0, 5)), PUKIK_UJ = pukik(HANGOK.slice(5));
 export const PUKIK: readonly PukiHang[] = [...PUKIK_REGI, ...PUKIK_UJ];
 /** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás, `duda`: papírtrombita,
  *  `kurt`: csatakürt, `agyu`: ágyúlövés, `ij`: íjhúr pendül, `csatt`: kard csendül, `sugar`: a végső sugár feltöltődik, `bumm`: nagy robbanás, `sarkany`: sárkányüvöltés,
- *  `mutans`: valami bugyogva elfajzik, `cuppan`: trutyi csapódik a képernyőre, `szalag`: a biztonsági kamera visszateker.
+ *  `hadidob`: a csata alatti dobszó, `mutans`: valami bugyogva elfajzik, `cuppan`: trutyi csapódik a képernyőre, `szalag`: a biztonsági kamera visszateker.
  *  A lista végén állnak, mert a hang véletlenje a sorszámból jön: így a régiek egy mintányit sem változnak. */
 const HELYI = ['brekeg', 'gong', 'dorges', 'duda', 'mutans', 'cuppan', 'szalag', 'kurt', 'agyu', 'ij', 'csatt', 'sugar', 'bumm', 'sarkany'] as const;
-export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number];
-export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK_REGI, ...HELYI, ...PUKIK_UJ];
+export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number] | 'hadidob';
+export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK_REGI, ...HELYI, ...PUKIK_UJ, 'hadidob'];
 
 /** `boom`, `safe`, `drop`, `deliver`: a minijátékok saját eseményei (robbanás, megúszta, elejtette, leadta). `out`: kiesett. `cue`: csak hang. `slot` -1, ha senkié. */
 export type WorldEvent = {

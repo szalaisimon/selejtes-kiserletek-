@@ -23,7 +23,7 @@ export class BoardLabels {
   private drawKey = '';
   private spin?: Animation;
   /** A sorsoló képei betöltéskor lejönnek, hogy az első pörgésnél se akadjon el a dob. */
-  private readonly pictures = [...MODES.map((m) => `jatek-${m.id}`), ...FINAL_IDS.map((id) => `donto-${id}`)].map((name) => Object.assign(new Image(), { src: `/palyak/${name}.jpg` }));
+  private readonly pictures = ['jatek-csata', ...MODES.map((m) => `jatek-${m.id}`), ...FINAL_IDS.map((id) => `donto-${id}`)].map((name) => Object.assign(new Image(), { src: `/palyak/${name}.jpg` }));
   private drawTitle?: HTMLElement;
   private drawWinner = '';
   private row = make('lapok');

@@ -99,7 +99,7 @@ export function var3() {
   const bumm = new Robbanasok(h, 12); root.add(bumm.root);
 
   const eredeti = { a: bolt.u.a.value.clone(), b: bolt.u.b.value.clone(), c: bolt.u.c.value.clone(), k: bolt.u.k.value.clone(), f: h.arny.value.clone() }, hajnal = { a: new Color('#ffd9a0'), b: new Color('#ff9fb0'), c: new Color('#6fb2f0'), k: new Color('#fff6d0'), f: new Color('#a88ac0') };
-  const shot: Shot = { x: 0, y: 4.6, z: -4, width: 26, height: 19, pitch: 3, fov: 42 };
+  const shot: Shot = { x: 0, y: 5.6, z: -4, width: 26, height: 21, pitch: 3, fov: 42 };
   let kov = 0, dob = 0, elozoLabda = 0;
   const A = new Vector3(), B = new Vector3(), C = new Vector3(), F = new Vector3(), T = new Vector3(), K = new Vector3();
 
@@ -145,7 +145,7 @@ export function var3() {
         if (s.sz !== 'megy') continue;
         const l = s.labdak.filter((x) => !x.v && s.harcosok[x.h].ki === k.ki && s.harcosok[x.h].h === k.h && s.harcosok[x.h].cs === k.cs).sort((x, y) => y.t - x.t)[0];
         if (!l) continue;
-        const hatra = (1 - l.t) * l.T, kozel = Math.abs(hatra) < VAR.pontos, r = 1.6 * (1 + Math.max(-0.18, hatra) * 1.75); z.gy.visible = z.ga.visible = hatra < 1.0; z.alap.visible = z.alap2.visible = true;
+        const hatra = (1 - l.t) * l.T, kozel = Math.abs(hatra) < VAR.pontos, r = 1.6 * (1 + Math.max(-0.18, hatra) * 0.95); z.gy.visible = z.ga.visible = hatra < 1.0; z.alap.visible = z.alap2.visible = true;
         for (const o of [z.gy, z.ga, z.alap, z.alap2]) o.position.set(p.x, 1.3, p.z + 0.2); z.gy.scale.setScalar(r); z.ga.scale.setScalar(r); const v = kozel ? 1.12 : 1; z.alap.scale.setScalar(v); z.alap2.scale.setScalar(v); (z.alap.material as MeshBasicMaterial).color.set(Math.abs(hatra) < VAR.jo ? '#fff27a' : '#ffffff');
       }
       // Golyók.
@@ -186,7 +186,7 @@ export function var3() {
       bumm.update(dt);
       // Kamera.
       const be = s.sz === 'cim' ? smooth(s.t / (s.t + s.left) * 1.15 - 0.1) : 1, d = dij ? smooth(s.t / 1.1) : 0, sz = vegso ? smooth(s.t / 1.5) : 0;
-      shot.x = 0; shot.y = 4.6 + 6.6 * (1 - be) - 1.6 * d + 0.5 * sz; shot.z = -4 - 8 * (1 - be) + 8 * d; shot.width = 26 - 9 * (1 - be) - 7.5 * d; shot.height = 19 - 9 * (1 - be) - 8.6 * d + 0.6 * sz; shot.pitch = 3 - 12 * (1 - be) + 2 * d; shot.yaw = -10 * (1 - be) + sz * 7 * Math.sin(s.t * 0.35);
+      shot.x = 0; shot.y = 5.6 + 5.6 * (1 - be) - 2.6 * d - 1.5 * sz; shot.z = -4 - 8 * (1 - be) + 8 * d; shot.width = 26 - 9 * (1 - be) - (s.harcosok.length > 4 ? 3 : 7.5) * d; shot.height = 21 - 11 * (1 - be) - 10.6 * d + 2.6 * sz; shot.pitch = 3 - 12 * (1 - be) + 2 * d; shot.yaw = -10 * (1 - be) + sz * 7 * Math.sin(s.t * 0.35);
     },
   };
 }

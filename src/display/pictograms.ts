@@ -4,6 +4,7 @@ const man = (head: [number, number], ...limbs: string[]) =>
 const fill = (d: string) => `<path d="${d}" fill="currentColor" stroke="none"/>`;
 
 const ART: Record<string, string> = {
+  csata: man([24, 26], 'M24 46 24 68', 'M24 68 34 82 32 96', 'M24 68 12 82 10 96', 'M25 48 44 52', 'M24 48 38 60') + '<path stroke-width="6" d="M44 60 56 44M46 46 56 54"/>' + fill('M55 40 82 6 88 22 64 50z') + '<circle cx="82" cy="66" r="12" fill="currentColor"/><path stroke-width="5" d="M70 88 62 96M84 86 82 97M95 80 99 88"/>', // Szikével visszaütött savgolyó.
   csempe: man([46, 12], 'M45 30 43 46', 'M43 46 54 56 52 68', 'M43 46 32 54 22 50', 'M46 32 62 40', 'M44 32 30 38') + fill('M36 74h30l4 12H33zM4 74h26l-4 12H0zM72 56l24 10-9 12-24-10z') + '<path stroke-width="5" d="M74 44 80 34M88 49 95 45"/>', // Futás közben az egyik csempe kibillen mellőle.
   lombik: man([38, 50], 'M36 68 34 80', 'M34 80 48 83 53 93', 'M34 80 24 92 10 90', 'M37 70 56 58 58 44', 'M36 70 22 56 26 40') + fill('M34 4h16v9c9 4 14 10 14 17 0 5-3 9-7 9H27c-4 0-7-4-7-9 0-7 5-13 14-17z') + '<path stroke-width="5" d="M52 6C60 3 66 5 70 9M80 4 76 9M84 16 76 14M73 22 72 16"/>', // Feje fölött a sistergő lombikkal rohan.
   // A tömött kosár lent, a magányos fönt.

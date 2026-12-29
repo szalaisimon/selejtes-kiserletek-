@@ -1,0 +1,85 @@
+import { CSAPATOK, FELVONASOK, MEGY, SUGAR_PONT, type CsataState } from '../minigames/csata/state.ts';
+import { symbolSvg, upper } from '../shared/characters.ts';
+import { COLORS } from '../shared/protocol.ts';
+import type { WorldEvent } from '../shared/protocol.ts';
+
+const make = (cls: string, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
+/** A nevet a játékos írja be: szövegként kerül a lapra. */
+const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const KOPONYA = '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M32 6C17 6 8 15 8 27c0 8 4 13 9 16v9h7v-6h5v6h6v-6h5v6h7v-9c5-3 9-8 9-16C56 15 47 6 32 6zM22 22a6 7 0 1 1 0 14 6 7 0 0 1 0-14zm20 0a6 7 0 1 1 0 14 6 7 0 0 1 0-14z"/></svg>';
+const SZEM = '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="m12 22-3-16 12 8L32 3l11 11 12-8-3 16z"/><path fill-rule="evenodd" d="M32 26c13 0 22 9 26 16-4 7-13 16-26 16S10 49 6 42c4-7 13-16 26-16zm0 5a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>';
+export const CIMER = [KOPONYA, SZEM] as const;
+const ZSOLDOS = `<i class="cs-kep zsoldos">${KOPONYA}</i>`;
+/** A felvonások pontjai sorban, a végén a közös sugáré. */
+const PONTOK = [FELVONASOK[1].pont, FELVONASOK[2].pont, FELVONASOK[3].pont, SUGAR_PONT];
+
+/** A nagy csata feliratai: szembenállás, felvonáscímek, csapatállás, telitalálatok, hős. A 3D-kép fölött ülnek, és csak akkor nyúlnak a laphoz, ha tényleg változik valami. */
+export class CsataFelirat {
+  private lap = make('cs-lap'); private hud = make('cs-hud'); private be = make('cs-be');
+  private kulcs = ''; private hudKulcs = ''; private csikKulcs = ''; private beig = 0; private nyertek: (0 | 1 | null)[] = [];
+  /** Az előre betöltött arcképek. */
+  private readonly kepek = COLORS.map((_, i) => Object.assign(new Image(), { src: `/portre/${i}.webp` }));
+
+  constructor(private root: HTMLElement, private nev: (slot: number) => string) { root.append(this.hud, this.be, this.lap); }
+
+  private arc(ki: number): string { return ki < 0 ? ZSOLDOS : `<i class="cs-kep" style="--c:${COLORS[ki]}"><img src="${this.kepek[ki].src}" alt=""></i>`; }
+  private mutat(kulcs: string, osztaly: string, html: () => string): void {
+    if (kulcs === this.kulcs) return;
+    this.kulcs = kulcs; this.lap.className = `cs-lap ${osztaly}`; this.lap.innerHTML = html();
+  }
+
+  /** `tabla`: a labortáblán még csak bejelentjük. `s`: maga a csata. Egyik sem: minden eltűnik. */
+  draw(tabla: boolean, s: CsataState | null, now: number): void {
+    const van = tabla || !!s;
+    if (this.root.hidden === van) this.root.hidden = !van;
+    if (!van) { if (this.kulcs) { this.kulcs = this.hudKulcs = this.csikKulcs = ''; this.lap.innerHTML = this.hud.innerHTML = this.be.innerHTML = ''; this.nyertek = []; } return; }
+    if (tabla) { this.hud.hidden = true; this.mutat('hir', 'hir', () => '<div class="cs-sugarak"></div><div class="cs-szalag a"><b>FÉLIDŐ!</b></div><div class="cs-szalag b"><b>JÖN A NAGY CSATA</b></div><p>KÉT CSAPAT · HÁROM FELVONÁS · EGY SAVKIRÁLY</p>'); return; }
+    if (!s) return;
+    if (now > this.beig && this.be.firstChild) this.be.innerHTML = '';
+    this.allas(s);
+    const f = FELVONASOK[s.fel];
+    switch (s.sz) {
+      case 'vs': return this.mutat('vs', 'vs', () => {
+        const oldal = (cs: 0 | 1) => `<section class="o${cs}"><h2>${CIMER[cs]}${CSAPATOK[cs].nev}</h2><div class="${s.harcosok.length > 4 ? 'harom' : ''}">${s.harcosok.filter((h) => h.cs === cs).map((h, i) => `<figure style="--k:${i}">${this.arc(h.ki)}<figcaption>${h.ki < 0 ? 'ZSOLDOS' : safe(upper(this.nev(h.ki)))}</figcaption></figure>`).join('')}</div></section>`;
+        return `${oldal(0)}${oldal(1)}<div class="cs-vs"><b>VS</b></div>`;
+      });
+      case 'cim': return this.mutat(`cim${s.fel}`, 'cim', () => `<div class="cs-tabla"><small>${s.fel}. FELVONÁS${f.pont > 1 ? ` · ${f.pont} PONTOT ÉR` : ''}</small><b>${f.cim}</b><strong>${f.teendo}</strong><p>${f.magyar}</p></div>`);
+      case 'megy': return s.t < 0.9 ? this.mutat(`rajt${s.fel}`, 'rajt', () => '<b>RAJTA!</b>') : s.left < 5.2 ? this.mutat(`le${Math.ceil(s.left)}`, 'le', () => `<b>${Math.max(1, Math.ceil(s.left))}</b>`) : this.mutat('', '', () => '');
+      case 'vege': return s.t < 2 ? this.mutat('', '', () => '') : this.mutat(`vege${s.fel}`, 'vege', () => (s.nyer === -1 || s.nyer === null ? '<div class="cs-szalag dont"><b>DÖNTETLEN</b><span>Ezért most senki sem kap pontot.</span></div>' : `<div class="cs-szalag o${s.nyer}">${CIMER[s.nyer]}<b>${CSAPATOK[s.nyer].nev}</b><span>+${f.pont} PONT</span></div>`));
+      case 'sugar': return s.t < 9.6 ? this.mutat('sugar', 'sugar', () => '<div class="cs-tabla"><small>UTOLSÓ CSAPÁS · MIND EGYÜTT</small><b>NYOMJÁTOK!</b><p>A szorgosabb csapat kap érte 1 pontot.</p></div>') : this.mutat('', '', () => '');
+      case 'robban': return s.t < 3.1 ? this.mutat('', '', () => '') : this.mutat('rob', 'vege', () => '<div class="cs-szalag gyoz"><b>A SAVKIRÁLY ELSZÁLLT!</b></div>');
+      case 'dij': return this.mutat('dij', 'veged', () => { const gy = s.pont[1] > s.pont[0] ? 1 : 0, dont = s.pont[0] === s.pont[1]; return `<div class="cs-szalag ${dont ? 'dont' : `o${gy}`}">${dont ? '' : CIMER[gy]}<b>${dont ? 'DÖNTETLEN' : `GYŐZÖTT A ${CSAPATOK[gy].nev}`}</b><span>${s.pont[0]} : ${s.pont[1]}</span></div>${s.hos === null ? '' : `<div class="cs-hos" style="--c:${COLORS[s.hos]}">${this.arc(s.hos)}<small>A CSATA HŐSE</small><b>${safe(upper(this.nev(s.hos)))}</b></div>`}`; });
+    }
+  }
+
+  /** Két sáv felül, középen az idő és a pontok. A fekete-fehér a csapaté, a színes jelek a játékosoké. */
+  private allas(s: CsataState): void {
+    const kell = !['vs', 'dij', 'cim', 'robban'].includes(s.sz); this.hud.hidden = !kell; if (!kell) return;
+    if (s.sz === 'vege' && s.nyer !== null && s.nyer >= 0 && this.nyertek[s.fel - 1] === undefined) this.nyertek[s.fel - 1] = s.nyer as 0 | 1;
+    const kulcs = `${s.fel}${s.sz === 'sugar'}${s.pont}${s.harcosok.map((h) => h.ki)}`;
+    if (kulcs !== this.hudKulcs) {
+      this.hudKulcs = kulcs; this.csikKulcs = '';
+      const oldal = (cs: 0 | 1) => `<section class="o${cs}">${CIMER[cs]}<div><header>${s.harcosok.filter((h) => h.cs === cs).map((h) => (h.ki < 0 ? '<i class="z"></i>' : `<i style="color:${COLORS[h.ki]}">${symbolSvg(h.ki)}</i>`)).join('')}<em></em></header><div class="cs-csik"><u></u></div></div></section>`;
+      // Kis zászlók: ki hány pontnál tart, és mennyi van még hátra.
+      const pip = PONTOK.reduce((a, b) => a + b, 0), a = s.pont[0], b = s.pont[1];
+      this.hud.innerHTML = `${oldal(0)}<div class="cs-ora"><b></b><span>${Array.from({ length: pip }, (_, i) => `<i class="${i < a ? 'o0' : i >= pip - b ? 'o1' : ''}"></i>`).join('')}</span></div>${oldal(1)}`;
+    }
+    const v = s.fel === 2 && s.sz !== 'sugar', max = Math.max(24, ...s.allas), ora = s.sz === 'megy' || s.sz === 'sugar' ? String(Math.max(0, Math.ceil(s.sz === 'megy' ? Math.min(MEGY[s.fel], s.left) : s.left))) : '';
+    const csik = [0, 1].map((cs) => (v ? s.allas[cs] / max : s.allas[cs]).toFixed(3)), felirat = [0, 1].map((cs) => (v ? `${s.allas[cs]} TALÁLAT` : s.fel === 1 ? 'HAJÓ' : 'TORONYROMBOLÁS')), k = csik.join() + felirat.join() + ora;
+    if (k === this.csikKulcs) return; this.csikKulcs = k;
+    [0, 1].forEach((cs) => { const o = this.hud.children[cs * 2] as HTMLElement; o.querySelector('u')!.style.transform = `scaleX(${csik[cs]})`; o.querySelector('em')!.textContent = felirat[cs]; o.classList.toggle('baj', s.fel === 1 && s.allas[cs] < 0.3); });
+    this.hud.querySelector('.cs-ora b')!.textContent = ora;
+  }
+
+  /** Telitalálatnál a játékos arca vág be egy csíkon, mint a rajzfilmekben. */
+  esemeny(events: readonly WorldEvent[], s: CsataState | null, now: number): void {
+    if (!s || s.sz !== 'megy' || now < this.beig - 200) return;
+    for (const e of events) {
+      const h = e.slot >= 0 ? s.harcosok.find((x) => x.ki === e.slot) : undefined; if (!h) continue;
+      const mit = e.type === 'boom' && e.cue === 'bumm' ? 'TELIBE A HORDÓT!' : e.type === 'boom' && e.cue === 'ding' ? 'ARANYDENEVÉR!' : e.type === 'safe' && h.sor > 0 && h.sor % 3 === 0 ? `${h.sor} HIBÁTLAN!` : '';
+      if (!mit) continue;
+      this.beig = now + 1150; this.be.className = `cs-be o${h.cs}`; this.be.innerHTML = `<div style="--c:${COLORS[h.ki]}">${this.arc(h.ki)}<b>${mit}</b></div>`;
+      return;
+    }
+  }
+}

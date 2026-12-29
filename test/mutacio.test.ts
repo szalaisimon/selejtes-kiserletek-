@@ -10,7 +10,7 @@ import { World } from '../src/server/world.ts';
 import { HULLAM, musor } from '../src/minigames/kerek/state.ts';
 import { csomag, kibont } from '../src/minigames/vagas/shape.ts';
 import { feljegyez, KEPALAIRAS, LELETEK, lelet, ujKarton, ures, zarojelentes } from '../src/shared/lelet.ts';
-import { MODES } from '../src/shared/modes.ts';
+import { CSATA, MODES } from '../src/shared/modes.ts';
 import { MUTACIOK } from '../src/shared/mutaciok.ts';
 import { DEFAULT_OPTIONS, type GameOptions, type WorldEvent } from '../src/shared/protocol.ts';
 import { openDisplay, openPhone } from './kliens.ts';
@@ -108,7 +108,9 @@ describe('a játszmában', () => {
       if (kepernyo(m) === 'play') { assert.equal(m.info().mutans, out.at(-1)!.mutans, 'a próba és az éles kör ugyanaz'); (m as unknown as { end(): void }).end(); }
       m.step(DT, [0]);
     }
-    return { m, out };
+    // A félidei csata fix, sosem fajzik el: külön számít.
+    assert.ok(out.every((k) => k.id !== CSATA.id || !k.mutans));
+    return { m, out: out.filter((k) => k.id !== CSATA.id), csata: out.findIndex((k) => k.id === CSATA.id) };
   };
   test('NINCS: sosem, MINDIG: minden kör, NÉHA: az első kör sima, de minden estére jut', () => {
     let volt = 0, ossz = 0;

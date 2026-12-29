@@ -115,6 +115,7 @@ function showMatch(next: MatchInfo) {
   document.body.dataset.mode = next.mode;
   const s = next.screen, fresh = s === 'countdown' && before?.screen !== s;
   if (before?.mode !== next.mode || fresh) stage.setMode(mode);
+  stage.dress(next.kieg);
   const results = s === 'results' || s === 'final';
   hide(screens.lobby, s !== 'lobby');
   hide(screens.practice, s !== 'practice');

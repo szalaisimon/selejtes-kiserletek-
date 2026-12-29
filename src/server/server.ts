@@ -266,6 +266,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       } else if (msg.t === 'decide') match.decide(slot, msg.of, msg.n, lateness(player, msg.at));
       else if (msg.t === 'ready') match.setReady(slot, msg.on === true);
       else if (msg.t === 'start') match.startBy(slot);
+      else if (msg.t === 'kieg') match.wear(slot, msg.n);
       else if (msg.t === 'ping') {
         if (Number.isFinite(msg.c)) { player.skews.push(now() - msg.c); if (player.skews.length > 20) player.skews.shift(); }
         toPhone(slot, { t: 'pong', c: msg.c }); syncPhone(slot, msg.rev);

@@ -5,6 +5,7 @@ import { Board } from '../game/palya.ts';
 import { course } from '../game/terv.ts';
 import { CHARACTERS } from '../shared/characters.ts';
 import { FINAL_IDS, PRACTICE_LIVES, type FinalId } from '../shared/dontok.ts';
+import type { Viselt } from '../shared/kiegeszitok.ts';
 import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
 import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
 import { count } from './statisztika.ts';
@@ -40,6 +41,10 @@ export class Match {
   /** Helyenként hányadikként csatlakozott a gazdája. A legkisebb örökli a VIP-et. */
   private readonly arrived: number[] = Array(MAX_PLAYERS).fill(0);
   private arrivals = 0;
+  /** Helyenként a viselt újévi kiegészítő: a figura két darabja közül az egyik. Csak látvány. */
+  readonly kieg: Viselt[] = Array(MAX_PLAYERS).fill(0);
+  /** Külön véletlen, hogy a kiegészítők a sorsolásokat ne befolyásolják. */
+  private readonly wardrobe: Rng;
   /** A laptopon nyitva a játékválasztó. */
   private choosing = false;
   private result: RoundResult | null = null;
@@ -61,6 +66,7 @@ export class Match {
 
   constructor(seed = Date.now()) {
     this.rng = new Rng(seed);
+    this.wardrobe = new Rng(seed ^ 0x2027);
     this.world = new World(seed);
   }
 
@@ -131,6 +137,10 @@ export class Match {
   setReady(slot: number, on: boolean): void {
     if (this.screen === 'practice') this.flow.setReady(slot, on);
   }
+  /** Kiegészítő választása. A telefon a megjegyzettet belépéskor és figuraváltáskor magától elküldi. */
+  wear(slot: number, n: unknown): void { if (n === 0 || n === 1) this.kieg[slot] = n; }
+  /** A gépek véletlenül kapnak egyet a kettőből. */
+  private dressBots(): void { for (let i = 0; i < MAX_PLAYERS; i++) if (!this.owners.includes(i)) this.kieg[i] = this.wardrobe.chance(0.5) ? 1 : 0; }
   /** Indítás telefonról: csak a VIP teheti, csak két játszma között, és nem a nyitott játékválasztó alatt. */
   startBy(slot: number): boolean {
     if (slot !== this.vip || !this.idle || this.choosing) return false;
@@ -148,6 +158,7 @@ export class Match {
   join(slot: number): void {
     this.board?.seat(slot, this.owners.filter((s) => s !== slot));
     this.arrived[slot] = ++this.arrivals;
+    this.kieg[slot] = 0;
     if (this.vip === slot) this.vip = null; // A régi gazdája végleg elment, az új ember nem örökli a hellyel együtt.
     this.taught.delete(slot);
     this.flow.setReady(slot, false);
@@ -172,6 +183,7 @@ export class Match {
     this.owners = this.owners.map((s) => (s === from ? to : s));
     this.online = this.online.map((s) => (s === from ? to : s));
     this.arrived[to] = this.arrived[from];
+    this.kieg[to] = 0;
     if (this.vip === from) this.vip = to;
     this.taught.delete(to);
     if (this.taught.delete(from)) this.taught.add(to);
@@ -201,6 +213,7 @@ export class Match {
     this.board.previousFinal=this.lastFinal;
     this.round = 0;
     this.faults = 0;
+    this.dressBots();
     this.result = null;
     this.seatFigures();
     const playing = this.world.seats.map(s => !s.out);
@@ -236,6 +249,7 @@ export class Match {
     this.board = null;
     this.waiting = null;
     this.round = 0;
+    this.dressBots();
     this.world.finalId = finalId ?? 'szalag';
     this.world.lives.fill(PRACTICE_LIVES);
     this.begin(id);
@@ -362,7 +376,7 @@ export class Match {
     return {
       screen: this.screen, mode: this.world.mode.id, round: this.round, rounds: this.board ? -1 : 0, finale: this.finale,
       finalId: this.finale ? this.world.finalId : undefined, board: this.board ? this.board.state() : null,
-      ready: Array.from({ length: MAX_PLAYERS }, (_, i) => this.isReady(i)), vip: this.vip, result: this.result, options: this.options,
+      ready: Array.from({ length: MAX_PLAYERS }, (_, i) => this.isReady(i)), vip: this.vip, kieg: [...this.kieg], result: this.result, options: this.options,
     };
   }
 
@@ -372,6 +386,7 @@ export class Match {
     return {
       screen: this.screen, slot, taken: this.screen === 'lobby' ? this.owners.filter((s) => s !== slot) : [], controls: controlling ? this.world.controls(slot) : null, ready: this.isReady(slot),
       ...(this.idle ? { vip: { me: slot === this.vip, name: this.vip === null ? null : this.names(this.vip), here: this.vip !== null && !this.away(this.vip), busy: this.choosing } } : {}),
+      ...(this.screen === 'lobby' ? { kieg: this.kieg[slot] } : {}),
       place: won ? 1 : this.result?.place[slot] ?? null, gained: (this.screen === 'final' ? this.result?.totals[slot] : this.result?.score[slot]) ?? 0,
       board: this.screen === 'board' ? this.board!.phone(slot, this.names) : null,
     };

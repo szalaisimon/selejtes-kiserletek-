@@ -3,6 +3,7 @@ import NoSleep from 'nosleep.js';
 import { BUILD } from '../shared/build.ts';
 import { CHARACTERS, symbolSvg, upper } from '../shared/characters.ts';
 import { etelSvg } from '../shared/etelek.ts';
+import { KIEG_NEVEK, KIEGESZITOK, kiegSvg, type Viselt } from '../shared/kiegeszitok.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import type { Controls } from '../shared/modes.ts';
 import { PARTS, type PhoneBoard } from '../shared/palya.ts';
@@ -143,6 +144,8 @@ function show(next: PhoneScreen) {
   screen = next;
   // A KÉSZ annak a képernyőnek szólt, amelyiken elkezdte nyomni.
   if (next.screen !== before?.screen || next.phase !== before.phase || next.slot !== before.slot) dropHolds();
+  // A telefon figuránként megjegyzi a választott kiegészítőt, és belépéskor meg figuraváltáskor újra kéri.
+  if (next.slot !== before?.slot) { const want = store.get(`kieg-${next.slot}`); if (want === '0' || want === '1') send({ t: 'kieg', n: Number(want) as Viselt }); }
   const { controls, ready, slot, board } = next, lobby = next.screen === 'lobby', results = next.screen === 'results' || next.screen === 'final';
   document.documentElement.style.setProperty('--c', CHARACTERS[slot].color);
   $('game').hidden = !controls;
@@ -177,6 +180,7 @@ function show(next: PhoneScreen) {
   $('badge').hidden = results;
   $('faces').hidden = !lobby;
   faces.forEach((f, i) => { f.classList.toggle('mine', i === slot); f.disabled = next.taken.includes(i); });
+  showExtras(next);
   $('place').hidden = !results;
   $('place').textContent = next.place === null ? '' : `${next.place}.`;
   $('name-big').hidden = results && next.place !== null;
@@ -244,6 +248,22 @@ const faces = CHARACTERS.map((c, i) => {
   $('faces').append(b);
   return b;
 });
+/** A figura két újévi kiegészítője: mindig pontosan egy van rajta. */
+const extras = ([0, 1] as const).map((n) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.addEventListener('click', () => { if (!screen) return; store.set(`kieg-${screen.slot}`, String(n)); send({ t: 'kieg', n }); });
+  $('extras').append(b);
+  return b;
+});
+let extrasOf = -1;
+function showExtras({ kieg, slot }: PhoneScreen) {
+  $('extras').hidden = kieg === undefined;
+  $('card').classList.toggle('valaszt', kieg !== undefined);
+  if (kieg === undefined) return;
+  if (extrasOf !== slot) { extrasOf = slot; extras.forEach((b, n) => { const id = KIEGESZITOK[slot][n]; b.innerHTML = kiegSvg(id, slot); b.setAttribute('aria-label', KIEG_NEVEK[id]); }); }
+  extras.forEach((b, n) => { b.classList.toggle('mine', n === kieg); b.setAttribute('aria-pressed', String(n === kieg)); });
+}
 const strip = $('strip'), startBig = $('start-big');
 function label(el: HTMLElement, text: string) {
   if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;

@@ -30,6 +30,10 @@ input::placeholder{color:#8d9996}
 #faces button{flex:1;min-width:0;height:62px;padding:3px;border:4px solid var(--ink)}
 #faces img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #faces .mine{border-color:var(--enamel);background:var(--enamel)!important}
+#extras{display:flex;gap:10px;margin:0 16px 14px}
+#extras button{flex:1;min-width:0;height:84px;height:clamp(58px,12vh,96px);padding:6px;border:4px solid var(--ink);background:none}
+#extras svg{display:block;width:100%;height:100%;pointer-events:none}
+#extras .mine{border-color:var(--enamel);background:var(--enamel)}
 #faces :disabled{background:var(--ink)!important}
 #faces :disabled img{opacity:.3;filter:grayscale(1)}
 #name-big{font-size:10vh;font-size:min(64px,15vw,10vh);max-width:100%;word-break:break-word;overflow-wrap:anywhere}
@@ -115,6 +119,11 @@ input::placeholder{color:#8d9996}
 #lost{background:var(--enamel);display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px}
 #lost p{max-width:340px;margin:24px}
 @media (orientation:portrait) and (max-height:640px){
+  .valaszt #face{width:23vh;height:23vh}
+  .valaszt #who{gap:1vh;padding:8px 16px}
+  .valaszt #line{font-size:17px}
+  .valaszt #faces,.valaszt #extras{margin-bottom:10px}
+  .valaszt #start-big{height:70px;margin-bottom:12px}
   #cim{padding-top:10px;font-size:9vw}
   #mondat{font-size:17px}
   #kerdes{padding:10px 12px;gap:8px}
@@ -126,6 +135,12 @@ input::placeholder{color:#8d9996}
   #who{flex-direction:row;gap:5vw}
   #face{width:40vh;height:40vh}
   #faces button{height:48px}
+  .valaszt #who{padding:8px calc(15vw + 32px) 8px 16px;gap:3vw}
+  .valaszt #text{max-width:none}
+  .valaszt #line{font-size:min(20px,4.6vh)}
+  .valaszt #name-big{font-size:min(48px,12vh)}
+  #extras{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));margin:0;width:15vw;flex-direction:column;gap:6px}
+  #extras button{flex:none;height:clamp(48px,18vh,76px)}
   #place{font-size:56vh}
   #text{max-width:46vw;text-align:left}
   #start-big{height:64px;margin-bottom:12px}
@@ -203,6 +218,7 @@ input::placeholder{color:#8d9996}
     <div id="text"><div id="vip" class="big" hidden>VIP</div><div id="name-big" class="big"></div><div id="line"></div></div>
   </div>
   <div id="faces"></div>
+  <div id="extras" hidden></div>
   <button id="vib" type="button" hidden>Rezgésteszt</button>
   <div id="start-big" class="hold big"><div class="fill"></div><span></span></div>
 </div>

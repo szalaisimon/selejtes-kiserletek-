@@ -21,6 +21,8 @@ import { Blasts, flat, IceView, Particles, shield, vignette } from './effects.ts
 import { Props, USED_KINDS } from './props.ts';
 import { BOARD_SKY, BoardScene } from './palya.ts';
 import { Elet, perem } from './elet.ts';
+import { oltoztet } from './kiegeszitok.ts';
+import type { Viselt } from '../shared/kiegeszitok.ts';
 import { Fogas } from './fogas.ts';
 
 const CLIPS: Clip[] = ['Idle', 'Run', 'Dash', 'Hit', 'Fall', 'Win', 'Jump', 'Carry', 'Fear', 'Sad', 'Laugh', 'Wave', 'Dizzy', 'Bored'];
@@ -50,6 +52,8 @@ interface Actor {
   air: boolean; dust: number; fun: number;
   life: Elet;
   grip: Fogas;
+  /** Melyik újévi kiegészítője látsszon. */
+  dress: (which: Viselt | null) => void;
 }
 interface ArenaView {
   root: Object3D; background: string;
@@ -259,6 +263,8 @@ export class Stage {
       const root = new Group();
       root.add(gltf.scene);
       gltf.scene.traverse((o) => { shadowed(o); o.frustumCulled = false; if (o instanceof Mesh) { o.customDepthMaterial = bones; perem(o.material); } });
+      const dress = oltoztet(gltf.scene, i);
+      dress(this.worn[i] ?? null);
       const mixer = new AnimationMixer(gltf.scene);
       const actions = Object.fromEntries(CLIPS.map((name) => {
         const clip = gltf.animations.find((c) => c.name === name);
@@ -273,7 +279,7 @@ export class Stage {
       const blob = flat(new CircleGeometry(0.9, 24), '#000000', 0.38, 0.045);
       const bubble = shield();
       this.scene.add(root, ring, blob, bubble);
-      return { root, ring, blob, shield: bubble, mixer, actions, current: 'Idle' as Clip, busyUntil: 0, squash: 0, ox: 0, oz: 0, lastX: 0, lastZ: 0, lastVx: 0, lastVz: 0, drop: 9, air: false, dust: 0, fun: 6 + i * 3, life: new Elet(root, gltf.scene), grip: new Fogas(root, gltf.scene) };
+      return { root, ring, blob, shield: bubble, mixer, actions, current: 'Idle' as Clip, busyUntil: 0, squash: 0, ox: 0, oz: 0, lastX: 0, lastZ: 0, lastVx: 0, lastVz: 0, drop: 9, air: false, dust: 0, fun: 6 + i * 3, life: new Elet(root, gltf.scene), grip: new Fogas(root, gltf.scene), dress };
     });
     this.actors.forEach((a, i) => { this.ctx.poses[i].node = a.root; });
     const pairs = new Map<MeshStandardMaterial, Stage['lit'][number]>();
@@ -399,6 +405,10 @@ export class Stage {
     if (mode.rules) this.games[mode.rules]?.reset?.();
     this.show(this.view);
   }
+
+  private worn: readonly Viselt[] = [];
+  /** Kin melyik kiegészítő van. A darabok betöltéskor elkészültek, itt csak a láthatóságuk vált. */
+  dress(worn: readonly Viselt[]): void { this.worn = worn; this.actors.forEach((a, i) => a.dress(worn[i] ?? null)); }
 
   show(view: View): void {
     if (view.kind === 'shelf') {

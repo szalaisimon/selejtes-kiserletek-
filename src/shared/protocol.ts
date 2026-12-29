@@ -3,6 +3,7 @@ import type { Phase } from '../game/phases.ts';
 import type { ExtraState } from '../minigames/index.ts';
 import { CHARACTERS } from './characters.ts';
 import type { FinalId } from './dontok.ts';
+import type { Viselt } from './kiegeszitok.ts';
 import { ETELEK, SZTAROK, type Etel, type Sztar } from './etelek.ts';
 import type { Controls } from './modes.ts';
 import type { BoardState, PhoneBoard } from './palya.ts';
@@ -31,6 +32,8 @@ export type PhoneMsg =
   | { t: 'ready'; on: boolean; phase?: number }
   /** A VIP indítja a játszmát a váróból vagy a végeredménytől. Mástól a szerver nem fogadja el. */
   | { t: 'start'; phase?: number }
+  /** A figura két újévi kiegészítője közül választ. Csak látvány. */
+  | { t: 'kieg'; n: Viselt }
   /** Másik alany választása a váróban. */
   | { t: 'choose'; slot: number }
   /** Válasz a pályán. `of`: melyik kérdésre, `n`: hányadik gomb, `at`: mint a `press`-nél. */
@@ -61,6 +64,8 @@ export interface PhoneScreen {
   ready: boolean;
   /** Ki indíthat. Csak a váróban és a végeredménynél van. */
   vip?: PhoneVip;
+  /** A figurán lévő kiegészítő. Csak a váróban van, ott választható. */
+  kieg?: Viselt;
   place: number | null;
   gained: number;
   /** Csak a pálya képernyőjén van. */
@@ -156,6 +161,8 @@ export interface MatchInfo {
   ready: boolean[];
   /** A VIP helye: telefonról csak ő indíthat játszmát. `null`, ha senki sincs itt. */
   vip: number | null;
+  /** Helyenként a viselt kiegészítő. */
+  kieg: Viselt[];
   result: RoundResult | null;
   /** Ez a döntő (Selejtező). */
   finale: boolean;

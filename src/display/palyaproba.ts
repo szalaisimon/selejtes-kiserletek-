@@ -2,6 +2,7 @@ import { course } from '../game/terv.ts';
 import { Board } from '../game/palya.ts';
 import { Rng } from '../game/rng.ts';
 import { MODES } from '../shared/modes.ts';
+import type { Viselt } from '../shared/kiegeszitok.ts';
 import { DEFAULT_OPTIONS, type MatchInfo } from '../shared/protocol.ts';
 
 /**
@@ -12,7 +13,7 @@ import { DEFAULT_OPTIONS, type MatchInfo } from '../shared/protocol.ts';
 export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: number) => void): void {
   const want = query.get('palya')!, n = Number(query.get('fo') ?? 6), from = Number(query.get('kor') ?? 0), more = Number(query.get('mp') ?? 0.6);
   let seed = Number(query.get('mag') ?? 3);
-  const playing = Array.from({ length: 6 }, (_, i) => i < n), nobody = () => false, base = { mode: MODES[0].id, rounds: -1, ready: Array(6).fill(false), vip: null, result: null, finale: false, options: DEFAULT_OPTIONS };
+  const playing = Array.from({ length: 6 }, (_, i) => i < n), nobody = () => false, base = { mode: MODES[0].id, rounds: -1, ready: Array(6).fill(false), vip: null, kieg: [0, 1, 0, 1, 0, 1] as Viselt[], result: null, finale: false, options: DEFAULT_OPTIONS };
   const create=(rng:Rng)=>{
     const plan=course(rng,'hosszu');
     return new Board(rng,plan.rounds,plan.start,plan);

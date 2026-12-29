@@ -312,7 +312,9 @@ try {
     await check(`elfér: ${name}`, async () => {
       await pick('lift');
       host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' }); await wait(200);
-      await shot(`${name}-varo`); for (const s of ['#faces button', '#start-big', '#vip', '#name-big', '#line']) await fits(s);
+      await shot(`${name}-varo`); for (const s of ['#faces button', '#extras button', '#extras svg', '#start-big', '#vip', '#name-big', '#line']) await fits(s);
+      const clash = await page.evaluate(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, list = ['#face', '#name-big', '#line', '#faces', '#extras', '#start-big']; return list.flatMap((a, i) => list.slice(i + 1).filter((b) => hit(box(a), box(b))).map((b) => a + b)); });
+      assert.deepEqual(clash, [], 'semmi sem takar mást');
       // Akinél nincs a VIP, annál nincs indítógomb, és a leghosszabb név is elfér.
       for (const vip of [{ me: false, name: 'WWWWWWWWWWWW', here: false, busy: false }, { me: true, name: 'Őrsi', here: true, busy: true }]) {
         push({ ...current, vip }); await wait(120); await shot(`${name}-varo-${vip.me ? 'valaszto' : 'tobbiek'}`);
@@ -339,6 +341,17 @@ try {
       await pick('lift');
     });
   }
+  await check('kiegészítő: két gomb, a választás figuránként megmarad, frissítés után is', async () => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    host({ t: 'lobby' }); await page.waitForSelector('#extras button'); await wait(200);
+    const slot = current.slot, on = () => page.locator('#extras button').evaluateAll((l) => l.map((b) => b.classList.contains('mine')));
+    assert.deepEqual(await on(), [true, false]);
+    await page.locator('#extras button').nth(1).tap(); await wait(150); assert.deepEqual(await on(), [false, true]); assert.equal(match.kieg[slot], 1); await shot('kiegeszito');
+    const names = () => page.locator('#extras button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label')).join()), first = await names();
+    await page.locator('#faces button').nth(slot === 1 ? 2 : 1).tap(); await wait(250); assert.notEqual(await names(), first); assert.deepEqual(await on(), [true, false]);
+    await page.locator('#faces button').nth(slot).tap(); await wait(250); assert.equal(await names(), first); assert.deepEqual(await on(), [false, true], 'visszaváltva is emlékszik');
+    await page.reload(); await page.tap('#go'); await page.waitForSelector('#extras button'); await wait(300); assert.deepEqual(await on(), [false, true]);
+  });
   await check('régi mobilböngésző: érintés PointerEvent és replaceChildren nélkül', async () => {
     await page.addInitScript(() => { delete window.PointerEvent; delete Element.prototype.replaceChildren; });
     await page.reload(); await page.tap('#go');

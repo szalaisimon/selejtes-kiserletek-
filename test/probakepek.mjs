@@ -49,6 +49,7 @@ try {
     rounds: -1,
     ready: [],
     vip: null,
+    kieg: [0, 0, 0, 0, 0, 0],
     result: null,
     finale: false,
     board: null,

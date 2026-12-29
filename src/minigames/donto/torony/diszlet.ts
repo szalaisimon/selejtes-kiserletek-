@@ -78,7 +78,7 @@ export function taj(root: Object3D) {
     mutat(ut: number, sav: number, time: number) {
       for (const h of varos) { h.node.position.y = h.y - ut * h.fele; h.node.visible = h.node.position.y > -5; }
       for (const f of felhok) f.node.position.set(f.x + 1.2 * Math.sin(time * 0.07 + f.y), ((f.y - ut * (0.35 + f.v)) % 38 + 38) % 38 - 8, f.node.position.z);
-      kod.position.set(0.8 * Math.sin(time * 0.3), sav + 0.15 + 0.1 * Math.sin(time * 0.9), -9);
+      kod.position.set(0.8 * Math.sin(time * 0.3), sav + 0.15 + 0.1 * Math.sin(time * 0.9), -7);
     },
   };
 }

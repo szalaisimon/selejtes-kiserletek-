@@ -8,6 +8,8 @@ INDÍTÁS
    a könnyebb grafikát.
 3. A játék megnyílik a böngészőben. A telefonokkal olvassátok be a QR-kódot.
    A laptop és a telefonok ugyanazon a wifin legyenek.
+4. Az elsőként csatlakozó a VIP. Ha mindenki itt van, ő tartja nyomva az INDÍTÁS
+   gombot a telefonján. A laptopon a Szóköz is indít.
 
 ÍGY MEGY A JÁTÉK
 Minden kör egy kisorsolt minijátékkal kezdődik. A PRÓBA alatt nyugodtan
@@ -41,6 +43,7 @@ Az előző döntő ugyanazon az estén nem jön kétszer egymás után.
 
 Egy alapéleted van, minden testrész és elsőként elért kapu még egyet ér.
 Az agyhoz elsőként érkező kettőt kap, a többiek, akik beértek, még egyet.
+A döntőben senki sem indul hatnál több élettel, és kettőnél nagyobb hátránnyal sem.
 A találat és a leesés egy életbe kerül. Az utolsó túlélő nyer, akár gép is
 lehet. A kiesők a telefonjukról csapdát küldhetnek a többiek közé.
 
@@ -48,7 +51,7 @@ Ha megszakad a telefon kapcsolata, egy percig megmarad a helyed.
 
 BILLENTYŰK A LAPTOPON
 Szóköz: indítás, tovább
-Esc:    vissza a váróba
+Esc:    vissza a váróba, futó játszmából csak két gyors nyomásra
 B:      beállítások a váróban
 M:      némítás
 Z:      csak a zene hangereje, kikapcsolható a játékjelzések megtartásával
@@ -71,7 +74,8 @@ Szkenner-teszt. Zöldnél tartsd nyomva a FUSS! gombot, de sárgánál engedd
 Mutagén-terítés. Amerre futsz, a te színed marad a padlón, a többiek
   nyomát is átfestheted, és a végén a legnagyobb terület nyer.
 Mutáns-kötélhúzás. Nyomkodd gyorsan a HÚZD! gombot, mert a csapat átlaga
-  számít, a győzelem két pontot ér, a döntetlen pedig egyet.
+  számít, a győzelem két pontot ér, a döntetlen pedig egyet. Menetenként új
+  csapatok jönnek.
 Instabil lombik. Gurulj gyors egymásutánban az arany mintákra, és kerüld
   a savat. Aki a lilát elsőként éri el, savat fröccsent a többiekre.
 Zuhanórepülés. Tartsd nyomva a BAL vagy a JOBB gombot.

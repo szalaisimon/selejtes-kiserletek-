@@ -54,7 +54,7 @@ npm start
 
 1. A játék megnyílik a laptop böngészőjében.
 2. Mindenki beolvassa a telefonjával a **QR-kódot**. A telefonok és a laptop **ugyanazon a wifin** legyenek.
-3. Válasszatok figurát, majd tartsátok nyomva a **KÉSZ** gombot.
+3. Válasszatok figurát és újévi kiegészítőt. Az elsőként csatlakozó a **VIP**: ha mindenki itt van, ő tartja nyomva az **INDÍTÁS** gombot.
 
 > **Nem nyílik meg a telefonon?** Windowson futtasd a mappában lévő `TUZFAL-ENGEDELYEZES.bat` fájlt, Linuxon ezt: `sudo ufw allow 8080:8089/tcp`. [További megoldások](docs/TELEPITES.md#a-telefon-nem-csatlakozik)
 
@@ -64,7 +64,7 @@ npm start
 
 A váróban a **Játékválasztó** gombbal állíthatod össze az estét. Legalább három játék maradjon. A témagombok egy egész családot kapcsolnak át, a **Joystick nélkül** az összes botkormány nélkül játszható játékot kiválasztja. A külön **Próba** gomb akkor is elérhető, ha az adott játékot kivetted a sorsolásból. A böngésző megjegyzi a választást.
 
-A **Próba → Döntők** sorból mind a hat pályát elindíthatod a tábla nélkül. Az éles rajtnál mindenki 3 élettel indul. Az eredmény után ugyanazt a döntőt játszhatjátok újra, az Esc visszavisz a váróba.
+A **Próba → Döntők** sorból mind a hat pályát elindíthatod a tábla nélkül. Az éles rajtnál mindenki 3 élettel indul. Az eredmény után ugyanaz a döntő jön újra, az Esc visszavisz a váróba.
 
 A **Beállítások** alatt választhatsz pályahosszt.
 
@@ -76,7 +76,7 @@ A **Beállítások** alatt választhatsz pályahosszt.
 
 1. **Minijáték.** Előbb egy tét nélküli próba, aztán élesben.
 2. **Tábla.** A helyezésetek sorrendjében dobtok a kockával, testrészeket gyűjtötök, és versenyeztek a kapukért: aki egy kapuhoz elsőként ér, egy plusz életet kap.
-3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Előbb jön egy rövid bemelegítés, ahol a csapdák egyenként mutatkoznak be, és még senki sem veszít életet. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukról keverhetik a bajt: a Szalagon a következő csapdáról szavaznak, a többi pályán maguk dobnak be valamit a még játszók közé.
+3. **Döntő.** Ha valaki eléri az agyat, jön a döntő. Minden testrész és kapu egy plusz élet, az agyért az első kettőt, a többi egyet kap. Hogy szoros legyen, senki sem indul hatnál több élettel, és kettőnél nagyobb hátránnyal sem. Előbb jön egy rövid bemelegítés, ahol a csapdák egyenként mutatkoznak be, és még senki sem veszít életet. Ha a próbában végignéztétek, élesben kimarad. Az utolsó talpon maradó nyer, akár gép is lehet. A kiesők a telefonjukról keverhetik a bajt: a Szalagon a következő csapdáról szavaznak, a többi pályán maguk dobnak be valamit a még játszók közé.
 
 A **fognál** elfogynak a lépéseid. A következő körben legalább ötöst kell dobnod, a helyezésedért kapott lépés nem számít bele. Ha nem sikerül, legközelebb bárkinek elég a négyes, majd a hármas. Aki kitöri, testrészt kap, és rögtön továbblép. A többiek előtt is szabad az út.
 
@@ -116,7 +116,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Kiömlött! | Ugorj, csússz, menekülj a hullám elől |
 | Szkenner-teszt | Zöldnél fuss, pirosnál meg se moccanj |
 | Mutagén-terítés | Fesd a saját színedre a padlót |
-| Mutáns-kötélhúzás | Húzzátok a másik csapatot a savba |
+| Mutáns-kötélhúzás | Húzzátok a másik csapatot a savba, menetenként új csapatokkal |
 | Instabil lombik | Gyűjts aranyat, és fröccsents savat |
 | Zuhanórepülés | Zuhanj át a réseken, mielőtt a viharfelhő villáma megcsap |
 | Röntgen | Találd ki elsőként, mit nyelt le a szörny |
@@ -140,7 +140,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Billentyű | Mit csinál |
 |---|---|
 | <kbd>Szóköz</kbd> | Indítás, tovább |
-| <kbd>Esc</kbd> | Vissza a váróba, az aktuális játszma elvész |
+| <kbd>Esc</kbd> | Vissza a váróba. Futó játszmából csak a 2 másodpercen belüli második nyomás lép ki |
 | <kbd>B</kbd> | Beállítások a váróban |
 | <kbd>Z</kbd> | Zene hangereje |
 | <kbd>H</kbd> | Effektek hangereje |

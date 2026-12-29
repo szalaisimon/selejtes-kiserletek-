@@ -1,21 +1,14 @@
-## Újdonságok az 1.6.0-ban
+## Újdonságok az 1.7.0-ban
 
-**A Páciens belseje három igazi, külön hely lett, saját meglepetéssel:**
-- **Gyomor** - úszó ételeken vezet az út a savtóban. **Böff!** Egy buborék felkap, és két mezővel arrébb pottyant.
-- **Száj** - az alsó fogsoron lépkedtek a nyelv előtt, ami időnként odaragaszt valaki mellé.
-- **Agy** - idegsejteken másztok fölfelé. Egy rossz gondolat bárkivel helyet cseréltethet.
+**Szilveszteri kiadás**
 
-Mindhárom szobát a hosszú játszmában látjátok, a rövidben csak az Agyat.
-
-**Két döntő teljesen új játékot kapott:**
-- **Savtorony** - magadtól pattogsz fölfelé a sav elől, neked csak kormányozni kell. Ha valaki fejére esel, te kilősz, ő lejjebb pottyan. Egyetlen gomb van, a ZUHANÁS: lecsapsz, mint egy kő.
-- **Nagymosás** - fuss a forgó dobban, ugord át, ami jön, és dobj SZAPPANT a többiek alá. Vigyázz, mert körbeér, és téged is elkap! Néha megáll a dob, és minden visszafelé indul.
-
-**Új hangok:** brekegés a békánál, gong a karaténál, mennydörgés a Zuhanórepülésben, halk tücskök a tóparton és moraj az arénában.
-
-A döntők azonnal kipróbálhatók: a váróban **Próba**, majd alul a **Döntők** sora. Mindegyik rövid bemelegítéssel indul.
-
-Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
+- **VIP indít** - az elsőként csatlakozó telefon a VIP, csak nála van INDÍTÁS gomb. Így senki sem marad le, aki még csatlakozna. Ha végleg elmegy, a legrégebben csatlakozott örökli.
+- **Újévi kiegészítők** - 2027-es szemüveg, parti sapka, cilinder és csokornyakkendő. Minden figurának kettő jár, a telefonon választhattok.
+- **Szorosabb döntő** - senki sem indul hatnál több élettel, és kettőnél nagyobb hátránnyal sem.
+- **Mutáns-kötélhúzás** - minden menetben új csapatok.
+- **Gyorsabb este** - a bábuk gyorsabban lépkednek, és a döntő bemelegítése élesben kimarad, ha a próbában már végignéztétek.
+- **Nem vész el a játszma** - futó játszmából csak két gyors Esc lép ki, és ha egy játék elromlana, a tábla akkor is megmarad.
+- **Leárazott új jele** egy árcédula.
 
 ## Melyiket töltsd le?
 

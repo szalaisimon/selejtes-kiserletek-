@@ -1,19 +1,20 @@
 import { Group, Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
-import { block, ink, orb, tray } from '../labor.ts';
+import { block, orb, tray } from '../labor.ts';
 import type { View } from '../view.ts';
 import { ARANY, elemek } from './elemek.ts';
-import type { KapszulaState } from './state.ts';
+import { FALX, FALZ, KOZX, type KapszulaState } from './state.ts';
 
 export async function loadKapszula(): Promise<View<KapszulaState>> {
   const root = new Group();
   const dishes = COLORS.map(color => {
     const deck = new Group();
-    tray(deck, 8.65, 7.3, color);
+    tray(deck, 2 * FALX + 1.25, 2 * FALZ + 1.2, color);
+    block(deck, 0, 0.005, 0, 2 * FALX + 1.25, 0.02, 2 * FALZ + 1.2, '#7d9cb6', true);
     root.add(deck);
     for (let k = -3; k <= 3; k++) {
-      block(deck, k, 0.025, 0, 0.033, 0.02, 7.3, '#61829b', true);
-      block(deck, 0, 0.025, k, 8.65, 0.02, 0.033, '#61829b', true);
+      block(deck, k, 0.025, 0, 0.033, 0.02, 2 * FALZ + 1.2, '#9bb5c9', true);
+      block(deck, 0, 0.025, k, 2 * FALX + 1.25, 0.02, 0.033, '#9bb5c9', true);
     }
     const bead = orb(root, 0.6, color);
     const seam = new Mesh(new TorusGeometry(0.589, 0.042, 6, 24), new MeshBasicMaterial({ color: 'white' }));
@@ -25,10 +26,10 @@ export async function loadKapszula(): Promise<View<KapszulaState>> {
     sample.rotation.z = Math.PI / 4;
     return { deck, bead, seam, goal, sample };
   });
-  const shot = { x: 0, y: 0, z: -0.76, pitch: 62, width: 30, height: 18.3, fov: 20 };
+  const shot = { x: 0, y: 0, z: -0.76, pitch: 62, width: 34, height: 21, fov: 20 };
   const extra = elemek(root);
   return {
-    root, background: ink, shadows: true, shot,
+    root, background: '#d3cbe6', shadows: true, shot,
     handle(e, { particles, poses }) {
       if (e.type !== 'score') return;
       const p = poses[e.slot];
@@ -38,8 +39,8 @@ export async function loadKapszula(): Promise<View<KapszulaState>> {
       const { poses, figures, time, dt } = ctx;
       extra(s, ctx);
       const n = poses.filter(p => p.shown).length;
-      shot.width = n <= 4 ? 23 : 30;
-      shot.x = n <= 2 ? -9.5 : n <= 4 ? -4.75 : 0;
+      shot.width = n <= 4 ? 26 : 34;
+      shot.x = n <= 2 ? -KOZX : n <= 4 ? -KOZX / 2 : 0;
       poses.forEach((p, i) => {
         const { deck, bead, seam, goal, sample } = dishes[i];
         deck.visible = bead.visible = seam.visible = goal.visible = sample.visible = p.shown;

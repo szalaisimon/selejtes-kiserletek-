@@ -9,7 +9,7 @@ from props import *
 from hatter import *
 from szinek import *
 ASZT=-1.9     # az asztal lapja; a játéktér padlója z=0
-KAMERA=dict(mutagen=(0,0,-1.15,33,18.56,60,22),kabel=(0,.9,-1,31.5,17.72,33,23),kapszula4=(-4.75,0,-.35,32,18,62,20),kapszula6=(0,0,-.35,36,20.25,62,20))
+KAMERA=dict(mutagen=(0,0,-1.15,33,18.56,60,22),kabel=(0,.9,-1,31.5,17.72,33,23),kapszula4=(-5.45,0,-.35,35.91,20.2,62,20),kapszula6=(0,0,-.35,39.2,22.05,62,20))
 
 def alap(P):
     P['SZONYEG']=mat('szonyeg','#17557d',.85); P['SZVON']=mat('szonyegvonal','#3a7fa8',.8); P['AGAR']=mat('agar','#d9ebea',.3,coat=.4); P['AGARV']=mat('agarvonal','#bcd8d8',.5)
@@ -74,12 +74,14 @@ def mutagen(P):
     text('MUTAGÉN-TERÍTŐ 3000',.62,P['B3'],loc=(-8.0,-7.3,.52),font='tabla',ex=.01); text('KÉZZEL NE!',.5,P['PEC'],loc=(9.6,-7.3,.52),font='tabla',ex=.01)
     asztali(P,-X,X,Y0,Y1,0)
 def kapszula(P,n):
-    k=(-1,0) if n==4 else (-1,0,1); c=-4.75 if n==4 else 0; X=(n/2)*4.75+.9; Y0,Y1=-8.95,9.35
-    alatet_(P); helyek=[(9.5*a,4.1*b) for a in k for b in (-1,1)]
-    haz_(P,c,(Y0+Y1)/2,2*X,Y1-Y0,[(x,y,8.95,7.65,1.0) for x,y in helyek],R=1.8)
+    # Halvány levendula asztal és palakék tálcák: a sav és az arany így is elválik, de a kép nem harsány. A méretek: src/minigames/kapszula/state.ts FALX, FALZ, KOZX, KOZZ.
+    P['ALATET']=mat('alatetlev','#d3cbe6',.75); P['ALATV']=mat('alatetlevv','#ece8f6',.75); P['SZONYEG']=mat('szonyegpala','#5b83a6',.85); P['SZVON']=mat('szonyegpalav','#7fa1be',.8)
+    k=(-1,0) if n==4 else (-1,0,1); c=-5.45 if n==4 else 0; X=(n/2)*5.45+.9; Y0,Y1=-10.25,10.65
+    alatet_(P); helyek=[(10.9*a,4.7*b) for a in k for b in (-1,1)]
+    haz_(P,c,(Y0+Y1)/2,2*X,Y1-Y0,[(x,y,10.35,8.85,1.0) for x,y in helyek],R=1.8)
     for x,y in helyek:
-        lap('szonyeg',9.1,7.8,.4,.8,.04,P['SZONYEG'],loc=(x,y,-.4)); perem_(P,x,y,8.95,7.65,1.0,P['B1'],k=.2)
-        boxes('szvon',[(x+i,y,.004,.03,7.3,.006) for i in range(-4,5)]+[(x,y+i,.004,8.6,.03,.006) for i in range(-3,4)],P['SZVON']); torus('kor',1.25,.035,P['SZVON'],loc=(x,y,.006))
+        lap('szonyeg',10.5,9.0,.4,.8,.04,P['SZONYEG'],loc=(x,y,-.4)); perem_(P,x,y,10.35,8.85,1.0,P['B1'],k=.2)
+        boxes('szvon',[(x+i,y,.004,.03,8.5,.006) for i in range(-4,5)]+[(x,y+i,.004,10.0,.03,.006) for i in range(-3,4)],P['SZVON']); torus('kor',1.25,.035,P['SZVON'],loc=(x,y,.006))
     text(f'RÁZÓGÉP {n}X',.68,P['B3'],loc=(c-X+4.4,Y1-.78,.52),font='tabla',ex=.01); fenyek(P,c+X-5.4,Y1-.72,.45,3,['#7dff8a','#ffc94d','#ff6a5e'])
     asztali(P,c-X,c+X,Y0,Y1,1)
 def kabel(P):
@@ -121,4 +123,6 @@ if __name__=='__main__':
     ut=os.path.join(lib.GYOKER,'public','premium',nev); ki=sys.argv[4] if len(sys.argv)>4 else '/tmp/'+nev+'.png'
     render(ki,w,int(w*9/16),spp,adaptive=.03 if spp>30 else .08)
     if len(sys.argv)<=4:
-        import cv2, numpy as np; i=cv2.imread(ki).astype(np.float32)/255; i=np.clip(i+.10*(i-.5)*4*i*(1-i),0,1); g=i.mean(2,keepdims=True); i=np.clip(g+(i-g)*1.1,0,1); cv2.imwrite(ut+'.webp',(i*255+.5).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,92])
+        import numpy as np; from PIL import Image
+        i=np.asarray(Image.open(ki).convert('RGB')).astype(np.float32)/255; i=np.clip(i+.10*(i-.5)*4*i*(1-i),0,1); g=i.mean(2,keepdims=True); i=np.clip(g+(i-g)*1.1,0,1)
+        Image.fromarray((i*255+.5).astype(np.uint8)).save(ut+'.webp',quality=92,method=6)

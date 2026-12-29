@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
+import { MAR, RES } from '../../src/minigames/kapszula/rules.ts';
+import { ESIK, FALX, FALZ } from '../../src/minigames/kapszula/state.ts';
 import { TURELEM } from '../../src/minigames/szkenner/rules.ts';
 import { CELLS, owner, percent } from '../../src/minigames/mutagen/state.ts';
 import type { ExtraState } from '../../src/minigames/index.ts';
@@ -154,7 +156,7 @@ test('Instabil lombik: mindenkinek saját tálca és azonos útvonal, gyors soro
   w.setMove(0, 1, 1);
   advance(w, 150);
   const p = w.actors[0], c = read(w, 'kapszula').centers[0];
-  assert.ok(Math.abs(p.x - c.x) <= 3.701 && Math.abs(p.z - c.z) <= 3.051);
+  assert.ok(Math.abs(p.x - c.x) <= FALX + 0.001 && Math.abs(p.z - c.z) <= FALZ + 0.001);
   // Ha elszalad az idő, a sorozat elölről kezdődik.
   assert.equal(read(w, 'kapszula').sor[0], 1);
 });
@@ -183,4 +185,37 @@ test('Instabil lombik: aki először éri el a lilát, mindenki másnak savat fr
   const f = s().froccs[0]!, a = s().centers[0];
   w.actors[0].place(a.x + f.x, 0, a.z + f.z);
   assert.ok(!w.step(dt).some(e => e.type === 'hit'), 'esés közben még el lehet gurulni');
+});
+
+test('Instabil lombik: a sav felszárad és máshol nő újra, a szabad hely 2 és 6 játékosnál sem szakad ketté', () => {
+  const G = 0.15, NX = Math.floor(2 * FALX / G) + 1, NZ = Math.floor(2 * FALZ / G) + 1;
+  for (const n of [2, 6]) for (let seed = 1; seed <= 6; seed++) {
+    // Gépi játékosok: sok a lila, így a fröccsenés is.
+    const w = new World(seed * 97); w.seats.forEach((s, i) => { s.out = i >= n; }); w.setMode('kapszula');
+    let tick = 0, szaradt = 0, legtobb = 0, froccs = 0;
+    while (!w.done && tick++ < 3600) {
+      w.step(dt);
+      if (w.done) break;
+      const s = read(w, 'kapszula');
+      szaradt += Number(s.sav.some((f) => f.fogy));
+      if (tick % 15) continue;
+      if (s.sav.length === 2) assert.ok(Math.hypot(s.sav[0].x - s.sav[1].x, s.sav[0].z - s.sav[1].z) >= 2 * MAR + RES - 0.02, 'összeért a két folt');
+      for (let i = 0; i < n; i++) {
+        const f = s.froccs[i], sav = [...s.sav.filter((x) => x.r >= 1 && !x.fogy), ...(f && f.t >= ESIK ? [f] : [])];
+        legtobb = Math.max(legtobb, sav.length); froccs += Number(!!f);
+        const jo = Array.from({ length: NX * NZ }, (_, k) => sav.every((o) => Math.hypot(o.x + FALX - Math.floor(k / NZ) * G, o.z + FALZ - (k % NZ) * G) >= MAR));
+        const osszes = jo.filter(Boolean).length, sor = [jo.indexOf(true)], volt = new Set(sor);
+        while (sor.length) {
+          const k = sor.pop()!, a = Math.floor(k / NZ), b = k % NZ;
+          for (const [x, z] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]]) { const m = x * NZ + z; if (x >= 0 && z >= 0 && x < NX && z < NZ && jo[m] && !volt.has(m)) { volt.add(m); sor.push(m); } }
+        }
+        // Két egymásba érő folt hajlatában 1-2 rácspont szomszéd nélkül marad, ennél nagyobb elzárt rész nem lehet.
+        assert.ok(osszes - volt.size <= 3, `elzárt rész: ${osszes - volt.size} pont, ${n} fő, ${tick / 60} mp`);
+        // Ebből következik: a fal mentén mindig körbe lehet menni, és a két sodródó folt sosem ér össze.
+        for (const o of sav) assert.ok(FALX - Math.abs(o.x) >= MAR + RES - 0.01 && FALZ - Math.abs(o.z) >= MAR + RES - 0.01, 'a falhoz ért');
+        assert.ok(osszes / (NX * NZ) > 0.8, `kevés a hely: ${osszes / (NX * NZ)}`);
+      }
+    }
+    assert.ok(szaradt > 0 && froccs > 0 && legtobb === 3, `${szaradt} ${froccs} ${legtobb}`);
+  }
 });

@@ -91,6 +91,26 @@ export const SOUNDS: Record<Effect, Recipe> = {
     for (let i = 0, a = 0; i < d.length; i++) d[i] = a += (d[i] - a) * 0.35;
     return d;
   } },
+  // Valami elfajzik: két csúszkáló hang egymás ellen, alattuk egyre sűrűbb bugyogás.
+  mutans: { level: -23, gap: 1.2, make: (rng) => {
+    const d = clip(1.6), env = (t: number) => swell(1.5)(t) * (0.7 + 0.3 * Math.sin(TAU * (5 + 6 * t) * t));
+    tone(d, 1.5, (t) => C3 * (0.8 + 0.7 * (t / 1.5) ** 2 + 0.06 * Math.sin(TAU * 6 * t)), (t) => 0.8 * env(t), 2.5);
+    tone(d, 1.5, (t) => C3 * (1.7 - 0.45 * (t / 1.5) + 0.05 * Math.sin(TAU * 7.3 * t)), (t) => 0.45 * env(t), 1.5);
+    for (let t = 0.1; t < 1.4; t += rng.range(0.05, 0.17) * (1.25 - 0.6 * t)) { const f = rng.range(220, 520); tone(d, 0.09, glide(f, f * 2.1, 0.07), (x) => 0.55 * bump(0.012, 0.022)(x), 0.4, t); }
+    return close(d, 0.2);
+  } },
+  // Nedves csattanás, aztán elenged.
+  cuppan: { level: -27, gap: 0.22, make: (rng) => {
+    const d = breath(clip(0.42), rng, 0.2, glide(900, 260, 0.09), 1.1, (t) => 0.8 * bump(0.006, 0.04)(t));
+    tone(d, 0.2, glide(150, 320, 0.12), (t) => 0.7 * bump(0.02, 0.045)(t), 1.4, 0.03);
+    return tone(d, 0.08, glide(420, 900, 0.05), (t) => 0.3 * bump(0.008, 0.016)(t), 0.4, 0.17);
+  } },
+  // Kazettás visszatekerés: felpörgő vijjogás, a végén kattan.
+  szalag: { level: -29, gap: 0.8, make: (rng) => {
+    const d = tone(clip(0.62), 0.46, (t) => glide(420, 1500, 0.42)(t) * (1 + 0.05 * Math.sin(TAU * 31 * t)), (t) => 0.4 * swell(0.46)(t), 1);
+    breath(d, rng, 0.46, glide(700, 2200, 0.4), 1.6, (t) => 0.5 * swell(0.46)(t));
+    return modes(d, [[C4, 0.6, 0.02], [C5 * 1.5, 0.25, 0.01]], 0.003, 0.48);
+  } },
 };
 /** Ugyanaz a mag mindig ugyanazt adja, így amit lemértünk, az szól a gépen is. */
 export function sample(effect: Effect): Clip {
@@ -104,7 +124,7 @@ export const FX_SOUNDS: { [K in `${ElementKind}-${ElementEvent['type']}`]?: Effe
   'bumper-hit': 'pukk', 'rugo-launch': 'hopp', 'hordo-boom': 'pukk', 'akna-boom': 'pukk', 'fureszlap-hit': 'puff', 'gozfuvoka-launch': 'suhan',
 };
 
-const PRIORITY: readonly Effect[] = ['dobb', 'dorges', 'ki', 'gong', 'ding', 'brekeg', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
+const PRIORITY: readonly Effect[] = ['mutans', 'szalag', 'cuppan', 'dobb', 'dorges', 'ki', 'gong', 'ding', 'brekeg', 'puki', 'loccs', 'pont', 'ajto', 'pukk', 'puff', 'csipp', 'tikk', 'hopp', 'suhan'];
 /** Két egyforma hosszúságú felvétel fájlonként. Lásd art/hang.py. */
 export const PAIRS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'ajto', 'hopp', 'csipp'] as const;
 /** Ezek a feladvány részei, nem kísérőhangok: megkerülik a ritkítást. */
@@ -276,6 +296,12 @@ export class Sound {
   }
   /** Új alany pottyan a polcra. A `delay` az esés ideje. */
   join(_slot: number, delay: number): void { this.play('puff', delay); }
+  /** Bejelentés: ez a játék elfajzott. */
+  mutant(): void { this.play('mutans', 0, true); }
+  /** Trutyi csapódott a képernyőre. */
+  splat(): void { this.play('cuppan', 0, true); }
+  /** Visszateker a biztonsági kamera. */
+  tape(): void { this.play('szalag', 0, true); }
   /** Papírtrombita: a játszma győztesének és a lelőtt szerencsemalacnak. */
   horn(): void { this.play('duda', 0, true); }
   /** Tűzijáték: indul, kinyílik, vagy eltalál valakit. */

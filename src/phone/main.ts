@@ -156,6 +156,13 @@ function show(next: PhoneScreen) {
   if (!controls) touch.show(undefined, undefined, CHARACTERS[slot].color);
   if (controls) {
     $('spectator').hidden = !!controls.gesture || controls.stick || !!controls.buttons.length;
+    $('spectator').classList.toggle('bosszu', next.trutyi === 'bosszu');
+    const [mire, hogyan] = $('spectator').children;
+    mire.textContent = next.trutyi ? 'TRUTYIZZ NEKIK!' : 'NÉZD A KIJELZŐT!'; hogyan.textContent = next.trutyi ? 'Neked most nincs dolgod. Koppints, és oda csapódik a kijelzőn.' : '';
+    // A mondat csak a próbában és a visszaszámláláskor látszik, játék közben minden hely az irányításé.
+    const { mutacio } = next, latszik = !!mutacio && next.screen !== 'play';
+    $('mut').hidden = !latszik;
+    if (latszik) { $('mut').firstElementChild!.textContent = mutacio!.nev; $('mut').lastElementChild!.textContent = mutacio!.mit; if (before?.screen !== 'practice' && next.screen === 'practice') feedback(180); }
     showControls(controls);
     touch.show(controls.gesture, next.screen === 'countdown' ? undefined : next.turn, CHARACTERS[slot].color);
     if (before?.screen === 'countdown' && next.screen === 'play') {
@@ -189,36 +196,42 @@ function show(next: PhoneScreen) {
   const { vip } = next, wait = !vip?.name ? 'A játék a laptopról indul.' : vip.here ? `${vip.name} a VIP, ő indítja ${lobby ? 'a játékot' : 'az új játszmát'}.` : `${vip.name} a VIP, de megszakadt a kapcsolata. A laptopról is indíthattok.`;
   $('vip').hidden = !vip?.me;
   $('line').textContent = next.screen === 'final' ? (next.place === 1 ? 'Te vagy a legkevésbé selejtes.' : `${next.gained} testrésszel zártál. A tudomány köszöni.`) + (vip?.me ? '' : ' ' + wait)
-    : results ? `${next.gained} pont` : !vip?.me ? 'Válassz egy figurát! ' + wait
+    : results ? next.lelet ?? `${next.gained} pont` : !vip?.me ? 'Válassz egy figurát! ' + wait
       : vip.busy ? 'A laptopon épp játékot választanak. Utána indíthatsz.' : 'Te vagy a VIP. Válassz figurát, és ha mindenki itt van, tartsd nyomva az INDÍTÁS gombot.';
-  const { joslat } = next;
+  const { joslat, zaro } = next;
+  $('zaro').hidden = !zaro;
+  if (zaro) $('zaro').innerHTML = '<b>ZÁRÓJELENTÉS</b>' + ([['Diagnózis', zaro.diagnozis], ['Erőssége', zaro.eros], ['Tünetek', zaro.tunet], ['Kezelés', zaro.kezeles]] as const).map(([mi, mit]) => `<p><i>${mi}</i>${mit}</p>`).join('');
   $('card').classList.toggle('vege', next.screen === 'final');
   $('joslat').hidden = !joslat;
   if (joslat) { $('joslat').firstElementChild!.textContent = `JÓSLAT · ${joslat.ev}`; $('joslat').lastElementChild!.textContent = joslat.text; }
   $('celozz').hidden = !canShoot();
-  $('celozz').textContent = lobby ? 'Koppints: rakéta!' : next.place === 1 ? 'Koppints, és lövöldözz vissza!' : 'Koppints, és lődd meg a győztest!';
+  $('celozz').textContent = next.screen === 'results' ? 'Koppints: trutyi a kijelzőre!' : lobby ? 'Koppints: rakéta!' : next.place === 1 ? 'Koppints, és lövöldözz vissza!' : 'Koppints, és lődd meg a győztest!';
   $('vib').hidden = results || !navigator.vibrate;
   startBig.hidden = !vip?.me || vip.busy;
   label(startBig, next.screen === 'final' ? 'MÉG EGYET? TARTSD NYOMVA!' : 'INDÍTÁS · TARTSD NYOMVA!');
 }
 
 // --- Tűzijáték: a kártya felső része a laptop képernyőjét jelenti, oda száll a rakéta, ahová koppintasz ---
-const canShoot = () => screen?.screen === 'lobby' || screen?.screen === 'final';
+// Az ünneplésnél, a táblán és a kiesés után ugyanígy trutyi repül. ---
+const canShoot = () => screen?.screen === 'lobby' || screen?.screen === 'final' || !!screen?.trutyi;
 let shotAt = 0;
-onContact($('who'), 'down', (e) => {
-  const now = performance.now();
-  if (!canShoot() || now - shotAt < 320) return; // A szerver sem enged sűrűbbet.
+const shoot = (area: HTMLElement, e: Contact) => {
+  const now = performance.now(), goo = screen?.trutyi;
+  if (!canShoot() || now - shotAt < (goo === 'bosszu' ? 1520 : goo ? 370 : 320)) return; // A szerver sem enged sűrűbbet.
   shotAt = now;
-  const r = $('who').getBoundingClientRect(), card = $('card').getBoundingClientRect(), spark = document.createElement('i');
-  send({ t: 'raketa', x: +((e.clientX - r.left) / r.width).toFixed(3), y: +((e.clientY - r.top) / r.height).toFixed(3) });
+  const r = area.getBoundingClientRect(), spark = document.createElement('i');
+  send({ t: goo ? 'trutyi' : 'raketa', x: +((e.clientX - r.left) / r.width).toFixed(3), y: +((e.clientY - r.top) / r.height).toFixed(3) });
   buzz(15);
-  spark.className = 'szikra';
-  spark.style.left = `${e.clientX - card.left}px`;
-  spark.style.top = `${e.clientY - card.top}px`;
-  $('card').append(spark);
+  spark.className = goo ? 'szikra paca' : 'szikra';
+  spark.style.left = `${e.clientX}px`;
+  spark.style.top = `${e.clientY}px`;
+  document.body.append(spark);
   spark.animate?.([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 0 }], { duration: 320, easing: 'ease-out' });
   setTimeout(() => spark.remove(), 300);
-});
+};
+onContact($('who'), 'down', (e) => shoot($('who'), e));
+onContact($('spectator'), 'down', (e) => { if (screen?.trutyi) shoot($('spectator'), e); });
+onContact($('kerdes'), 'down', (e) => { if (screen?.trutyi && !screen.board?.ask) shoot($('kerdes'), e); });
 
 // --- A Páciens: egyszerre mindig csak egy kérdés van. A szövegek készen jönnek. ---
 let asked = '', askedAt = 0;
@@ -252,7 +265,7 @@ function showBoard(board: PhoneBoard | null, me: number) {
       else b.addEventListener('click', () => { if (performance.now() - askedAt > 350) go(); });
       return b;
     }));
-    if (!ask) box.append(Object.assign(new Image(), { src: `/portre/${me}.webp`, alt: '' })); // Amíg nincs dolgod, magadat látod.
+    if (!ask) box.append(Object.assign(new Image(), { src: `/portre/${me}.webp`, alt: '' }), Object.assign(document.createElement('small'), { textContent: 'Unatkozol? Koppints ide: trutyi a kijelzőre!' })); // Amíg nincs dolgod, magadat látod.
   }
   const bag = $('keszlet'), content = `v${parts.join()}`;
   if (bag.dataset.van !== content) {

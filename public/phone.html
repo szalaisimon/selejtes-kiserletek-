@@ -177,7 +177,21 @@ input::placeholder{color:#8d9996}
 }
 #strip.hold{font-size:min(7.5vw,28px);background:var(--enamel);color:var(--ink);border-color:var(--ink)}
 #strip span{display:flex;align-items:center;gap:10px}
-#spectator{margin:auto;font-size:10vw;color:var(--ink)}
+#spectator{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:var(--c);color:var(--ink);touch-action:none}
+#spectator b{font-size:min(13vw,17vh)}
+#spectator small{max-width:320px;font-size:18px;pointer-events:none}
+#spectator.bosszu{box-shadow:inset 0 0 0 10px var(--ink)}
+#mut{flex:none;display:flex;flex-direction:column;gap:2px;padding:8px 16px 10px;text-align:center;background:var(--enamel);color:var(--ink);border-bottom:4px solid var(--ink)}
+#mut b{font-size:26px}
+#mut span{font-size:16px;line-height:1.2}
+@media (orientation:landscape){#mut{flex-direction:row;align-items:center;justify-content:center;gap:14px;padding:5px 16px}#mut b{font-size:22px;white-space:nowrap}#mut span{font-size:14px;text-align:left}}
+body>.szikra{right:auto;bottom:auto;padding:0}
+.szikra.paca{border:0;background:var(--ink);border-radius:46% 54% 40% 60%/58% 42% 60% 40%}
+#zaro{max-width:340px;margin:1.6vh auto 0;padding:10px 14px 12px;background:var(--enamel);color:var(--ink);text-align:left}
+#zaro b{display:block;font:900 24px/1 Tabla,"Arial Narrow",sans-serif;letter-spacing:.04em;padding-bottom:5px;border-bottom:3px solid var(--ink)}
+#zaro p{margin:5px 0 0;font-size:16px;line-height:1.2}
+#zaro i{display:inline-block;margin-right:.45em;font-style:normal;color:var(--muted)}
+#kerdes>small{align-self:center;text-align:center}
 #kerdes.palyak{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:7px}
 #kerdes.palyak button{height:100%;padding:5px;gap:3px;overflow:hidden}
 #kerdes.palyak b{font-size:min(6.6vw,4.2vh);white-space:nowrap}
@@ -226,7 +240,7 @@ input::placeholder{color:#8d9996}
   <div id="who">
     <div id="badge"><img id="face" alt=""></div>
     <div id="place" class="big" hidden></div>
-    <div id="text"><div id="vip" class="big" hidden>VIP</div><div id="name-big" class="big"></div><div id="line"></div><div id="joslat" hidden><b></b><p></p></div></div>
+    <div id="text"><div id="vip" class="big" hidden>VIP</div><div id="name-big" class="big"></div><div id="line"></div><div id="zaro" hidden></div><div id="joslat" hidden><b></b><p></p></div></div>
   </div>
   <div id="celozz"></div>
   <div id="faces"></div>
@@ -242,12 +256,13 @@ input::placeholder{color:#8d9996}
 </div>
 <div id="game" hidden>
   <div id="strip" class="big"><div class="fill"></div><span></span></div>
+  <div id="mut" hidden><b class="big"></b><span></span></div>
   <div id="talca" hidden>
     <div id="sor" class="big"></div>
     <div id="vissza" class="ki" data-action="undo" role="button" aria-label="Utolsó visszavonása"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M27 9 9 26l18 17M11 26h27c23 0 23 30 0 30H24"/></svg></div>
   </div>
   <div id="pads">
-    <div class="big" id="spectator" hidden>NÉZD A KIJELZŐT!</div>
+    <div id="spectator" hidden><b class="big">NÉZD A KIJELZŐT!</b><small></small></div>
     <div id="touch" hidden><div id="reading" class="big"></div><canvas id="surface"></canvas></div>
     <div id="stick"><div id="base"></div><div id="knob"></div></div>
     <div id="buttons"></div>

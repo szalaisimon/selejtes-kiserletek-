@@ -361,7 +361,7 @@ describe('győztes pillanat', () => {
     m.toLobby(); begin(m, who); end(m); m.toLobby(); run(m, 5, who); assert.equal(m.screen, 'lobby');
     begin(m, who); m.board!.at[0] = GOAL - 1; finish(m); board(m, who); finish(m); assert.equal(m.screen, 'final');
   });
-  test('ünneplés közben belépő sem akasztja meg', () => { const { m, who } = joined(2); begin(m, who); end(m); m.join(5); run(m, 4, [...who, 5]); assert.equal(m.screen, 'board'); });
+  test('ünneplés közben belépő sem akasztja meg', () => { const { m, who } = joined(2); begin(m, who); end(m); m.join(5); run(m, CELEBRATE + 0.8, [...who, 5]); assert.equal(m.screen, 'board'); });
 });
 
 describe('beállítások', () => {

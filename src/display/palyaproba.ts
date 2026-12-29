@@ -13,7 +13,7 @@ import { DEFAULT_OPTIONS, type MatchInfo } from '../shared/protocol.ts';
 export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: number) => void): void {
   const want = query.get('palya')!, n = Number(query.get('fo') ?? 6), from = Number(query.get('kor') ?? 0), more = Number(query.get('mp') ?? 0.6);
   let seed = Number(query.get('mag') ?? 3);
-  const playing = Array.from({ length: 6 }, (_, i) => i < n), nobody = () => false, base = { mode: MODES[0].id, rounds: -1, ready: Array(6).fill(false), vip: null, kieg: [0, 1, 0, 1, 0, 1] as Viselt[], result: null, finale: false, options: DEFAULT_OPTIONS };
+  const playing = Array.from({ length: 6 }, (_, i) => i < n), nobody = () => false, base = { mode: MODES[0].id, rounds: -1, ready: Array(6).fill(false), vip: null, kieg: [0, 1, 0, 1, 0, 1] as Viselt[], result: null, mutans: false, finale: false, options: DEFAULT_OPTIONS };
   const create=(rng:Rng)=>{
     const plan=course(rng,'hosszu');
     return new Board(rng,plan.rounds,plan.start,plan);
@@ -44,7 +44,7 @@ export function rehearse(query: URLSearchParams, show: (m: MatchInfo, left: numb
   const send = () => {
     const m = snap(), lives = m.board!.start, places = lives.map((l, i) => (playing[i] ? 1 + lives.filter((o, k) => playing[k] && (o > l || (o === l && k < i))).length : null));
     if (want === 'donto') show({ ...m, screen: 'countdown', finale: true, mode: 'donto' }, 3);
-    else if (want === 'final') show({ ...m, screen: 'final', finale: true, mode: 'donto', result: { place: places, score: lives, gained: Array(6).fill(0), totals: lives, winners: [places.indexOf(1)] } }, 0);
+    else if (want === 'final') show({ ...m, screen: 'final', finale: true, mode: 'donto', result: { place: places, score: lives, gained: Array(6).fill(0), totals: lives, winners: [places.indexOf(1)], lelet: Array(6).fill('') } }, 0);
     else show(m, board.left);
   };
   send();

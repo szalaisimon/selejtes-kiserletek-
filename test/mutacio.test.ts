@@ -1,0 +1,186 @@
+/** A 2.0 mutációi: minden játék elfajzott változata végigmegy, tényleg más, és a játszma jól adagolja őket. */
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { Rng } from '../src/game/rng.ts';
+import { CELEBRATE, Match } from '../src/server/match.ts';
+import { World } from '../src/server/world.ts';
+import { HULLAM, musor } from '../src/minigames/kerek/state.ts';
+import { csomag, kibont } from '../src/minigames/vagas/shape.ts';
+import { KEPALAIRAS, LELETEK, lelet, ujKarton, ures, zarojelentes } from '../src/shared/lelet.ts';
+import { MODES } from '../src/shared/modes.ts';
+import { MUTACIOK } from '../src/shared/mutaciok.ts';
+import { DEFAULT_OPTIONS, type GameOptions } from '../src/shared/protocol.ts';
+
+const DT = 1 / 60;
+/** Olyan ember, aki a táblán rögtön megnyomja, amit kérdeznek tőle. */
+const valaszol = (m: Match) => { const of = m.screen === 'board' && m.board!.asked(0); if (of) m.decide(0, of, 0); };
+const kepernyo = (m: Match): string => m.screen;
+/** Botok végigjátsszák a játékot. A lenyomat mindent tartalmaz, amit a kijelző megkapna, ritkítva. */
+function meccs(id: string, seed: number, fo: number, mutans: boolean) {
+  const w = new World(seed), nyom: string[] = [];
+  w.seats.forEach((s, i) => { s.out = i >= fo; });
+  w.setMode(id, false, mutans);
+  let t = 0, legnagyobb = 0;
+  for (let n = 0; !w.done && t < w.mode.seconds; n++, t += DT) {
+    w.step(DT); w.drainFx();
+    if (n % 30) continue;
+    const all = JSON.stringify(w.extra());
+    legnagyobb = Math.max(legnagyobb, all.length);
+    assert.doesNotMatch(all, /NaN|undefined/, id);
+    for (const f of w.snapshot()) for (const v of [f.x, f.y, f.z, f.score]) assert.ok(Number.isFinite(v), `${id} ${t}`);
+    nyom.push(all);
+  }
+  return { t, kesz: w.done, pont: w.seats.slice(0, fo).map((s) => s.score), nyom: nyom.join('\n'), legnagyobb };
+}
+
+describe('jegyzék', () => {
+  test('mind a 29 játéknak van mutációja, és egyetlen lezárt mondat mondja el', () => {
+    assert.deepEqual(Object.keys(MUTACIOK).sort(), MODES.map((m) => m.id).sort());
+    for (const [id, { nev, mit }] of Object.entries(MUTACIOK)) {
+      assert.match(mit, /^[A-ZÁÉÍÓÖŐÚÜŰ].*\.$/, id);
+      assert.equal(mit.match(/[.!?]/g)!.length, 1, id);
+      assert.ok(mit.length <= 100, `${id}: ${mit.length}`);
+      assert.ok(nev === nev.toLocaleUpperCase('hu') && nev.length <= 20, id);
+    }
+    assert.equal(new Set(Object.values(MUTACIOK).map((m) => m.nev)).size, MODES.length);
+  });
+});
+
+for (const { id, seconds, hideClock } of MODES) {
+  test(`${id}: elfajzva is végigmegy, ismételhető, és tényleg más`, () => {
+    let mas = false;
+    for (const fo of [2, 3, 5, 6]) {
+      const seed = 40 + fo, m = meccs(id, seed, fo, true);
+      // Ahol óra látszik, ott az idő zárja a játékot, máshol magának kell véget érnie.
+      if (hideClock) assert.ok(m.kesz, `${fo} fővel nem ért véget ${seconds} mp alatt`);
+      assert.ok(m.pont.every(Number.isFinite) && m.t > 12, `${fo} fő: ${m.t.toFixed(1)} mp`);
+      assert.ok(m.legnagyobb < 6000, `${m.legnagyobb} bájtos állapot`);
+      if (fo === 3) assert.deepEqual(meccs(id, seed, fo, true), m, 'ugyanaz a mag mást adott');
+      mas ||= meccs(id, seed, fo, false).nyom !== m.nyom || id === 'korong';
+    }
+    assert.ok(mas, 'a mutáció semmin sem változtatott');
+  });
+}
+
+describe('ahol a telefon is számol', () => {
+  test('a hörcsögkerék műsora a számból derül ki, és a banánhullámban több a banán', () => {
+    for (let mag = 1; mag < 50; mag++) for (let round = 0; round < 3; round++) {
+      const sima = musor(mag, round), hullam = musor(mag + HULLAM, round), banan = (m: typeof sima) => m.filter((e) => e.mi === 'banan').length;
+      assert.ok(banan(hullam) >= 3 && banan(hullam) > banan(sima));
+      hullam.forEach((e, i) => assert.ok(!i || e.at > hullam[i - 1].at));
+    }
+  });
+  test('a vágás szöge és a harmadolás egy számban utazik', () => {
+    for (let a = -175; a <= 175; a += 7) for (const harmad of [true, false]) assert.deepEqual(kibont(csomag(a, harmad)), { angle: a, harmad });
+  });
+  test('a sárbirkózás telefonja és kijelzője ugyanazt a koszt látja', () => {
+    const w = new World(3); w.setMode('mosoda', false, true);
+    for (let i = 0; i < 600; i++) {
+      w.step(DT);
+      const s = w.extra() as { kosz: number; round: number };
+      assert.equal(s.kosz, w.rules!.phoneTurn!(0).param);
+      assert.ok(s.kosz > s.round);
+    }
+  });
+});
+
+describe('a játszmában', () => {
+  const indit = (seed: number, mutacio: GameOptions['mutacio']) => {
+    const m = new Match(seed);
+    m.join(0); m.step(DT, [0]);
+    assert.ok(m.setOptions({ ...DEFAULT_OPTIONS, length: 'rovid', short: true, mutacio }));
+    m.start();
+    return m;
+  };
+  /** Körönként az elfajzottság, a döntőig. Az élő játékot rögtön lezárja. */
+  const korok = (seed: number, mutacio: GameOptions['mutacio']) => {
+    const m = indit(seed, mutacio), out: { id: string; mutans: boolean }[] = [];
+    let elozo = '';
+    for (let n = 0; n < 60 * 1500 && m.screen !== 'final' && !m.finale; n++) {
+      if (m.screen !== elozo && m.screen === 'practice') out.push({ id: m.world.mode.id, mutans: m.info().mutans });
+      elozo = m.screen;
+      if (m.screen !== 'play') m.next();
+      valaszol(m);
+      if (kepernyo(m) === 'play') { assert.equal(m.info().mutans, out.at(-1)!.mutans, 'a próba és az éles kör ugyanaz'); (m as unknown as { end(): void }).end(); }
+      m.step(DT, [0]);
+    }
+    return { m, out };
+  };
+  test('NINCS: sosem, MINDIG: minden kör, NÉHA: az első kör sima, de minden estére jut', () => {
+    let volt = 0, ossz = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      assert.ok(korok(seed, 'nincs').out.every((k) => !k.mutans));
+      assert.ok(korok(seed, 'mindig').out.every((k) => k.mutans));
+      const { out } = korok(seed, 'neha');
+      assert.equal(out[0].mutans, false);
+      if (out.length >= 5) assert.ok(out.some((k) => k.mutans), `mag ${seed}`);
+      volt += out.filter((k) => k.mutans).length; ossz += out.length;
+    }
+    assert.ok(volt / ossz > 0.25 && volt / ossz < 0.5, `${(100 * volt / ossz).toFixed(0)}%`);
+  });
+  test('a mutációk nem változtatják meg, melyik játékok jönnek', () => {
+    for (let seed = 1; seed <= 8; seed++) assert.equal(korok(seed, 'nincs').out[0].id, korok(seed, 'mindig').out[0].id);
+  });
+  test('a döntő sosem fajzik el', () => { const { m } = korok(4, 'mindig'); assert.ok(m.finale); assert.equal(m.info().mutans, false); });
+  test('a beállítás ellenőrzött, és a régi mentés is jó', () => {
+    const m = new Match(1), { mutacio: _, ...regi } = DEFAULT_OPTIONS;
+    assert.ok(m.setOptions(regi)); assert.equal(m.options.mutacio, 'neha');
+    assert.equal(m.setOptions({ ...regi, mutacio: 'sokszor' as never }), false);
+    assert.ok(m.setOptions({ ...regi, mutacio: 'nincs' })); assert.equal(m.options.mutacio, 'nincs');
+  });
+  test('a PRÓBA menüből bármelyik elfajzva is indul, a döntő viszont nem', () => {
+    const m = new Match(2);
+    m.join(0); m.step(DT, [0]);
+    assert.ok(m.pick('beka', undefined, true)); assert.equal(m.info().mutans, true); assert.equal(m.phone(0).mutacio!.nev, MUTACIOK.beka.nev);
+    assert.ok(m.pick('beka')); assert.equal(m.info().mutans, false); assert.equal(m.phone(0).mutacio, undefined);
+    assert.ok(m.pick('donto', undefined, true)); assert.equal(m.info().mutans, false);
+  });
+
+  test('trutyi: az ünneplésnél és kiesés után igen, játék közben és a szabálynál nem', () => {
+    const m = indit(6, 'nincs');
+    assert.equal(kepernyo(m), 'board'); assert.equal(m.trutyi(0), undefined, 'a szabály olvasható marad');
+    m.toLobby(); assert.equal(m.trutyi(0), undefined);
+    assert.ok(m.pick('korong'));
+    m.next(); while (kepernyo(m) !== 'play') m.step(DT, [0]);
+    assert.equal(m.trutyi(0), undefined);
+    let bosszu = false;
+    for (let n = 0; n < 60 * 100 && m.screen === 'play'; n++) { m.world.setMove(0, 1, 0); m.step(DT, [0]); const t = m.trutyi(0); if (m.screen === 'play' && t) { assert.equal(t, 'bosszu'); assert.ok(m.world.rules!.parked!(0)); bosszu = true; } }
+    assert.ok(bosszu, 'aki lefutott a tablettáról, az dobálhat'); assert.equal(m.screen, 'results'); assert.equal(m.trutyi(0), 'kor');
+  });
+  test('minden kör után lelet, a végén zárójelentés jár', () => {
+    const { m } = korok(9, 'neha');
+    for (let n = 0; n < 60 * 1200 && m.screen !== 'final'; n++) { if (m.screen === 'practice') m.next(); valaszol(m); m.step(DT, [0]); }
+    assert.equal(m.screen, 'final');
+    const zaro = m.phone(0).zaro!;
+    for (const s of [zaro.diagnozis, zaro.eros, zaro.tunet, zaro.kezeles]) assert.ok(s && !/undefined|NaN/.test(s), s);
+    assert.equal(m.pick('pres'), false); m.toLobby(); assert.ok(m.pick('csik'));
+    m.next(); while (kepernyo(m) !== 'results') m.step(DT, [0]);
+    assert.ok(m.phone(0).lelet); assert.equal(m.info().result!.lelet.filter(Boolean).length, 4);
+    assert.ok(CELEBRATE >= 6, 'a visszajátszás és a győztes is elfér benne');
+  });
+});
+
+describe('leletek', () => {
+  const mind = [...Object.values(LELETEK).flatMap((l) => [...l.jo, ...l.rossz])];
+  test('minden játéknak van győztes-, vesztes- és betegségszövege, ismétlés nélkül', () => {
+    assert.deepEqual(Object.keys(LELETEK).sort(), MODES.map((m) => m.id).sort());
+    assert.equal(new Set(mind).size, mind.length);
+    assert.equal(new Set(Object.values(LELETEK).map((l) => l.kor)).size, MODES.length);
+    for (const s of mind) { assert.match(s, /^[A-ZÁÉÍÓÖŐÚÜŰ].*[.!]$/, s); assert.ok(s.length <= 62, `${s.length}: ${s}`); }
+    for (const s of [...mind, ...Object.values(KEPALAIRAS).flat()]) assert.doesNotMatch(s, /\u2014/);
+  });
+  test('egy estén nem ismétlődik, amíg van új', () => {
+    const rng = new Rng(5), volt = new Set<string>(), kapott: string[] = [];
+    for (const { id } of MODES) for (const [hely, utolso] of [[1, false], [4, true]] as const) kapott.push(lelet(rng, id, ures(), hely, utolso, false, volt));
+    assert.equal(new Set(kapott).size, kapott.length);
+  });
+  test('a zárójelentés a legrosszabb játékból diagnosztizál, és aki végig nyert, az egészséges', () => {
+    const k = ujKarton(), rng = new Rng(1);
+    assert.equal(zarojelentes(rng, k, new Set()), null);
+    k.korok.push({ mode: 'pres', hely: 1, db: 4 }, { mode: 'lift', hely: 4, db: 4 }, { mode: 'beka', hely: 2, db: 2 });
+    k.korok.pop(); k.baj = 3; k.trutyi = 2;
+    const z = zarojelentes(rng, k, new Set())!;
+    assert.equal(z.diagnozis, LELETEK.lift.kor); assert.equal(z.eros, 'Prés, 1. hely'); assert.equal(z.tunet, '1 győzelem, 3 baleset, 2 trutyi');
+    assert.equal(zarojelentes(rng, { korok: [{ mode: 'pres', hely: 1, db: 4 }], baj: 0, trutyi: 0 }, new Set())!.diagnozis, 'Gyanúsan egészséges');
+  });
+});

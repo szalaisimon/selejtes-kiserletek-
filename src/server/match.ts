@@ -8,13 +8,17 @@ import { FINAL_IDS, PRACTICE_LIVES, type FinalId } from '../shared/dontok.ts';
 import { joslatEv, joslatok } from '../shared/joslat.ts';
 import type { Viselt } from '../shared/kiegeszitok.ts';
 import { FINALE, findMode, MODES, type Family } from '../shared/modes.ts';
-import { DEFAULT_OPTIONS, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
+import { feljegyez, lelet, ujKarton, ures, zarojelentes, type Karton, type Kortortenet, type Zarojelentes } from '../shared/lelet.ts';
+import { MUTACIOK } from '../shared/mutaciok.ts';
+import { DEFAULT_OPTIONS, GYAKRAN, MAX_PLAYERS, type GameOptions, type Action, type MatchInfo, type PhoneScreen, type RoundResult, type Screen, type WorldEvent } from '../shared/protocol.ts';
 import { count } from './statisztika.ts';
 import { World } from './world.ts';
 
 export const MIN_FIGURES = 4;
 /** Ennyi ideig ünneplik a minijáték győztesét, mielőtt a tábla jön. */
-export const CELEBRATE = 3.2;
+export const CELEBRATE = 6.4;
+/** Ha `neha` a beállítás: ekkora eséllyel fajzik el egy játék rögtön egy elfajzott után, és minden kihagyott körrel ennyivel nő. */
+export const ESELY = { alap: 0.2, no: 0.25 };
 /** Ennyi hibát él túl egymás után a játszma. Egy rendben befejezett játék nullázza. */
 export const MAX_FAULTS = 3;
 
@@ -46,6 +50,18 @@ export class Match {
   readonly kieg: Viselt[] = Array(MAX_PLAYERS).fill(0);
   /** Külön véletlen, hogy a kiegészítők a sorsolásokat ne befolyásolják. */
   private readonly wardrobe: Rng;
+  /** Ugyanígy külön véletlen a mutációknak és a leleteknek. */
+  private readonly mutator: Rng;
+  private readonly orvos: Rng;
+  /** Elfajzott-e a mostani játék, és hány kör ment le a legutóbbi elfajzott óta. */
+  private mutans = false;
+  private sima = 0;
+  /** Mi történt ebben a körben, és mi az egész játszmában, helyenként. */
+  private kor: Kortortenet[] = [];
+  private kartonok: Karton[] = [];
+  private zarok: (Zarojelentes | null)[] = [];
+  /** Az estén már elhangzott leletek. */
+  private readonly volt = new Set<string>();
   /** A laptopon nyitva a játékválasztó. */
   private choosing = false;
   private result: RoundResult | null = null;
@@ -70,6 +86,8 @@ export class Match {
   constructor(seed = Date.now()) {
     this.rng = new Rng(seed);
     this.wardrobe = new Rng(seed ^ 0x2027);
+    this.mutator = new Rng(seed ^ 0x2000);
+    this.orvos = new Rng(seed ^ 0x20c0);
     this.world = new World(seed);
   }
 
@@ -122,6 +140,7 @@ export class Match {
     const warmup = this.world.rules?.bemutato, warming = warmup?.fut;
     const events = this.world.step(dt);
     if (warming && !warmup!.fut) this.warmed = true;
+    if (this.screen === 'play') feljegyez(this.kor, events);
     if (this.board && this.screen === 'play') count(this.board.stats, this.world.mode.id, events);
     if (this.world.done) {
       if (this.screen === 'practice') this.rehearse(); // A próba újrakezdődik, amíg mindenki kész nem lesz.
@@ -200,8 +219,9 @@ export class Match {
     const excluded = MODES.filter(m => o.excluded?.includes(m.id)).map(m => m.id);
     if (MODES.length - excluded.length < 3) return false;
     if (o.length !== undefined && !['rovid','kozepes','hosszu'].includes(o.length)) return false;
+    if (o.mutacio !== undefined && !GYAKRAN.includes(o.mutacio)) return false;
     const length = o.short ? 'rovid' : o.length ?? 'hosszu';
-    this.options = { length, short: length === 'rovid', bots: o.bots, skill: o.skill, excluded };
+    this.options = { length, short: length === 'rovid', bots: o.bots, skill: o.skill, excluded, mutacio: o.mutacio ?? 'neha' };
     return true;
   }
 
@@ -212,6 +232,8 @@ export class Match {
     this.board.previousFinal=this.lastFinal;
     this.round = 0;
     this.faults = 0;
+    this.sima = 0;
+    this.kartonok = Array.from({ length: MAX_PLAYERS }, ujKarton);
     this.dressBots();
     this.result = null;
     this.seatFigures();
@@ -241,7 +263,7 @@ export class Match {
   private get pickable(): boolean { return this.screen === 'lobby' || (!this.board && (this.screen === 'practice' || this.screen === 'results')); }
 
   /** Egyetlen játék kipróbálása: ugyanaz ismétlődik, pálya nélkül. A döntő is kipróbálható. */
-  pick(id: string, finalId?: FinalId): boolean {
+  pick(id: string, finalId?: FinalId, mutans = false): boolean {
     if (!this.pickable) return false;
     if (finalId !== undefined && (id !== FINALE.id || !FINAL_IDS.includes(finalId))) return false;
     if (id !== FINALE.id && !MODES.some((m) => m.id === id)) return false;
@@ -252,6 +274,7 @@ export class Match {
     this.dressBots();
     this.world.finalId = finalId ?? 'szalag';
     this.world.lives.fill(PRACTICE_LIVES);
+    this.mutans = mutans && id in MUTACIOK;
     this.begin(id);
     return true;
   }
@@ -306,13 +329,24 @@ export class Match {
 
   /** Tiszta lap a rajthoz, mindenki a helyén. A bemelegítés a próba része, élesben sosem megy le, akkor sem, ha a próbát félbehagyták. */
   private lineUp(): void {
-    this.world.setMode(this.world.mode.id);
+    this.world.setMode(this.world.mode.id, false, this.mutans);
+    this.kor = Array.from({ length: MAX_PLAYERS }, ures);
     this.world.rules?.bemutato?.atugor(true);
   }
   /** Próba, tiszta lappal. A bemelegítés döntőnként egyszer megy le, az újrakezdett próba már a játékkal indul. */
   private rehearse(): void {
-    this.world.setMode(this.world.mode.id, true);
+    this.world.setMode(this.world.mode.id, true, this.mutans);
     if (this.warmed) this.world.rules?.bemutato?.atugor(true);
+  }
+
+  /** Az első kör mindig a rendes játék, hogy legyen mihez képest elfajzani. Utána a kihagyott körökkel nő az esély, így egy rövid játszmából sem marad ki. */
+  private elfajzik(id: string): boolean {
+    const { mutacio } = this.options;
+    if (!(id in MUTACIOK) || mutacio === 'nincs') return false;
+    if (mutacio === 'mindig') return true;
+    const igen = this.round > 1 && this.mutator.chance(ESELY.alap + ESELY.no * this.sima);
+    this.sima = igen ? 0 : this.sima + 1;
+    return igen;
   }
 
   private begin(id: string): void {
@@ -329,7 +363,8 @@ export class Match {
     this.seatFigures();
     if (this.board && finale) this.world.finalId = this.lastFinal = this.board.chosen as FinalId;
     if (this.board && finale) this.world.lives = this.finalLives();
-    this.world.setMode(id, true);
+    if (this.board) this.mutans = this.elfajzik(id);
+    this.world.setMode(id, true, this.mutans);
     if (this.warmed) this.world.rules?.bemutato?.atugor(true);
     // A döntőben kizárólag az utolsó túlélő állítja meg a játékot.
     this.flow = new RoundFlow(finale ? null : mode.seconds);
@@ -365,13 +400,41 @@ export class Match {
     this.result = {
       place, gained: at(points, 0), score: seats.map((s) => s.score), totals: this.board ? this.board.parts.map((p) => p.length) : seats.map((s) => s.score),
       winners: place.flatMap((p, i) => (p === 1 ? [i] : [])),
+      lelet: over ? place.map(() => '') : this.leletek(place),
     };
-    if (over) { this.fortunes = joslatok(this.board!.state(), this.arrivals + this.round); this.go('final'); }
+    if (over) {
+      const kezelesek = new Set<string>();
+      this.zarok = this.kartonok.map((k, i) => (playing[i] ? zarojelentes(this.orvos, k, kezelesek) : null));
+      this.fortunes = joslatok(this.board!.state(), this.arrivals + this.round);
+      this.go('final');
+    }
     else {
       if (this.board) { this.waiting = { place, playing }; this.party = CELEBRATE; }
       this.go('results');
     }
   }
+  /** Mindenki kap egy orvosi véleményt a körről, és a játszmában a kartonjára is felkerül az eredménye. */
+  private leletek(place: readonly (number | null)[]): string[] {
+    const db = place.filter((p) => p !== null).length, vege = Math.max(...place.map((p) => p ?? 0));
+    return place.map((hely, i) => {
+      if (hely === null) return '';
+      const kor = this.kor[i] ?? ures(), mode = this.world.mode.id;
+      if (this.board) { const k = this.kartonok[i]; k.korok.push({ mode, hely, db }); k.baj += kor.esett + kor.utott + kor.robbant; }
+      return lelet(this.orvos, mode, kor, hely, hely === vege && hely > 1, this.mutans, this.volt);
+    });
+  }
+  /** Most dobhat-e trutyit a kijelzőre: az ünneplés alatt, a táblán, amíg más jön, vagy ha kiesett, és mások még játszanak. */
+  trutyi(slot: number): PhoneScreen['trutyi'] {
+    const { seats } = this.world;
+    if (this.screen === 'results') return 'kor';
+    if (this.screen === 'board') return this.board!.phase !== 'szabaly' && this.board!.asked(slot) === null ? 'kor' : undefined;
+    if (this.screen !== 'play' || seats[slot].out) return undefined;
+    const { stick, gesture, buttons } = this.world.controls(slot);
+    return !stick && !gesture && !buttons.length ? 'bosszu' : undefined;
+  }
+  /** Eldobta: a zárójelentésbe is bekerül. */
+  dobott(slot: number): void { const k = this.kartonok[slot]; if (this.board && k) k.trutyi++; }
+
   /** Az ünneplés után a tábla: a helyezésért jutalom jár, és mindenki dob. */
   private openBoard(): void {
     const { place, playing } = this.waiting!, { pool, eligible } = this.offer();
@@ -382,7 +445,7 @@ export class Match {
 
   info(): MatchInfo {
     return {
-      screen: this.screen, mode: this.world.mode.id, round: this.round, rounds: this.board ? -1 : 0, finale: this.finale,
+      screen: this.screen, mode: this.world.mode.id, round: this.round, rounds: this.board ? -1 : 0, mutans: this.mutans && this.screen !== 'lobby' && this.screen !== 'board' && this.screen !== 'final', finale: this.finale,
       finalId: this.finale ? this.world.finalId : undefined, board: this.board ? this.board.state() : null,
       ready: Array.from({ length: MAX_PLAYERS }, (_, i) => this.isReady(i)), vip: this.vip, kieg: [...this.kieg], result: this.result, options: this.options,
     };
@@ -390,12 +453,15 @@ export class Match {
 
   phone(slot: number): PhoneScreen {
     const controlling = this.live || this.screen === 'countdown';
+    const { mode } = this.world, trutyi = this.trutyi(slot), own = this.screen === 'results' && this.result?.lelet[slot], zaro = this.screen === 'final' && this.zarok[slot];
     const won = this.screen === 'final' && this.result?.winners.includes(slot), fortune = this.screen === 'final' && this.fortunes[slot];
     return {
       screen: this.screen, slot, taken: this.screen === 'lobby' ? this.owners.filter((s) => s !== slot) : [], controls: controlling ? this.world.controls(slot) : null, ready: this.isReady(slot),
       ...(this.idle ? { vip: { me: slot === this.vip, name: this.vip === null ? null : this.names(this.vip), here: this.vip !== null && !this.away(this.vip), busy: this.choosing } } : {}),
       ...(this.screen === 'lobby' ? { kieg: this.kieg[slot] } : {}),
       place: won ? 1 : this.result?.place[slot] ?? null, gained: (this.screen === 'final' ? this.result?.totals[slot] : this.result?.score[slot]) ?? 0,
+      ...(controlling && this.mutans ? { mutacio: MUTACIOK[mode.id] } : {}),
+      ...(trutyi ? { trutyi } : {}), ...(own ? { lelet: own } : {}), ...(zaro ? { zaro } : {}),
       ...(fortune ? { joslat: { ev: joslatEv(new Date()), text: fortune } } : {}),
       board: this.screen === 'board' ? this.board!.phone(slot, this.names) : null,
     };

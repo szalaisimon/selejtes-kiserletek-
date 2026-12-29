@@ -60,6 +60,71 @@ kbd{font:inherit;opacity:.55;margin-left:.35em}
 .chip.on{background:var(--c);color:var(--ink)}
 #wait{color:var(--enamel);font:900 5vh/1 Tabla,sans-serif;background:var(--ink);padding:1.5vh 1.6vh;height:8vh}
 
+/* Mutáció: ragadós zöld csorog a képernyő tetejéről, a bejelentés fekete-fehér veszélyszalag. */
+#csorgo{position:fixed;left:0;right:0;top:0;height:9vh;pointer-events:none}
+#csorgo svg{display:block;width:100%;height:100%;overflow:visible}
+#csorgo path{fill:#9be62e;stroke:var(--ink);stroke-width:5;vector-effect:non-scaling-stroke;transform-origin:0 0;animation:csorog 5s ease-in-out infinite alternate}
+#csorgo path+path{fill:#c9ff5e;stroke:none;animation-duration:3.7s}
+@keyframes csorog{from{transform:scaleY(.62)}to{transform:scaleY(1.12)}}
+#mutsav{position:fixed;left:4vh;right:4vh;bottom:5vh;margin:0 auto;display:flex;align-items:center;gap:2vh;width:fit-content;max-width:calc(100vw - 8vh);padding:.8vh 2.2vh 1vh;background:var(--ink);color:var(--enamel);font-size:max(14px,3.2vh);line-height:1.15;border-left:2.4vh solid;border-image:repeating-linear-gradient(-45deg,var(--enamel) 0 1.1vh,var(--ink) 1.1vh 2.2vh) 1}
+#mutsav b{font-size:4.6vh;white-space:nowrap}
+#muthint{display:flex;align-items:center;gap:1.6vh;width:fit-content;margin-top:1vh;padding:.5vh 1.6vh .7vh;background:var(--ink);color:var(--enamel);font-size:max(13px,3vh);line-height:1.12}
+#muthint b{font-size:4vh;white-space:nowrap}
+#practice.mutans #verb{font-size:min(7.6vh,5.6vw)}
+#practice.mutans #hint{font-size:max(13px,3.1vh);line-height:1.12}
+#practice.mutans #picto{width:15vh;height:15vh}
+#mutacio{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
+#mutacio>div{width:112vw;padding:2.2vh 0;text-align:center;color:var(--ink);background:var(--enamel);border:solid var(--ink);border-width:3.4vh 0;border-image:repeating-linear-gradient(-45deg,var(--ink) 0 3vh,var(--enamel) 3vh 6vh) 34;transform:rotate(-4deg);box-shadow:0 0 0 1vh var(--ink)}
+#mutacio b{display:block;font-size:min(27vh,17vw)}
+#mutacio span{display:block;font-size:min(10vh,6.6vw);margin-top:-1vh}
+#mutacio.play>div{animation:mutbe 2.6s both}
+#mutacio.play b{animation:mutraz .16s steps(2) 7}
+@keyframes mutbe{from{transform:rotate(-4deg) scale(1,.02)}8%{transform:rotate(-6deg) scale(1.1)}14%,88%{transform:rotate(-4deg)}to{transform:rotate(-4deg) translateX(-125vw)}}
+@keyframes mutraz{from{transform:translateX(-.8vh) skewX(4deg)}to{transform:translateX(.8vh) skewX(-4deg)}}
+@media(prefers-reduced-motion:reduce){#csorgo path,#mutacio.play>div,#mutacio.play b,.foto{animation:none!important}}
+
+/* Trutyi: minden fölött, de semmit sem fog meg. */
+#trutyi{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+/* Biztonsági kamera */
+#tv{position:fixed;inset:0;z-index:4;background:var(--ink);display:flex;align-items:center;justify-content:center;animation:tvbe .22s ease-out}
+#tv>div{position:relative;width:min(100vw,177.8vh);aspect-ratio:16/9;overflow:hidden}
+#vetito{display:block;width:100%;height:100%}
+#tv>div::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(#0000 0 .35vh,#10201f3a .35vh .7vh),radial-gradient(ellipse at 50% 50%,transparent 58%,#10201fb8)}
+#tv b{position:absolute;z-index:1}
+#tv b:nth-of-type(1){left:4vh;top:3.4vh;font-size:5.4vh;color:var(--enamel);background:var(--ink);padding:.6vh 1.6vh .8vh}
+#tv b:nth-of-type(1)::before{content:"";display:inline-block;width:.62em;height:.62em;margin-right:.35em;border-radius:50%;background:var(--enamel);animation:pislog 1s steps(1) infinite}
+#tv b:nth-of-type(2),#tv b:nth-of-type(3){left:5vh;visibility:hidden}
+#tv b:nth-of-type(2){bottom:18.5vh;font-size:6.4vh;background:var(--c);color:var(--ink);padding:.5vh 2vh .7vh}
+#tv b:nth-of-type(3){bottom:4vh;font-size:12.5vh;background:var(--enamel);color:var(--ink);padding:.6vh 2.6vh 1vh;box-shadow:0 0 0 .7vh var(--ink)}
+#tv.most b:nth-of-type(2),#tv.most b:nth-of-type(3){visibility:visible;animation:csap .2s ease-out both}
+#tv.most b:nth-of-type(3){animation-delay:.12s}
+@keyframes tvbe{from{transform:scale(1,.01)}60%{transform:scale(1,.02)}}
+@keyframes csap{from{transform:scale(1.9) rotate(-7deg);opacity:0}to{transform:rotate(-2deg)}}
+
+/* Az este képei */
+.foto{background:var(--enamel);color:var(--ink);padding:.7vh .7vh .9vh;text-align:center;box-shadow:0 0 0 .3vh var(--ink)}
+.foto canvas{display:block;width:100%;aspect-ratio:16/9}
+.foto b{display:block;font:900 3.3vh/1.1 Tabla,sans-serif;margin-top:.7vh;white-space:nowrap;overflow:hidden}
+.foto small{display:block;font-size:max(11px,1.8vh);line-height:1.2;color:var(--muted);white-space:nowrap;overflow:hidden}
+#fotok{position:absolute;left:4vh;bottom:28.5vh;padding:0;background:none;color:var(--ink);box-shadow:none}
+#fotok span{display:block;position:relative;width:34vh;height:20vh}
+#fotok .foto{position:absolute;left:4vh;top:1vh;width:25vh}
+#fotok .foto:nth-child(1){transform:rotate(-11deg) translateX(-3vh)}
+#fotok .foto:nth-child(2){transform:rotate(7deg) translateX(3vh)}
+#fotok .foto:nth-child(3){transform:rotate(-2deg)}
+#fotok .foto b,#fotok .foto small{display:none}
+#fotok em{display:inline-block;position:relative;font-style:normal;font-size:3.8vh;background:var(--ink);color:var(--enamel);padding:.5vh 1.4vh .7vh}
+#fotok:hover em,#fotok:focus-visible em{background:var(--enamel);color:var(--ink)}
+#album{background:#10201ff2;pointer-events:auto;z-index:4;padding:3vh 4vh;display:flex;flex-direction:column;gap:2.5vh}
+#album header{display:flex;gap:2vh;align-items:center;color:var(--enamel)}
+#album h2{font-size:9vh;margin-right:auto}
+#kepek{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--oszlop),minmax(0,auto));gap:2.4vh 3vh;justify-content:center;align-content:center}
+#kepek .foto{width:calc((100vw - 8vh - 12vh) / var(--oszlop));max-width:calc(46vh * 16 / 9);animation:fotobe .38s cubic-bezier(.2,1.4,.5,1) calc(var(--n) * .11s) backwards;transform:rotate(-1.4deg)}
+#kepek .foto:nth-child(3n+2){transform:rotate(1.8deg)}
+#kepek .foto:nth-child(3n){transform:rotate(.5deg)}
+@keyframes fotobe{from{transform:translateY(-60vh) rotate(18deg) scale(1.3);opacity:0}}
+
 /* 3-2-1 */
 /* A pálya közepén, ahol induláskor senki sem áll. */
 #count .sign{position:absolute;left:50%;top:33vh;width:32vh;height:32vh;margin-left:-16vh}
@@ -352,6 +417,7 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="raketak" hidden></canvas><div id="iris" hidden></div>
+<div id="csorgo" hidden><svg viewBox="0 0 1600 130" preserveAspectRatio="none" aria-hidden="true"></svg></div>
 <section id="lobby" hidden>
   <svg id="fuzer" viewBox="0 0 600 36" aria-hidden="true"></svg>
   <div id="qr-sign" class="sign"><div>
@@ -376,10 +442,12 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
   </div>
   <div class="sign"><div>
     <div id="picto"></div>
-    <div><div id="verb" class="big"></div><div id="hint"></div></div>
+    <div><div id="verb" class="big"></div><div id="hint"></div><div id="muthint" hidden><b class="big"></b><span></span></div></div>
     <div id="note"><b></b><span></span></div>
   </div></div>
 </section>
+<div id="mutsav" hidden><b class="big"></b><span></span></div>
+<div id="mutacio" hidden><div><b class="big">MUTÁCIÓ!</b><span id="mut-nev" class="big"></span></div></div>
 <section id="count" hidden><div class="sign"><div></div></div></section>
 <section id="hud" hidden><div id="tags"></div><div id="clock"></div><div id="pluses"></div></section>
 <div id="lecke" hidden><small>BEMELEGÍTÉS · MÉG NEM SZÁMÍT</small><b id="lecke-cim"></b><p id="lecke-mit"></p><div id="lecke-hol"></div></div>
@@ -387,8 +455,12 @@ body[data-mode="gumikar"] #hud:not([hidden])~#hang{top:auto;bottom:2vh}
 <section id="results" hidden>
   <div id="won"><div id="won-sym"></div><div id="won-name" class="big"></div><div id="stamp" class="big"></div><div id="won-line"></div></div>
   <div id="board"><div id="rows" style="display:contents"></div><button id="more" class="main"></button></div>
+  <button id="fotok" hidden><span></span><em class="big">AZ ESTE KÉPEI (A)</em></button>
 </section>
-<section id="games" hidden><div class="sign"><div><div class="gamebar"><h2 id="games-title">KIPRÓBÁLÁS</h2><button class="side" id="edit-games">VÁLOGATÁS</button><button class="main" id="games-close">BEZÁRÁS</button></div><div id="filters" hidden></div><div id="list"></div><div id="selection" class="gamebar"></div><div id="final-list" role="group" aria-labelledby="selection" hidden></div></div></div></section>
+<section id="album" hidden><header><h2>AZ ESTE KÉPEI</h2><button id="album-ment" class="side">MENTÉS KÉPKÉNT</button><button id="album-zar" class="main">BEZÁRÁS</button></header><div id="kepek"></div></section>
+<div id="tv" hidden><div><canvas id="vetito"></canvas><b class="big">VISSZAJÁTSZÁS</b><b class="big"></b><b class="big"></b></div></div>
+<canvas id="trutyi" hidden></canvas>
+<section id="games" hidden><div class="sign"><div><div class="gamebar"><h2 id="games-title">KIPRÓBÁLÁS</h2><button class="side" id="mutans-proba" aria-pressed="false">MUTÁCIÓVAL</button><button class="side" id="edit-games">VÁLOGATÁS</button><button class="main" id="games-close">BEZÁRÁS</button></div><div id="filters" hidden></div><div id="list"></div><div id="selection" class="gamebar"></div><div id="final-list" role="group" aria-labelledby="selection" hidden></div></div></div></section>
 <section id="options" hidden><div class="sign"><div><h2>BEÁLLÍTÁSOK</h2><div id="option-rows"></div><div class="gamebar"><button id="options-games" class="side">JÁTÉKVÁLASZTÓ</button><button id="options-close" class="main">RENDBEN</button></div></div></div></section>
 <div id="help" class="sign" hidden><div></div></div>
 <div id="hang" hidden><svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M4 22h13L34 8v48L17 42H4z"/><path d="M42 24 58 40M58 24 42 40" stroke="currentColor" stroke-width="7"/></svg><span></span></div>

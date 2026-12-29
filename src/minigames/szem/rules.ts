@@ -1,3 +1,4 @@
+import type { Controls } from '../../shared/modes.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { award, beaten, clamp01, hiba, lineup } from '../kozos.ts';
 import { eyeAt, FULL, PIPE_Y, RADIUS, restY, TOPS, type Eye, type Pose, type SzemState } from './state.ts';
@@ -75,6 +76,9 @@ export class Szem implements Rules<SzemState> {
   private get alive(): number[] { return this.players.flatMap((_, i) => (this.up(i) ? [i] : [])); }
 
   spawn(slot: number): { x: number; z: number; angle: number } { return { x: this.spots?.[slot] ?? 0, z: 0, angle: 0 }; }
+
+  /** Aki kiesett, annak már nincs gombja: helyette trutyit dobálhat (`Match.trutyi`). */
+  controls(slot: number): Controls | null { return this.players[slot].pose === 'ki' ? { stick: false, buttons: [] } : null; }
 
   press(slot: number): void {
     const p = this.players[slot];

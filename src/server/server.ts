@@ -22,6 +22,8 @@ const TYPES: Record<string, string> = {
 const NEXT_GUARD = 0.7;
 /** Ennyi ms telik el egy telefon két rakétája között. */
 const RAKETA_MS = 300;
+/** Két trutyi közt legalább ennyi ms telik el, egy telefonról. */
+const TRUTYI_MS = { kor: 350, bosszu: 1500 };
 /** Egy telefon másodpercenként legfeljebb 60-120 üzenetet küld, az akadás után torlódó is belefér. Ennyi fölött bontjuk. */
 const FLOOD = 1000;
 
@@ -53,6 +55,7 @@ interface Player {
   screen: string; rev: number;
   /** Az utolsó rakétája. */
   rocketAt?: number;
+  gooAt?: number;
 }
 
 /** Itt nem a gyorsaság dönt: a tippelés végén 0,7 mp türelmi idő van a lassú wifinek. */
@@ -208,7 +211,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       socket.on('message', (raw) => attempt(() => {
         const msg = parse<DisplayMsg>(raw.toString());
         if (msg?.t === 'shown' && Number.isInteger(msg.slot)) toPhone(msg.slot, { t: 'shown', seq: msg.seq });
-        else if (msg?.t === 'talalat' && Number.isInteger(msg.slot) && match.idle) toPhone(msg.slot, { t: 'hit' });
+        else if (msg?.t === 'talalat' && Number.isInteger(msg.slot) && (match.idle || match.screen === 'results')) toPhone(msg.slot, { t: 'hit' });
         else if (msg?.t === 'next') match.next(NEXT_GUARD);
         else if (msg?.t === 'lobby') match.toLobby();
         else if (msg?.t === 'choosing' && socket.readyState === 1) {
@@ -216,7 +219,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
           else choosing.delete(socket);
         }
         else if (msg?.t === 'options') match.setOptions(msg.options);
-        else if (msg?.t === 'pick' && match.pick(msg.id, msg.finalId)) phase++; // Ugyanaz a próba is újraindítható.
+        else if (msg?.t === 'pick' && match.pick(msg.id, msg.finalId, msg.mutans === true)) phase++; // Ugyanaz a próba is újraindítható.
       }));
       return;
     }
@@ -276,6 +279,15 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
         player.rocketAt = now();
         const unit = (v: number) => Math.min(1, Math.max(0, v));
         toDisplays({ t: 'raketa', slot, x: unit(msg.x), y: unit(msg.y) });
+      }
+      else if (msg.t === 'trutyi') {
+        const mikor = match.trutyi(slot);
+        // Bosszúból ritkábban: a többieknek látniuk kell, mit játszanak.
+        if (!mikor || !Number.isFinite(msg.x) || !Number.isFinite(msg.y) || now() - (player.gooAt ?? -Infinity) < TRUTYI_MS[mikor]) return;
+        player.gooAt = now();
+        match.dobott(slot);
+        const unit = (v: number) => Math.min(1, Math.max(0, v));
+        toDisplays({ t: 'trutyi', slot, x: unit(msg.x), y: unit(msg.y) });
       }
       else if (msg.t === 'kieg') match.wear(slot, msg.n);
       else if (msg.t === 'ping') {

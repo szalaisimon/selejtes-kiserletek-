@@ -4,6 +4,8 @@ import type { ExtraState } from '../minigames/index.ts';
 import { CHARACTERS } from './characters.ts';
 import type { FinalId } from './dontok.ts';
 import type { Viselt } from './kiegeszitok.ts';
+import type { Zarojelentes } from './lelet.ts';
+import type { Mutacio } from './mutaciok.ts';
 import { ETELEK, SZTAROK, type Etel, type Sztar } from './etelek.ts';
 import type { Controls } from './modes.ts';
 import type { BoardState, PhoneBoard } from './palya.ts';
@@ -36,6 +38,8 @@ export type PhoneMsg =
   | { t: 'kieg'; n: Viselt }
   /** Tűzijáték a váróban és a végeredménynél. A cél a képernyő arányában, 0-1. Csak látvány. */
   | { t: 'raketa'; x: number; y: number }
+  /** Trutyi a kijelzőre, két játék között, vagy bosszúból, ha már kiesett. A cél a képernyő arányában, 0-1. Csak látvány. */
+  | { t: 'trutyi'; x: number; y: number }
   /** Másik alany választása a váróban. */
   | { t: 'choose'; slot: number }
   /** Válasz a pályán. `of`: melyik kérdésre, `n`: hányadik gomb, `at`: mint a `press`-nél. */
@@ -70,6 +74,13 @@ export interface PhoneScreen {
   kieg?: Viselt;
   place: number | null;
   gained: number;
+  /** A játék elfajzott változata megy. */
+  mutacio?: Mutacio;
+  /** Most dobhat trutyit a kijelzőre. `bosszu`: kiesett, és közben mások még játszanak. */
+  trutyi?: 'kor' | 'bosszu';
+  /** A kör utáni orvosi vélemény, illetve a játszma végén az egész estéé. */
+  lelet?: string;
+  zaro?: Zarojelentes;
   /** Újévi jóslat, csak a játszma végeredményénél. */
   joslat?: { ev: number; text: string };
   /** Csak a pálya képernyőjén van. */
@@ -98,8 +109,12 @@ export interface GameOptions {
   bots: number | null;
   /** 0 könnyű, 1 közepes, 2 nehéz. */
   skill: 0 | 1 | 2;
+  /** Milyen gyakran fajzik el egy játék. A 2.0 előtti mentésekben hiányzik, ott `neha`. */
+  mutacio?: MutacioGyakran;
 }
-export const DEFAULT_OPTIONS: GameOptions = { length: 'kozepes', short: false, bots: null, skill: 1 };
+export const GYAKRAN = ['nincs', 'neha', 'mindig'] as const;
+export type MutacioGyakran = (typeof GYAKRAN)[number];
+export const DEFAULT_OPTIONS: GameOptions = { length: 'kozepes', short: false, bots: null, skill: 1, mutacio: 'neha' };
 
 /** Kijelző -> szerver */
 export type DisplayMsg =
@@ -114,7 +129,7 @@ export type DisplayMsg =
   | { t: 'choosing'; on: boolean }
   | { t: 'options'; options: GameOptions }
   /** Egyetlen játék kipróbálása. */
-  | { t: 'pick'; id: string; finalId?: FinalId };
+  | { t: 'pick'; id: string; finalId?: FinalId; /** Az elfajzott változatát. */ mutans?: boolean };
 
 /** Az összes játék közös, halk hangkészlete. `pont`: pontot ért, `pukk`: kipukkad, `puff`: tompa érkezés vagy ütés, `suhan`: suhanás,
  *  `ki`: valaki kiesett, `tikk`: feszültség, `ding`: gong, csengő, `puki`: trombitaszó hátulról, `ajto`: nehéz ajtó vagy gép mozdul, `hopp`: ugrás,
@@ -123,9 +138,10 @@ const KOZOS = ['pont', 'pukk', 'puff', 'suhan', 'ki', 'tikk', 'ding', 'puki', 'a
 /** A Pukivacsora hangjai: itt a hang maga a feladvány, ezért egyik sem maradhat ki, és mind mindig ugyanúgy szól. */
 export type PukiHang = `${Sztar}-${Etel}`;
 export const PUKIK: readonly PukiHang[] = SZTAROK.flatMap((s) => ETELEK.map((e): PukiHang => `${s}-${e}`));
-/** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás, `duda`: papírtrombita.
+/** Egy-egy helyszín saját hangja. `brekeg`: béka, `gong`: a dódzsó nagy gongja, `dorges`: villámcsapás, `duda`: papírtrombita,
+ *  `mutans`: valami bugyogva elfajzik, `cuppan`: trutyi csapódik a képernyőre, `szalag`: a biztonsági kamera visszateker.
  *  A lista végén állnak, mert a hang véletlenje a sorszámból jön: így a régiek egy mintányit sem változnak. */
-const HELYI = ['brekeg', 'gong', 'dorges', 'duda'] as const;
+const HELYI = ['brekeg', 'gong', 'dorges', 'duda', 'mutans', 'cuppan', 'szalag'] as const;
 export type Effect = (typeof KOZOS)[number] | PukiHang | (typeof HELYI)[number];
 export const EFFECTS: readonly Effect[] = [...KOZOS, ...PUKIK, ...HELYI];
 
@@ -159,6 +175,8 @@ export interface RoundResult {
   place: (number | null)[]; score: number[]; gained: number[]; totals: number[];
   /** Akit a képernyő győztesként mutat. Holtversenynél több is lehet. */
   winners: number[];
+  /** Orvosi vélemény helyenként. A nem játszóknál és a végeredménynél üres. */
+  lelet: string[];
 }
 export interface MatchInfo {
   screen: Screen; mode: string;
@@ -170,6 +188,8 @@ export interface MatchInfo {
   /** Helyenként a viselt kiegészítő. */
   kieg: Viselt[];
   result: RoundResult | null;
+  /** A játék elfajzott változata megy (`MUTACIOK`). */
+  mutans: boolean;
   /** Ez a döntő (Selejtező). */
   finale: boolean;
   finalId?: FinalId;
@@ -184,6 +204,7 @@ export type ToDisplay =
   | { t: 'players'; players: PlayerInfo[] }
   | ({ t: 'match' } & MatchInfo)
   | { t: 'raketa'; slot: number; x: number; y: number }
+  | { t: 'trutyi'; slot: number; x: number; y: number }
   | {
     t: 'state'; /** A szakaszból hátralévő mp, vagy null, ha nincs időkorlát. */ left: number | null;
     figures: FigureState[]; items: (ItemState | null)[]; events: WorldEvent[]; sweeper: number | null;

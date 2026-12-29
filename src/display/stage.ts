@@ -157,7 +157,7 @@ export class Stage {
   private pixel = new Uint8Array(4);
   private told = new Set<string>();
 
-  constructor(canvas: HTMLCanvasElement, fast = false, nameOf?: (slot: number) => string) {
+  constructor(readonly canvas: HTMLCanvasElement, fast = false, nameOf?: (slot: number) => string) {
     if (fast) this.level = LEVELS.length - 1;
     this.renderer = new WebGLRenderer({ canvas, antialias: !fast, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
@@ -750,12 +750,12 @@ export class Stage {
   }
 
   /** Egy hely képernyő-koordinátája képpontban: a figura feje fölött, illetve a polcon a cédula helye. */
-  project(slot: number, what: 'head' | 'shelf', out: Vector3): Vector3 | null {
-    if (what === 'head') {
+  project(slot: number, what: 'head' | 'body' | 'shelf', out: Vector3): Vector3 | null {
+    if (what !== 'shelf') {
       const a = this.actors[slot];
-      if (!a || a.root.position.y < -3) return null;
+      if (!a || (what === 'head' ? a.root.position.y < -3 : !a.root.visible)) return null;
       out.copy(a.root.position);
-      out.y = Math.max(0, out.y) + 3;
+      if (what === 'head') out.y = Math.max(0, out.y) + 3; else out.y += 1;
     } else {
       const s = shelfSpot(slot);
       out.set(s.x, s.y - 0.42, SHELF_FRONT);

@@ -15,6 +15,9 @@ import { pictogram } from './pictograms.ts';
 import { Sound } from './sound.ts';
 import { Stage, type Frame } from './stage.ts';
 import { Tuzijatek } from './tuzijatek.ts';
+import { Kamera } from './kamera.ts';
+import { Trutyi } from './trutyi.ts';
+import { MUTACIOK } from '../shared/mutaciok.ts';
 import { BoardLabels } from './palyafelirat.ts';
 import { rehearse } from './palyaproba.ts';
 
@@ -94,6 +97,22 @@ function rocket(slot: number, x: number, y: number) {
 }
 /** Díszlövés a győztes két oldalán, az ő jelével. */
 function salute(slots: number[]) { [[0.07, 0.24], [0.43, 0.2], [0.08, 0.5], [0.42, 0.48]].forEach(([x, y], i) => rockets.launch(slots[i % slots.length], x, y, 0.8, 0.7 + i * 0.35)); setTimeout(() => { if (match?.screen === 'final') sound.horn(); }, 1300); }
+const trutyi = new Trutyi($('trutyi') as HTMLCanvasElement);
+trutyi.onsplat = (slot, x, y) => {
+  sound.splat();
+  // Az ünneplésnél a győztest is el lehet találni: megszédül, és a telefonja is jelez.
+  const hit = match?.screen === 'results' && !held ? stage.struck(x, y) : -1;
+  if (hit >= 0 && hit !== slot) send({ t: 'talalat', slot: hit });
+};
+function goo(slot: number, x: number, y: number) {
+  if (document.hidden) return;
+  // A tábla mondata és a pontok olvashatók maradnak: a képernyő szélére nem lehet célozni.
+  trutyi.dob(slot, 0.05 + 0.9 * x, 0.1 + 0.72 * y, match?.screen === 'play' ? 'bosszu' : 'kor');
+}
+/** A biztonsági kamera. Amíg a visszajátszás megy, az eredmény képernyője vár (`held`). */
+const kamera = new Kamera($('tv'), $('vetito') as HTMLCanvasElement);
+let held: MatchInfo | null = null;
+const nyugodt = matchMedia('(prefers-reduced-motion:reduce)');
 const table = new BoardLabels($('tabla'), slot => stage.boardHead(slot), slot => ({ human: !!players[slot]?.human, online: !!players[slot]?.online }));
 
 // --- Kapcsolat a szerverrel ---
@@ -113,13 +132,15 @@ function connect() {
         stage.handle(msg.events, msg.fx, msg.figures);
         sound.world(msg.events, msg.fx);
         for (const ev of msg.events) {
-          if (match?.screen !== 'play') continue;
+          if (match?.screen !== 'play' || held) continue;
+          kamera.esemeny(ev, performance.now());
           if (ev.type === 'score' && match.mode !== 'mutagen' && match.mode !== 'gumikar' && !modeOf(match.mode).controls.gesture && match.mode !== 'beka') plus(ev.slot, (ev.points ?? 1) < 0 ? String(ev.points) : `+${ev.points ?? 1}`);
           else if (ev.type === 'fell' && modeOf(match.mode).score === 'tuleles') plus(ev.slot, '-1');
         }
       }
       tick();
     } else if (msg.t === 'raketa') rocket(msg.slot, msg.x, msg.y);
+    else if (msg.t === 'trutyi') goo(msg.slot, msg.x, msg.y);
     else if (msg.t === 'match') showMatch(msg);
     else if (msg.t === 'players') {
       // A polcra pottyanás ideje a színpad `lineup` esését követi.
@@ -140,7 +161,33 @@ function connect() {
 
 // --- Képernyők ---
 const screens = { lobby: $('lobby'), practice: $('practice'), count: $('count'), hud: $('hud'), results: $('results') };
+/** Hol látszik a figura a felvételen: a kép közepéből vett 16:9-es rész arányában. `null`, ha nincs a képen. */
+function filmHely(slot: number): { x: number; y: number } | null {
+  const at = slot < 0 ? null : stage.project(slot, 'body', spot), s = Math.min(innerWidth / 16, innerHeight / 9);
+  if (!at) return null;
+  const x = 0.5 + (at.x - innerWidth / 2) / (16 * s), y = 0.5 + (at.y - innerHeight / 2) / (9 * s);
+  return x > 0 && x < 1 && y > 0 && y < 1 ? { x, y } : null;
+}
+/** Az élő játék végén előbb a biztonsági kamera felvétele megy le, és csak utána az eredmény. */
 function showMatch(next: MatchInfo) {
+  const eredmeny = next.screen === 'results' || next.screen === 'final';
+  if (held) {
+    held = next;
+    if (eredmeny) return;
+    held = null;
+    kamera.leall(false);
+  } else if (match?.screen === 'play' && eredmeny && next.result) {
+    const elso = next.result.winners[0] ?? 0, van = kamera.zar(performance.now(), next.finale ? 'A döntő' : modeOf(next.mode).name, match.mutans, elso, !!next.board);
+    if (van && !document.hidden && !nyugodt.matches) {
+      held = next;
+      count(''); trutyi.clear(); sound.tape();
+      kamera.lejatszik(upper(nameOf(kamera.fo)), () => { const m = held; held = null; if (m) present(m); });
+      return;
+    }
+  }
+  present(next);
+}
+function present(next: MatchInfo) {
   const before = match, mode = modeOf(next.mode);
   match = next;
   document.body.dataset.phase = next.screen;
@@ -159,6 +206,11 @@ function showMatch(next: MatchInfo) {
   hide(screens.results, !results);
   if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode || before.finalId !== next.finalId) {
     sound.screen(next);
+    if (s === 'play') kamera.indul();
+    if (s === 'board' && (before?.screen === 'lobby' || before?.screen === 'final')) kamera.album.length = 0;
+    if (s === 'practice' || s === 'countdown' || s === 'play') trutyi.clear();
+    mutacio(next, before);
+    fotok(s === 'final');
     if (s !== 'lobby' || before?.screen === 'final') rockets.clear();
     if (s === 'final' && next.result?.winners.length) salute(next.result.winners);
     if (s !== 'lobby') { closePicker(); hide($('options'), true); }
@@ -187,6 +239,60 @@ function showMatch(next: MatchInfo) {
   drawPlayers();
   drawHelp();
 }
+/** Elfajzott játék: a próba elején nagy bejelentés, utána végig egy sáv mondja, mi romlott el. Játék közben csak a csorgó trutyi emlékeztet rá. */
+let mutacioIdo = 0;
+function mutacio(m: MatchInfo, before: MatchInfo | null) {
+  const s = m.screen, on = m.mutans && (s === 'practice' || s === 'countdown' || s === 'play'), uj = on && s === 'practice' && (before?.screen !== 'practice' || before.mode !== m.mode || !before.mutans);
+  hide($('csorgo'), !on);
+  hide($('mutsav'), !on || s !== 'countdown');
+  hide($('muthint'), !on);
+  cls($('practice'), 'mutans', on);
+  clearTimeout(mutacioIdo);
+  hide($('mutacio'), !uj);
+  if (!on) return;
+  const { nev, mit } = MUTACIOK[m.mode];
+  for (const e of [$('mutsav'), $('muthint')]) { text(e.children[0], nev); text(e.children[1], mit); }
+  if (!uj) return;
+  text($('mut-nev'), nev);
+  sound.mutant();
+  replay($('mutacio'));
+  mutacioIdo = window.setTimeout(() => hide($('mutacio'), true), 2600);
+}
+
+/** Az este képei: a végeredménynél három kép kikandikál, kattintásra vagy A betűre az egész album kinyílik. */
+function fotok(on: boolean) {
+  const { album } = kamera;
+  hide($('fotok'), !on || !album.length);
+  if (!on) { hide($('album'), true); return; }
+  const kep = (f: (typeof album)[number]) => {
+    const e = el('foto', '<b></b><small></small>', f.slot < 0 ? undefined : f.slot), c = document.createElement('canvas');
+    c.width = f.kep.width; c.height = f.kep.height;
+    c.getContext('2d')!.drawImage(f.kep, 0, 0);
+    e.prepend(c);
+    text(e.children[1], f.alairas); text(e.children[2], f.jatek + (f.mutans ? ' · MUTÁCIÓ' : ''));
+    return e;
+  };
+  $('fotok').firstElementChild!.replaceChildren(...album.slice(-3).map(kep));
+  $('kepek').replaceChildren(...album.map((f, i) => { const e = kep(f); e.style.setProperty('--n', String(i)); return e; }));
+  $('kepek').style.setProperty('--oszlop', String(album.length > 8 ? 5 : album.length > 6 ? 4 : album.length > 4 ? 3 : Math.min(album.length, 2)));
+}
+function albumNyit(on: boolean) {
+  if (on && (match?.screen !== 'final' || !kamera.album.length)) return;
+  hide($('album'), !on);
+  if (on) sound.splat();
+}
+$('fotok').onclick = () => { $('fotok').blur(); albumNyit(true); };
+$('album-zar').onclick = () => albumNyit(false);
+$('album-ment').onclick = () => {
+  $('album-ment').blur();
+  kamera.plakat('SELEJTES KÍSÉRLETEK').toBlob((b) => {
+    if (!b) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'selejtes-este.jpg'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, 'image/jpeg', 0.9);
+};
+
 function drawView() {
   if (!match) return;
   const s = match.screen;
@@ -225,7 +331,7 @@ function lesson(b: BemutatoAllapot | undefined) {
   replay(box);
 }
 function tick() {
-  if (!match) return;
+  if (!match || held) return;
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
   const donto = frameState.extra;
   lesson((s === 'practice' || s === 'play') && donto?.kind === 'donto' ? donto.bemutato : undefined);
@@ -252,6 +358,13 @@ function tick() {
 
 // Fényfüzér a váróban, a hat játékos színeivel.
 $('fuzer').innerHTML = `<path d="${Array.from({ length: 6 }, (_, i) => `M${i * 100} 6q50 34 100 0`).join('')}"/>` + Array.from({ length: 24 }, (_, i) => { const u = (i % 4 + 0.5) / 4; return `<circle cx="${(i >> 2) * 100 + u * 100}" cy="${11 + 68 * u * (1 - u)}" r="6" fill="${CHARACTERS[i % 6].color}" style="animation-delay:${-(i % 3) * 0.8}s"/>`; }).join('');
+
+// A képernyő tetejéről csorgó trutyi: hullámos perem különböző hosszú csíkokkal, fölötte egy világosabb réteg.
+$('csorgo').firstElementChild!.innerHTML = [[86, 0], [40, 5]].map(([hossz, tol]) => {
+  let d = 'M-20-40H1620V14';
+  for (let i = 19; i >= 0; i--) { const x = i * 84 - 20 + tol, le = 14 + hossz * (((i * 53 + tol * 7) % 17) / 17) ** 1.6; d += `Q${x + 74} 12 ${x + 66} ${le}Q${x + 50} ${le + 26} ${x + 34} ${le}Q${x + 26} 12 ${x} 14`; }
+  return `<path d="${d}Z"/>`;
+}).join('');
 
 // --- Cédulák ---
 const labels = SLOTS.map((i) => { const e = el('tag', '', i); $('labels').append(e); return e; });
@@ -336,7 +449,7 @@ function drawResults(m: MatchInfo) {
   if (name.scrollWidth > name.clientWidth) name.style.fontSize = `calc(min(23vh,13vw)*${(name.clientWidth / name.scrollWidth).toFixed(3)})`;
   text($('stamp'), tie ? 'EGYFORMA SELEJT' : final ? `${['I', 'II', 'III', 'IV', 'V', 'VI'][place - 1]}. OSZTÁLYÚ` : human ? 'MEGFELELT' : 'CSAK EGY GÉP');
   text($('won-line'), tie ? r.winners.map(nameOf).join(', ')
-    : !final ? ''
+    : !final ? r.lelet[first] ? `„${r.lelet[first]}”` : ''
       : !anyHuman ? 'Emberre már szükség sincs.' : !human ? 'Egy gép maradt talpon. A labor büszke rá.' : 'Mindenki más mehet vissza a gyártósorra.');
   const order = SLOTS.filter((i) => r.place[i] !== null).sort((a, b) => r.place[a]! - r.place[b]!);
   $('rows').replaceChildren(...order.map((i) => {
@@ -361,6 +474,8 @@ function drawResults(m: MatchInfo) {
 
 // --- Vezérlés a laptopról ---
 function next() {
+  if (held) { kamera.leall(true); return; } // A visszajátszást átugorja, de a kör eredményét nem.
+  if (!$('album').hidden) { albumNyit(false); return; }
   // Teljes képernyő csak kattintásra vagy billentyűre kérhető, ezért itt.
   if (match?.screen === 'lobby' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => { /* ablakban is jó */ });
   send({ t: 'next' });
@@ -372,7 +487,7 @@ const gameButtons = MODES.map((m) => {
   b.innerHTML = `<img loading="lazy" alt="" src="/palyak/jatek-${m.id}.jpg"><span>${upper(m.name)}</span><kbd hidden></kbd>`;
   b.onclick = () => {
     b.blur();
-    if (!editing) return send({ t: 'pick', id: m.id });
+    if (!editing) return send({ t: 'pick', id: m.id, mutans: mutansProba });
     if (off.has(m.id)) off.delete(m.id); else off.add(m.id);
     updatePicker();
   };
@@ -390,6 +505,9 @@ for (const finalId of FINAL_IDS) {
   };
   $('final-list').append(b);
 }
+/** A PRÓBA menüből az elfajzott változat is kipróbálható. */
+let mutansProba = false;
+$('mutans-proba').onclick = () => { $('mutans-proba').blur(); mutansProba = !mutansProba; updatePicker(); };
 const themes = ['IDEGEK','ÜGYESSÉG','MENEKÜLÉS','BLÖFF','LÖKÉS','MEMÓRIA','RITMUS','SZEMMÉRTÉK'];
 const presets = ['MIND','EGYIK SEM','JOYSTICK NÉLKÜL', ...themes].map((title,i) => {
   const b = document.createElement('button');
@@ -411,6 +529,9 @@ function updatePicker() {
   const n = MODES.length - off.size;
   hide($('filters'), !editing);
   hide($('final-list'), editing);
+  hide($('mutans-proba'), editing);
+  $('mutans-proba').setAttribute('aria-pressed', String(mutansProba));
+  text($('mutans-proba'), mutansProba ? 'MUTÁCIÓVAL ✓' : 'MUTÁCIÓVAL');
   text($('games-title'), editing ? 'JÁTÉKVÁLASZTÓ' : 'KIPRÓBÁLÁS');
   text($('edit-games'), editing ? 'MÉGSEM' : 'JÁTÉKVÁLASZTÓ');
   text($('games-close'), editing ? 'MENTÉS' : 'BEZÁRÁS');
@@ -469,6 +590,7 @@ const ROWS: { title: string; help: string; choices: { label: string; is: (o: Gam
   { title: 'JÁTSZMA', help: 'Kb. 6, 10 vagy 13 kör. Az agyszobáig vezető út hossza is változik.', choices: (['rovid','kozepes','hosszu'] as const).map((length,i)=>({label:['RÖVID','KÖZEPES','HOSSZÚ'][i],is:o=>o.length===length,set:{length,short:length==='rovid'}})) },
   { title: 'GÉPI JÁTÉKOSOK', help: 'Az AUTO négy főre egészíti ki a csapatot, összesen hatan játszhattok.', choices: [null, 0, 1, 2, 3, 4, 5].map((bots) => ({ label: bots === null ? 'AUTO' : String(bots), is: (o) => o.bots === bots, set: { bots } })) },
   { title: 'A GÉPEK ÜGYESSÉGE', help: 'Gyerekekkel a könnyű, rutinos társaságban a nehéz ad szoros játékot.', choices: SKILLS.map((label, n) => ({ label, is: (o) => o.skill === n, set: { skill: n as GameOptions['skill'] } })) },
+  { title: 'MUTÁCIÓK', help: 'Az elfajzott játékokban elromlik egy szabály. NÉHA: nagyjából minden harmadik kör ilyen.', choices: (['nincs', 'neha', 'mindig'] as const).map((mutacio, i) => ({ label: ['NINCS', 'NÉHA', 'MINDIG'][i], is: (o) => (o.mutacio ?? 'neha') === mutacio, set: { mutacio } })) },
 ];
 const switches: { button: HTMLButtonElement; is: (o: GameOptions) => boolean }[] = [];
 for (const { title, help, choices } of ROWS) {
@@ -510,7 +632,8 @@ addEventListener('keydown', (e) => {
   if (!$('games').hidden && (e.key === ' ' || e.key === 'Enter' || (editing && e.key.length === 1))) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); next(); }
   else if (e.key.toLowerCase() === 'b' && match?.screen === 'lobby') { closePicker(); hide($('options'), !$('options').hidden); }
-  else if (e.key === 'Escape') { if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) closePicker(); else leave(); }
+  else if (e.key.toLowerCase() === 'a' && match?.screen === 'final') albumNyit(!!$('album').hidden);
+  else if (e.key === 'Escape') { if (!$('album').hidden) albumNyit(false); else if (!$('options').hidden) hide($('options'), true); else if (!$('games').hidden) closePicker(); else leave(); }
   else if (e.key.toLowerCase() === 'm') sound.toggle();
   else if (e.key.toLowerCase() === 'z') cycleVolume('music');
   else if (e.key.toLowerCase() === 'h') cycleVolume('effects');
@@ -583,6 +706,9 @@ function frame(now: number) {
   previous = now;
   // A sorsoló lapja eltakarja a táblát. Gyenge gépen a felesleges 3D-kép a pörgéstől venné el az időt.
   if (match?.screen !== 'board' || !table.covering) stage.render(frameState, Math.min(0.034, Math.max(0, (performance.now() - stateAt) / 1000)), fresh, dt);
+  if (match?.screen === 'play' && !held) kamera.felvesz(stage.canvas, now, () => SLOTS.map(filmHely));
+  kamera.step(dt);
+  trutyi.step(dt);
   const calm = match?.screen === 'lobby' || match?.screen === 'final';
   rockets.step(dt, calm && players.some((p) => p.human && p.online) ? (match!.screen === 'lobby' ? 0.36 : -0.08) : null);
   const iris = $('iris');

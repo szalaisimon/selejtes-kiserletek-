@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { Rng } from '../src/game/rng.ts';
-import { Match } from '../src/server/match.ts';
+import { CELEBRATE, Match } from '../src/server/match.ts';
 import { startServer } from '../src/server/server.ts';
 import { BUILD } from '../src/shared/build.ts';
 import { MODES } from '../src/shared/modes.ts';
@@ -71,7 +71,7 @@ function chaos(seed: number) {
       }
       screen = m.screen; round = m.info().round; phase = part(board); since = 0;
     }
-    const limit = { lobby: 2, countdown: 5.1, play: world.mode.seconds + 0.1, board: 82, results: 3.4, practice: 200, final: 1 }[screen];
+    const limit = { lobby: 2, countdown: 5.1, play: world.mode.seconds + 0.1, board: 82, results: CELEBRATE + 0.2, practice: 200, final: 1 }[screen];
     assert.ok(since <= limit, `túl sokáig tart (${since.toFixed(1)} mp): ${where()}`);
     assert.ok(m.left === null || (m.left >= 0 && Number.isFinite(m.left)), where());
     if (step % 10 === 0) {

@@ -1,5 +1,5 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { ALLO, BANAN, BANANOS, BIRJA, CEL, JELZES, kioszt, lep, most, musor, porges } from './state.ts';
+import { ALLO, BANAN, BANANOS, BIRJA, CEL, JELZES, jelzes, kioszt, lep, most, musor, porges } from './state.ts';
 
 const STILUS = `
 #pads.futas #buttons .pad.jobbos:not(.down){background:var(--c);color:var(--ink)}
@@ -80,8 +80,8 @@ export const futas: Factory = ({ saved, duration, param, round }, submit) => {
       kep?.mutat(kioszt(m, ms), jon && e.mi !== 'banan', !!e && e.mi === 'banan' && ms >= e.at - JELZES / 3 && ms < e.at + BANAN, fekszik, ho);
       if (fekszik && v[4] === BANANOS) return 'BANÁNHÉJ!';
       if (e?.mi === 'banan') return ms < e.at + BANAN ? 'BANÁN! ÁLLJ MEG!' : 'FUSS!';
-      if (jon) return 'CSERE JÖN! ' + Math.ceil((e.at - ms) / 334);
-      if (fekszik) return ['', 'ÁTFORDULTÁL!', 'KIPÖRÖGTÉL!'][v[4]];
+      if (jon) return 'CSERE JÖN! ' + Math.ceil(((e.at - ms) * 3) / jelzes(e));
+      if (fekszik) return ['', 'ÁTFORDULTÁL!', 'KIPÖRÖGTÉL!', '', 'ELNÉZTED A CSERÉT!'][v[4]];
       if (e) return e.mi === 'csere' ? 'CSERE!' : 'HEHE! NINCS CSERE!';
       if (ho > 0.62) return 'LASSÍTS, KIPÖRÖG!';
       return v[0] + ' / ' + CEL + '   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp';

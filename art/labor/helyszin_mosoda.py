@@ -23,9 +23,9 @@ def haz(P,x,y,w,h,szin,teto,mag=0,bolt=False,ny='feher'):
             if h>4: slab('keret',1.1,1.1,.12,.12,.05,P['feher'],loc=(s*w*.24,-.0,3.55),rot=(90,0,0)); slab('uveg',.92,.92,.12,.08,.03,uveg,loc=(s*w*.24,-.05,3.55),rot=(90,0,0))
 def jelenet():
     reset(); lib.S=bpy.context.scene; P=kpal(); eg('#bfe0f2','#f7fbff')
-    asz=mat('aszfalt','#e3e6ec',.6); asz2=mat('aszfalt2','#eceef2',.6)
-    talaj(asz,hatul=60); slab('jarda',80,8,.4,.2,.06,P['ko1'],loc=(0,14.4,-.2)); slab('szegely',80,.4,.5,.12,.08,P['feher'],loc=(0,10.35,-.22))
-    for i in range(27): boxes('fuga',[(-39+i*3,12.4,.21,.05,4,.012)],P['ko'])
+    asz=mat('aszfalt','#aebccd',.7); asz2=mat('aszfalt2','#c6d1de',.7)
+    talaj(asz,hatul=60); slab('jarda',80,8,.4,.2,.06,mat('jarda','#d9cdd2',.6),loc=(0,14.4,-.2)); slab('szegely',80,.4,.5,.12,.08,P['feher'],loc=(0,10.35,-.22))
+    for i in range(27): boxes('fuga',[(-39+i*3,12.4,.21,.05,4,.012)],mat('fuga','#c0b2ba',.7))
     boxes('savok',[(x,-.1,.006,.16,12.6,.012) for x in (-3.22,3.22)]+[(-9.68,-.1,.006,.16,12.6,.012),(9.68,-.1,.006,.16,12.6,.012)],P['feher'])
     # A kihajtó nyilai a kép elején.
     for x in (-6.45,0,6.45): sil('nyil',[([(-.28,0),(.28,0),(.28,.9),(.65,.9),(0,1.6),(-.65,.9),(-.28,.9)],False)],.02,.004,asz2,loc=(x,-8.2,.012))
@@ -54,6 +54,6 @@ def jelenet():
         k=mat('csap',halv('korall2',.3),.35,coat=.4); lathe('test',[(0,0),(.62,0,.08),(.62,.25,.06),(.42,.3,.05),(.42,1.5,.1),(.55,1.6,.05),(.5,1.85,.2),(0,2.15)],k,n=48); [cyl('csonk',.2,.35,P['ko1'],loc=(s*.35,0,1.1),rot=(0,s*90,0),n=28) for s in (-1,1)]
     for x,y in ((12.4,-5.8),(13.4,-4.6),(-13.4,-1.0)):
         with grp('bolya',loc=(x,y,0)): slab('talp',1,1,.14,.15,.05,mat('bolya',halv('barack2',.35),.4,coat=.2)); lathe('kup',[(0,.1),(.38,.1,.04),(.09,1.35,.05),(0,1.4)],mat('bolya',halv('barack2',.35),.4,coat=.2),n=36); lathe('gyuru',[(.3,.5),(.315,.5),(.225,.85),(.2,.85)],P['feher'],n=36)
-    jatekkamera(0,2.9,0,23,11.5,30,21,tavol=1); nappal(1.05,(0,2,2)); area((-10,0,34),(0,14,3),20,7000,'#fff6e8')
+    jatekkamera(0,2.9,0,23,11.5,30,21,tavol=1); nappal(.98,(0,2,2)); area((-10,0,34),(0,14,3),20,5000,'#fff6e8')
 if __name__=='__main__':
     jelenet(); jatekba('mosoda',mit=('lap',),szeles=1920,spp=16)

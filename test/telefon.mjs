@@ -234,6 +234,7 @@ try {
     await page.tap('[data-action="right"]');
     await wait(550);
     assert.ok(sent.some(m => m.t === 'progress' && m.of === of && m.v[0] === 2));
+    await shot('se-kerek');
     assert.equal(count('press'),0);
     await page.reload(); await page.tap('#go');
     await page.waitForSelector('#pads.futas #reading');

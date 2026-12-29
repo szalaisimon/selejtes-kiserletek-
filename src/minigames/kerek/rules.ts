@@ -1,7 +1,7 @@
 import { beaten, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
-import { ALLO, BAJ, BANAN, BANANOS, BIRJA, CEL, JELZES, PORGES, TEMPO, TURELEM, kioszt, lep, musor, utolso, type Futo, type Tortenik } from './state.ts';
+import { ALLO, BAJ, BANAN, BANANOS, BIRJA, CEL, CSERES, LEPES, PORGES, RAJT, TEMPO, TURELEM, UTON, jelzes, kioszt, lep, musor, savkoz, utolso, type Futo, type Tortenik } from './state.ts';
 
 export interface KerekState extends Clock {
   kind: 'kerek';
@@ -29,7 +29,7 @@ export class Kerek extends Rounds<KerekState> {
     this.prepare();
   }
   spawn(i: number) {
-    return { x: -10, z: lineup(this.arena, this.arena.actors.filter((_, j) => this.active(j)).length > 4 ? 2.54 : 3.64)[i], angle: 1.35 };
+    return { x: RAJT, z: lineup(this.arena, savkoz(this.arena.actors.filter((_, j) => this.active(j)).length))[i], angle: 1.35 };
   }
   protected parameter() {
     return this.mag;
@@ -38,7 +38,7 @@ export class Kerek extends Rounds<KerekState> {
     const rng = this.arena.rng;
     this.mag = rng.int(1, 0x7ffffff);
     this.m = musor(this.mag, this.round);
-    this.speeds = this.arena.actors.map((_, i) => rng.range(0.84, 1.16) * szint(this.arena, i, 5.05, 5.7, 6.28));
+    this.speeds = this.arena.actors.map((_, i) => rng.range(0.84, 1.16) * szint(this.arena, i, 5.2, 5.75, 6.3));
     this.kovetkezo = this.speeds.map((v) => rng.range(0.12, 0.3) + 1 / v);
     this.tud = this.speeds.map(() => []);
     this.baj = this.speeds.map(() => 0);
@@ -91,10 +91,10 @@ export class Kerek extends Rounds<KerekState> {
       }
       let gomb = (v[2] === 1 ? -1 : 1) * kioszt(this.m, ms - TURELEM);
       if (v[2] === 0) gomb = kioszt(this.m, ms - TURELEM) * -1;
-      const e = this.m.find((x) => ms >= x.at + TURELEM && ms < x.at + 1600 && !this.tud[i].includes(x.at));
+      const e = this.m.find((x) => ms >= x.at + (x.mi === 'banan' ? UTON : TURELEM) && ms < x.at + 1600 && !this.tud[i].includes(x.at));
       if (e) {
         this.tud[i].push(e.at);
-        const elnez = rng.next() < szint(this.arena, i, 0.65, 0.45, 0.28);
+        const elnez = rng.next() < szint(this.arena, i, 0.36, 0.25, 0.14);
         if (e.mi !== 'banan' && elnez) gomb = -gomb;
         if (e.mi === 'banan' && !elnez) {
           this.kovetkezo[i] = (e.at + BANAN) / 1000 + rng.range(0.03, 0.2);
@@ -122,7 +122,7 @@ export class Kerek extends Rounds<KerekState> {
       kind: 'kerek',
       runners: this.futok,
       // A csel csak akkor derül ki, amikor eljön.
-      musor: this.phase !== 'active' ? [] : this.m.filter((e) => ms >= e.at - JELZES).map((e) => (e.mi === 'csel' && ms < e.at ? { at: e.at, mi: 'csere' } : e)),
+      musor: this.phase !== 'active' ? [] : this.m.filter((e) => ms >= e.at - jelzes(e)).map((e) => (e.mi === 'csel' && ms < e.at ? { ...e, mi: 'csere' as const } : e)),
     };
   }
   step(dt: number) {
@@ -131,19 +131,21 @@ export class Kerek extends Rounds<KerekState> {
     super.step(dt);
     const atlep = (ms: number) => fazis === this.phase && elott * 1000 < ms && this.t * 1000 >= ms;
     if (this.phase === 'active')
-      for (const { at, mi } of this.m) {
-        if (atlep(at - JELZES)) this.cue(mi === 'banan' ? 'suhan' : 'csipp');
-        if (mi !== 'banan' && (atlep(at - 667) || atlep(at - 333))) this.cue('csipp');
+      for (const e of this.m) {
+        const { at, mi } = e,
+          jel = jelzes(e);
+        if (atlep(at - jel)) this.cue(mi === 'banan' ? 'suhan' : 'csipp');
+        if (mi !== 'banan' && (atlep(at - (jel * 2) / 3) || atlep(at - jel / 3))) this.cue('csipp');
         if (atlep(at)) this.cue(mi === 'csere' ? 'ajto' : mi === 'csel' ? 'puki' : 'puff');
       }
     if (this.phase === 'reveal' && atlep(HARAP * 1000) && utolso(this.futok, (i) => this.active(i)) >= 0) this.cue('pukk');
     this.arena.actors.forEach((a, i) => {
       const v = this.answers[i] ?? this.preview[i];
-      a.x = -10 + (v?.[0] ?? 0) * 0.25;
+      a.x = RAJT + (v?.[0] ?? 0) * LEPES;
       a.y = 0.24;
       if (this.phase !== 'active' || !v || v[3] <= this.baj[i]) return;
       this.baj[i] = v[3];
-      this.cue(v[4] === PORGES ? 'suhan' : v[4] === BANANOS ? 'loccs' : 'hopp', i);
+      this.cue(v[4] === PORGES ? 'suhan' : v[4] === BANANOS ? 'loccs' : v[4] === CSERES ? 'pukk' : 'hopp', i);
     });
   }
 }

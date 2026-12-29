@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { World } from '../../src/server/world.ts';
 import { futas } from '../../src/minigames/kerek/phone.ts';
-import { ALLO, BANAN, TURELEM, csuszos, kioszt, lep, musor, type Tortenik } from '../../src/minigames/kerek/state.ts';
+import { ALLO, BAJ, BANAN, CSERES, TURELEM, UTON, csuszos, jelzes, kioszt, lep, musor, type Tortenik } from '../../src/minigames/kerek/state.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
 import { HOP, LEAP, pace } from '../../src/minigames/beka/rules.ts';
 import { ORIAS, GUMI, CSEL, DOB, JEG, VALTOZATOK, CSAPAS, athalad, blocks, band, ertek, korOf, needle, param, sweep } from '../../src/minigames/karate/state.ts';
@@ -105,7 +105,7 @@ test('a rossz láb pontosan 600 ms, a nyolcvanadik lépés csak egyszer zár', (
     bal = true;
   while (!answer.length && ms < 20000) {
     if (!csuszos(m, ms)) {
-      pad.tap!((kioszt(m, ms - TURELEM) === 1) === bal ? 'left' : 'right', ms);
+      pad.tap!((kioszt(m, ms) === 1) === bal ? 'left' : 'right', ms);
       bal = !bal;
     }
     ms += 160;
@@ -123,21 +123,46 @@ test('a csere mindenkinél egyszerre jön, a türelmi idő után a régi kioszt�
     for (const round of [0, 1, 2]) {
       const m = musor(mag * 7717, round);
       assert.equal(m[0].mi, 'csere');
-      assert.ok(m[0].at >= 4700 && m.at(-1)!.at < 18600, `${m.at(-1)!.at}`);
+      assert.ok(m[0].at >= 4700 && m.at(-1)!.at < 18600 && jelzes(m[0]) === (round ? 1000 : 2000) && (round > 0 || m.length === 1), `${m.at(-1)!.at}`);
       assert.ok(m.every((e, i) => !i || e.at - m[i - 1].at >= 1900), 'két jelzés sosem ér egymásba');
-      assert.equal(m.some((e) => e.mi === 'csel'), round > 0);
+      assert.equal(m.some((e) => e.mi === 'csel'), round === 2);
     }
   const m: Tortenik[] = [{ at: 5000, mi: 'csere' }, { at: 8000, mi: 'csel' }];
   const v = [9, 4900, -1, 0, 0, 0]; // Az utolsó lépés bal volt.
-  assert.equal(lep(v, 1, 5000 + TURELEM - 1, m)[0], 10, 'ami már úton volt, a régi szerint számít');
-  assert.deepEqual(lep(v, 1, 5000 + TURELEM, m).slice(0, 5), [9, 4900, -1, 5720, 1]);
+  for (const d of [0, 30, 60, 100, 119, 120, TURELEM - 1])
+    for (const gomb of [-1, 1]) assert.deepEqual(lep(v, gomb, 5000 + d, m).slice(0, 5), [10, 5000 + d, 1, 0, 0], `csere + ${d} ms: a régi és az új felirat szerint is jó`);
+  assert.deepEqual(lep(v, 1, 5000 + TURELEM, m).slice(0, 5), [6, 4900, -1, 5000 + TURELEM + BAJ[CSERES], CSERES]);
   assert.equal(lep(v, -1, 5000 + TURELEM, m)[0], 10, 'csere után ugyanaz a hüvelykujj jön');
   assert.equal(kioszt(m, 8500), -1);
+});
+test('aki a cserét 300 ms-mal követi, nem botlik, és jóval előbb ér célba, mint aki vakon váltogat', () => {
+  const futam = (mag: number, round: number, figyel: boolean) => {
+    const m = musor(mag * 7919, round);
+    let v = ALLO, gomb = 1, baj = 0;
+    for (let ms = 300; ms < 20000 && v[0] < 80; ms += 160) {
+      if (ms < v[3]) ms = v[3] + 150;
+      const b = m.find((e) => e.mi === 'banan' && ms >= e.at && ms < e.at + BANAN);
+      if (b) ms = b.at + BANAN + 150;
+      gomb = figyel ? (v[2] === -1 ? 1 : -1) * kioszt(m, ms - 300) : -gomb;
+      const uj = lep(v, gomb, ms, m);
+      if (uj[3] > v[3]) baj++;
+      v = uj;
+    }
+    return { ido: v[0] === 80 ? v[1] : 20000 + (80 - v[0]) * 160, baj };
+  };
+  let figyelo = 0, vak = 0, bajF = 0, bajV = 0;
+  for (let mag = 1; mag <= 300; mag++) for (const round of [0, 1, 2]) {
+    const a = futam(mag, round, true), b = futam(mag, round, false);
+    figyelo += a.ido / 900; vak += b.ido / 900; bajF += a.baj; bajV += b.baj;
+  }
+  console.log(`figyelő ${figyelo.toFixed(0)} ms, ${(bajF / 900).toFixed(2)} baj; vak ${vak.toFixed(0)} ms, ${(bajV / 900).toFixed(2)} baj`);
+  assert.equal(bajF, 0);
+  assert.ok(vak - figyelo > 1500, `${vak} - ${figyelo}`);
 });
 test('banánnál állni kell, a kapkodás kipörget és visszagurít, a szerver a lehetetlen tempót elutasítja', () => {
   const m: Tortenik[] = [{ at: 5000, mi: 'banan' }],
     v = [20, 4800, 1, 0, 0, 0];
-  assert.equal(lep(v, -1, 5000 + TURELEM - 1, m)[0], 21);
+  assert.equal(lep(v, -1, 5000 + UTON - 1, m)[0], 21);
   assert.deepEqual(lep(v, -1, 5300, m), [20, 4800, 1, 6300, 3, 0]);
   assert.equal(lep(v, -1, 5000 + BANAN, m)[0], 21, 'aki megvárta, megy tovább');
   let gyors = ALLO, okos = ALLO;

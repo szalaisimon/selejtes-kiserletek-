@@ -1,155 +1,348 @@
 import { Group } from 'three';
-import { smooth } from '../kozos.ts';
 import { COLORS } from '../../shared/protocol.ts';
-import { bench, blue, box, gauge, ink, put, rim, white, splash, pulse } from '../asztal.ts';
-import type { View } from '../view.ts';
-import type { KerekState } from './rules.ts';
-export async function loadKerek(): Promise<View<KerekState>> {
-  const lab = await bench('kerek', 29, 0.8, 41),
-    { root } = lab;
-  box(root, white, 0, -0.39, 0, 25.22, 0.71, 15.78, 0.42);
-  box(root, '#416877', 0, -0.12, 0, 24.7, 0.32, 15.25, 0.25);
-  for (let j = 0; j < 24; j++)
-    for (const d of [0, 1]) box(root, (j + d) % 2 ? ink : white, 10.05 + 0.6 * d, 0.07, (j - 11.5) * 0.62, 0.6, 0.03, 0.62, 0);
-  for (let i = -3; i <= 3; i++) {
-    for (const z of [-7.34, 7.34]) box(root, white, i * 2.5, 0.075, z, 0.11, 0.025, 0.42);
+import { box, cap, gauge, ink, oval, pulse, put, rim, splash, white } from '../asztal.ts';
+import { backdrop, shadowCatcher } from '../diszlet.ts';
+import { clamp01, smooth } from '../kozos.ts';
+import type { Shot, View } from '../view.ts';
+import { HARAP, type KerekState } from './rules.ts';
+import { BANAN, BANANOS, BIRJA, BOTLAS, CEL, JELZES, PORGES, kioszt, most, porges, utolso } from './state.ts';
+
+/** Az aréna színei. Telített csak a játékos, a banán az egyetlen sárga a pályán. */
+const MARVANY = '#f1efee', ARANY = '#f3dba6', BANANSARGA = '#ffd95e', SZOR = '#f0cfa2', SORENY = '#8a6a5c', KOROM = '#4d5a63';
+const NEZOK = ['#efcfc6', '#cfe0ea', '#ddd5ee', '#f3e4be', '#cde2d3'];
+/** Egy lépés hossza, a kerék sugara. */
+const LEPES = 0.25, R = 1.6;
+/** Meddig látszik a baj a kijelzőn, mp. */
+const IDO = [0, 0.78, 1.45, 1.1];
+
+/** Banánhéj: három lelógó cikk és egy csonk. */
+function banan(root: Group) {
+  const g = put(root, new Group());
+  for (let j = 0; j < 4; j++) {
+    const cikk = put(g, new Group());
+    cikk.rotation.y = (j * Math.PI) / 2 + 0.4;
+    oval(cikk, BANANSARGA, 0.32, 0.2, 0, 0.36, 0.09, 0.17).rotation.z = -0.55;
+    oval(cikk, '#fff1bd', 0.33, 0.13, 0, 0.3, 0.05, 0.12).rotation.z = -0.55;
   }
-  const title = gauge(root, 0, 2.26, -8.25, 7.6, 1.18, 30);
-  const wheels = COLORS.map((color) => {
-    const wheel = put(root, new Group()),
-      cage = put(wheel, new Group());
+  box(g, BANANSARGA, 0, 0.42, 0, 0.17, 0.4, 0.17, 0.07);
+  box(g, ink, 0.02, 0.64, 0, 0.13, 0.1, 0.13, 0.04);
+  return g;
+}
+/** Az aréna oroszlánja: aki leghátul fut, annak liheg a nyakába. Csak hajt, a futam végén harap. */
+function oroszlan(root: Group) {
+  const g = put(root, new Group()), test = put(g, new Group(), 0, 0.95, 0);
+  oval(test, SZOR, -0.25, 0, 0, 0.92, 0.6, 0.56);
+  const fej = put(test, new Group(), 0.72, 0.5, 0);
+  for (let j = 0; j < 9; j++) {
+    const a = (j * Math.PI * 2) / 9;
+    oval(fej, j % 2 ? SORENY : '#9d7a69', -0.12, Math.sin(a) * 0.52, Math.cos(a) * 0.55, 0.3, 0.33, 0.33);
+  }
+  oval(fej, SZOR, 0.16, 0, 0, 0.5, 0.52, 0.53);
+  const felso = put(fej, new Group(), 0.5, -0.12, 0), also = put(fej, new Group(), 0.34, -0.26, 0);
+  oval(felso, '#fff0da', 0.08, 0, 0, 0.34, 0.2, 0.36);
+  oval(felso, ink, 0.4, 0.09, 0, 0.09, 0.08, 0.12);
+  oval(also, '#e9aa9d', 0.2, -0.02, 0, 0.32, 0.1, 0.27);
+  oval(also, SZOR, 0.18, -0.09, 0, 0.34, 0.11, 0.3);
+  for (const o of [-1, 1]) {
+    oval(fej, white, 0.5, 0.2, o * 0.24, 0.12, 0.17, 0.14);
+    oval(fej, ink, 0.6, 0.2, o * 0.24, 0.06, 0.1, 0.08);
+    box(fej, SORENY, 0.56, 0.4, o * 0.25, 0.1, 0.08, 0.28, 0.03).rotation.x = o * 0.45;
+    oval(fej, SZOR, 0, 0.5, o * 0.42, 0.14, 0.17, 0.17);
+    oval(felso, white, 0.26, -0.2, o * 0.16, 0.05, 0.12, 0.05);
+  }
+  const labak = [0, 1, 2, 3].map((j) => {
+    const lab = put(test, new Group(), j < 2 ? 0.35 : -0.75, -0.3, j % 2 ? 0.3 : -0.3);
+    oval(lab, SZOR, 0, -0.25, 0, 0.19, 0.4, 0.19);
+    oval(lab, '#fff0da', 0.08, -0.56, 0, 0.24, 0.13, 0.2);
+    return lab;
+  });
+  const farok = put(test, new Group(), -1.1, 0.15, 0);
+  oval(farok, SZOR, -0.3, 0.2, 0, 0.42, 0.08, 0.08).rotation.z = -0.6;
+  oval(farok, SORENY, -0.66, 0.46, 0, 0.19);
+  return { g, test, fej, felso, also, labak, farok, x: -16, z: 0, v: 0, volt: -1, fazis: 0 };
+}
+/** Eredményjelző: középen a hír, két oldalt a két gomb pontosan úgy, ahogy a telefonon éppen állnak. */
+function jelzo(root: Group, pitch: number, yaw: number) {
+  const allvany = put(root, new Group()), g = put(allvany, new Group());
+  allvany.rotation.set((-pitch * Math.PI) / 180, (yaw * Math.PI) / 180, 0, 'YXZ');
+  box(g, MARVANY, 0, 0, -0.3, 9.9, 1.72, 0.3, 0.3);
+  const hir = gauge(g, 0, 0, 0, 5.3, 1.22);
+  const lapok = [-1, 1].map((o) => {
+    const lap = put(g, new Group());
+    box(lap, o < 0 ? ink : '#ffb39c', 0, 0, -0.06, 2.02, 1.36, 0.3, 0.14);
+    const t = gauge(lap, 0, 0, 0.12, 1.66, 0.96);
+    t(o < 0 ? '◀ BAL' : 'JOBB ▶', o < 0 ? '#e6fcff' : '#ffc9b6');
+    return lap;
+  });
+  const lampak = [0, 1, 2].map((j) => {
+    const l = put(g, new Group(), (j - 1) * 0.85, -1.06, 0.06);
+    oval(l, KOROM, 0, 0, 0, 0.27, 0.27, 0.12);
+    return [oval(l, '#ff8f78', 0, 0, 0.08, 0.2, 0.2, 0.1), oval(l, '#8595a0', 0, 0, 0.07, 0.18, 0.18, 0.08)];
+  });
+  allvany.traverse((v) => (v.castShadow = false));
+  return { allvany, g, hir, lapok, lampak, nagy: 0, le: 0, irany: 1, csere: -9, csel: -9, utolso: 0 };
+}
+export async function loadKerek(): Promise<View<KerekState>> {
+  // A kamera párja: art/labor/helyszin_kerek.py.
+  const shot: Shot = { x: 0, y: 2.7, z: 0, width: 31, height: 15.5, pitch: 31, yaw: 18, fov: 21, tavol: 1 }, root = new Group();
+  root.add(await backdrop('kerek', shot), shadowCatcher(44, 26, 0, 0, 0));
+  const tabla = jelzo(root, shot.pitch, shot.yaw!);
+  tabla.allvany.position.set(-2.6, 6.1, -10.4);
+  const o = oroszlan(root);
+
+  // Élő szurkolók csak a két szélen, a többiek a háttérképen ülnek.
+  const nezok = [[-17.6, 3.3, -9.8], [-18.4, 3.3, -8.3], [-16.6, 3.3, -11.1], [-15.4, 3.3, -12.2], [14.7, 3.3, -13.2], [15.9, 3.3, -12.1], [17, 3.3, -10.9]].map(([x, y, z], j) => {
+    const g = put(root, new Group(), x, y, z);
+    g.rotation.y = 0.3;
+    oval(g, NEZOK[j % 5], 0, 0.45, 0, 0.42, 0.55, 0.42);
+    oval(g, '#f2ddcd', 0, 1.18, 0, 0.32);
+    const kar = [-1, 1].map((s) => { const k = put(g, new Group(), s * 0.36, 0.7, 0); oval(k, NEZOK[j % 5], s * 0.1, 0.3, 0, 0.11, 0.36, 0.11); return k; });
+    for (const s of [-1, 1]) oval(g, ink, s * 0.12, 1.22, 0.29, 0.045, 0.07, 0.03);
+    return { g, kar, y, varat: j * 1.3 };
+  });
+
+  const futok = COLORS.map((color) => {
+    const wheel = put(root, new Group()), dol = put(wheel, new Group()), cage = put(dol, new Group());
     for (const s of [-1, 1]) {
-      rim(cage, s === 1 ? color : white, 0, 0, s * 0.69, 1.54, 0.12);
-      rim(cage, s === 1 ? white : blue, 0, 0, s * 0.69, 1.68, 0.04);
+      rim(cage, s > 0 ? color : white, 0, 0, s * 0.72, R - 0.09, s > 0 ? 0.1 : 0.12);
+      rim(cage, ARANY, 0, 0, s * 0.72, R + 0.02, 0.05);
     }
-    for (let j = 0; j < 12; j++) {
-      const a = (j * Math.PI) / 6;
-      box(cage, j % 3 ? white : color, 1.54 * Math.cos(a), 1.54 * Math.sin(a), 0, 0.14, 0.22, 1.42, 0.06).rotation.z = a;
+    // Szögletes fokok: a kerék forgása messziről is leolvasható, ezért egy fok végig a játékosé.
+    for (let j = 0; j < 14; j++) {
+      const a = (j * Math.PI) / 7;
+      box(cage, j % 7 === 0 ? color : white, (R - 0.08) * Math.cos(a), (R - 0.08) * Math.sin(a), 0, 0.12, 0.3, 1.44, 0.05).rotation.z = a;
     }
     const lane = put(root, new Group());
-    box(lane, white, 0, 0.052, 1.23, 24, 0.02, 0.048);
-    box(lane, color, -11.62, 0.07, 0, 0.56, 0.05, 1.48);
-    const stars = Array.from({ length: 3 }, () => {
-      const spark = put(wheel, new Group());
-      for (let k = 0; k < 3; k++) box(spark, '#ffe294', 0, 0, 0, 0.59, 0.14, 0.13, 0.06).rotation.z = (k * Math.PI) / 3;
-      return spark;
+    const elv = box(lane, MARVANY, 0, 0.03, 0, 25, 0.05, 0.1, 0.02), kapu = box(lane, color, -12.1, 0.1, 0, 0.9, 0.18, 1.7, 0.08);
+    const nyom = box(lane, color, 0, 0.035, 0, 1, 0.03, 0.3, 0.012);
+    for (const v of [elv, nyom]) v.castShadow = false;
+    kapu.receiveShadow = true;
+    const csillag = Array.from({ length: 4 }, () => {
+      const c = put(wheel, new Group());
+      for (let k = 0; k < 3; k++) box(c, '#ffe294', 0, 0, 0, 0.52, 0.13, 0.12, 0.06).rotation.z = (k * Math.PI) / 3;
+      return c;
     });
-    const timer = put(lane, new Group());
-    const clock = gauge(timer, 0, 0.39, 0, 4.12, 1.15, 41);
-    const stripe = box(lane, color, 0, 0.065, 0, 1, 0.022, 0.28);
-    const streaks = [-1, 0, 1].map((j) => box(wheel, j ? white : color, 0, 0.47 * j, 0, 1, 0.068, 0.07));
-    const confetti = splash(lane, color, 12);
+    const por = Array.from({ length: 6 }, () => oval(root, '#fbf0e4', 0, 0, 0, 0.2));
+    const fust = Array.from({ length: 5 }, () => oval(wheel, '#c9d2d8', 0, 0, 0, 0.2));
+    for (const v of [...por, ...fust]) v.castShadow = false;
+    const baber = put(root, new Group());
+    for (let j = 0; j < 14; j++) {
+      const a = (j * Math.PI) / 7;
+      const level = oval(baber, j % 2 ? '#a9d7a0' : '#c0e3b1', Math.cos(a) * 0.95, 0, Math.sin(a) * 0.95, 0.12, 0.13, 0.34);
+      level.rotation.y = -a + 0.5;
+    }
+    const cedula = put(lane, new Group()), ido = gauge(cedula, 0, 0, 0, 4.2, 1.1, shot.pitch);
+    cedula.rotation.y = (shot.yaw! * Math.PI) / 180;
     return {
-      wheel,
-      cage,
-      lane,
-      timer,
-      clock,
-      stars,
-      stripe,
-      streaks,
-      confetti,
-      steps: 0,
-      round: -1,
-      flip: 0,
-      until: 0,
-      finish: -1,
-      speed: 0,
+      wheel, dol, cage, lane, elv, nyom, csillag, por, fust, baber, cedula, ido, banan: banan(root), konfetti: splash(lane, color, 14), loccs: splash(root, BANANSARGA, 9),
+      steps: 0, v: 0, gurul: 0, round: -1, until: 0, baj: 0, bajAt: -9, bajX: 0, finish: -1, elrugva: -9,
     };
   });
+  let kor = -1, elsoBent = -9;
   return {
-    ...lab,
+    root, shot, shadows: true, premium: true, background: '#f6ece2',
     reset() {
-      for (const w of wheels) w.round = -1;
+      for (const w of futok) w.round = -1;
+      kor = -1;
     },
     update(s, { poses, dt, time }) {
-      const photo = s.phase === 'reveal';
-      const times = s.runners.flatMap(([n, at], i) => (poses[i].shown && n === 80 ? [at] : [])).sort((a, b) => a - b);
-      const lead = times[0],
-        gap = times[1] - lead;
-      title(
-        photo
-          ? gap === 0
-            ? 'HOLTVERSENY'
-            : gap <= 300
-              ? 'EGY HAJSZÁL  ·  ' + gap + ' ms'
-              : 'CÉLFOTÓ'
-          : s.round + 1 + '/3    ·    ' + Math.max(0, 20 - Math.floor(Math.max(0, s.t))) + ' mp'
-      );
-      const count = poses.filter((p) => p.shown).length;
-      const size = count > 4 ? 0.76 : count > 2 ? 0.98 : 1.16;
-      const best = Math.max(...s.runners.map(([n], i) => (poses[i].shown ? n : 0)));
-      poses.forEach((p, i) => {
-        const w = wheels[i],
-          { wheel, cage, lane, timer, clock, stars, stripe, streaks, confetti } = w;
-        wheel.visible = lane.visible = p.shown;
-        if (!p.shown) return;
-        const [n, at, , until] = s.runners[i];
-        if (w.round !== s.round) {
-          Object.assign(w, { round: s.round, steps: n, until: 0, flip: -1, finish: -1, speed: 0 });
-        }
-        // A 250 ms-onként kapott lépésekből folyamatos gördülés lesz, előre nem találunk ki lépést.
-        const old = w.steps;
-        w.steps += (n - old) * (1 - Math.exp(-dt * (photo ? 21 : 8.8)));
-        w.speed += (Math.min(1, (w.steps - old) / Math.max(0.001, dt * 5)) - w.speed) * (1 - Math.exp(-dt * 12));
-        if (until > w.until && until > s.t * 1000 && !photo) {
-          w.flip = time;
-          w.until = until;
-        }
-        if (n === 80 && w.finish < 0) w.finish = time;
-        const spin = w.flip >= 0 && time - w.flip < 0.6;
-        const running = !photo && n < 80 && n > 0 && s.t * 1000 - at < 620;
-        const win = n === 80 ? at === lead : !times.length && n === best && n > 0;
-        const delta = n === 80 ? at - lead : 0;
-        const x = -10 + w.steps * 0.25;
-        const z = p.z * (count <= 2 ? 1.52 : count === 3 ? 1.17 : 1);
-        lane.position.z = z;
-        stripe.scale.x = Math.max(0.001, x + 10);
-        stripe.position.x = (x - 10) / 2;
-        const hop = w.finish >= 0 ? pulse(time - w.finish, 0, 0.33) : 0;
-        const land = s.phase === 'count' ? 1 - smooth((-s.t - 2.25) / 0.66) : 1;
-        wheel.scale.setScalar(size);
-        p.node.scale.multiplyScalar(size);
-        const y = 0.06 + 1.72 * size + 0.38 * hop + (1 - land) * 5;
-        wheel.position.set(x, y, z);
-        p.node.position.set(x, y - 1.42 * size, z);
-        confetti(w.finish < 0 ? -1 : time - w.finish, 10, 1.35, 0, 1.32);
-        streaks.forEach((v, j) => {
-          const u = (time * 3 + j * 0.34) % 1;
-          v.visible = running && w.steps > 4;
-          v.position.x = -1.52 - u * 0.84;
-          v.scale.x = Math.max(0.01, w.speed) * (0.66 + Math.sin(Math.PI * u) * 0.55);
-        });
-        stars.forEach((star, j) => {
-          star.visible = spin;
-          const a = s.t * 16 + (j * 2 * Math.PI) / 3;
-          star.position.set(Math.sin(a) * 1.62, 1.66 + 0.32 * Math.cos(a), 0.94);
-          star.rotation.z = a;
-        });
-        const a = spin ? -Math.PI * 2 * smooth((time - w.flip) / 0.6) : 0;
-        cage.rotation.z = -(x + 10) / (1.65 * size) + a;
-        const turn = photo ? smooth(s.t / 0.36) : w.finish >= 0 ? smooth((time - w.finish) / 0.34) : 0;
-        const lean = running ? -0.16 - 0.068 * Math.sin(w.steps * Math.PI) : 0;
-        p.node.rotation.set(0, 1.14 * (1 - turn) + (win ? -0.5 : 0.16) * turn, a + lean, 'ZXY');
-        if (spin) p.node.position.set(x + size * 1.42 * Math.sin(a), y - size * 1.42 * Math.cos(a), z);
-        p.clip = spin
-          ? 'Dizzy'
-          : photo && n === 80 && !win
-            ? delta <= 300
-              ? 'Hit'
-              : 'Sad'
-            : n === 80 || (photo && win)
-              ? 'Win'
-              : photo
-                ? 'Sad'
-                : running
-                  ? 'Run'
-                  : null;
-        clock(photo ? (n === 80 ? (delta ? '+' + delta + ' ms' : (at / 1000).toFixed(3) + ' mp') : n + ' / 80') : '', COLORS[i]);
-        timer.position.x = x < -4 ? -1 : -7.2;
-        timer.scale.setScalar(0.02 + 0.98 * smooth((s.t - 0.06) / 0.22));
-        timer.visible = photo;
+      const foto = s.phase === 'reveal', ms = s.t * 1000, megy = s.phase === 'active';
+      const jatszik = (i: number) => poses[i].shown, count = poses.filter((p) => p.shown).length;
+      const idok = s.runners.flatMap(([n, at], i) => (jatszik(i) && n === CEL ? [at] : [])).sort((a, b) => a - b), elso = idok[0], res = idok[1] - elso;
+      const legjobb = Math.max(...s.runners.map(([n], i) => (jatszik(i) ? n : 0)));
+      const vesztes = utolso(s.runners, jatszik);
+      if (kor !== s.round) {
+        kor = s.round;
+        Object.assign(tabla, { irany: 1, csere: -9, csel: -9 });
+        Object.assign(o, { x: -17, v: 0, volt: -1 });
+        elsoBent = -9;
+      }
+
+      // --- Eredményjelző: a jelzés alatt megnő, három lámpa számol, aztán a két gomb átugrik egymáson.
+      const e = megy ? most(s.musor, ms) : undefined, jon = !!e && ms < e.at, u = e ? (ms - e.at + JELZES) / JELZES : 0;
+      const irany = megy ? kioszt(s.musor, ms) : foto ? tabla.irany : 1;
+      if (irany !== tabla.irany) { tabla.irany = irany; tabla.csere = time; }
+      if (e?.mi === 'csel' && !jon && tabla.utolso !== e.at) { tabla.utolso = e.at; tabla.csel = time; }
+      if (!e) tabla.utolso = 0;
+      tabla.nagy += ((e ? 1 : 0) - tabla.nagy) * (1 - Math.exp(-dt * 13));
+      const resz = jon ? 0.03 + 0.05 * u : 0;
+      tabla.g.scale.setScalar(1 + 0.42 * tabla.nagy + 0.07 * pulse(time - tabla.csere, 0, 0.4));
+      // A célfotónál a pontok a kép tetején vannak, a tábla lejjebb ereszkedik.
+      tabla.le += ((foto || s.phase === 'count' ? 1 : 0) - tabla.le) * (1 - Math.exp(-dt * 8));
+      tabla.g.position.y = -1.75 * tabla.le;
+      tabla.g.rotation.z = resz * Math.sin(time * 46);
+      const cs = smooth((time - tabla.csere) / 0.34), ficam = pulse(time - tabla.csel, 0, 0.42);
+      tabla.lapok.forEach((lap, j) => {
+        const oldal = j ? 1 : -1, cel = oldal * tabla.irany, x = oldal * -tabla.irany * (1 - cs) + cel * cs;
+        lap.position.set(3.9 * x * (1 - 0.55 * ficam), (j ? 1 : -1) * 1.15 * Math.sin(Math.PI * cs) * (cs < 1 ? 1 : 0) - 0.12 * ficam, 0.2 + j * 0.3 * Math.sin(Math.PI * cs));
+        lap.rotation.z = (j ? 1 : -1) * 0.5 * Math.sin(Math.PI * cs) + (jon && e.mi !== 'banan' ? 0.09 * Math.sin(time * 40 + j * 2) : 0) + 0.3 * ficam * (j ? 1 : -1);
+        lap.scale.setScalar(1 + (jon && e.mi !== 'banan' ? 0.09 * Math.sin(time * 23) : 0));
       });
+      tabla.lampak.forEach(([be, ki], j) => {
+        be.parent!.visible = !!e;
+        be.visible = !!e && u >= (j + 0.02) / 3;
+        ki.visible = !be.visible;
+      });
+      const maradt = Math.max(0, 20 - Math.floor(Math.max(0, s.t)));
+      const [szo, szin] = foto
+        ? [idok.length > 1 && res === 0 ? 'HOLTVERSENY' : idok.length > 1 && res <= 300 ? `EGY HAJSZÁL · ${res} ms` : 'CÉLFOTÓ', '#e6fcff']
+        : e?.mi === 'banan' ? (jon ? ['BANÁN JÖN!', '#ffe27a'] : ms < e.at + BANAN ? ['ÁLLJ!', '#ffe27a'] : ['FUSS!', '#b8f7cf'])
+        : e ? (jon ? ['CSERE JÖN!', '#ffc4b3'] : e.mi === 'csere' ? ['CSERE!', '#ffc4b3'] : ['HEHE! NEM!', '#b8f7cf'])
+        : [`${s.round + 1}/3  ·  ${maradt} mp`, '#e6fcff'];
+      tabla.hir(szo, szin);
+
+      nezok.forEach(({ g, kar, y, varat }, j) => {
+        const unnep = pulse(time - elsoBent, j * 0.06, 0.5) + pulse(time - elsoBent, 0.6 + j * 0.06, 0.5), maga = pulse((time + varat) % 9, 0, 0.5), k = Math.min(1, unnep + maga);
+        g.position.y = y + 0.5 * k;
+        kar.forEach((v, i) => (v.rotation.z = (i ? -1 : 1) * (2.3 - 2.1 * k)));
+      });
+
+      const size = count > 4 ? 0.74 : count > 2 ? 0.92 : 1.12, terul = count <= 2 ? 1.6 : count === 3 ? 1.2 : count > 4 ? 1.12 : 1.1, kerulet = R * size;
+      const szel = (count > 4 ? 2.54 : 3.64) * terul;
+      poses.forEach((p, i) => {
+        const w = futok[i], { wheel, dol, cage, lane, elv, nyom, csillag, por, fust, baber, cedula, ido, banan, konfetti, loccs } = w;
+        wheel.visible = lane.visible = p.shown;
+        if (!p.shown) { banan.visible = baber.visible = false; for (const v of por) v.visible = false; loccs(-1, 0, 0, 0); return; }
+        const f = s.runners[i], [n, at, , until, mi] = f, z = p.z * terul;
+        if (w.round !== s.round) Object.assign(w, { round: s.round, steps: n, v: 0, until: 0, baj: 0, bajAt: -9, finish: -1, elrugva: -9 });
+        if (until > w.until && !foto) Object.assign(w, { until, baj: mi, bajAt: time, bajX: w.steps, elrugva: mi === BANANOS ? time : w.elrugva });
+
+        // Rugós követés: a 250 ms-onként érkező lépésekből folyamatos, lendületes gurulás lesz. Előre nem találunk ki lépést.
+        const db = Math.max(1, Math.ceil(dt / 0.016)), h = Math.min(dt, 0.1) / db, visszagurul = w.baj === PORGES && time - w.bajAt < IDO[PORGES];
+        const k = foto ? 150 : visszagurul ? (time - w.bajAt < 0.62 ? 0 : 46) : 62, c = 2 * Math.sqrt(k) * 0.86;
+        for (let j = 0; j < db; j++) { w.v += (k * (n - w.steps) - (k ? c : 9) * w.v) * h; w.steps += w.v * h; }
+        const tempo = clamp01(w.v / 7.5), x = -10 + w.steps * LEPES;
+        w.gurul -= (w.v * LEPES * dt) / kerulet;
+
+        const baj = time - w.bajAt < IDO[w.baj] && w.baj ? w.baj : 0, b = baj ? (time - w.bajAt) / IDO[baj] : 1;
+        const all = megy && ms < until, fut = !foto && !baj && n < CEL && n > 0 && ms - at < 620;
+        if (n === CEL && w.finish < 0 && w.steps > CEL - 1.5) { w.finish = time; if (elsoBent < 0) elsoBent = time; }
+        const win = n === CEL ? at === elso : !idok.length && n === legjobb && n > 0, kes = n === CEL ? at - elso : 0;
+
+        // Az utolsót a végén elkapja az oroszlán: a kerék felpattan és kétszer átfordul.
+        const harap = foto && i === vesztes ? s.t - HARAP : -1, rep = clamp01(harap / 0.9);
+        // Bukfenc: előbb megfeszül, aztán a figura a kerékkel együtt körbemegy, a végén túllendül és visszabillen.
+        let kor2 = 0, hop = 0, lap = 0, oldal = 0;
+        const vissza = (u: number) => Math.sin(u * Math.PI * 3) * Math.exp(-u * 4);
+        if (baj === BOTLAS) {
+          const u1 = smooth((b - 0.08) / 0.62);
+          kor2 = -Math.PI * 2 * u1 + 0.32 * vissza(clamp01((b - 0.7) / 0.3)) + 0.22 * pulse(b, 0, 0.1);
+          hop = 0.55 * pulse(b, 0.1, 0.5); lap = 0.24 * pulse(b, 0, 0.12) + 0.26 * pulse(b, 0.6, 0.2);
+        } else if (baj === PORGES) {
+          kor2 = -Math.PI * 8 * (b < 0.45 ? (b / 0.45) ** 1.6 : 1) + 0.4 * vissza(clamp01((b - 0.8) / 0.2));
+          hop = 0.2 * Math.abs(Math.sin(time * 34)) * (b < 0.45 ? 1 : 0); lap = 0.18 * pulse(b, 0.42, 0.14);
+        } else if (baj === BANANOS) {
+          kor2 = Math.PI * 2 * smooth((b - 0.04) / 0.5);
+          hop = 1.75 * pulse(b, 0.03, 0.5) + 0.3 * pulse(b, 0.53, 0.18); lap = 0.36 * pulse(b, 0.5, 0.14); oldal = 0.55 * pulse(b, 0.05, 0.9);
+        } else if (harap > 0) {
+          kor2 = -Math.PI * 4 * smooth(rep / 0.8) + 0.4 * vissza(clamp01((harap - 0.72) / 0.5));
+          hop = 2.5 * pulse(harap, 0, 0.74) + 0.5 * pulse(harap, 0.74, 0.26); lap = 0.35 * pulse(harap, 0.7, 0.14);
+        } else if (w.finish >= 0) { hop = 0.55 * pulse(time - w.finish, 0.05, 0.36); lap = 0.16 * pulse(time - w.finish, 0.39, 0.15); }
+        const erk = s.phase === 'count' ? smooth((-s.t - 2.25 + 0.05 * i) / 0.6) : 0;
+        const y = 0.04 + (R + 0.02) * size * (1 - lap * 0.5) + hop + erk * 6;
+        const elore = harap > 0 ? 0.9 * smooth(rep) : 0;
+        wheel.position.set(x + elore, y, z);
+        wheel.scale.set(size * (1 + lap * 0.5), size * (1 - lap), size);
+        dol.rotation.set(oldal * Math.sin(b * 9), oldal * 0.5, 0);
+        cage.rotation.z = w.gurul - (elore / kerulet) + kor2;
+
+        lane.position.z = z;
+        elv.position.z = szel / 2;
+        nyom.scale.x = Math.max(0.001, x + 11.6);
+        nyom.position.x = (x - 11.6) / 2;
+
+        // A figura a kerék alján fut, bajban a kerékkel együtt forog a kerék közepe körül.
+        const ford = foto ? smooth(s.t / 0.36) : w.finish >= 0 ? smooth((time - w.finish) / 0.34) : 0, forog = !!baj || (harap > 0 && harap < 1.2);
+        const mely = 1.38 * size, a = forog ? kor2 : 0;
+        // Futás közben a lendülettől kicsit felszalad a kerék elejére.
+        const fel = forog ? 0 : 0.24 * tempo + 0.05 * Math.sin(w.steps * Math.PI) * tempo;
+        p.node.scale.multiplyScalar(size);
+        p.node.position.set(x + elore + mely * Math.sin(a + fel), y - mely * Math.cos(a + fel) * (1 - lap * 0.6), z);
+        p.node.rotation.set(0, (1.3 - 0.1 * tempo) * (1 - ford) + (win ? 0.32 : 0.55) * ford, a + fel - 0.2 * tempo, 'ZXY');
+        if (forog) p.node.scale.y *= 1 - lap * 0.6;
+        p.clip = harap > 0 ? (harap < 0.9 ? 'Fall' : 'Dizzy')
+          : baj === BANANOS && b < 0.55 ? 'Fall' : baj ? (b < 0.12 ? 'Hit' : 'Dizzy')
+          : foto && i === vesztes ? 'Fear'
+          : foto && n === CEL && !win ? (kes <= 300 ? 'Hit' : 'Sad')
+          : n === CEL || (foto && win) ? 'Win'
+          : foto ? 'Sad' : fut ? 'Run' : all ? 'Dizzy' : null;
+
+        csillag.forEach((v, j) => {
+          const latszik = (baj && b > 0.42) || (harap > 0.75 && harap < 2.4), q = time * 6 + (j * Math.PI) / 2;
+          v.visible = !!latszik;
+          v.position.set(Math.sin(q) * 1.35, 1.75 + 0.2 * Math.cos(q), Math.cos(q) * 0.75 + 0.5);
+          v.rotation.z = q;
+          v.scale.setScalar(baj ? Math.min(1, (1 - b) * 5) : 1);
+        });
+        // Porfelhő a kerék mögött: minél gyorsabb, annál nagyobb.
+        por.forEach((v, j) => {
+          const q = (time * 2.1 + j / 6 + i * 0.13) % 1, ero = baj === PORGES ? 1.5 : fut ? tempo : 0;
+          v.visible = ero > 0.25;
+          v.position.set(x - kerulet * 0.7 - q * 1.7 * ero, 0.12 + 0.55 * q * ero, z + 0.45 * Math.sin(j * 2.4));
+          v.scale.setScalar(0.26 * Math.sin(Math.PI * q) * ero * size + 0.001);
+        });
+        // Túlpörgés előtt füstöl a kerék, ezt a többiek is látják.
+        const ho = megy ? porges(f, ms) / BIRJA : 0, fus = baj === PORGES && b < 0.6 ? 1 : clamp01((ho - 0.45) * 2.4);
+        fust.forEach((v, j) => {
+          const q = (time * 1.5 + j / 5) % 1;
+          v.visible = fus > 0.05;
+          v.position.set(-0.2 - q * 0.9 + 0.2 * Math.sin(j * 3), R + q * 1.3, 0.3 * Math.sin(j * 2));
+          v.scale.setScalar((0.12 + 0.3 * q) * Math.sin(Math.PI * q) * 1.6 * fus + 0.001);
+        });
+
+        // A közönség banánhéjat dob mindenki elé, ugyanabban a pillanatban.
+        const ban = e?.mi === 'banan', bt = ban ? (ms - e.at) / 1000 : 9, ide = time - w.elrugva;
+        banan.visible = (ban && bt > -0.72 && bt < BANAN / 1000 + 0.2) || ide < 0.8;
+        if (banan.visible) {
+          const bx = x + kerulet * 0.55 + 0.75, q = clamp01((bt + 0.72) / 0.72);
+          if (ide < 0.8) { banan.position.set(-10 + w.bajX * LEPES + 1.2 - ide * 3.4, 0.05 + 6 * ide * (0.8 - ide) * 1.5, z + ide * 1.2); banan.rotation.set(ide * 9, 0, ide * 13); banan.scale.setScalar(size * 1.25 * Math.min(1, (0.8 - ide) * 5)); }
+          else {
+            banan.position.set(bx + (1 - q) * (3 + i * 0.4), 0.03 + (1 - q) * 5.5 + 9 * q * (1 - q), z * q + (1 - q) * -12);
+            banan.rotation.set((1 - q) * 9, i, (1 - q) * 7);
+            const csatt = pulse(bt, 0, 0.18), el = 1 - smooth((bt - BANAN / 1000) / 0.18);
+            banan.scale.set(size * 1.4 * (1 + 0.4 * csatt) * el + 0.001, size * 1.4 * (1 - 0.5 * csatt) * el + 0.001, size * 1.4 * (1 + 0.4 * csatt) * el + 0.001);
+          }
+        }
+        loccs(ide, -10 + w.bajX * LEPES + 0.8, 0.2, z, 1.1);
+        konfetti(w.finish < 0 ? -1 : time - w.finish, 10, 1.35, 0, 1.4);
+
+        // A győztes babérkoszorúja a célfotó után ereszkedik le.
+        const bab = foto && win ? smooth((s.t - 0.5) / 0.45) : 0;
+        baber.visible = bab > 0;
+        baber.position.set(x, y + (R + 0.25) * size + 3 * (1 - bab) + 0.12 * pulse(s.t, 0.95, 0.25), z);
+        baber.rotation.set(0.22, time * 0.8, 0);
+        baber.scale.setScalar(size * 1.15);
+
+        ido(foto ? (n === CEL ? (kes ? '+' + kes + ' ms' : (at / 1000).toFixed(3) + ' mp') : n + ' / ' + CEL) : '', COLORS[i]);
+        cedula.position.set(x < -3 ? x + 4.6 : x - (i === vesztes ? 7 : 4.4), 0.75, 0.2);
+        cedula.scale.setScalar(0.02 + 0.98 * smooth((s.t - 0.06) / 0.22));
+        cedula.visible = foto;
+      });
+
+      // --- Az oroszlán mindig a legutolsó mögött liheg, a sávváltáskor átfut a másik mögé.
+      const kit = vesztes >= 0 ? vesztes : o.volt, van = kit >= 0 && poses[kit].shown;
+      if (vesztes >= 0) o.volt = vesztes;
+      o.g.visible = s.phase !== 'count' && van;
+      if (van && s.phase !== 'count') {
+        const w = futok[kit], cx = -10 + w.steps * LEPES, cz = poses[kit].z * terul, harap = foto && vesztes >= 0 ? s.t - HARAP : -9;
+        const kivar = megy && s.t < 2.2, tav = foto ? (harap > -0.32 ? kerulet + 0.55 : kerulet + 2.1) : kerulet + 1.75 + 0.35 * Math.sin(time * 2.3), hova = kivar ? -16 : cx - tav;
+        const regi = o.x;
+        o.x += (hova - o.x) * (1 - Math.exp(-dt * (foto ? 11 : 3.6)));
+        o.z += (cz - o.z) * (1 - Math.exp(-dt * 4.5));
+        const seb = clamp01(Math.abs(o.x - regi) / Math.max(dt, 0.001) / 1.6);
+        o.v += (seb - o.v) * (1 - Math.exp(-dt * 8));
+        o.fazis += dt * (6 + 12 * o.v);
+        const ug = Math.sin(o.fazis), tamad = pulse(harap, -0.28, 0.42), nevet = foto && harap > 0.35 ? 1 : 0;
+        o.g.position.set(o.x + 0.5 * tamad, 0, o.z);
+        o.g.scale.setScalar(size * 1.18);
+        o.test.position.y = 0.95 + 0.17 * Math.abs(ug) * o.v + 0.5 * tamad + 0.12 * nevet * Math.abs(Math.sin(time * 11));
+        o.test.rotation.z = 0.13 * ug * o.v + 0.35 * tamad - 0.1;
+        o.fej.rotation.z = -0.1 * ug * o.v + 0.25 * nevet + 0.08;
+        o.also.rotation.z = -(0.28 + 0.2 * Math.sin(time * 9) + 0.55 * tamad) * (harap > 0.06 && harap < 0.35 ? 0.1 : 1);
+        o.felso.rotation.z = 0.35 * tamad;
+        o.labak.forEach((l, j) => (l.rotation.z = 1.0 * Math.sin(o.fazis + (j < 2 ? 0 : 2.3) + (j % 2) * 0.5) * o.v));
+        o.farok.rotation.z = 0.3 * Math.sin(time * 5);
+      }
     },
   };
 }

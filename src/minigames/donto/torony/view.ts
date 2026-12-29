@@ -145,7 +145,7 @@ export function torony(): View<DontoState> {
 
   // A kiesettek két felhője.
   const felhok = [-1, 1].map((o) => {
-    const g = put(root, new Group(), o * (FELHO.x + 1.35), FELHO.y, 0);
+    const g = put(root, new Group(), o * (FELHO.x + 1.4), FELHO.y, 0);
     for (const [x, r] of [[-1.5, 0.62], [-0.6, 0.8], [0.45, 0.78], [1.45, 0.6]]) oval(g, T.felho, x, -0.55, -0.2, r, r * 0.68, 0.9);
     box(g, T.felho, 0, -0.32, 0, 3.6, 0.64, 1.7, 0.3);
     ossze(g);
@@ -153,9 +153,9 @@ export function torony(): View<DontoState> {
     return g;
   });
   // Léghajó a felirattal: a kép bal szélén lebeg.
-  const hajo = put(root, new Group(), -8.75, 6.4, 1.5);
-  { const g = put(hajo, new Group()); oval(g, T.krem, 0, 1.55, -0.3, 2.5, 0.95, 0.95); rim(g, T.barack, 0, 1.55, -0.3, 0.9, 0.1).rotation.y = Math.PI / 2; oval(g, T.barack, 2.35, 1.55, -0.3, 0.3); for (const r of [0, Math.PI / 2]) box(g, T.barack, -2.3, 1.55, -0.3, 0.9, 1.5, 0.12, 0.05).rotation.x = r; for (const o of [-1, 1]) oszlop(g, T.fa2, o * 1.6, 0.65, -0.1, 0.04, 0.7); ossze(g); }
-  const tablo = gauge(hajo, 0, 0, 0, 5.3, 0.92, 4);
+  const hajo = put(root, new Group(), -8.6, 6.4, 1.5);
+  { const g = put(hajo, new Group()); oval(g, T.krem, 0, 1.55, -0.3, 2.3, 0.95, 0.95); rim(g, T.barack, 0, 1.55, -0.3, 0.9, 0.1).rotation.y = Math.PI / 2; oval(g, T.barack, 2.15, 1.55, -0.3, 0.3); for (const r of [0, Math.PI / 2]) box(g, T.barack, -2.1, 1.55, -0.3, 0.9, 1.5, 0.12, 0.05).rotation.x = r; for (const o of [-1, 1]) oszlop(g, T.fa2, o * 1.6, 0.65, -0.1, 0.04, 0.7); ossze(g); }
+  const tablo = gauge(hajo, 0, 0, 0, 4.8, 0.92, 4);
 
   const loccs = new Zapor(150, 'csepp', 0.5), szilank = new Zapor(40, 'szilank', 0.8);
   root.add(loccs.mesh, szilank.mesh);
@@ -313,7 +313,7 @@ export function torony(): View<DontoState> {
         if (gz.le < 0.35 && !elso) oszlopot(gz, p.x, Math.max(savY, p.y - 1 - gz.le * 26), 1 - gz.le / 0.35, time);
         if (mod === 5) { p.node.visible = false; continue; }
         p.node.visible = true;
-        if (n === 0) { p.floor = FELHO.y; p.node.rotation.y = p.x > 0 ? -0.5 : 0.5; p.clip = kedv.valt(i, lancban > 2 || vege || t.baj.some((b, j) => b === 'csont' && t.ota[j] < 1.3) ? 'Laugh' : ota < 3 ? 'Sad' : 'Idle', dt, 6); continue; }
+        if (n === 0) { p.floor = FELHO.y; p.node.rotation.x = p.node.rotation.z = 0; p.node.rotation.y = p.x > 0 ? -0.5 : 0.5; p.clip = kedv.valt(i, lancban > 2 || vege || t.baj.some((b, j) => b === 'csont' && t.ota[j] < 1.3) ? 'Laugh' : ota < 3 ? 'Sad' : 'Idle', dt, 6); continue; }
 
         const fogoja = t.fog.findIndex(([m, k], j) => m === 2 && k === i && s.lives[j] > 0), allo = mod === 0 && !f.air;
         // Aki ugrik vagy lóg, a polcok előtt van; aki áll, a polcon. Így senki sem megy át semmin.
@@ -368,16 +368,16 @@ export function torony(): View<DontoState> {
         const c0 = Math.cos(node.rotation.z), s0 = Math.sin(node.rotation.z), b0 = 0.14;
         lab[i].set(node.position.x - s0 * b0, node.position.y + c0 * b0, node.position.z + 0.12);
         p.clip = kedv.valt(i, clip, dt, 0);
-        if (mod === 2) {
-          hz.node.visible = true; hz.node.position.set(lab[kit].x + (lab[kit].x < 0 ? 0.72 : -0.72) * meret / 0.84, lab[kit].y, KINT + 0.9);
+        // Csak a legalsó húz: a többieket épp húzzák.
+        if (mod === 2 && fogoja < 0) {
+          hz.node.visible = true; hz.node.position.set(lab[kit].x - 0.72 * meret / 0.84, lab[kit].y, KINT + 0.9);
           hz.iv.geometry.setDrawRange(0, Math.floor(36 * clamp01(ero)) * 6); hz.node.scale.setScalar(1 + 0.15 * Math.sin(time * 26) * ero);
         }
         if (fogoja >= 0 && kiirt < 3) {
           const db = Math.max(1, RANT.raz + RANT.tobb * (hosszLe(t.fog, i, s.lives) - 1) - razva), m = razd[kiirt].mesh;
           razdRajz(kiirt, db); kiirt++;
           m.position.set(node.position.x, node.position.y + (mod ? 1.05 : 2.3) * meret / 0.84 + (mod ? 0 : 0.2), KINT + 1); m.scale.setScalar((0.85 + 0.12 * Math.sin(time * 22)) * meret / 0.84);
-          // Kifelé, a torony széle felé lóg ki, hogy a szomszédot ne takarja.
-          if (mod) m.position.x += (node.position.x < 0 ? -1.9 : 1.9) * (meret / 0.84);
+          if (mod) m.position.x += 1.9 * (meret / 0.84);
         }
         // Védett: a címkéje lüktet.
         ci.mesh.visible = true; ci.mutat(n);
@@ -392,11 +392,11 @@ export function torony(): View<DontoState> {
       const mp = Math.ceil(t.valt), ozon = h && h.a > 1 && h.k > -h.a;
       tablo(vege ? 'FENT MARADT!' : t.valt ? (szakasz === 1 ? `LETÖRNEK A POLCOK: ${mp}` : `LEDŐL A TORONY: ${mp}`) : lancban > 2 ? 'EMBERLÁNC!' : ozon ? 'KAPD EL A HORGOT!' : h && h.k > 0 ? 'JÖN A HULLÁM!' : t.tasak ? '+1 ÉLET A SAVNÁL!' : s.t < 9 ? 'UGRÁS, AZTÁN KAPÁS!' : szakasz === 3 ? 'EMELKEDIK A SAV!' : FINALS.torony,
         t.valt || ozon || (h && h.k > 0) ? '#ffc98a' : lancban > 2 ? '#ffe9a0' : t.tasak ? '#ffb3bd' : '#dff2b8');
-      hajo.position.y = Math.max(6.4, savY + 1.3) + 0.18 * Math.sin(time * 0.9); hajo.rotation.z = 0.025 * Math.sin(time * 1.3);
+      hajo.position.y = Math.min(8.6, Math.max(6.4, savY + 1.3)) + 0.18 * Math.sin(time * 0.9); hajo.rotation.z = 0.025 * Math.sin(time * 1.3);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.4 + 0.02 * jon;
       shot.x = r * Math.sin(time * 71); // Ha magasra ér a sav, a kép vele emelkedik: a horog és a rajta lógó lánc így is teljesen látszik.
-      const em = Math.min(2.3, Math.max(0, savY - 3.6) * 0.6);
+      const em = Math.min(3.3, Math.max(0, savY - 2.7) * 0.72);
       emel += (em - emel) * (elso ? 1 : 1 - Math.exp(-3.2 * dt));
       shot.y = 6.05 + emel + r * Math.sin(time * 83 + 1);
     },

@@ -19,7 +19,7 @@ const CSAPDAK: readonly Csapda[] = ['hullam', 'rugo', 'cso', 'bard'];
 const PAROK: readonly (readonly [Csapda, Csapda])[] = [['bard', 'hullam'], ['cso', 'hullam'], ['rugo', 'cso'], ['bard', 'rugo'], ['rugo', 'hullam']];
 
 /** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp. A próba tömörített: mindenből látni valamit. */
-const ELES = { elso: 4, szakasz: [0, 16, 36], tasak: [11, 21, 30] };
+const ELES = { elso: 4, szakasz: [0, 16, 37], tasak: [10, 19, 27, 34] };
 const PROBA = { elso: 3.6, szakasz: [0, 14, 31], tasak: [9, 20], vege: 52 };
 /** Induláskor a sav szintje, aztán ennyi mp alatt ér föl a rendes helyére. Szakaszonként ilyen gyorsan süllyed a torony. */
 const SAV = { be: -2.4, rendes: [0.9, 1.9], ido: 7 }, TEMPO = [0.55, 1];

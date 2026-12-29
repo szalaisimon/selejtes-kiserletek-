@@ -35,7 +35,7 @@ export const REPED = 1.35;
 /** Ennyi idővel előbb látszik a szakaszváltás. */
 export const VALT = 3;
 /** A kiesettek felhője. */
-export const FELHO = { x: 8.2, koz: 1.55, y: 10.4 };
+export const FELHO = { x: 7.9, koz: 1.4, y: 10.5 };
 
 /** 0: szilárd, 1: repedős, 2: a torony csúcsa, 3: léggömbös palló, 4: a mentőhorog, erre nem lehet ráállni. */
 export type PolcFajta = 0 | 1 | 2 | 3 | 4;

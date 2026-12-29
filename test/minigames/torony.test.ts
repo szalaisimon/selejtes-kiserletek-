@@ -139,7 +139,7 @@ test('Generálás: minden polcról elérhető egy szilárd polc a következő em
     r.t = 16.01; (r as unknown as { szakaszol: () => void }).szakaszol(); assert.equal(r.szakasz, 2);
     nez('átalakulás');
     maszas(14); nez('2. szakasz');
-    r.t = 36.01; (r as unknown as { szakaszol: () => void }).szakaszol();
+    r.t = 37.01; (r as unknown as { szakaszol: () => void }).szakaszol();
     assert.ok(r.csucs && r.polcok.some((p) => p.k === 0 && p.y < r.csucs!.y && elerheto(p, r.csucs!)), 'a csúcs elérhető');
   }
 });
@@ -253,6 +253,7 @@ test('Özönvíz: elönti a csúcsot, a horgon egy ember lóghat, a második a l
   w.press(1, 'grab', 1);
   g.fut(0.6, () => { r.szemely[1].ero = 0; r.szemely[2].ved = 0; });
   assert.deepEqual([r.szemely[1].mod, r.szemely[1].kit], [2, 0]);
+  r.lives.fill(5, 0, 3);
   g.fut(HULLAM.fel + HOROG.all, () => { r.szemely[1].ero = 0; });
   assert.deepEqual(r.lives.slice(0, 3), [5, 5, 4]);
   g.fut(1.6);
@@ -275,7 +276,7 @@ test('Szakaszok: széles polcok, letört polcok, csak a csúcs; mind három más
   const { r, fut, all } = game(2, { bot: true, elet: 9 });
   const latott: number[] = [], jelzes = new Map<number, number>();
   let atlag = 0;
-  for (let k = 0; k < 60 * 45; k++) {
+  for (let k = 0; k < 60 * 46; k++) {
     fut(dt); r.lives.fill(9, 0, 2);
     const s = all();
     if (s.valt && !jelzes.has(s.szakasz)) jelzes.set(s.szakasz, s.valt);

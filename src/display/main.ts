@@ -227,17 +227,17 @@ const scores = SLOTS.map((i) => { const e = el('score', `${symbolSvg(i)}<span></
 let playersKey = '';
 function drawPlayers() {
   if (!match) return;
-  const key = JSON.stringify([players.map((p) => [p.name, p.human, p.online]), match.ready, match.screen, options]);
+  const key = JSON.stringify([players.map((p) => [p.name, p.human, p.online]), match.ready, match.vip, match.screen, options]);
   if (key === playersKey) return;
   playersKey = key;
   drawView();
   for (const p of players) {
-    const ready = match.ready[p.slot], label = labels[p.slot];
-    label.className = `tag big${p.human ? ' on' : ''}${p.human && !p.online ? ' off' : ''}${ready ? ' ready' : ''}`;
+    const label = labels[p.slot];
+    label.className = `tag big${p.human ? ' on' : ''}${p.human && !p.online ? ' off' : ''}${p.human && p.slot === match.vip ? ' vip' : ''}`;
     label.innerHTML = symbolSvg(p.slot);
     if (p.human) label.append(upper(p.name));
     chips[p.slot].hidden = !p.human || !p.online;
-    cls(chips[p.slot], 'on', ready);
+    cls(chips[p.slot], 'on', match.ready[p.slot]);
   }
   const here = players.filter((p) => p.human).length;
   text($('line'), lineup(here));
@@ -415,11 +415,12 @@ let options: GameOptions = DEFAULT_OPTIONS;
 let saved: GameOptions | null = null;
 try { saved = JSON.parse(localStorage.getItem('selejtes.options') ?? 'null'); } catch { /* privát ablak */ }
 const SKILLS = ['KÖNNYŰ', 'KÖZEPES', 'NEHÉZ'];
-/** Ki indul most: emberek és gépek, a szerver szabálya szerint. */
+/** Hányan vannak itt, hány gép jár hozzájuk a szerver szabálya szerint, és ki indíthat. */
 function lineup(people: number): string {
   if (!people) return '';
   const bots = Math.min(MAX_PLAYERS - people, Math.max(2 - people, options.bots ?? 4 - people, 0));
-  return `${people} ember${bots ? ` és ${bots} gép` : ''} indul, ha mindenki kész.`;
+  const vip = match?.vip == null ? null : players[match.vip];
+  return `${people} csatlakozott${bots ? `, és ${bots} gép játszik még` : ''}. ${!vip?.human ? 'A laptopról indíthattok.' : vip.online ? `Ha mindenki itt van, ${vip.name} indít, ő a VIP.` : `${vip.name} a VIP, de megszakadt a kapcsolata.`}`;
 }
 function setOption(change: Partial<GameOptions>) {
   saved = { ...options, ...change };

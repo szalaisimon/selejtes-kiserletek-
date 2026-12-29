@@ -10,7 +10,8 @@
     "test": "node --import tsx --test --test-timeout=120000 test/*.test.ts test/game/*.test.ts test/minigames/*.test.ts",
     "test:ui": "node test/bongeszo.mjs",
     "test:jatszma": "node test/jatszma.mjs",
-    "test:telefon": "node test/telefon.mjs"
+    "test:telefon": "node test/telefon.mjs",
+    "test:vip": "node --import tsx test/vip.mjs"
   },
   "dependencies": {
     "@fontsource/sofia-sans": "^5.3.1",

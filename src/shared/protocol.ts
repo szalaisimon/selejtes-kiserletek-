@@ -29,6 +29,8 @@ export type PhoneMsg =
   | { t: 'press'; action: Action; seq: number; at?: number; phase?: number }
   | { t: 'release'; action: Action }
   | { t: 'ready'; on: boolean; phase?: number }
+  /** A VIP indítja a játszmát a váróból vagy a végeredménytől. Mástól a szerver nem fogadja el. */
+  | { t: 'start'; phase?: number }
   /** Másik alany választása a váróban. */
   | { t: 'choose'; slot: number }
   /** Válasz a pályán. `of`: melyik kérdésre, `n`: hányadik gomb, `at`: mint a `press`-nél. */
@@ -43,6 +45,8 @@ export interface Turn {
   objectId?: number;
   param: number; duration: number; elapsed: number; saved: number[];
 }
+/** `me`: ez a telefon a VIP. `name`: a VIP neve, `null`, ha most nincs. `here`: él a kapcsolata. `busy`: a laptopon nyitva a játékválasztó, addig nem indulhat. */
+export interface PhoneVip { me: boolean; name: string | null; here: boolean; busy: boolean }
 export interface PhoneScreen {
   turn?: Turn;
   screen: Screen;
@@ -55,6 +59,8 @@ export interface PhoneScreen {
   /** Csak akkor van, ha a telefon éppen irányít. */
   controls: Controls | null;
   ready: boolean;
+  /** Ki indíthat. Csak a váróban és a végeredménynél van. */
+  vip?: PhoneVip;
   place: number | null;
   gained: number;
   /** Csak a pálya képernyőjén van. */
@@ -148,6 +154,8 @@ export interface MatchInfo {
   /** Hányadik kör, 1-től. Egyetlen játék kipróbálásakor `rounds` 0, játszmában -1, mert nincs előre megadva. */
   round: number; rounds: number;
   ready: boolean[];
+  /** A VIP helye: telefonról csak ő indíthat játszmát. `null`, ha senki sincs itt. */
+  vip: number | null;
   result: RoundResult | null;
   /** Ez a döntő (Selejtező). */
   finale: boolean;

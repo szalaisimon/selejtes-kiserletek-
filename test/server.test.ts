@@ -193,19 +193,36 @@ test('nyitva maradt régi oldalt frissíttet, és nem ültet le', async () => {
   old.leave(); first.leave(); d.ws.terminate();
 });
 
-test('a KÉSZ minden telefonról kell; aki lekapcsolódik, nem tartja fel a többit', async () => {
+test('csak a VIP telefonja indít: szakadás után visszakapja, figuraváltáskor viszi, távozása után öröklik', async () => {
   await emptied();
-  const a = await phone('kesz-aaaa'), b = await phone('kesz-bbbb'), d = await display();
-  a.send({ t: 'ready', on: true });
+  const a = await phone('vip-aaaa', 'Anna'), b = await phone('vip-bbbb', 'Béla'), c = await phone('vip-cccc', 'Cili'), d = await display(), vip = (p: typeof a) => p.screens().at(-1).vip;
   await sleep(80);
-  assert.equal(d.match().screen, 'lobby');
-  assert.equal(d.match().ready[a.first.slot], true);
-  b.leave();
-  await sleep(500);
+  assert.equal(d.match().vip, a.first.slot); assert.deepEqual([a, b, c].map((p) => vip(p).me), [true, false, false]); assert.equal(vip(b).name, 'Anna');
+  for (const p of [a, b, c]) p.send({ t: 'ready', on: true });
+  b.send({ t: 'start' }); c.send({ t: 'start' });
+  await sleep(150);
+  assert.equal(d.match().screen, 'lobby', 'magától és mástól nem indul');
+  a.send({ t: 'choose', slot: 5 });
+  await sleep(80);
+  assert.equal(d.match().vip, 5);
+  a.leave();
+  await sleep(400);
+  assert.equal(d.match().vip, 5, 'rövid kiesésnél még várjuk'); assert.equal(vip(b).here, false);
+  const back = await phone('vip-aaaa', 'Anna');
+  await sleep(80);
+  assert.equal(back.first.slot, 5); assert.equal(vip(back).me, true);
+  back.leave();
+  await sleep(900);
+  assert.equal(d.match().vip, b.first.slot, 'a legrégebben csatlakozott örökli'); assert.equal(vip(c).name, 'Béla');
+  b.send({ t: 'start', phase: -1 });
+  await sleep(60);
+  assert.equal(d.match().screen, 'lobby', 'egy korábbi képernyőről úton lévő nyomás nem számít');
+  b.send({ t: 'start', phase: b.screens().at(-1).phase });
+  await sleep(80);
   assert.equal(d.match().screen, 'board', 'először a pálya szabálya jön');
   d.send({ t: 'lobby' });
   await sleep(50);
-  a.leave(); d.ws.terminate();
+  b.leave(); c.leave(); d.ws.terminate();
 });
 
 test('csak az engedélyezett fájlokat adja ki', async () => {
@@ -223,14 +240,18 @@ test('A nyitott játékválasztó megvárja a mentést, a bezárt kijelző nem f
   try {
     for (const screen of [a,b]) screen.send({ t: 'choosing', on: true });
     await sleep(100);
-    p.send({ t: 'ready', on: true });
+    p.send({ t: 'start' });
     await sleep(120);
     assert.equal(server.match.screen, 'lobby');
+    assert.equal(p.screens().at(-1).vip.busy, true);
     a.send({ t: 'choosing', on: false });
     await sleep(100);
     assert.equal(server.match.screen, 'lobby');
     b.ws.terminate();
     await sleep(200);
+    assert.equal(server.match.screen, 'lobby', 'a korábbi nyomás nem indít utólag');
+    p.send({ t: 'start' });
+    await sleep(80);
     assert.equal(server.match.screen, 'board');
   } finally {
     a.ws.terminate();

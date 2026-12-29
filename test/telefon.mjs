@@ -65,13 +65,13 @@ try {
   await wait(300);
   await shot('se-varo');
 
-  await check('a váróban elkezdett KÉSZ nem viszi el a szabályt, ha közben a laptop indít', async () => {
-    await touch('touchStart', 1, ...await center('#ready-big'));
+  await check('a váróban elkezdett INDÍTÁS nem viszi el a szabályt, ha közben a laptop indít', async () => {
+    await touch('touchStart', 1, ...await center('#start-big'));
     await wait(200);
     host({ t: 'next' });
     await wait(900);
     assert.equal(match.screen, 'board'); assert.equal(match.board.page, 0);
-    assert.equal(count('ready') + count('decide'), 0);
+    assert.equal(count('start') + count('decide'), 0);
     await touch('touchCancel'); await page.tap('#kerdes button'); await wait(700);
     assert.equal(count('decide'), 1); assert.equal(match.board.page, 1, 'a telefon lapoz');
   });
@@ -218,12 +218,12 @@ try {
     await page.waitForSelector('#lost', { state: 'hidden', timeout: 4000 }); await page.waitForSelector('#card', { state: 'visible', timeout: 1000 });
     await pick('korong'); assert.equal(await page.locator('#stick').isVisible(), true);
   });
-  await check('a foglalt alanyok frissítése nem szakítja félbe a KÉSZ nyomását', async () => {
+  await check('a foglalt alanyok frissítése nem szakítja félbe az INDÍTÁS nyomását', async () => {
     host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' });
-    await touch('touchStart', 1, ...await center('#ready-big'));
+    await touch('touchStart', 1, ...await center('#start-big'));
     await wait(100); push({ ...current, taken: [2] });
     await wait(700); await touch('touchEnd', 1);
-    assert.equal(count('ready'), 1);
+    assert.equal(count('start'), 1);
     assert.equal(match.screen, 'board');
   });
 
@@ -312,7 +312,13 @@ try {
     await check(`elfér: ${name}`, async () => {
       await pick('lift');
       host({ t: 'lobby' }); await page.waitForSelector('#card', { state: 'visible' }); await wait(200);
-      await shot(`${name}-varo`); for (const s of ['#faces button', '#ready-big', '#name-big', '#line']) await fits(s);
+      await shot(`${name}-varo`); for (const s of ['#faces button', '#start-big', '#vip', '#name-big', '#line']) await fits(s);
+      // Akinél nincs a VIP, annál nincs indítógomb, és a leghosszabb név is elfér.
+      for (const vip of [{ me: false, name: 'WWWWWWWWWWWW', here: false, busy: false }, { me: true, name: 'Őrsi', here: true, busy: true }]) {
+        push({ ...current, vip }); await wait(120); await shot(`${name}-varo-${vip.me ? 'valaszto' : 'tobbiek'}`);
+        assert.equal(await page.locator('#start-big').isVisible(), false); for (const s of ['#faces button', '#name-big', '#line']) await fits(s);
+      }
+      push(current); await wait(80);
       for (const id of ['lift', 'korong', 'csik', 'kiomlott', 'szkenner', 'kabel', 'kapszula', 'mutagen']) { await pick(id); await shot(`${name}-${id}`); await fits('.pad'); await fits('.pad span'); await fits('#strip'); }
       await pick('puki'); await shot(`${name}-puki-proba`); await fits('#sor b');
       dinner(FOODS); await wait(120); await shot(`${name}-puki`);

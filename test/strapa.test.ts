@@ -46,6 +46,7 @@ function chaos(seed: number) {
       if (since > 8 && m.phone(i).board?.ask) m.decide(i, m.phone(i).board!.ask!.id, 0);
       if (often(1.5)) m.decide(i, (m.phone(i).board?.ask?.id ?? 'nincs') + (rng.chance(0.1) ? 'x' : ''), rng.int(-1, 6), rng.range(0, 0.25));
       if (often(4)) m.setReady(i, rng.chance(0.9));
+      if (often(4) && m.screen !== 'lobby' && m.screen !== 'final') assert.equal(m.startBy(i), false, 'játszma közben a VIP sem indíthat újat');
       const to = rng.int(0, 5);
       if (often(5) && m.move(i, to)) { assert.equal(m.screen, 'lobby', 'menet közben nem lehet átülni'); away[to] = 0; away[i] = null; }
     }

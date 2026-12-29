@@ -48,6 +48,7 @@ try {
     round: 1,
     rounds: -1,
     ready: [],
+    vip: null,
     result: null,
     finale: false,
     board: null,

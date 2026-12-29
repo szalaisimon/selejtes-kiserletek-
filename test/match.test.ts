@@ -41,10 +41,28 @@ const board = (m: Match, who: number[]) => { for (let i = 0; i < 60 * 190 && m.s
 } assert.notEqual(m.screen, 'board'); };
 
 describe('játszma', () => {
-  test('a váróból csak akkor indul, ha mindenki kész; a kész visszavonható', () => {
-    const { m, who } = joined(3); run(m, 5, who); assert.equal(m.screen, 'lobby');
-    m.setReady(0, true); m.setReady(1, true); m.setReady(2, true); m.setReady(1, false); run(m, 1, who); assert.equal(m.screen, 'lobby');
-    m.setReady(1, true); run(m, 0.1, who); assert.equal(m.screen, 'board'); assert.equal(m.info().board!.phase, 'szabaly', 'előbb a szabály');
+  test('a váróból csak a VIP indíthat, magától és mások kérésére sosem indul', () => {
+    const { m, who } = joined(3); run(m, 5, who); assert.equal(m.info().vip, 0, 'az elsőként csatlakozó a VIP');
+    for (const i of who) m.setReady(i, true); run(m, 5, who); assert.equal(m.screen, 'lobby', 'a KÉSZ itt nem számít'); assert.deepEqual(m.info().ready, Array(6).fill(false));
+    assert.equal(m.startBy(1), false); assert.equal(m.startBy(5), false); assert.equal(m.screen, 'lobby');
+    assert.deepEqual(who.map((i) => m.phone(i).vip!.me), [true, false, false]); assert.equal(m.phone(2).vip!.name, m.names(0));
+    assert.equal(m.startBy(0), true); assert.equal(m.screen, 'board'); assert.equal(m.info().board!.phase, 'szabaly', 'előbb a szabály'); assert.equal(m.startBy(0), false, 'futó játszmát nem indít újra');
+    assert.equal(m.phone(0).vip, undefined);
+  });
+  test('a VIP rövid kiesés után is ő marad, ha végleg elmegy, a legrégebben csatlakozott jelenlévő örökli', () => {
+    const { m } = joined(4); m.step(DT, [0, 1, 2, 3]);
+    run(m, 5, [1, 2, 3], [0, 1, 2, 3]); assert.equal(m.info().vip, 0); assert.equal(m.phone(1).vip!.here, false); assert.equal(m.startBy(1), false);
+    m.step(DT, [0, 1, 2, 3]); assert.equal(m.startBy(0), true); m.toLobby();
+    run(m, 1, [2, 3], [1, 2, 3]); assert.equal(m.info().vip, 2, 'az 1-es épp nincs itt'); m.step(DT, [0, 1, 2, 3]); assert.equal(m.info().vip, 2, 'a visszatérő nem veszi el');
+    m.step(DT, [], []); assert.equal(m.info().vip, null); assert.equal(m.phone(3).vip!.name, null); m.step(DT, [3]); assert.equal(m.info().vip, 3);
+  });
+  test('a VIP a játékoshoz tartozik: figuraváltáskor vele megy, a helyére ülő új ember nem kapja meg', () => {
+    const { m } = joined(3); m.step(DT, [0, 1, 2]); assert.ok(m.move(0, 5)); m.step(DT, [5, 1, 2]); assert.equal(m.info().vip, 5); assert.equal(m.startBy(0), false);
+    m.join(0); m.step(DT, [0, 1, 2, 5]); assert.equal(m.info().vip, 5);
+    m.join(5); m.step(DT, [0, 1, 2, 5]); assert.equal(m.info().vip, 1, 'az új ember a legfiatalabb'); assert.ok(m.move(1, 3)); m.step(DT, [0, 2, 3, 5]); assert.equal(m.startBy(3), true);
+  });
+  test('nyitott játékválasztó alatt a VIP sem indíthat, a laptop igen', () => {
+    const { m, who } = joined(2); m.step(DT, who, who, true); assert.equal(m.phone(0).vip!.busy, true); assert.equal(m.startBy(0), false); m.step(DT, who); assert.equal(m.startBy(0), true); m.toLobby(); m.next(); assert.equal(m.screen, 'board');
   });
   test('a szabályt mindenki a telefonján lapozza; aki ma már látta, annak nem jön újra, új embernek igen', () => {
     const { m, who } = joined(2); m.next(); for (let page = 0; page < 4; page++) { assert.equal(m.info().board!.page, page); for (const i of who) { const { ask, title } = m.phone(i).board!; assert.ok(ask && title); assert.equal(m.decide(i, ask!.id, 0), true); } run(m, 0.6, who); }
@@ -182,7 +200,7 @@ describe('játszma', () => {
   test('elkésett KÉSZ (visszaszámláláskor, játékban, a pályán) nem indítja el előre a következő játszmát', () => {
     const { m, who } = joined(1); begin(m, who); m.board!.at[0] = GOAL-1; m.next();
     for (const s of ['countdown', 'play', 'board']) { if (s === 'board') finish(m); else until(m, s, who); m.setReady(0, true); assert.equal(m.phone(0).ready, false); }
-    board(m, who); finish(m); assert.equal(m.screen, 'final'); run(m, 5, who); assert.equal(m.screen, 'final'); m.setReady(0, true); run(m, 0.1, who); assert.equal(m.info().board!.phase,'sorsolas');
+    board(m, who); finish(m); assert.equal(m.screen, 'final'); run(m, 5, who); assert.equal(m.screen, 'final'); m.setReady(0, true); run(m, 0.1, who); assert.equal(m.screen, 'final'); assert.equal(m.startBy(1), false); assert.equal(m.startBy(0), true); assert.equal(m.info().board!.phase,'sorsolas');
   });
   test('dupla Szóköz nem ugrik át próbát, két szabályoldalt vagy végeredményt, de kis idő múlva tovább lehet lépni', () => {
     const { m, who } = joined(1), twice = () => { for (let i = 0; i < 2; i++) { m.next(0.7); m.step(DT, who); } };
@@ -224,17 +242,13 @@ describe('karakterválasztás', () => {
     assert.ok(m.move(0, 5)); m.step(DT, [5]); m.next(); assert.equal(m.info().board!.phase, 'sorsolas');
     m.toLobby(); m.join(0); m.step(DT, [5, 0]); m.next(); assert.equal(m.screen, 'board');
   });
-  test('az átülő nem örökli az eltávozott játékos KÉSZ jelzését', () => {
-    const { m } = joined(2); m.setReady(1, true); m.step(DT, [0]); assert.ok(m.move(0, 1));
-    m.step(DT, [1]); assert.equal(m.screen, 'lobby'); assert.equal(m.phone(1).ready, false);
-  });
   test('szabad alanyra átülhet, foglaltra és érvénytelenre nem', () => {
     const { m } = joined(2); assert.deepEqual(m.phone(0).taken, [1]); assert.equal(m.move(0, 1), false);
     for (const bad of [-1, 6, 1.5, NaN, '3', null, undefined]) assert.equal(m.move(0, bad as number), false, String(bad));
     assert.equal(m.move(0, 4), true); assert.deepEqual(m.phone(1).taken, [4]); assert.deepEqual(m.phone(4).taken, [1]); assert.equal(m.move(1, 0), true);
   });
-  test('aki már kész, vagy fut a játék, nem cserélhet', () => {
-    const { m } = joined(2); m.setReady(0, true); assert.equal(m.move(0, 4), false); m.setReady(0, false); assert.equal(m.move(0, 4), true); m.next(); assert.equal(m.move(4, 5), false); assert.deepEqual(m.phone(4).taken, []);
+  test('ha fut a játék, nem cserélhet', () => {
+    const { m } = joined(2); assert.equal(m.move(0, 4), true); m.next(); assert.equal(m.move(4, 5), false); assert.deepEqual(m.phone(4).taken, []);
   });
   test('a választott alany játszik, a régi helyére bot kerülhet', () => { const { m } = joined(1); m.move(0, 5); m.next(); assert.deepEqual(playing(m), [0, 1, 2, 5]); });
   test('a régi helyére kerülő bot tényleg játszik, nem áll szoborként', () => {

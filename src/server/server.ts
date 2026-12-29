@@ -247,7 +247,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
       player.lastSeen = now();
       match.comeBack(slot);
       world.setBot(slot, false);
-      if ((msg.t === 'ready' || msg.t === 'press') && msg.phase !== undefined && msg.phase !== currentPhase()) return;
+      if ((msg.t === 'ready' || msg.t === 'start' || msg.t === 'press') && msg.phase !== undefined && msg.phase !== currentPhase()) return;
       if (msg.t === 'move' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) world.setMove(slot, msg.x, msg.y);
       else if ((msg.t === 'submit' || msg.t === 'progress') && match.live && !world.seats[slot].out)
         world.rules?.submit?.(slot, msg.of, msg.v, msg.t === 'progress');
@@ -265,6 +265,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
         toDisplays({ t: 'players', players: playerList() });
       } else if (msg.t === 'decide') match.decide(slot, msg.of, msg.n, lateness(player, msg.at));
       else if (msg.t === 'ready') match.setReady(slot, msg.on === true);
+      else if (msg.t === 'start') match.startBy(slot);
       else if (msg.t === 'ping') {
         if (Number.isFinite(msg.c)) { player.skews.push(now() - msg.c); if (player.skews.length > 20) player.skews.shift(); }
         toPhone(slot, { t: 'pong', c: msg.c }); syncPhone(slot, msg.rev);

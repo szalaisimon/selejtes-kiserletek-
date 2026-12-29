@@ -171,22 +171,25 @@ function show(next: PhoneScreen) {
   lift();
   showBoard(board, slot);
   if (board) return;
-  $('card').classList.toggle('done', ready);
   // A név nélkül belépőt az alanya nevén hívjuk.
   const name = CHARACTERS.some((c) => c.name === myName) ? CHARACTERS[slot].name : myName;
   $<HTMLImageElement>('face').src = `/portre/${slot}.webp`;
   $('badge').hidden = results;
-  $('faces').hidden = !lobby || ready;
+  $('faces').hidden = !lobby;
   faces.forEach((f, i) => { f.classList.toggle('mine', i === slot); f.disabled = next.taken.includes(i); });
   $('place').hidden = !results;
   $('place').textContent = next.place === null ? '' : `${next.place}.`;
   $('name-big').hidden = results && next.place !== null;
   $('name-big').textContent = upper(name);
-  $('line').textContent = next.screen === 'final' ? (next.place === 1 ? 'Te vagy a legkevésbé selejtes.' : `${next.gained} testrésszel zártál. A tudomány köszöni.`)
-    : results ? `${next.gained} pont` : ready ? 'Kész vagy, már csak a többieket várjuk.' : 'Válassz egy figurát, aztán tartsd nyomva a KÉSZ gombot. Reklamációt nem fogadunk el.';
+  // Játszmát telefonról csak a VIP indíthat, a többiek azt látják, kire várnak.
+  const { vip } = next, wait = !vip?.name ? 'A játék a laptopról indul.' : vip.here ? `${vip.name} a VIP, ő indítja ${lobby ? 'a játékot' : 'az új játszmát'}.` : `${vip.name} a VIP, de megszakadt a kapcsolata. A laptopról is indíthattok.`;
+  $('vip').hidden = !vip?.me;
+  $('line').textContent = next.screen === 'final' ? (next.place === 1 ? 'Te vagy a legkevésbé selejtes.' : `${next.gained} testrésszel zártál. A tudomány köszöni.`) + (vip?.me ? '' : ' ' + wait)
+    : results ? `${next.gained} pont` : !vip?.me ? 'Válassz egy figurát! ' + wait
+      : vip.busy ? 'A laptopon épp játékot választanak. Utána indíthatsz.' : 'Te vagy a VIP. Válassz figurát, és ha mindenki itt van, tartsd nyomva az INDÍTÁS gombot.';
   $('vib').hidden = results || !navigator.vibrate;
-  readyBig.hidden = next.screen === 'results';
-  label(readyBig, ready ? 'MÉGSEM' : next.screen === 'final' ? 'MÉG EGYET? TARTSD NYOMVA!' : 'KÉSZ? TARTSD NYOMVA!');
+  startBig.hidden = !vip?.me || vip.busy;
+  label(startBig, next.screen === 'final' ? 'MÉG EGYET? TARTSD NYOMVA!' : 'INDÍTÁS · TARTSD NYOMVA!');
 }
 
 // --- A Páciens: egyszerre mindig csak egy kérdés van. A szövegek készen jönnek. ---
@@ -241,14 +244,14 @@ const faces = CHARACTERS.map((c, i) => {
   $('faces').append(b);
   return b;
 });
-const strip = $('strip'), readyBig = $('ready-big');
+const strip = $('strip'), startBig = $('start-big');
 function label(el: HTMLElement, text: string) {
   if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
 }
 
-/** Készre nyomva kell tartani, visszavonni elég egy koppintás. */
+/** A KÉSZ és az INDÍTÁS is nyomva tartást kér, a KÉSZ visszavonásához elég egy koppintás. */
 const HOLD_MS = 600;
-const holds = [strip, readyBig].map((el) => {
+const holds = [strip, startBig].map((el) => {
   let timer = 0, by = -1;
   const drop = (id = by) => { if (id === by) { by = -1; clearTimeout(timer); el.classList.remove('down'); } };
   onContact(el, 'down', (e) => {
@@ -258,7 +261,7 @@ const holds = [strip, readyBig].map((el) => {
     drop();
     by = e.pointerId;
     el.classList.add('down');
-    timer = window.setTimeout(() => { drop(); buzz(30); send({ t: 'ready', on: true, phase }); }, HOLD_MS);
+    timer = window.setTimeout(() => { drop(); buzz(30); send(el === startBig ? { t: 'start', phase } : { t: 'ready', on: true, phase }); }, HOLD_MS);
   });
   return drop;
 });

@@ -33,7 +33,13 @@ export class Match {
   private lastGame?: string;
   private round = 0;
   private flow = new RoundFlow(1);
-  private lobbyReady = new Set<number>();
+  /** A VIP helye: az elsőként csatlakozott játékos. Telefonról csak ő indíthat játszmát. */
+  vip: number | null = null;
+  /** Helyenként hányadikként csatlakozott a gazdája. A legkisebb örökli a VIP-et. */
+  private readonly arrived: number[] = Array(MAX_PLAYERS).fill(0);
+  private arrivals = 0;
+  /** A laptopon nyitva a játékválasztó. */
+  private choosing = false;
   private result: RoundResult | null = null;
   /** Helyek, amelyeknek gazdája van (akkor is, ha épp megszakadt a kapcsolata). */
   private owners: readonly number[] = [];
@@ -70,11 +76,11 @@ export class Match {
   step(dt: number, online: readonly number[], owners: readonly number[] = online, choosing = false): WorldEvent[] {
     this.owners = owners;
     this.online = online;
+    this.choosing = choosing;
     this.age += dt;
-    if (this.screen === 'lobby' || this.screen === 'final') {
-      if (!choosing && online.length && online.every((s) => this.lobbyReady.has(s))) this.start();
-      return [];
-    }
+    // Rövid kiesés alatt a VIP az marad, aki volt. Ha végleg elment, a legrégebben csatlakozott, jelen lévő játékos örökli.
+    if (this.vip === null || !owners.includes(this.vip)) this.vip = [...online].sort((a, b) => this.arrived[a] - this.arrived[b])[0] ?? null;
+    if (this.idle) return []; // Magától sosem indul játszma.
     if (this.screen === 'board') {
       const board = this.board!, { phase, moment } = board;
       board.step(dt, this.human, this.away);
@@ -107,6 +113,8 @@ export class Match {
     return events;
   }
 
+  /** Nem megy játszma: a váró vagy a végeredmény látszik. */
+  private get idle(): boolean { return this.screen === 'lobby' || this.screen === 'final'; }
   get live(): boolean { return this.screen === 'practice' || this.screen === 'play'; }
 
   /** A nyomva tartást visszaszámláláskor is megjegyezzük, hogy ne kelljen a rajtnál újra megnyomni. */
@@ -114,12 +122,15 @@ export class Match {
 
   setReady(slot: number, on: boolean): void {
     if (this.screen === 'practice') this.flow.setReady(slot, on);
-    // Menet közben elkésve érkező KÉSZ nem számíthat előre a következő indításhoz.
-    else if (this.screen !== 'lobby' && this.screen !== 'final') return;
-    else if (on) this.lobbyReady.add(slot); else this.lobbyReady.delete(slot);
+  }
+  /** Indítás telefonról: csak a VIP teheti, csak két játszma között, és nem a nyitott játékválasztó alatt. */
+  startBy(slot: number): boolean {
+    if (slot !== this.vip || !this.idle || this.choosing) return false;
+    this.start();
+    return true;
   }
   private isReady(slot: number): boolean {
-    return this.screen === 'lobby' || this.screen === 'final' ? this.lobbyReady.has(slot) : this.screen === 'practice' && this.flow.isReady(slot);
+    return this.screen === 'practice' && this.flow.isReady(slot);
   }
 
   /** Válasz a pályán. `late`: ennyi mp-cel ezelőtt nyomta meg valójában. */
@@ -128,7 +139,8 @@ export class Match {
   /** Új ember kapta a helyet. A később jövő a leghátul állóval egy szintről indul. */
   join(slot: number): void {
     this.board?.seat(slot, this.owners.filter((s) => s !== slot));
-    this.lobbyReady.delete(slot);
+    this.arrived[slot] = ++this.arrivals;
+    if (this.vip === slot) this.vip = null; // A régi gazdája végleg elment, az új ember nem örökli a hellyel együtt.
     this.taught.delete(slot);
     this.flow.setReady(slot, false);
     if (this.board) this.world.lives[slot] = this.finalLives()[slot];
@@ -144,10 +156,11 @@ export class Match {
 
   /** A váróban átül egy másik, szabad alanyra. */
   move(from: number, to: number): boolean {
-    if (this.screen !== 'lobby' || this.lobbyReady.has(from) || !Number.isInteger(to) || to < 0 || to >= MAX_PLAYERS || this.owners.includes(to)) return false;
+    if (this.screen !== 'lobby' || !Number.isInteger(to) || to < 0 || to >= MAX_PLAYERS || this.owners.includes(to)) return false;
     this.owners = this.owners.map((s) => (s === from ? to : s));
     this.online = this.online.map((s) => (s === from ? to : s));
-    this.lobbyReady.delete(to);
+    this.arrived[to] = this.arrived[from];
+    if (this.vip === from) this.vip = to;
     this.taught.delete(to);
     if (this.taught.delete(from)) this.taught.add(to);
     this.world.resetSlot(to);
@@ -176,7 +189,6 @@ export class Match {
     this.board.previousFinal=this.lastFinal;
     this.round = 0;
     this.result = null;
-    this.lobbyReady.clear();
     this.seatFigures();
     const playing = this.world.seats.map(s => !s.out);
     if (this.online.length && this.online.every(i => this.taught.has(i))) this.board.first(playing, this.offer().pool);
@@ -229,7 +241,6 @@ export class Match {
 
   toLobby(): void {
     this.go('lobby');
-    this.lobbyReady.clear();
     this.board = null;
     this.waiting = null;
     this.result = null;
@@ -244,7 +255,6 @@ export class Match {
     }
     this.round++;
     this.result = null;
-    this.lobbyReady.clear();
     this.seatFigures();
     if (this.board && finale) this.world.finalId = this.lastFinal = this.board.chosen as FinalId;
     if (this.board && finale) this.world.lives = this.finalLives();
@@ -300,7 +310,7 @@ export class Match {
     return {
       screen: this.screen, mode: this.world.mode.id, round: this.round, rounds: this.board ? -1 : 0, finale: this.finale,
       finalId: this.finale ? this.world.finalId : undefined, board: this.board ? this.board.state() : null,
-      ready: Array.from({ length: MAX_PLAYERS }, (_, i) => this.isReady(i)), result: this.result, options: this.options,
+      ready: Array.from({ length: MAX_PLAYERS }, (_, i) => this.isReady(i)), vip: this.vip, result: this.result, options: this.options,
     };
   }
 
@@ -309,6 +319,7 @@ export class Match {
     const won = this.screen === 'final' && this.result?.winners.includes(slot);
     return {
       screen: this.screen, slot, taken: this.screen === 'lobby' ? this.owners.filter((s) => s !== slot) : [], controls: controlling ? this.world.controls(slot) : null, ready: this.isReady(slot),
+      ...(this.idle ? { vip: { me: slot === this.vip, name: this.vip === null ? null : this.names(this.vip), here: this.vip !== null && !this.away(this.vip), busy: this.choosing } } : {}),
       place: won ? 1 : this.result?.place[slot] ?? null, gained: (this.screen === 'final' ? this.result?.totals[slot] : this.result?.score[slot]) ?? 0,
       board: this.screen === 'board' ? this.board!.phone(slot, this.names) : null,
     };

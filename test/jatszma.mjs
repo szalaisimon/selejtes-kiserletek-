@@ -76,7 +76,7 @@ try {
     await phone.waitForSelector('#faces button:nth-child(4).mine');
     await laptop.waitForTimeout(1500 * slow);
     await shot(laptop, 'varo'); await shot(phone, 'tel-varo');
-    await hold(phone, '#ready-big');
+    await hold(phone, '#start-big');
   } else await laptop.keyboard.press('Space');
   note('elindult');
 
@@ -107,7 +107,7 @@ try {
   const ready = async (selector, from) => {
     for (let i = 1; i <= 6 && (await info()).screen === from; i++) {
       if (await phone.locator(selector).evaluate((e) => e.classList.contains('on') || /MÉGSEM/.test(e.textContent))) return;
-      if (i > 1) note(`a KÉSZ ${i}. próbálkozása (${from}), megszakadt: ${await phone.locator('#lost').isVisible()}`);
+      if (i > 1) note(`a gomb ${i}. próbálkozása (${from}), megszakadt: ${await phone.locator('#lost').isVisible()}`);
       await phone.waitForSelector('#lost', { state: 'hidden', timeout: 20000 * slow });
       await hold(phone, selector, 750 * i);
       await phone.waitForTimeout(700 * slow);
@@ -180,7 +180,7 @@ try {
     await shot(laptop, 'veg'); if (phone) await shot(phone, 'tel-veg');
     assert.deepEqual(last.result.winners, [last.result.place.indexOf(1)], 'az utolsó túlélő nyer');
     note(`győztes ${JSON.stringify(last.result.winners)}`);
-    if (phone) await ready('#ready-big', 'final'); else { await laptop.waitForTimeout(1500); await laptop.keyboard.press('Space'); }
+    if (phone) await ready('#start-big', 'final'); else { await laptop.waitForTimeout(1500); await laptop.keyboard.press('Space'); }
     m = await until(phone ? 'practice' : 'board', 15000); assert.ok(m.round <= 1);
     note('új játszma indult');
   }

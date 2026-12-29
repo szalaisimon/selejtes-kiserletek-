@@ -46,7 +46,7 @@ Minden döntő kb. 25-40 másodperces bemelegítéssel indul, ahol a csapdák eg
 | A gyorsuló szalag a darálóhoz visz. A hajrában már nem gyógyulhatsz. | Akinél a cukorka van, annak telik a csíkja, és ha megtelik, életet kap. Közben a kéz őt nézi. Dobd másra, mielőtt lecsap! |
 | **Fagyasztó** | **Savtorony** |
 | ![Fagyasztó](../kepek/donto-fagyaszto.jpg) | ![Savtorony](../kepek/donto-torony.jpg) |
-| A lehelet elsőre lassít, másodikra jégkockává fagyaszt. A kockát nekifutásból biliárdgolyóként lehet a gödörbe küldeni. | Alulról jön a sav, és csak az visz életet. A KAPÁS a levegőben polcot fog, állva a fölötted lévő lábát, és lerántja. A végén csak a torony csúcsa marad. |
+| A lehelet elsőre lassít, másodikra jégkockává fagyaszt. A kockát nekifutásból biliárdgolyóként lehet a gödörbe küldeni. | Alulról jön a sav, és csak az visz életet. Mindenki magától pattog: akinek a fejére esel, az lejjebb pottyan, a ZUHANÁS pedig két polcon nyomja át. A végén csak a torony csúcsa marad. |
 | **Nagymosás** | **Billenő tálca** |
 | ![Nagymosás](../kepek/donto-mosas.jpg) | ![Billenő tálca](../kepek/donto-talca.jpg) |
 | A forgó dobban fuss, és ugord át, ami a falán érkezik. A ledobott szappanon hanyatt vágódnak a többiek, de körbeér, és a gazdáját is elkapja. Néha megáll a dob, és minden visszafelé indul. | A tálca arra dől, ahol többen állnak. Lökni is lehet: embert, bombát, golyót. Előbb letörik a pereme, aztán kettétörik, végül az egyik fele a savba zuhan. |

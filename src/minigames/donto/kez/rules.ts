@@ -19,12 +19,14 @@ export type Tamadas = 'csap' | 'csel' | 'marok' | 'sopor' | 'taps';
 /** A kéz szokásai szakaszonként: ebből a pakliból húz, csel sosem jön kétszer egymás után. */
 const PAKLI: readonly (readonly Tamadas[])[] = [
   ['csap', 'csel', 'csap', 'marok'], ['csap', 'marok', 'csel', 'csap', 'marok'],
-  ['csap', 'taps', 'sopor', 'marok', 'taps', 'csel'], ['csap', 'sopor', 'marok', 'taps', 'csap', 'csel'],
+  // A tapsot és a söprést a bemelegítés nem mutatja be, ezért nem is jön magától.
+  ['csap', 'marok', 'csap', 'csel'], ['csap', 'marok', 'csap', 'csel'],
 ];
 /** Bemelegítés: előbb a cukorka, aztán a kéz, végül egyenként a három csapda. */
 const LECKEK: readonly Lecke[] = [
   { id: 'cukorka', cim: 'CUKORKA', mit: 'Vedd fel, és tartsd: telik a csíkod! DOBÁS: másé lesz.', mp: 8 },
   { id: 'kez', cim: 'LECSAP A KÉZ', mit: 'A cukorkásra csap. Dobd másra, mielőtt leér!', mp: 6.2 },
+  { id: 'marok', cim: 'FELKAP A KÉZ', mit: 'Akit felkap, az kormányoz: ess rá valakire!', mp: 6.5 },
   { id: 'bard', cim: 'BÁRDOK', mit: 'Elölről jönnek. Húzódj hátra, a Páciens feje felé!', mp: 7.1 },
   { id: 'tu', cim: 'INJEKCIÓ', mit: 'Azt keresi, aki kerüli a cukorkát. Lépj ki a körből!', mp: 5.4 },
   { id: 'bomba', cim: 'BOMBA', mit: 'Fuss ki a körből, vagy DOBD el, ha mellette állsz!', mp: 5.2 },
@@ -36,8 +38,6 @@ const PROBA = { elso: 1.5, szakasz: [0, 99, 99, 99], vege: 15 };
 const EGYSZERRE = [1, 2, 2, 2];
 /** Ezek a mozdulatok számítanak veszélynek. */
 const TAMAD: ReadonlySet<KezMod> = new Set(['emel', 'csel', 'csap', 'nyul', 'fog', 'tart', 'hajit', 'soprok', 'sopor', 'tapsk', 'taps']);
-/** A hajrában e fölött egy találat két életet visz, a kétszerese fölött hármat. */
-const SOK = 3;
 /** A hajrában ennyi mp után a Páciens magától is csuklani kezd: rengés fut végig az ágyon, egyre sűrűbben. */
 const CSUKLIK = { elso: 3, lassu: 3.4, gyors: 1.5, alatt: 26 };
 /** Ennyit les ütés előtt, [legalább, legfeljebb]. */
@@ -206,15 +206,17 @@ export class Kez implements Rules<DontoState> {
     if (uj || !lecke || vege) {
       this.bomba = []; this.tu = []; this.parna = []; this.bard = null; this.lecke = 0;
       // A cukorka csak ott van játékban, ahol róla szól a lecke, hogy a többinél a csapdára figyeljenek.
-      this.cukor = id === 'cukorka' ? [] : id === 'kez' ? this.cukor.slice(0, 1) : [];
+      this.cukor = id === 'cukorka' ? [] : id === 'kez' || id === 'marok' ? this.cukor.slice(0, 1) : [];
       for (const p of this.szemely) p.csik = 0;
       if (uj) this.szol('ding');
       if (id === 'kez') { const h = this.kezek[0]; this.valt(h, 'vissza'); h.tx = h.tz = 0; }
+      if (id === 'bard') { const h = this.kezek[0]; if (h.m !== 'les') this.valt(h, 'vissza'); for (const p of this.szemely) p.fogva = null; }
     }
     if (vege) for (const p of this.szemely) { p.gyava = this.arena.rng.next(); p.all = 0; p.parna = 0.5; p.fogva = null; }
     for (const h of this.kezek) h.var = 1.2;
     const jon = (n: number, mp: number) => this.lecke === n && ota > mp && !!++this.lecke;
     if (id === 'kez' && (jon(0, 0.8) || (this.kezek[0].m === 'les' && jon(1, 3.4)))) this.tamad(this.kezek[0], 'csap');
+    if (id === 'marok' && this.kezek[0].m === 'les' && jon(0, 0.6)) this.tamad(this.kezek[0], 'marok');
     if (id === 'bard' && jon(0, 0.1)) this.dob('bard');
     if (id === 'tu' && (jon(0, 0.5) || jon(1, 2.9))) this.dob('tu');
     if (id === 'bomba' && jon(0, 0.5)) this.dob('bomba');
@@ -405,8 +407,7 @@ export class Kez implements Rules<DontoState> {
     const { arena, talalt } = this;
     if (!talalt.size) return;
     if (!arena.practice && !this.bemutato.fut) {
-      // A hajrában többet veszít, akinek még sok van (4-6: kettőt, 7-től hármat), különben percekig húzódna. Az utolsó háromból mindig csak egy megy el egyszerre.
-      for (const i of talalt) this.lives[i] -= this.hajra ? Math.min(3, Math.ceil(this.lives[i] / SOK)) : 1;
+      for (const i of talalt) this.lives[i]--;
       if (!this.maradt().length) for (const i of talalt) this.lives[i] = 1;
       for (const i of talalt) if (!this.lives[i]) {
         const p = this.szemely[i];
@@ -797,7 +798,7 @@ export class Kez implements Rules<DontoState> {
     if (!elok.length) return;
     if (c === 'tu') {
       // Az injekció azt keresi, aki a legrégebben nem mert cukorkához nyúlni.
-      const volt = new Set(this.tu.map((q) => q.cel)), cel = [...elok].filter((i) => !volt.has(i)).sort((i, j) => this.szemely[j].gyava + this.szemely[j].all * 1.5 - this.szemely[i].gyava - this.szemely[i].all * 1.5)[0] ?? elok[0];
+      const volt = new Set(this.tu.map((q) => q.cel)), cel = [...elok].filter((i) => !volt.has(i)).sort((i, j) => this.bemutato.fut ? actors[j].z - actors[i].z : this.szemely[j].gyava + this.szemely[j].all * 1.5 - this.szemely[i].gyava - this.szemely[i].all * 1.5)[0] ?? elok[0];
       this.tu.push({ id, cel, x: actors[cel].x, z: actors[cel].z, k: JELZES.tu });
       this.szol('csipp');
     }

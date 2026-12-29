@@ -42,7 +42,7 @@ const TAPAD = 0.5;
 /** Ennyi ideig védett, akit baj ért, és ennyi ideig nem fagyasztható újra, aki kitört. */
 const VEDETT = 1.8, IMMUN = 6;
 /** Ennyi állás után kezd rátelepedni a zúzmara, és ennyivel nő mp-enként. */
-const ZUZMARA = { utan: 2.2, no: 0.36, fogy: 0.17 };
+const ZUZMARA = { /** Az első szakaszban türelmesebb: akkor még ismerkednek. */ eleje: 5, utan: 3, no: 0.36, fogy: 0.17 };
 /** Egy gombnyomás ennyit tör a jégen; ennél előbb senki sem tör ki. */
 const NYOMAS = 0.14, LEGALABB = 0.6;
 /** Jégkocka: a meglökött kocka alapsebessége és a nekifutásból hozzáadott rész, a súrlódása, a visszapattanása. */
@@ -372,7 +372,7 @@ export class Fagyaszto implements Rules<DontoState> {
       // Aki áll, azt belepi a zúzmara. Aki mozog, arról lassan lekopik.
       p.all = a.speed > 2 || !a.grounded ? 0 : p.all + dt;
       if (this.t < this.terv.elso) p.all = 0;
-      if (p.all > ZUZMARA.utan && p.immun <= 0 && p.ved <= 0) { if ((p.derm += ZUZMARA.no * dt) >= 1) { this.megfagy(i); return; } } else p.derm = Math.max(0, p.derm - ZUZMARA.fogy * dt);
+      if (p.all > (this.szakasz === 1 ? ZUZMARA.eleje : ZUZMARA.utan) && p.immun <= 0 && p.ved <= 0) { if ((p.derm += ZUZMARA.no * dt) >= 1) { this.megfagy(i); return; } } else p.derm = Math.max(0, p.derm - ZUZMARA.fogy * dt);
       Object.assign(a.mods, { speed: 0.9 * (1 - 0.42 * clamp01(p.derm * 1.3)), jump: 1, mass: 1, grip: TAPAD });
       a.step(dt, this.level);
       for (const e of a.drainEvents()) emit({ type: e, slot: i });

@@ -36,7 +36,7 @@ Minden úton közös a fog. A megállás kötelező, a töréshez csak a kocka s
 
 A váró **Próba** gombja alatt a [hat döntő közvetlenül elindítható](kepek/donto-proba.jpg). Ilyenkor mindenki három életet kap az éles rajtnál. A próba nem írja át az utolsó kisorsolt pályát. A táblás játszma továbbra is a testrészek alapján ad életeket.
 
-Minden döntő kb. 25-35 másodperces bemelegítéssel indul, ahol a csapdák egyenként mutatkoznak be, életvesztés nélkül. Botokkal, három élettel, a rajttól mérve a döntők átlaga 2-6 fővel 54 és 85 mp közé esett, és minden mért meccsnek egy győztese volt. Sok élettel, hat játékossal A Páciens keze 110-130 mp is lehet, ezért ott a hajrában három élet fölött többet visz egy találat.
+Minden döntő kb. 25-40 másodperces bemelegítéssel indul, ahol a csapdák egyenként mutatkoznak be, életvesztés nélkül. Botokkal, három élettel, a rajttól mérve a döntők átlaga 2-6 fővel 54 és 85 mp közé esett, és minden mért meccsnek egy győztese volt. Hat játékossal és hat élettel A Páciens keze átlaga 125 mp.
 
 ![A döntő sorsolása](kepek/paciens/sorsolas.jpg)
 

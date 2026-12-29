@@ -18,10 +18,10 @@ export type Csapda = 'rugo' | 'bard';
 
 /** Bemelegítés: előbb a mászás és a lábfogás, aztán egyenként a három csapda. Közben a sav áll. */
 const LECKEK: readonly Lecke[] = [
-  { id: 'maszas', cim: 'MÁSZÁS', mit: 'UGRÁS, a levegőben KAPÁS, aztán told fölfelé a kart!', mp: 8 },
+  { id: 'maszas', cim: 'MÁSZÁS', mit: 'UGRÁS, a levegőben KAPÁS, aztán told fölfelé a kart!', mp: 7.5 },
   { id: 'lab', cim: 'LÁBFOGÁS', mit: 'Állj valaki alá: KAPÁS! Téged fognak? UGRÁS, UGRÁS!', mp: 7 },
   { id: 'polc', cim: 'REPEDŐ POLC', mit: 'Ha remeg alattad, lépj tovább!', mp: 5.5 },
-  { id: 'bard', cim: 'BÁRD', mit: 'Menj ki a szürke ívből, vagy ugord át!', mp: 6.5 },
+  { id: 'bard', cim: 'BÁRD', mit: 'Menj ki a szürke ívből, vagy ugord át!', mp: 7.6 },
   { id: 'rugo', cim: 'RUGÓ', mit: 'Állj rá, ha fel akarsz repülni!', mp: 5 },
 ];
 /** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp, a bemelegítés után. A próba csak a nyugodt első szakaszig megy. */

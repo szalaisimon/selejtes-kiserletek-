@@ -345,7 +345,7 @@ test('Egyszerre ért utolsó találat: mindkettő kap még egy esélyt, a győzt
   assert.deepEqual(r.win, [1]);
 });
 
-test('Bemelegítés: előbb a cukorka, aztán a kéz, majd egyenként a három csapda, életvesztés nélkül, utána indul az óra', () => {
+test('Bemelegítés: előbb a cukorka, aztán a kéz és a felkapás, majd egyenként a három csapda, életvesztés nélkül, utána indul az óra', () => {
   for (const proba of [false, true]) {
     const w = new World(3);
     w.finalId = 'kez'; w.lives.fill(3); w.seats.forEach((s, i) => { s.out = i >= 6; });
@@ -363,7 +363,7 @@ test('Bemelegítés: előbb a cukorka, aztán a kéz, majd egyenként a három c
       assert.equal(q.szakasz, 1); assert.equal(s.t, 0); assert.deepEqual(s.lives, Array(6).fill(3));
     }
     assert.deepEqual([...latott].map(([id, c]) => [id, ...c]), [['kez', 'LECSAP A KÉZ'], ['bard', 'BÁRDOK'], ['tu', 'INJEKCIÓ'], ['bomba', 'BOMBA']]);
-    assert.ok(k / 60 > 28 && k / 60 < 36, `${k / 60} mp`);
+    assert.ok(k / 60 > 28 && k / 60 < 43, `${k / 60} mp`);
   }
 });
 
@@ -389,8 +389,8 @@ test('Egyszerre legfeljebb két veszély van a takarón, az első szakaszban csa
   }
 });
 
-test('Egy találat egy életet visz; a hajrában három élet fölött többet, de háromról mindig csak egy megy el', () => {
-  for (const [hajra, elet, marad] of [[false, 8, 7], [true, 8, 5], [true, 5, 3], [true, 4, 2], [true, 3, 2], [true, 1, 0]] as const) {
+test('Egy találat a hajrában is egyetlen életet visz, akárhány van', () => {
+  for (const [hajra, elet, marad] of [[false, 8, 7], [true, 8, 7], [true, 5, 4], [true, 1, 0]] as const) {
     const { r, fut, allj } = game(3, { elet });
     r.szakasz = hajra ? 4 : 3; r.ol = 1; r.t = hajra ? 45 : 32; (r as unknown as { hajraTol: number }).hajraTol = hajra ? 0 : 99; (r as unknown as { csuklas: number }).csuklas = 99; r.lives[1] = r.lives[2] = 5; r.epit();
     allj(0, -4, 0); allj(1, -7, 4); allj(2, -7, -4);

@@ -237,7 +237,9 @@ test('Szél: előre látszik, elsodor, de futva állja az ember, a jégkocka nem
 test('Zúzmara: aki csak áll, az pár másodperc alatt magától megfagy, de előbb látszik rajta', () => {
   const { r, w, fut, allj } = game(2);
   allj(0, 0, 0); allj(1, 4, 0);
-  fut(3.2, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));
+  fut(3, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));
+  assert.equal(r.szemely[0].derm, 0, 'az első szakaszban öt másodpercig nyugodtan állhat');
+  fut(3, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));
   assert.ok(r.szemely[0].derm > 0.2 && r.szemely[0].fagyott < 0);
   assert.equal(r.szemely[1].derm, 0);
   fut(2, (t) => w.setMove(1, Math.cos(t * 3), Math.sin(t * 3)));

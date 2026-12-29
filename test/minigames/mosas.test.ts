@@ -231,7 +231,7 @@ test('Bemelegítés: előbb csak a dob, aztán egy zokni, végül egy leállás,
       assert.equal(s.t, 0);
     }
     assert.deepEqual([...latott].map(([id, c]) => [id, ...c]), [['zokni', 'ÓRIÁSZOKNI'], ['leallas', 'LEÁLLÁS']]);
-    assert.ok(k / 60 > 25 && k / 60 < 35, `${k / 60} mp`);
+    assert.ok(k / 60 > 25 && k / 60 < 40, `${k / 60} mp`);
     assert.deepEqual((w.extra() as DontoState).lives, Array(6).fill(3));
   }
 });

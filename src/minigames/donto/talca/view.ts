@@ -13,7 +13,7 @@ import type { DontoState } from '../state.ts';
 import { egyesit, halo, MED, mosogato, zomanc } from './hatter.ts';
 import { kocsonya } from './sav.ts';
 import {
-  BOMBA_R, CSONT, ERKELY, FEL_KOZEP, FEL_X, FEL_Z, felszin, GOLYO_R, JELZES, melyik, RAGACS_R, RES, ROBBAN, RUGO_R, ZSINOR, type Lap,
+  BOMBA_R, CSONT, ERKELY, FEL_KOZEP, FEL_X, FEL_Z, felszin, GOLYO_R, JELZES, melyik, RAGACS_R, RAZKODIK, RES, ROBBAN, RUGO_R, ZSINOR, type Lap,
 } from './state.ts';
 
 /** `SAVJEL`: a sav jele a tálcán, sötétebb a medencénél, hogy a halvány zománcon is látszódjon. `VESZ`: a gép golyójának jele. */
@@ -112,6 +112,7 @@ export function talca(): View<DontoState> {
     const csorba = put(node, fekvo(new ShapeGeometry(cs), new MeshBasicMaterial({ color: '#7f98a8', side: DoubleSide })), 0, 0.055, 0); if (o < 0) csorba.rotation.y = Math.PI;
     return { o, node, belso: [test, lap, csorba] as Object3D[], veg, csorba, perem: put(node, egyesit(pg)), torek, s: 0, kozep: 0, esik: 0, ott: true };
   });
+  const arnyek = felek.map((f) => { const g = new PlaneGeometry(FEL_X - RES / 2 - 0.3, FEL_Z * 2 - 0.3).rotateX(-Math.PI / 2).translate(f.o * (RES / 2 + (FEL_X - RES / 2) / 2), 0.045, 0), m = put(f.node, new Mesh(g, jel(SZIN.sotet, 0))); m.renderOrder = 1; m.visible = false; return m; });
   // Törésvonal: a kettétörés előtt cikcakkban fut végig.
   const repedes = Array.from({ length: 12 }, (_, i) => { const m = box(root, SZIN.sotet, 0, 0, 0, 0.2, 0.05, 0.98, 0.02); m.rotation.y = i % 2 ? 0.62 : -0.62; m.castShadow = false; m.visible = false; return m; });
   // Tartók: középen a gömbcsukló, később a két dugattyú.
@@ -155,7 +156,7 @@ export function talca(): View<DontoState> {
   for (const c of cimkek) { const m = c.mesh.material as MeshBasicMaterial; m.depthTest = false; c.mesh.renderOrder = 30; c.mesh.scale.setScalar(0.8); }
   const csontok = COLORS.map((color) => csontvaz(root, color)), kedv = new Kedv(COLORS.length), korom = bevonat(root, '#1b2230', shot.pitch);
 
-  nevtabla(root, FINALS.talca, 0, ERKELY.y - 0.62, ERKELY.z + 1.5, 11.6, 1.25, 22);
+  const nev = nevtabla(root, FINALS.talca, 0, ERKELY.y - 0.62, ERKELY.z + 1.5, 11.6, 1.25, 22);
   const loccs = new Zapor(120, 'csepp', 0.5), szilank = new Zapor(36, 'szilank', 0.8);
   root.add(loccs.mesh, szilank.mesh);
 
@@ -206,6 +207,7 @@ export function talca(): View<DontoState> {
         }
         szakasz = k;
       }
+      nev.visible = !s.bemutato;
       savY = t.sav;
       lapok = t.lapok;
       felek.forEach((f, n) => {
@@ -214,10 +216,13 @@ export function talca(): View<DontoState> {
           if (f.ott) { f.ott = false; csobban(f.kozep, 0, 40, 13); csobban(f.kozep, 3, 20, 10); }
           f.esik += dt;
         }
-        const raz = t.vesz === n ? 0.09 * Math.sin(time * 47 + n) : 0, le = f.esik * f.esik * 14;
+        // Az eső fél jól láthatóan megy tönkre: sötétedve lüktet, és egyre erősebben rázkódik.
+        const baj = t.vesz === n ? clamp01(1 - (t.valt || RAZKODIK) / RAZKODIK) : 0, ar = arnyek[n];
+        ar.visible = t.vesz === n; ar.position.x = -f.kozep; if (ar.visible) { const m = ar.material as MeshBasicMaterial; m.opacity = 0.18 + 0.34 * baj + 0.16 * Math.sin(time * (9 + 14 * baj)); }
+        const raz = t.vesz === n ? (0.1 + 0.08 * baj) * Math.sin(time * 47 + n) - 0.08 * baj : 0, le = f.esik * f.esik * 14;
         f.node.visible = le < 9;
         f.node.position.set(f.kozep, -le + raz, 0);
-        f.node.rotation.set(f.esik * 0.7, 0, -Math.atan(f.s) + f.o * f.esik * 0.9 + raz * 0.12);
+        f.node.rotation.set(f.esik * 0.7, 0, -Math.atan(f.s) + f.o * f.esik * 0.9 + raz * 0.05);
         // A dőlés a képen se rövidítse meg a tálcát: a szabály vízszintesen mér.
         f.node.scale.x = Math.sqrt(1 + f.s * f.s);
         for (const g of f.belso) g.position.x = -f.kozep;

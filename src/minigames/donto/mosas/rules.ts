@@ -13,7 +13,7 @@ import {
 
 const LECKEK: readonly Lecke[] = [
   { id: 'mozgas', cim: 'FUTÁS ÉS TAPADÁS', mit: 'Tartsd nyomva a TAPADÁST, és a dob fölvisz!', mp: 8 },
-  { id: 'ess', cim: 'ESS RÁ VALAKIRE', mit: 'Fönt engedd el a gombot, és zuhanj rá a többiekre!', mp: 7.5 },
+  { id: 'ess', cim: 'ESS RÁ VALAKIRE', mit: 'Fönt engedd el a gombot, és zuhanj rá a többiekre!', mp: 10.5 },
   { id: 'zokni', cim: 'ÓRIÁSZOKNI', mit: 'Amíg fönt lóg, fuss ki alóla!', mp: 6 },
   { id: 'leallas', cim: 'LEÁLLÁS', mit: 'Fuss a dob tetejére, mert megáll, és mindenki lepotyog!', mp: 7.5 },
 ];

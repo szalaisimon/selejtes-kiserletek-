@@ -113,7 +113,7 @@ export class Talca implements Rules<DontoState> {
     const p = this.szemely[i], a = this.arena.actors[i];
     if (this.lives[i] < 0 || this.end < Infinity) return;
     if (this.parked(i)) {
-      if ((action !== 'left' && action !== 'right') || p.bosszu > 0 || this.golyok.length >= 5) return;
+      if ((action !== 'left' && action !== 'right') || p.bosszu > 0 || this.bent >= 3) return;
       p.bosszu = BOSSZU.alap + BOSSZU.tobb * (this.lives.filter((n) => n === 0).length - 1);
       this.golyo(action === 'left' ? -1 : 1, i);
       return;
@@ -376,8 +376,13 @@ export class Talca implements Rules<DontoState> {
     return { x: Math.max(l.kozep - l.fel + szel, Math.min(l.kozep + l.fel - szel, x)), z: Math.max(-FEL_Z + szel, Math.min(FEL_Z - szel, z)) };
   }
 
+  /** Ennyi mozgó csapda van bent, a kiesők golyóit is számolva. A földön lévő ragacs nem számít. */
+  private get bent(): number { return this.golyok.length + this.bombak.length + this.rugok.length + this.ragacs.filter((f) => f.k > 0).length; }
+
   private kiad(): void {
     const { rng } = this.arena, k = this.szakasz;
+    // Legfeljebb kettő, a végén három lehet egyszerre, hogy hatan is követni tudják.
+    if (this.bent > (k === 2 ? 0 : k === 4 ? 2 : 1)) { this.kovetkezo = this.t + 0.2; return; }
     if (k === 2) {
       this.par = (this.par + rng.int(1, PAROK.length - 1)) % PAROK.length;
       for (const c of PAROK[this.par]) this.dob(c);

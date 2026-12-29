@@ -151,7 +151,7 @@ export function fagyaszto(): View<DontoState> {
     return { node, kup, el, para };
   });
 
-  nevtabla(root, FINALS.fagyaszto, 0, 1.12, -FEL_Z - 1.35, 8.4, 1.02, 20);
+  const nev = nevtabla(root, FINALS.fagyaszto, 0, 1.12, -FEL_Z - 1.35, 8.4, 1.02, 20);
   const loccs = new Zapor(110, 'csepp', 0.5), szilank = new Zapor(90, 'szilank', 0.7), hoesik = new Zapor(60, 'csepp', 0.35);
   root.add(loccs.mesh, szilank.mesh, hoesik.mesh);
 
@@ -282,12 +282,12 @@ export function fagyaszto(): View<DontoState> {
 
       // ------------------------------------------------------- szél
       const fuj = t.szel && t.szel.k <= 0 ? smooth(-t.szel.k / 0.15) * (1 - smooth((-t.szel.k - TART.szel + 0.3) / 0.3)) : 0, kesz = t.szel && t.szel.k > 0 ? smooth(1 - t.szel.k / JELZES.szel) : 0, ir = t.szel?.ir ?? 1;
-      szelM.opacity = 0.8 * fuj + 0.35 * kesz;
+      szelM.opacity = 0.8 * fuj + 0.7 * kesz;
       for (const w of szelek) {
         w.m.visible = szelM.opacity > 0.02;
         const q = (w.f + time * (fuj ? 1.5 : 0.35)) % 1;
         w.m.position.set(w.x + ir * (q - 0.5) * 9, w.y, w.z + (q - 0.5) * 10); w.m.rotation.y = Math.atan2(ir * 0.66, 0.75);
-        w.m.scale.set(0.11, 0.08, (0.35 + 1.5 * fuj) * Math.sin(Math.PI * q) + 0.01);
+        w.m.scale.set(0.11, 0.08, (0.35 + 1.5 * fuj + 0.8 * kesz) * Math.sin(Math.PI * q) + 0.01);
       }
 
       // --------------------------------------------------- játékosok
@@ -375,6 +375,7 @@ export function fagyaszto(): View<DontoState> {
       });
       if (db) valaki += (elol / db - valaki) * (1 - Math.exp(-4 * dt));
 
+      nev.visible = !s.bemutato;
       for (const m of nyomSzo) m.visible = !!s.bemutato;
       // ---------------------------------------------- rázkódás
       remeg = Math.max(0, remeg - dt);

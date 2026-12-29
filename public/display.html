@@ -288,6 +288,8 @@ body[data-phase="practice"] #view{inset:3.6vh 2.6vw auto auto;width:60vw;height:
 #hint{font-size:min(3.4vh,2.1vw)}
 body[data-phase="countdown"] #count::before,#hud::before{position:absolute;background:var(--ink);color:var(--enamel);font:900 5vh/1 Tabla,sans-serif;letter-spacing:.04em;padding:1vh 1.6vh;content:"ÉLES";left:2vh;top:2vh}
 body[data-phase="countdown"] #count::before{content:"ÉLES KÖR INDUL";font-size:8vh;top:18vh;left:50%;transform:translateX(-50%);white-space:nowrap;padding:1.4vh 3vh}
+/* Bemelegítéskor még nem éles a kör. */
+body:has(#lecke:not([hidden])) #hud::before{display:none}
 #tags{gap:.65vh}
 .score{height:7vh;min-width:10vh;font-size:5.7vh;gap:.55vh;padding:0 1vh}
 .score.lead{height:8vh}

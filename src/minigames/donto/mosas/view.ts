@@ -24,19 +24,23 @@ const NYIL = { alap: new Color(MENTA2), vigyazz: new Color('#f0893a') };
 const KAMERA = { y: R - 0.2, height: 2 * R + 3.7 }, TANIT = { y: R + 2.15, height: 2 * R + 7.8 };
 const ZSINOR = { y: 10.6, x: (i: number) => (i % 2 ? 1 : -1) * (10.15 + (i >> 1) * 1.7) };
 
+/** Egy háló éppen használt anyagának színe: gyenge gépen a színpad egyszerűbb anyagra cseréli, ezért nem az eredetit kell átszínezni. */
+const szine = (m: Mesh) => ({ get color(): Color { return (m.material as MeshStandardMaterial).color; } });
+const FEHER = new Color('#ffffff');
+
 /** Óriászokni: a talpa az origó körül, a szára fölfelé. Csíkos, két gombszeme van. */
 function zokniModell(root: Object3D) {
   const node = put(root, new Group()), test = put(node, new Group());
   const alap = new MeshStandardMaterial({ color: ZOKNI, roughness: 0.8 }), csik = new MeshStandardMaterial({ color: CSIK, roughness: 0.8 });
   const rak = (m: MeshStandardMaterial, x: number, y: number, r: number, h: number, rz = 0) => { const o = put(test, new Mesh(new CapsuleGeometry(r, h, 6, 18), m), x, y, 0); o.rotation.z = rz; o.castShadow = true; return o; };
-  rak(alap, 0, 0.35, 0.56, 1.05); rak(alap, 0.42, -0.38, 0.55, 0.75, Math.PI / 2 - 0.12);
+  const szar = rak(alap, 0, 0.35, 0.56, 1.05); rak(alap, 0.42, -0.38, 0.55, 0.75, Math.PI / 2 - 0.12);
   // Csíkok a száron, fehér sarok, orr és szegély.
   for (const y of [0.15, 0.6]) { const o = put(test, new Mesh(new CylinderGeometry(0.585, 0.585, 0.2, 22), csik), 0, y, 0); o.castShadow = true; }
   const szegely = put(test, new Mesh(new TorusGeometry(0.5, 0.17, 10, 26), csik), 0, 1.22, 0); szegely.rotation.x = Math.PI / 2;
   const orr = put(test, new Mesh(new CapsuleGeometry(0.5, 0.12, 6, 16), csik), 0.98, -0.32, 0); orr.rotation.z = Math.PI / 2;
   for (const o of [-1, 1]) { oval(test, white, 0.02 + o * 0.21, 0.92, 0.5, 0.2, 0.23, 0.12); oval(test, ink, 0.04 + o * 0.21, 0.88, 0.6, 0.09); }
   node.visible = false;
-  return { node, test, alap };
+  return { node, test, alap: szine(szar) };
 }
 
 const habG = new SphereGeometry(1, 14, 10), habM = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 });
@@ -51,7 +55,7 @@ function szappanModell(root: Object3D) {
   const csillan = put(node, new Group(), 0.42, 0.62, 0.72);
   for (let i = 0; i < 2; i++) put(csillan, new Mesh(new PlaneGeometry(0.62, 0.09), jel('#ffffff', 1))).rotation.z = i * Math.PI / 2;
   node.visible = false;
-  return { id: -1, node, test, anyag, vilagos, hab, csillan, th: 0, honnan: 0, land: 9, by: -1 };
+  return { id: -1, node, test, anyag: szine(t), vilagos: szine(p), hab, csillan, th: 0, honnan: 0, land: 9, by: -1 };
 }
 
 /** A Nagymosás színpada: óriási elöltöltős mosógép egy mosókonyhában, a kerek ajtón át látjuk a dobot. */
@@ -113,15 +117,17 @@ export function mosas(): View<DontoState> {
   const forog = put(dobG, new Group());
   const falM = new MeshStandardMaterial({ color: DOBSZIN[0].clone(), roughness: 0.42, metalness: 0.1, side: BackSide }), hatM = new MeshStandardMaterial({ color: HATSZIN[0].clone(), roughness: 0.6 });
   const fal = put(dobG, new Mesh(new CylinderGeometry(R + 0.03, R + 0.03, ELOL - HATUL, 96, 1, true), falM), 0, 0, (ELOL + HATUL) / 2); fal.rotation.x = Math.PI / 2; fal.receiveShadow = true;
-  put(dobG, new Mesh(new CircleGeometry(R + 0.05, 72), hatM), 0, 0, HATUL).receiveShadow = true;
+  const hatlap = put(dobG, new Mesh(new CircleGeometry(R + 0.05, 72), hatM), 0, 0, HATUL); hatlap.receiveShadow = true;
   // A forgást csak a perem mutatja: fogak elöl, a talpak vonalán, és halvány bordázat a falon. Középen nincs mozgó minta.
   const fogM = [enamel('#f7fcfa'), enamel('#74bfa8').clone()], bordaM = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.5, transparent: true, opacity: 0.85 });
+  const fogak: Mesh[] = [];
   for (let i = 0; i < 24; i++) {
-    put(forog, new Mesh(new RingGeometry(R + 0.02, R + 0.36, 8, 1, i / 24 * Math.PI * 2, Math.PI / 12), fogM[i % 2]), 0, 0, ELOL);
+    fogak[i] = put(forog, new Mesh(new RingGeometry(R + 0.02, R + 0.36, 8, 1, i / 24 * Math.PI * 2, Math.PI / 12), fogM[i % 2]), 0, 0, ELOL);
     if (i % 2) continue;
     const g = put(forog, new Group()); g.rotation.z = i / 24 * Math.PI * 2;
     const m = put(g, new Mesh(new PlaneGeometry(0.34, ELOL - HATUL - 0.5), bordaM), 0, -R + 0.02, (ELOL + HATUL) / 2); m.rotation.x = -Math.PI / 2;
   }
+  const falSzin = szine(fal), hatSzin = szine(hatlap), fogSzin = szine(fogak[1]);
   // Suhanó csíkok, amíg pörög.
   const csikM = jel('#ffffff', 0), csikok = Array.from({ length: 4 }, (_, i) => put(dobG, new Mesh(new RingGeometry(R - 0.5 - i * 0.42, R - 0.38 - i * 0.42, 40, 1, i * 1.7, 1.3 + (i % 2) * 0.5), csikM), 0, 0, HATUL + 0.5));
   // Nyilak a gép két alsó sarkában és egy nagy, halvány köríves nyíl a dob hátlapján: merre forog. Irányváltás előtt ezek villognak.
@@ -151,7 +157,7 @@ export function mosas(): View<DontoState> {
   const keszlet = COLORS.map((c) => { const g = put(dobG, new Group()), h = put(g, new Mesh(kisG, jel(ink, 1))), e = put(g, new Mesh(kisG, jel(c, 1)), 0, 0, 0.01), f = put(g, new Mesh(kisG, jel('#ffffff', 0.9)), -0.06, 0.05, 0.02); h.scale.set(1.3, 1.45, 0.1); e.scale.set(1, 1, 0.1); f.scale.set(0.35, 0.28, 0.1); [h, e, f].forEach((m, n) => { m.material.depthTest = false; m.renderOrder = 31 + n; }); return { g, e }; });
   // Védetten fehér gyűrű lüktet körülötte; hajszálon múlt ugrásnál kipattan a talpa alól; csúszás közben habszánkó van alatta a szappan színében.
   const vedok = COLORS.map(() => put(dobG, new Mesh(gyuruG, jel('#ffffff', 0.95)))), hajszal = COLORS.map(() => put(dobG, new Mesh(gyuruG, jel('#fff3b0', 1))));
-  const szankok = COLORS.map(() => { const g = put(dobG, new Group()), m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.2 }), t = put(g, new Mesh(new RoundedBoxGeometry(2, 0.34, 1.3, 4, 0.16), m)); t.castShadow = true; for (let i = 0; i < 7; i++) put(g, new Mesh(habG, habM), -1 + i * 0.33, 0.02 + (i % 2) * 0.12, 0.62).scale.setScalar(0.2 + (i % 3) * 0.06); g.visible = false; return { g, m }; });
+  const szankok = COLORS.map(() => { const g = put(dobG, new Group()), m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.2 }), t = put(g, new Mesh(new RoundedBoxGeometry(2, 0.34, 1.3, 4, 0.16), m)); t.castShadow = true; for (let i = 0; i < 7; i++) put(g, new Mesh(habG, habM), -1 + i * 0.33, 0.02 + (i % 2) * 0.12, 0.62).scale.setScalar(0.2 + (i % 3) * 0.06); g.visible = false; return { g, m: szine(t) }; });
 
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, nulla = () => COLORS.map(() => 0);
   const px = nulla(), py = nulla(), fel = nulla(), volt = COLORS.map(() => false), cx = nulla(), cy = nulla(), eltol = nulla(), ir = nulla(), fel0 = nulla(), csatt = nulla(), kint = nulla(), pukkan = nulla(), epp = nulla(), bok = nulla(), kesz = nulla();
@@ -189,7 +195,7 @@ export function mosas(): View<DontoState> {
       // -------------------------------------------------------- a gép
       fi += t.w * dt; fi += kul(t.fi, fi) * puha(18); forog.rotation.z = fi;
       const k = t.szakasz - 1, lassan = elso ? 1 : 1 - Math.exp(-2.6 * dt);
-      falM.color.lerp(DOBSZIN[k], lassan); hatM.color.lerp(HATSZIN[k], lassan); fogM[1].color.lerp(FOGSZIN[k], lassan);
+      falSzin.color.lerp(DOBSZIN[k], lassan); hatSzin.color.lerp(HATSZIN[k], lassan); fogSzin.color.lerp(FOGSZIN[k], lassan);
       csikM.opacity += (0.4 * clamp01((Math.abs(t.w) - 0.95) / 0.5) - csikM.opacity) * puha(5);
       csikok.forEach((c, i) => { c.visible = csikM.opacity > 0.02; c.rotation.z += t.w * (2.4 + i * 0.4) * dt; });
       // Irányváltás: a gomb kattanásonként ugrik, a nyilak villognak, aztán átfordulnak.
@@ -208,12 +214,12 @@ export function mosas(): View<DontoState> {
       const vannak = parosit(szappanok, t.szappan, (o, it: Targy) => {
         o.th = it.th; o.land = it.k > 0 ? -it.k : 9; o.by = it.by;
         o.honnan = it.by >= 0 && volt[it.by] && s.lives[it.by] > 0 ? kul(szog(px[it.by], py[it.by]), it.th) : 0;
-        o.anyag.color.set(it.by < 0 ? SZIN.sotet : COLORS[it.by]); o.vilagos.color.copy(o.anyag.color).lerp(new Color('#ffffff'), 0.42);
       });
       szappanok.forEach((o, n) => {
         const it = vannak[n];
         o.node.visible = !!it;
         if (!it) return;
+        o.anyag.color.set(it.by < 0 ? SZIN.sotet : COLORS[it.by]); o.vilagos.color.copy(o.anyag.color).lerp(FEHER, 0.42);
         o.th += t.w * dt; o.th += kul(it.th, o.th) * puha(22); o.land += dt;
         const u = 1 - clamp01(it.k / DOBAS), kez = it.by >= 0 && o.honnan !== 0;
         // Magas ívben száll, közben pörög, és nagyot cuppan a falon.

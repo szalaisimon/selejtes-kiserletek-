@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, InstancedMesh, LatheGeometry, LoopOnce, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, Object3D, PlaneGeometry, Quaternion, ShaderMaterial, SkinnedMesh, TextureLoader, Vector2, Vector3,
+  AnimationMixer, BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, InstancedMesh, LatheGeometry, LoopOnce, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, Object3D, PlaneGeometry, Quaternion, SkinnedMesh, TextureLoader, Vector2, Vector3,
   type AnimationAction, type BufferGeometry, type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,6 +11,7 @@ import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { Hangulat } from './elobor.ts';
 import { Dice, ROLL_TIME } from './kockak.ts';
 import { Tooth } from './fog.ts';
+import { arnyekanyag, gyuruanyag } from './jelek.ts';
 import { Chambers } from './szobak.ts';
 import { Kapuk } from './kapu.ts';
 import { BRAIN, CSOVEK, LANCOK, MODEL, REF, SPOTS } from './palyaadat.ts';
@@ -214,6 +215,7 @@ export class BoardScene {
     this.trail.setColorAt(0, shade.set('#ffffff'));
     this.trail.renderOrder = 2; this.arnyek.renderOrder = 1;
     this.root.add(this.tooth.root,this.chambers.root,this.thread, this.dice.root, this.arnyek, this.trail, this.kapuk.root, this.diszlet.root, this.parazs.mesh);
+    this.kulso.push(body.scene, table, this.thread, this.arnyek, this.trail, this.kapuk.root, this.diszlet.root, this.parazs.mesh, ...this.kinds.map((k) => k.mesh));
     this.follow();
   }
 
@@ -229,7 +231,7 @@ export class BoardScene {
   open(): void {
     this.board = null; this.key = ''; this.fresh = true; this.settled = false;
     this.wake = 0; this.gaze.set(0, 0, 0);
-    this.dips.fill(0); this.pushes.fill(0); this.dice.reset(); this.diszlet.reset(); this.rohan = 0; this.nyom.t = 9;
+    this.dips.fill(0); this.pushes.fill(0); this.dice.reset(); this.diszlet.reset(); this.chambers.open(); this.rohan = 0; this.nyom.t = 9;
   }
   set(b: BoardState): void {
     const key = [b.round, b.phase, b.page, b.turn].join('.');
@@ -293,6 +295,8 @@ export class BoardScene {
       width: 21, height: 14.5, pitch: TURN_PITCH, fov: 25 };
   }
   spot(id: number): Vector3 { return this.pin(id).pos; }
+  private readonly hely = (id: number) => this.spot(id);
+  private readonly kulso: Object3D[] = [];
   /** Hol áll most a bábu: a feliratokhoz. */
   head(slot: number): Vector3 { const s = this.visibleSeats[slot]; return v3.set(s.x, s.y + 3.4 * s.scale, s.z); }
 
@@ -331,7 +335,11 @@ export class BoardScene {
     s.x = lerp(s.x, w.x, k); s.y = lerp(s.y, w.y, k); s.z = lerp(s.z, w.z, k); s.width = lerp(s.width, w.width, k); s.height = lerp(s.height, w.height, k); s.pitch = lerp(s.pitch, w.pitch, k); s.fov = lerp(s.fov, w.fov, k); s.yaw = lerp(s.yaw ?? 0, (w.yaw ?? 0) + uszas, k);
     this.center.x = lerp(this.center.x, this.wantCenter.x, k); this.center.y = lerp(this.center.y, this.wantCenter.y, k);
     if(b.plan.tooth>=0)this.tooth.update(b,this.t,time,this.spot(b.plan.tooth));else this.tooth.root.visible=false;
-    this.chambers.update(b,this.t,time,this.seats,id=>this.spot(id));
+    this.chambers.update(b, this.t, time, elapsed, this.seats, this.hely, b.turn === null ? [] : this.route(b));
+    // Amíg egy belső szoba látszik, a testet és a termet nem rajzoljuk.
+    const kint = !this.chambers.shot;
+    for (const o of this.kulso) o.visible = kint;
+    if (!kint) { for (const { node } of this.goodies) node.visible = false; this.tooth.root.visible = false; }
   }
 
   /** A fél szeme az éllovast követi, és minél közelebb jár valaki az agyhoz, annál éberebb. A szája kinyílik, amikor fogat húznak benne, és rácsapódik a rossz fognál. */
@@ -607,32 +615,3 @@ function skin(p: Pin, out: Matrix4): Matrix4 {
   return out.multiply(bindMatrix).premultiply(bindMatrixInverse).premultiply(matrixWorld);
 }
 const M = new Matrix4();
-
-/** Puha árnyékfolt. */
-function arnyekanyag(): ShaderMaterial {
-  return new ShaderMaterial({
-    name: 'arnyek', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
-    vertexShader: 'varying vec2 vU; void main(){ vU = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vU; void main(){ float r = length(vU); gl_FragColor = vec4(0.02, 0.01, 0.03, 0.62 * smoothstep(1.0, 0.25, r)); }',
-  });
-}
-/** Világító jelölés a bőrön. Az y irányú nyújtás mondja meg a fajtáját: 1 sima gyűrű, 2 forgó célgyűrű, 3 korong a bábu alatt. */
-function gyuruanyag(ido: { value: number }): ShaderMaterial {
-  return new ShaderMaterial({
-    name: 'jelgyuru', transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16, uniforms: { uIdo: ido },
-    vertexShader: 'varying vec2 vU; varying vec3 vSzin; varying float vMod; void main(){ vU = position.xz; vSzin = instanceColor; vMod = length(instanceMatrix[1].xyz); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vU; varying vec3 vSzin; varying float vMod; uniform float uIdo;
-      void main() {
-        float r = length(vU), a = atan(vU.y, vU.x), fel = 0.0, mag = 0.0;
-        if (vMod < 1.5) { mag = smoothstep(0.62, 0.66, r) * smoothstep(0.80, 0.76, r); fel = exp(-26.0 * pow(r - 0.71, 2.0) * 6.0) * 0.55; }
-        else if (vMod < 2.5) {
-          float rr = 0.80 + 0.05 * sin(uIdo * 6.0), szag = smoothstep(-0.15, 0.05, sin(a * 6.0 - uIdo * 3.4));
-          mag = smoothstep(rr - 0.085, rr - 0.05, r) * smoothstep(rr + 0.055, rr + 0.02, r) * szag + smoothstep(0.52, 0.55, r) * smoothstep(0.64, 0.61, r);
-          fel = exp(-14.0 * pow(r - 0.62, 2.0) * 4.0) * 0.55;
-        } else { float h = fract(uIdo * 0.9), rr = 0.62; mag = smoothstep(rr - 0.05, rr - 0.01, r) * smoothstep(rr + 0.09, rr + 0.05, r); fel = smoothstep(0.75, 0.2, r) * 0.45 + smoothstep(0.07, 0.0, abs(r - 0.66 - 0.32 * h)) * (1.0 - h) * 0.8; }
-        float k = clamp(mag + fel, 0.0, 1.0) * smoothstep(1.0, 0.94, r);
-        gl_FragColor = vec4(mix(vSzin, vec3(1.0), mag * 0.18), k);
-        #include <colorspace_fragment>
-      }`,
-  });
-}

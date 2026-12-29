@@ -2,8 +2,8 @@ import {FINAL_IDS,FINALS,type FinalId} from '../shared/dontok.ts';
 import { symbolSvg, upper } from '../shared/characters.ts';
 import { cargoSvg } from '../shared/ikonok.ts';
 import { findMode, MODES } from '../shared/modes.ts';
-import { DRAW, DRAW_TIME, PARTS, walkAt, walkTime, type BoardState } from '../shared/palya.ts';
-import { screenText, stepText, waitText } from '../shared/palyaszoveg.ts';
+import { DRAW, DRAW_TIME, EVENT_REVEAL, EVENT_TIME, PARTS, walkAt, walkTime, type BoardState } from '../shared/palya.ts';
+import { eventText, screenText, stepText, waitText } from '../shared/palyaszoveg.ts';
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { ROLL_TIME } from './kockak.ts';
 
@@ -35,6 +35,8 @@ export class BoardLabels {
   private remaining: number | null = null;
   private current = '';
   private message = '';
+  /** A szobaesemény első mondata: amíg nem derül ki, mi lesz belőle. */
+  private build: { title: string; text: string } | null = null;
 
   constructor(private root: HTMLElement, private at: (slot: number) => { x: number; y: number }, private who: (slot: number) => { human: boolean; online: boolean }) {
     this.row.append(...this.cards);
@@ -61,8 +63,8 @@ export class BoardLabels {
     }
     this.marker.hidden = !isTurn;
     this.current = title; this.message = text;
-    if (h.textContent !== title) h.textContent = title;
-    if (p.textContent !== text) p.textContent = text;
+    this.build = b.event ? eventText(b, name).before : null;
+    if (!this.build) { if (h.textContent !== title) h.textContent = title; if (p.textContent !== text) p.textContent = text; }
     const active = b.phase === 'valasztas' && !b.chosen ? b.chooser : turn;
     for (const i of SLOTS) {
       const card = this.cards[i], had = before?.parts[i] ?? b.parts[i];
@@ -152,7 +154,8 @@ export class BoardLabels {
     if (!b || b.turn === null) return;
     const i = b.turn, d = b.dice[i], bonus = b.bonus[i];
     let title = this.current, text = this.message, rest = 0;
-    if (d && (b.phase === 'dobas' || b.phase === 'lepes')) {
+    if (this.build && left !== null && left > EVENT_TIME - EVENT_REVEAL) ({ title, text } = this.build);
+    else if (d && (b.phase === 'dobas' || b.phase === 'lepes')) {
       const n = d.reduce((a,b) => a+b, 0) + bonus;
       if (b.phase === 'lepes' || performance.now() - this.rolledAt >= ROLL_TIME * 1000) {
         title = `${n} LÉPÉS`;

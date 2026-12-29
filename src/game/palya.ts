@@ -1,6 +1,6 @@
 import {
-  backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, walkTime,
-  type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Route,
+  backward, basePlan, forward, type Plan, DRAW_TIME, FIELDS, FORKS, BRAIN_LIVES, GATE_LIVES, GATES, GOAL, noStats, PAGES, PALMS, PARTS, EVENT_TIME, ROOM_CHANCE, walkTime,
+  type BoardPhase, type BoardState, type BoardStats, type Gain, type Part, type PhoneBoard, type Room, type RoomEvent, type RoomEventKind, type Route,
 } from '../shared/palya.ts';
 import {FINAL_IDS,type FinalId} from '../shared/dontok.ts';
 import { phoneText } from '../shared/palyaszoveg.ts';
@@ -45,6 +45,9 @@ export class Board {
   private fork: (number | null)[] = each(() => null);
   private paths: number[][] = each(() => []);
   private gains: Gain[] = [];
+  private event: RoomEvent | null = null;
+  /** Amelyik szobában ebben a körben már történt valami. */
+  private quiet: Room[] = [];
   private palmed: number[] = [];
   private gates: (number | null)[];
   private opened: number[] = [];
@@ -100,7 +103,7 @@ export class Board {
 
   /** Új kör. `place`: helyezés a most véget ért játékban, `human`: ki irányít embert, `offer`: a sorsolható játékok. */
   open(place: readonly (number | null)[], playing: readonly boolean[], human: (slot: number) => boolean, offer: readonly string[], eligible: readonly string[] = offer): void {
-    this.round++;
+    this.round++; this.quiet = [];
     this.done = false;
     this.place = [...place]; this.playing = [...playing]; this.offer = [...offer];
     this.eligible = [...eligible];
@@ -143,6 +146,7 @@ export class Board {
         else { this.page = PAGES - 1; this.done = true; }
         break;
       case 'tusszentes':
+      case 'esemeny':
       case 'mutet':
       case 'helyezes':
       case 'szedes': this.advance(human); break;
@@ -228,7 +232,7 @@ export class Board {
   state(): BoardState {
     return {
       finalDraw:this.over&&this.phase==='sorsolas', plan: this.plan, tooth:this.tooth, phase: this.phase, round: this.round, rounds: this.rounds, order: this.order, turn: this.turn, page: this.page, playing: this.playing, at: this.at, paths: this.paths, parts: this.parts, route: this.route, place: this.place, bonus: this.bonus,
-      dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, palmed: this.palmed, gates: this.gates, opened: this.opened,
+      dice: this.dice, ready: this.ready, fork: this.fork, gains: this.gains, event: this.event, palmed: this.palmed, gates: this.gates, opened: this.opened,
       chooser: this.chooser, offer: this.offer, chosen: this.chosen, wakers: this.wakers, lives: each((i) => this.lives(i)), stats: this.stats,
     };
   }
@@ -249,7 +253,7 @@ export class Board {
   private slots(): number[] { return this.playing.flatMap((p, i) => (p ? [i] : [])); }
   private enter(phase: BoardPhase, seconds: number): void {
     this.phase = phase; this.left = seconds; this.t = 0; this.serial++;
-    this.gains = []; this.ready = each(() => false); this.paths = each(() => []);
+    this.gains = []; this.event = null; this.ready = each(() => false); this.paths = each(() => []);
     this.delay = this.rng.range(0.9, 1.3);
   }
 
@@ -338,6 +342,7 @@ export class Board {
       }
       return;
     }
+    if (!palm && !this.opened.length && this.roomEvent(i)) return;
     if (this.at[i] === GOAL) this.wakers = [...this.wakers, i];
     if (this.at[i] !== GOAL && !this.opened.length && (!(palm || field?.part) || this.parts[i].length === PARTS.length)) {
       this.advance(human);
@@ -346,6 +351,34 @@ export class Board {
     this.enter('szedes', BOARD.szedes);
     if (palm) this.give(i);
     if (field?.part) this.give(i, field.part);
+  }
+
+  /**
+   * A szoba saját eseménye azzal, aki most állt meg benne. Előre és hátra ugyanolyan eséllyel visz, és a szobán belül marad,
+   * így a pálya hosszát nem változtatja meg. A tüsszentő mezőre sosem tesz.
+   */
+  private roomEvent(i: number): boolean {
+    const room = this.plan.rooms.find((r) => r.steps.includes(this.at[i]));
+    if (!room || this.quiet.includes(room) || !this.rng.chance(ROOM_CHANCE)) return false;
+    const { organ, steps } = room, from = this.at[i], k = steps.indexOf(from), free = (n: number) => n >= 0 && n < steps.length && steps[n] !== this.plan.sneeze;
+    const near = this.slots().filter((n) => n !== i && this.at[n] !== from && steps.includes(this.at[n]) && Math.abs(steps.indexOf(this.at[n]) - k) <= 3);
+    let kind: RoomEventKind, to: number, other: number | null = null;
+    if (organ !== 'gyomor' && near.length) {
+      other = this.rng.pick(near); to = this.at[other];
+      kind = organ === 'szaj' ? 'ragaszt' : 'csere';
+      if (kind === 'csere') this.at[other] = from;
+    } else {
+      const far = organ === 'gyomor' ? 2 : 1, ways = [-1, 1].flatMap((d) => { const n = [far, 1].map((s) => k + d * s).find(free); return n === undefined ? [] : [n]; });
+      if (!ways.length) return false;
+      const n = this.rng.pick(ways);
+      to = steps[n];
+      kind = organ === 'gyomor' ? 'boff' : organ === 'szaj' ? (n > k ? 'izlik' : 'kopi') : n > k ? 'otlet' : 'felejt';
+    }
+    this.quiet.push(room);
+    this.enter('esemeny', EVENT_TIME);
+    this.at[i] = to;
+    this.event = { organ, kind, slot: i, from, to, other };
+    return true;
   }
 
   /** Testrész a pályáról. Ha az a darab már megvan, egy másik hiányzót kap helyette. */

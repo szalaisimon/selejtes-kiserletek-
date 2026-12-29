@@ -2,7 +2,8 @@ import {
   BoxGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SkinnedMesh, type BufferGeometry, type Object3D,
 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
-import { box, cap, enamel, oval, put, rim, white } from '../asztal.ts';
+import { box, cap, enamel, ink, oval, put, rim, white } from '../asztal.ts';
+import { lettering } from '../diszlet.ts';
 import { hompolygo, zsele } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Pose } from '../view.ts';
@@ -223,4 +224,16 @@ export function bevonat(root: Object3D, color: string, pitch: number, szemmel = 
 export function lapul(ota: number, lapos = 0.85): { x: number; y: number } {
   const v = ota < 0.07 ? ota / 0.07 : ota < lapos ? 1 : Math.exp(-9 * (ota - lapos)) * Math.cos(24 * (ota - lapos));
   return { x: 1 + 0.6 * v, y: Math.max(0.09, 1 - 0.9 * v) };
+}
+
+/**
+ * A döntő névtáblája: fehér zománc, sötét betűkkel, világítás nélkül. Szándékosan nem ír ki utasítást: a teendőt a bemelegítés mondja el
+ * (`bemutato.ts`), utána a veszélyt a forma, a mozgás és a hang jelzi.
+ */
+export function nevtabla(root: Object3D, nev: string, x: number, y: number, z: number, w: number, h: number, pitch = 0) {
+  const node = put(root, new Group(), x, y, z);
+  node.rotation.x = -pitch * Math.PI / 180;
+  box(node, ink, 0, 0, -0.17, w + 0.24, h + 0.24, 0.32, 0.15); box(node, white, 0, 0, 0, w, h, 0.14, 0.08);
+  void lettering(nev, h * 0.92, ink).then((szo) => { szo.scale.x = Math.min(1, w * 0.92 / szo.geometry.parameters.width); szo.position.set(0, -0.02, 0.09); node.add(szo); });
+  return node;
 }

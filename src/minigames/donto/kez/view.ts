@@ -3,12 +3,12 @@ import {
 } from 'three';
 import { FINALS } from '../../../shared/dontok.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
-import { box, enamel, gauge, ink, oval, put, rim, white } from '../../asztal.ts';
+import { box, enamel, ink, oval, put, rim, white } from '../../asztal.ts';
 import { derenges, Kedv, Rugo, Zapor, zsele } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
-import { bard as bardKellek, bevonat, bomba as bombaKellek, fekvo, jel, lapul, nyil, oszlop, parosit, reng, SZIN } from '../kellek.ts';
+import { bard as bardKellek, bevonat, bomba as bombaKellek, fekvo, jel, lapul, nyil, oszlop, parosit, reng, SZIN, nevtabla } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { agy, fej as fejKellek, korterem, type Utes } from './agy.ts';
 import { orias, resz } from './kez3d.ts';
@@ -130,7 +130,7 @@ export function kez(): View<DontoState> {
   for (const c of cimkek) { const m = c.mesh.material as MeshBasicMaterial; m.depthTest = false; c.mesh.renderOrder = 30; c.mesh.scale.setScalar(0.78); }
   const korom = bevonat(root, '#17131f', shot.pitch), kedv = new Kedv(COLORS.length);
   // A lábtámlán lévő kiírás és alatta a kórlap.
-  const felirat = gauge(root, 0, -1.2, FEL_Z + 1.34, 12.4, 1.2, 16);
+  nevtabla(root, FINALS.kez, 0, -1.2, FEL_Z + 1.34, 12.4, 1.2, 16);
 
   let szakasz = 0, remeg = 0, bem = 1, celX = 0, celZ = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], konf = 0;
   const utes: Utes[] = Array.from({ length: 4 }, () => ({ x: 0, z: 0, t: 9, ero: 0 })); let kovU = 0;
@@ -278,7 +278,7 @@ export function kez(): View<DontoState> {
         o.nyom[0].position.set(o.x, o.y, o.z); o.nyom[0].scale.setScalar(repulo ? 0.3 : 0.001);
 
         if (!gazda || vege) return;
-        const b = csikok[c.h], u = clamp01(t.csik[c.h]), hajra = k === 4, lukt = u > 0.75 ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
+        const b = csikok[c.h], u = clamp01(t.csik[c.h]), hajra = s.rush, lukt = u > 0.75 ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
         b.node.visible = true;
         b.node.position.set(Math.max(bal - 1, Math.min(jobb + 1, o.x)), o.y + 1, o.z); b.node.scale.setScalar(0.92 * (0.8 + 0.2 * m) + 0.06 * lukt);
         const w = (HOSSZ - VAST) * u; b.tolt.scale.x = Math.max(0.001, w); b.tolt.position.x = b.eleje.position.x; b.vege.position.x = b.eleje.position.x + w; b.eleje.visible = u > 0.02; b.vege.visible = u > 0.02;
@@ -320,10 +320,12 @@ export function kez(): View<DontoState> {
         if (h && a.visible) { fektet(a, h.x, bz, time, 0.08); a.scale.set(BARD.fel, 1, BARD.z); a.material.opacity = 0.42 * (1 - smooth(h.y / 3)); }
       });
       parosit(parnak, t.parna).forEach((q, n) => { const o = parnak[n]; o.node.visible = !!q; if (!q) return; o.node.position.set(q.x, q.y, q.z); o.node.rotation.set(time * 9, 0, time * 15); o.node.scale.setScalar(1.15); o.s.forEach((r, i) => (r.visible = i === q.by)); if (Math.random() < dt * 16) toll.burst(q.x, q.y, q.z, 1, '#ffffff', 1.4, 0.15, 0, 0.8); });
-      rengGy.visible = rengK.visible = !!t.renges && t.renges.r > 0;
+      rengGy.visible = rengK.visible = !!t.renges;
       if (t.renges && rengGy.visible) { const g = t.renges; rengGy.position.set(g.x, 0.3, g.z); rengK.position.set(g.x, 0.95, g.z);
         // A gyűrű szélessége a sugarától függetlenül nagyjából állandó: kívül ott jár, ahol a szabály méri.
-        rengGy.scale.setScalar(g.r + 0.3); rengK.scale.setScalar(g.r + 0.3); rengM.color.set(COLORS[g.by]); rengM.opacity = 0.55 * (1 - smooth((g.r - 4) / 5)); rengB.opacity = 1.6 * rengM.opacity; }
+        // Mielőtt elindul, a közepén egyre gyorsabban lüktet: ennyi idő van felkészülni.
+        const var_ = g.r < 0, m = var_ ? 1.1 + 0.35 * Math.sin(time * 16) : g.r + 0.3, erosseg = var_ ? 1 : 1 - smooth((g.r - 4) / 5);
+        rengGy.scale.setScalar(m); rengK.scale.setScalar(m); rengM.color.set(COLORS[g.by] ?? '#e2574c'); rengM.opacity = 0.55 * erosseg; rengB.opacity = 1.6 * rengM.opacity; }
 
       // ------------------------------------------------------ játékosok
       const eltol = poses.map(() => 0);
@@ -373,7 +375,7 @@ export function kez(): View<DontoState> {
         if ((baj === 'renges' || baj === 'korom') && f.air && ota < 1.2) node.rotation.x += Math.PI * 2 * smooth(ota / 0.6);
         if (baj === 'korom') { sotet = 1 - smooth((ota - 1.1) / 0.5); if (sotet > 0.5 && Math.random() < dt * 14) particles.burst(p.x, y + f.y + 2.2, p.z, 1, '#6b6470', 1.6); }
         if (baj === 'tal' && le) { node.position.y += 0.12 * Math.sin(ota * 12); cl = ota < 0.5 ? 'Fall' : 'Sad'; if (f.vx) { node.rotation.x += ota * 9; cl = 'Fall'; } }
-        if (baj === 'tele' && ota < 0.7 && foldon) { node.position.y += (k === 4 ? 2 : 0.9) * Math.sin(Math.PI * ota / 0.7); node.rotation.y += Math.PI * 2 * smooth(ota / 0.7); }
+        if (baj === 'tele' && ota < 0.7 && foldon) { node.position.y += (s.rush ? 2 : 0.9) * Math.sin(Math.PI * ota / 0.7); node.rotation.y += Math.PI * 2 * smooth(ota / 0.7); }
         if (baj === 'huh' && ota < 0.8 && Math.random() < dt * 26) csepp.burst(p.x, y + f.y + 2, p.z, 1, '#a9d6ee', 3, 0.12, y, 1.1);
         korom.mutat(poses, i, sotet, ota, y + f.y);
 
@@ -390,9 +392,6 @@ export function kez(): View<DontoState> {
       if (vege && (konf -= dt) <= 0) { konf = 0.3; const g = poses[s.win[0]]; if (g) particles.burst(g.x + (Math.random() - 0.5) * 4, 3 + Math.random() * 2, g.z - 0.4, 7, COLORS[s.win[0]], 7); }
       simit(bal, jobb, k >= 3 ? t.ol : 0, time);
       // -------------------------------------------- felirat és rázkódás
-      const mp = Math.ceil(t.valt), utes2 = t.kezek.some((h) => h.m === 'emel' || h.m === 'csap' || h.m === 'csel'), markol = t.kezek.some((h) => h.m === 'nyul' || h.m === 'fog'), csippent = t.kezek.some((h) => h.m === 'csip' || h.m === 'pocok');
-      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : celGy.visible ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `MÉG EGY DARAB LECSÚSZIK: ${mp}`, '#ffc27a'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : markol ? ['FEL AKAR KAPNI! DOBD EL!', '#ffb9a8'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8']  : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : s.bemutato ? [FINALS.kez, '#d9efe0'] : s.rush && s.t % 8 < 4 && s.lives.some((n) => n > 3) ? ['HAJRÁ! 3 ÉLET FÖLÖTT DUPLÁN FÁJ', '#ffe3a8'] : s.rush ? ['TELE CSÍK: RENGÉS A TÖBBIEKRE', '#ffe3a8'] : ['TARTSD, AZTÁN DOBD MÁSRA!', '#d9efe0'];
-      felirat(szo, szin);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.5;
       // Ha lecsuklott az egyik szárny, lassan a megmaradt fél felé fordul.

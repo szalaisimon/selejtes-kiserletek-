@@ -3,12 +3,12 @@ import {
 } from 'three';
 import { FINALS } from '../../../shared/dontok.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
-import { box, cap, gauge, ink, oval, put, rim, white } from '../../asztal.ts';
+import { box, cap, ink, oval, put, rim, white } from '../../asztal.ts';
 import { forgas, Kedv, Zapor, zsele } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
-import { bevonat, bomba, csontvaz, fekvo, jel, lapul, oszlop, parosit, ragacs, rugo, SZIN, tasak } from '../kellek.ts';
+import { bevonat, bomba, csontvaz, fekvo, jel, lapul, oszlop, parosit, ragacs, rugo, SZIN, tasak, nevtabla } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { egyesit, halo, MED, mosogato, zomanc } from './hatter.ts';
 import { kocsonya } from './sav.ts';
@@ -155,7 +155,7 @@ export function talca(): View<DontoState> {
   for (const c of cimkek) { const m = c.mesh.material as MeshBasicMaterial; m.depthTest = false; c.mesh.renderOrder = 30; c.mesh.scale.setScalar(0.8); }
   const csontok = COLORS.map((color) => csontvaz(root, color)), kedv = new Kedv(COLORS.length), korom = bevonat(root, '#1b2230', shot.pitch);
 
-  const felirat = gauge(root, 0, ERKELY.y - 0.62, ERKELY.z + 1.5, 11.6, 1.25, 22);
+  nevtabla(root, FINALS.talca, 0, ERKELY.y - 0.62, ERKELY.z + 1.5, 11.6, 1.25, 22);
   const loccs = new Zapor(120, 'csepp', 0.5), szilank = new Zapor(36, 'szilank', 0.8);
   root.add(loccs.mesh, szilank.mesh);
 
@@ -373,9 +373,6 @@ export function talca(): View<DontoState> {
       });
 
       // ---------------------------------------------- felirat és rázkódás
-      const mp = Math.ceil(t.valt);
-      felirat(s.phase === 'vege' ? 'EGYENSÚLYBAN MARADT!' : t.vesz >= 0 ? `${t.vesz ? 'A JOBB' : 'A BAL'} FÉL LESZAKAD!` : t.valt ? (k === 1 ? `LETÖRIK A PEREM: ${mp}` : `KETTÉTÖRIK: ${mp}`) : k === 4 ? 'EMELKEDIK A SAV!' : t.infuzio ? '+1 ÉLET A MÉLYEBB OLDALON!' : FINALS.talca,
-        t.valt || t.vesz >= 0 ? '#ffb347' : t.infuzio ? '#ff8fa8' : '#d8ff8a');
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.6;
       // Az utolsó félre lassan rááll a kamera.

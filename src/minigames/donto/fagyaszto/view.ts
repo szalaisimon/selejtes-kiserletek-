@@ -3,13 +3,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { FINALS } from '../../../shared/dontok.ts';
 import { playerScale } from '../../../shared/modes.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
-import { box, cap, gauge, oval, put, rim, white } from '../../asztal.ts';
+import { box, cap, oval, put, rim, white } from '../../asztal.ts';
 import { lettering } from '../../diszlet.ts';
 import { Kedv, Zapor, zsele } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
-import { bevonat, csontvaz, fekvo, jel, nyil, oszlop, parosit, reng, savto, SZIN, tasak } from '../kellek.ts';
+import { bevonat, csontvaz, fekvo, jel, nyil, oszlop, parosit, reng, savto, SZIN, tasak, nevtabla } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { hatter } from './hatter.ts';
 import {
@@ -138,8 +138,9 @@ export function fagyaszto(): View<DontoState> {
     node.visible = false;
     return { node, test, rep, gomb, sapka, jeg: -1, uj: 9, lok: 9 };
   });
-  // Magán a gombon a teendő: 3 méterről is ezt nyomja.
-  void lettering('NYOMKODD!', 0.74, SZIN.sotet).then((szo) => { szo.scale.x = Math.min(1, 2.3 / szo.geometry.parameters.width); szo.rotation.x = -Math.PI / 2; szo.position.set(0, 0.19, 0.02); szo.renderOrder = 9; for (const o of nyomjak) o.add(szo.clone()); });
+  // Csak a bemelegítés alatt van szöveg a gombon, utána az ugráló gomb magában is elég.
+  const nyomSzo: Object3D[] = [];
+  void lettering('NYOMKODD!', 0.74, SZIN.sotet).then((szo) => { szo.scale.x = Math.min(1, 2.3 / szo.geometry.parameters.width); szo.rotation.x = -Math.PI / 2; szo.position.set(0, 0.19, 0.02); szo.renderOrder = 9; for (const o of nyomjak) { const m = szo.clone(); nyomSzo.push(m); o.add(m); } });
   // Lehelet: tömör, gömbölyű páracsomók és a kúp a jégen.
   const kupG = new CircleGeometry(LEHEL.tav, 24, Math.PI / 2 - LEHEL.szog, LEHEL.szog * 2), paraM = zsele('#e4f6ff', { atlatszo: 0.86, feny: 0.4 }), paraG = new SphereGeometry(1, 14, 10);
   const leh = COLORS.map((color) => {
@@ -150,7 +151,7 @@ export function fagyaszto(): View<DontoState> {
     return { node, kup, el, para };
   });
 
-  const felirat = gauge(root, 0, 1.12, -FEL_Z - 1.35, 8.4, 1.02, 20);
+  nevtabla(root, FINALS.fagyaszto, 0, 1.12, -FEL_Z - 1.35, 8.4, 1.02, 20);
   const loccs = new Zapor(110, 'csepp', 0.5), szilank = new Zapor(90, 'szilank', 0.7), hoesik = new Zapor(60, 'csepp', 0.35);
   root.add(loccs.mesh, szilank.mesh, hoesik.mesh);
 
@@ -374,13 +375,8 @@ export function fagyaszto(): View<DontoState> {
       });
       if (db) valaki += (elol / db - valaki) * (1 - Math.exp(-4 * dt));
 
-      // ---------------------------------------------- felirat és rázkódás
-      // Csak a lassan növő zúzmara számít, a lehelettől kapott dér nem.
-      let allo = false;
-      t.derm.forEach((d, i) => { const no = d - dermVolt[i]; if (no > 0 && no < 0.12 && d > 0.25) allt[i] = time; dermVolt[i] = d; allo ||= t.jeg[i] === -1 && time - allt[i] < 0.25 && time >= allt[i]; });
-      const mp = Math.ceil(t.valt), kar = t.lanc.db >= 3 && t.lanc.t < 1.6;
-      felirat(vege ? 'FRISSEN TARTVA!' : t.valt ? (k === 1 ? `SZÉTTÖRIK A JÉG: ${mp}` : `NYÍLIK AZ AJTÓ: ${mp}`) : kar ? `KARAMBOL: ${t.lanc.db} EGY LÖKÉSSEL!` : t.szel && t.szel.k > 0 ? 'SZÉL JÖN, FUSS SZEMBE!' : t.szel ? 'FUSS SZEMBE A SZÉLLEL!' : t.tasak ? '+1 ÉLET A GÖDÖR SZÉLÉN!' : t.baj.some((b, i) => b === 'huh' && t.ota[i] < 1.3) ? 'HAJSZÁLON MÚLT!' : (s.bemutato ? !s.bemutato.n : s.t < 9) ? 'FÚJD MEG, AZTÁN FUSS NEKI!' : allo ? 'NE ÁLLJ EGY HELYBEN, MEGFAGYSZ!' : k === 3 ? 'FOGY A JÉG!' : FINALS.fagyaszto,
-        t.valt ? '#ffc894' : kar ? '#ffd98a' : t.szel ? '#ffc894' : t.tasak ? '#ffb3bf' : '#c9f1ff');
+      for (const m of nyomSzo) m.visible = !!s.bemutato;
+      // ---------------------------------------------- rázkódás
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.5;
       shot.x = r * Math.sin(time * 71); shot.y = 1.35 + r * Math.sin(time * 83 + 1);

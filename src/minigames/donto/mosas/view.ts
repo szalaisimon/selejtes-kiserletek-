@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { playerScale } from '../../../shared/modes.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
-import { box, enamel, gauge, ink, oval, put, rim, white } from '../../asztal.ts';
+import { box, enamel, ink, oval, put, rim, white } from '../../asztal.ts';
 import { Kedv } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import { lcd } from '../../premium.ts';
@@ -109,9 +109,8 @@ export function mosas(): View<DontoState> {
   // Suhanó csíkok, amíg pörög.
   const csikM = jel('#ffffff', 0), csikok = Array.from({ length: 4 }, (_, i) => put(dobG, new Mesh(new RingGeometry(R - 0.5 - i * 0.42, R - 0.38 - i * 0.42, 40, 1, i * 1.7, 1.3 + (i % 2) * 0.5), csikM), 0, 0, HATUL + 0.5));
   // Kijelző a dob közepén, a játékosok mögött: mindig a mostani teendőt mondja, a végén a pontsáv sem takarja.
-  const tabla = put(dobG, new Group(), 0, 0, HATUL + 0.4), felirat = gauge(tabla, 0, 0, 0, 7.8, 1.15, 0);
   const szamlap = lcd(dobG, 3.4, 3.4, 0, 0, HATUL + 0.9, 0);
-  const szamol = (n: number) => szamlap.draw(String(n), (c, w, h) => { c.fillStyle = '#102735'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.48, 0, 7); c.fill(); c.fillStyle = '#ffb347'; c.font = `900 ${h * 0.82}px Tabla, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h * 0.55); });
+  const szamol = (n: number) => szamlap.draw(String(n), (c, w, h) => { c.fillStyle = '#f6fcff'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.48, 0, 7); c.fill(); c.fillStyle = '#163649'; c.font = `900 ${h * 0.82}px Tabla, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h * 0.55); });
   // Nyilak a gép két alsó sarkában: merre visz a dob.
   const nyilG = new ShapeGeometry(new Shape([[-0.5, 0.62], [0.12, 0], [-0.5, -0.62], [-0.06, -0.62], [0.56, 0], [-0.06, 0.62]].map(([x, y]) => ({ x, y }) as never))), nyilM = jel(MENTA2, 1);
   const nyilak = Array.from({ length: 6 }, (_, i) => { const al = (i < 3 ? 0.72 : -0.72) + (i % 3 - 1) * 0.1, n = put(dobG, new Mesh(nyilG, nyilM), Math.sin(al) * (R + 2.2), -Math.cos(al) * (R + 2.2), 1.13); n.rotation.z = al; return n; });
@@ -272,10 +271,8 @@ export function mosas(): View<DontoState> {
 
       // ------------------------------------------------ felirat, kamera, csend
       const szam = t.mod === 'porog' && t.k <= 3 && !vege, nagyZokni = !!z && !z.f && oldal(z.m) < 1.6;
-      szamlap.mesh.visible = szam; tabla.visible = !szam;
+      szamlap.mesh.visible = szam;
       if (szam) { const m = Math.max(1, Math.ceil(t.k)); szamol(m); szamlap.mesh.scale.setScalar(1 + 0.25 * Math.exp(-7 * (m - t.k))); }
-      felirat(vege ? 'TISZTÁRA MOSTA ŐKET!' : all ? 'STOP!' : t.mod === 'potyog' ? 'POTYOGTOK!' : t.mod === 'porog' ? 'FUSS A TETEJÉRE!' : nagyZokni ? 'TAPADJ AZ OLDALÁRA!' : z && !z.f ? 'FUSS KI A ZOKNI ALÓL!' : k === 2 ? 'HAJRÁ! NŐ A ZOKNI!' : 'TARTSD, AZTÁN ESS RÁ!',
-        all || t.mod !== 'megy' || (z && !z.f) || k === 2 ? '#ffb347' : '#bff3df');
       // A leálláskor a kamera kicsit közelebb hajol, és megáll a remegés is.
       zoom += ((all ? 1 : 0) - zoom) * puha(all ? 9 : 2.5); tanit += ((lecke ? 1 : 0) - tanit) * puha(lecke ? 9 : 2.2);
       remeg = Math.max(0, remeg - dt);

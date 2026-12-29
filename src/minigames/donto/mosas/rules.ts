@@ -18,7 +18,7 @@ const LECKEK: readonly Lecke[] = [
   { id: 'zokni', cim: 'ÓRIÁSZOKNI', mit: 'Széles! Fuss neki, és úgy ugord át!', mp: 6 },
 ];
 /** A rajt után, mp: a szakaszok, és hogy először mikor jön gépi szappan, zokni, tasak, irányváltás. A próba csak a nyugodt első szakaszig megy. */
-const ELES = { szakasz: [0, 16, 34], szappan: 3, zokni: 10, tasak: 7, valt: 17.5 };
+const ELES = { szakasz: [0, 15, 32], szappan: 3, zokni: 10, tasak: 7, valt: 17.5 };
 const PROBA = { szakasz: [0, 99, 99], szappan: 3, zokni: 99, tasak: 7, valt: 99, vege: 15 };
 /** Szakaszonként a dob szögsebessége, és két gépi szappan, zokni, irányváltás közt eltelő idő. */
 const FORGAS = [0.68, 0.82, 0.96], SZUNET = [5.5, 4.5, 3.6], ZOKNIK = [99, 13, 10], VALTAS = [99, 9.5, 7.5], TASAKOK = 12;
@@ -85,7 +85,7 @@ export class Mosas implements Rules<DontoState> {
     // Sok élettel indulva hamarabb jönnek a szakaszok, különben a kelleténél hosszabb lenne a meccs.
     const bent = actors.map((_, i) => i).filter(playing), sok = clamp01((bent.reduce((a, i) => a + arena.lives(i), 0) / Math.max(1, bent.length) - 3) / 6);
     this.sok = sok;
-    this.terv = arena.practice ? PROBA : { ...ELES, szakasz: [0, 16 - 8 * sok, 34 - 20 * sok], valt: 17.5 - 8 * sok };
+    this.terv = arena.practice ? PROBA : { ...ELES, szakasz: [0, 15 - 7 * sok, 32 - 17 * sok], valt: 17.5 - 8 * sok };
     const { szappan, zokni, tasak, valt } = this.terv;
     this.kov = { szappan, zokni, tasak, valt };
     this.ir = rng.chance(0.5) ? 1 : -1;
@@ -144,7 +144,8 @@ export class Mosas implements Rules<DontoState> {
     const { uj, vege } = this.bemutato.lep(dt), { lecke, ota } = this.bemutato;
     if (uj || !lecke) { this.szappan = []; this.zokni = null; }
     if (uj) { this.lecke = 0; this.szol('ding'); }
-    if (vege) for (const i of this.elok()) { const p = this.szemely[i]; p.ved = VEDETT; p.tolt = 1; }
+    // Az első szappanok ne egyszerre jöjjenek.
+    if (vege) for (const i of this.elok()) { const p = this.szemely[i]; p.ved = VEDETT; p.tolt = Math.min(p.tolt, this.arena.rng.range(0, 0.6)); }
     if (this.lecke || ota < 0.5) return;
     if (lecke?.id === 'valt') { this.lecke = 1; this.modba('jelez'); }
     if (lecke?.id === 'zokni') { this.lecke = 1; this.zokniz(-1, 2.3); }
@@ -194,7 +195,7 @@ export class Mosas implements Rules<DontoState> {
 
   private gep(dt: number): void {
     if (this.mod === 'megy' || this.mod === 'jelez') {
-      const cel = this.ir * (this.bemutato.fut ? TANFORGAS : Math.min(CSUCSFORGAS + 0.01 * (1 + 1.2 * this.sok) * Math.max(0, Math.min(28, this.hajra - 26 + 8 * this.sok)), FORGAS[this.szakasz - 1] + 0.016 * (1 + this.sok) * this.hajra));
+      const cel = this.ir * (this.bemutato.fut ? TANFORGAS : Math.min(CSUCSFORGAS + 0.012 * (1 + 1.2 * this.sok) * Math.max(0, Math.min(28, this.hajra - 20 + 5 * this.sok)), FORGAS[this.szakasz - 1] + 0.016 * (1 + 1.3 * this.sok) * this.hajra));
       this.w += (cel - this.w) * (1 - Math.exp(-3.4 * dt));
     }
     if (this.mod !== 'megy') {
@@ -299,7 +300,7 @@ export class Mosas implements Rules<DontoState> {
       if (i >= j || p.fazis || q.fazis) continue;
       const d = kul(p.th, q.th) * R;
       if (Math.abs(d) >= KOZ) continue;
-      const el = (KOZ - Math.abs(d)) * (d < 0 ? -1 : 1) * 7 / R * dt;
+      const el = Math.min(1.7, (KOZ - Math.abs(d)) * 7) * (d < 0 ? -1 : 1) / R * dt;
       p.th += el; q.th -= el;
     }
   }

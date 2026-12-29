@@ -39,6 +39,8 @@ export class MosasBot {
     const jon = (kulcs: string, th: number, k: number, fel: number, zokni: boolean) => {
       // Ami még száll, arra is figyel: oda néz, ahová érkezik.
       const d = kul(th + s.w * k * 0.5, p.th), rel = s.w - p.om, t = Math.max(k, Math.abs(d) / Math.max(0.05, Math.abs(rel)));
+      // Már fölötte jár: tovább fut, különben a végére esne.
+      if (d * rel > 0 && zokni && p.h && Math.abs(d) * R < fel + 1) siet = -Math.sign(d);
       if (d * rel > 0 && Math.abs(d) * R > fel) { if (Math.abs(d) > 0.5) this.latta.delete(kulcs); return; }
       if (Math.abs(d) > 1.9) return;
       let l = this.latta.get(kulcs);
@@ -48,7 +50,7 @@ export class MosasBot {
       }
       if (this.ido < l.mikor) return;
       // A széles zokninak neki kell futni, különben ráesik.
-      if (zokni && Math.abs(d) < 1.1) siet = Math.sign(d);
+      if (zokni && Math.abs(d) < 1.1 && !siet) siet = Math.sign(d);
       const szel = Math.max(k, (Math.abs(d) * R - fel) / R / Math.max(0.05, Math.abs(rel))); // Mikor ér ide a széle.
       if (!p.h && szel < 0.13 + Math.max(0, l.csuszas) && t < CSUCS + 0.04 + l.csuszas) nyom('jump');
     };

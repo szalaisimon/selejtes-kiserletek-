@@ -10,11 +10,12 @@ import { eletCimkek } from '../cimke.ts';
 import { csontvaz, fekvo, jel, oszlop, parosit, reng, rugo as ujRugo, savto, SZIN, tasak as ujTasak } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { felirat, letort, ossze, T, taj, torzs } from './diszlet.ts';
-import { ALAPMERET, CSAP, CSONT, FEL, FELHO, kibont, RUGO, SULY, SZEL, TALP, tavol, TETO, type Polc } from './state.ts';
+import { AGYU, ALAPMERET, CSAP, CSONT, FEL, FELHO, kibont, RUGO, SULY, SZEL, TALP, tavol, TETO, type Loves, type Polc } from './state.ts';
 
-/** A kép közepe: a kamera végig egy helyben áll, a torony süllyed. */
-const KOZEP = 5;
+/** A kép közepe: a kamera és a küzdőtér is végig egy helyben áll. */
+const KOZEP = 3.95, KEP = { width: 22, height: 12.4 };
 /** Mindenki a polcok előtt pattog, játékosonként kicsit más mélységben: így senki sem megy át semmin. */
+const HAJO = 8.6;
 const melyen = (i: number) => 1.15 + i * 0.3;
 
 /** Egy polc: fehér lap, színes él, két gömbölyű vég. A szélessége képkockánként állítható, a végei nem torzulnak. Pattanáskor beereszkedik. */
@@ -87,10 +88,43 @@ function sulyKeszlet(root: Object3D) {
   };
 }
 
+/** Savágyú az egyik oszlopon: a célzott magasságba csúszik, felfújódik, és lő. Halvány sáv mutatja, hol fog átmenni a lövés. */
+function agyuKeszlet(root: Object3D, o: -1 | 1) {
+  const node = put(root, new Group(), o * (FEL + 0.15), 4, 1.9), test = put(node, new Group()), cso = put(test, new Group());
+  { const g = put(cso, new Group()); for (const [x, r, h, c] of [[-0.05, 0.62, 0.9, T.kek], [-0.62, 0.46, 0.5, T.krem], [-0.98, 0.56, 0.26, T.kek2]] as const) { const m = oszlop(g, c, o * x, 0, 0, r, h); m.rotation.z = Math.PI / 2; } rim(g, T.barack, 0, 0, 0, 0.64, 0.09).rotation.y = Math.PI / 2; ossze(g); }
+  box(test, T.krem2, 0, 0, -0.35, 0.5, 1.5, 0.7, 0.16);
+  // Üvegtartály a tetején: ahogy töltődik, úgy emelkedik benne a sav.
+  const sav = oval(test, SZIN.sav, 0, 0.72, 0.1, 0.36), uveg = oval(test, white, 0, 0.72, 0.1, 0.46);
+  uveg.material = jel('#ffffff', 0.35) as never; uveg.castShadow = false;
+  const csik = put(root, new Mesh(new PlaneGeometry(1, 2 * AGYU.r), jel(SZIN.sav, 0.3)));
+  const golyo = put(root, new Group()), mag = oval(golyo, SZIN.sav, 0, 0, 0, AGYU.r), farok = [0.38, 0.27, 0.17].map((r, i) => oval(golyo, i ? SZIN.hab : SZIN.sav, o * (0.55 + i * 0.36), 0, 0, r));
+  mag.material = zsele(SZIN.sav, { atlatszo: 0.95 }) as never;
+  let y = 4, rug = 9, id = -1, volt = false;
+  return {
+    reset() { y = 4; rug = 9; id = -1; volt = false; },
+    mutat(g: Loves | undefined, time: number, dt: number, elso: boolean, van: boolean, loccsan: (x: number, y: number, db: number) => void) {
+      node.visible = van; rug += dt;
+      const toltes = g && g.k > 0 ? 1 - g.k / AGYU.jelzes : 0;
+      if (g && g.k > 0) y += (g.y - y) * (elso ? 1 : 1 - Math.exp(-9 * dt)); else if (!g) y += Math.sin(time * 0.7 + o) * 0.1 * dt;
+      if (g && g.k <= 0 && (g.id !== id || !volt)) { rug = 0; loccsan(o * (FEL - 1), g.y, 12); }
+      if (volt && !g) loccsan(-o * (FEL - 0.2), y, 16);
+      if (g) id = g.id; volt = !!g && g.k <= 0;
+      node.position.y = y;
+      const remeg = toltes * toltes * 0.07;
+      test.position.set(remeg * Math.sin(time * 67) + o * 0.5 * Math.max(0, reng(rug, 16, 7)), remeg * Math.sin(time * 83), 0);
+      cso.scale.set(1 - 0.16 * toltes, 1 + 0.34 * toltes, 1 + 0.34 * toltes);
+      sav.scale.setScalar(0.12 + 0.26 * (g && g.k <= 0 ? 0 : toltes));
+      csik.visible = van && toltes > 0; golyo.visible = van && !!g && g.k <= 0;
+      if (csik.visible) { const h = 2 * FEL * smooth(toltes * 2.2); csik.scale.x = Math.max(0.01, h); csik.position.set(o * (FEL - h / 2), g!.y, 0.75); csik.material.opacity = 0.2 + 0.16 * Math.abs(Math.sin(time * (7 + 9 * toltes))); }
+      if (golyo.visible) { golyo.position.set(g!.x, g!.y, 2.1); const p = 1 + 0.1 * Math.sin(time * 31); mag.scale.set(AGYU.r * 1.25 * p, AGYU.r / p, AGYU.r); farok.forEach((f, i) => { f.position.y = 0.1 * Math.sin(time * 26 + i * 1.7); }); if (Math.random() < dt * 22) loccsan(g!.x + o * 0.6, g!.y, 1); }
+    },
+  };
+}
+
 /** Savtorony: barackszínű esti égbe nyúló torony, alatta a mindent elborító sav. */
 export function torony(): View<DontoState> {
   let emel = 0;
-  const root = new Group(), shot: Shot = { x: 0, y: KOZEP, z: 0, width: 19.9, height: 11.2, pitch: 4, fov: 22 };
+  const root = new Group(), shot: Shot = { x: 0, y: KOZEP, z: 0, ...KEP, pitch: 4, fov: 22 };
   const hatter = taj(root), fal = torzs(root), sav = savto(root, 64, 30, T.sav), torott = letort(root);
   const polcok = Array.from({ length: 24 }, () => polcKeszlet(root));
   // A két szélső oszlop rugalmas: aki nekiugrik, azt visszadobja.
@@ -100,7 +134,7 @@ export function torony(): View<DontoState> {
     ossze(g);
     return { node, o, t: 9, y: 5 };
   });
-  const rugok = Array.from({ length: 6 }, () => ujRugo(root, RUGO.r, RUGO.jelzes)), tasak = ujTasak(root), sulyok = [0, 1].map(() => sulyKeszlet(root));
+  const rugok = Array.from({ length: 6 }, () => ujRugo(root, RUGO.r, RUGO.jelzes)), tasak = ujTasak(root), sulyok = [0, 1].map(() => sulyKeszlet(root)), agyuk = ([-1, 1] as const).map((o) => ({ o, ...agyuKeszlet(root, o) }));
 
   // ------------------------------------------------------- a játékosok
   const cimkek = eletCimkek(root, shot.pitch), csontok = COLORS.map((c) => csontvaz(root, c)), kedv = new Kedv(COLORS.length);
@@ -133,8 +167,8 @@ export function torony(): View<DontoState> {
     return g;
   });
   // Léghajó a névtáblával: a torony mögött, a bal szélen lebeg.
-  const hajo = put(root, new Group(), -8.45, 3.5, 0.4);
-  hajo.scale.setScalar(0.58);
+  const hajo = put(root, new Group(), -5.6, HAJO, -5);
+  hajo.scale.setScalar(0.66);
   { const g = put(hajo, new Group()); oval(g, T.krem, 0, 1.55, -0.3, 2.3, 0.95, 0.95); rim(g, T.barack, 0, 1.55, -0.3, 0.9, 0.1).rotation.y = Math.PI / 2; oval(g, T.barack, 2.15, 1.55, -0.3, 0.3); for (const r of [0, Math.PI / 2]) box(g, T.barack, -2.1, 1.55, -0.3, 0.9, 1.5, 0.12, 0.05).rotation.x = r; for (const o of [-1, 1]) oszlop(g, T.fa2, o * 1.6, 0.65, -0.1, 0.04, 0.7); ossze(g); }
   { const g = put(hajo, new Group()); box(g, T.kek2, 0, 0, -0.17, 5, 1.16, 0.3, 0.16); box(g, white, 0, 0, -0.02, 4.72, 0.9, 0.14, 0.1); ossze(g); felirat(hajo, FINALS.torony, 4.3, 0.8, 0, 0, 0.09, ink); }
 
@@ -154,6 +188,7 @@ export function torony(): View<DontoState> {
     for (const g of gyuruk) { g.t = 9; g.m.visible = false; }
     for (const c of csikok) c.ero = 0;
     nyul.fill(1); dol.fill(0); pat.fill(9); volt.fill(0);
+    for (const a of agyuk) a.reset();
     fal.reset(); kedv.reset(); loccs.clear(); szilank.clear();
   }
 
@@ -169,6 +204,7 @@ export function torony(): View<DontoState> {
       else if (e.type === 'drop') { particles.dust(p.x, p.y, z, 6, 3.4); szilank.burst(p.x, p.y, 0.7, 5, T.kek, 4, 0.16, savY); }
       else if (e.type === 'hit') {
         const nagy = e.cue === 'pukk';
+        if (e.cue === 'loccs') { loccs.burst(p.x, p.y + 1.1, z, 26, SZIN.sav, 8, 0.22, savY); loccs.burst(p.x, p.y + 1.1, z, 12, SZIN.hab, 6, 0.15, savY); }
         particles.burst(p.x, p.y + 1.3, z + 0.4, nagy ? 16 : 8, COLORS[e.slot], nagy ? 8 : 5);
         gyuruz(p.x, p.y + 1.2, z, nagy ? 2.3 : 1.4);
         if (nagy) { particles.burst(p.x, p.y + 1.3, z + 0.4, 12, '#ffffff', 9); remeg = Math.max(remeg, 0.34); }
@@ -191,9 +227,9 @@ export function torony(): View<DontoState> {
         szakasz = t.szakasz;
       }
       sav.mutat(savY, time, 0, 0); sav.mesh.scale.y = 1.5; sav.mesh.position.z = 9;
-      hatter.mutat(t.ut, savY, time);
+      hatter.mutat(0, savY, time);
       const jon = t.valt > 0 && t.szakasz < 3 ? 1 - t.valt / 3 : 0;
-      fal.mutat(t.ut, csucs ? csucs.y : null, t.szakasz > 1, time, dt, elso, (x) => csobban(x, 16, 8, -1), jon);
+      fal.mutat(0, csucs ? csucs.y : null, t.szakasz > 1, time, dt, elso, (x) => csobban(x, 16, 8, -1), jon);
       // Oldalra dől és a savba zuhan a torony letört teteje.
       dolt += dt;
       torott.visible = dolt < 2.6;
@@ -221,6 +257,7 @@ export function torony(): View<DontoState> {
       // ------------------------------------------------ rugó, súly, tasak
       parosit(rugok, t.rugok).forEach((f, n) => { const q = f && sor.find((r) => Math.abs(r.y - f.y) < 0.03 && tavol(r, f.x) === 0), polc = q && polcok.find((o) => o.id === q.id); rugok[n].mutat(!!f, f?.x, (f?.y ?? 0) + (polc?.dip ?? 0), 0.1, f?.k); });
       parosit(sulyok, t.sulyok).forEach((f, n) => sulyok[n].mutat(f, savY, time));
+      for (const a of agyuk) a.mutat(t.lovesek.find((g) => g.o === a.o), time, dt, elso, !vege, (x, y, db) => { loccs.burst(x, y, 2.1, db, SZIN.sav, db > 1 ? 7 : 1.5, 0.2, savY, 0.5); if (db > 1) loccs.burst(x, y, 2.1, db >> 1, SZIN.hab, 5, 0.14, savY, 0.5); });
       tasak.mutat(!!t.tasak, t.tasak?.x, t.tasak?.y, 0.3, time);
       for (const r of ruganyok) { r.t += dt; r.node.position.x = r.o * (FEL + 0.2 + 0.42 * reng(r.t, 34, 7)); }
       for (const g of gyuruk) { g.t += dt; const u = g.t / 0.3; g.m.visible = u < 1; if (g.m.visible) { g.m.scale.set(g.r * (0.3 + 0.7 * Math.sqrt(u)), 1, g.r * 1.6 * (0.3 + 0.7 * Math.sqrt(u))); g.m.material.opacity = 0.9 * (1 - u); } }
@@ -259,7 +296,7 @@ export function torony(): View<DontoState> {
         if (mod === 0 && v > 10 && baj !== '' && bajota < 0.3) cel += 0.14;
         nyul[i] += (cel - nyul[i]) * (1 - Math.exp(-(mod === 1 ? 70 : 26) * dt));
         let sy = nyul[i], sx = 1 / Math.sqrt(sy), forog = 0;
-        const lapos = baj === 'fej' || baj === 'suly' ? 0.34 : baj === 'nyom' ? 0.5 : 0;
+        const lapos = baj === 'fej' || baj === 'suly' || baj === 'agyu' ? 0.34 : baj === 'nyom' ? 0.5 : 0;
         if (lapos && bajota < lapos + 0.5) {
           // Palacsinta, aztán rugózva visszaáll.
           const u = bajota < lapos ? smooth(bajota / 0.04) : Math.exp(-8 * (bajota - lapos)) * Math.cos(22 * (bajota - lapos));
@@ -298,16 +335,16 @@ export function torony(): View<DontoState> {
       felhok.forEach((g, n) => { const van = s.lives.some((l, i) => l === 0 && Math.sign(poses[i].x) === (n ? 1 : -1) && t.moz[i][0] !== 4); g.scale.setScalar(g.scale.x + ((van ? 1 : 0.001) - g.scale.x) * (1 - Math.exp(-6 * dt))); g.visible = g.scale.x > 0.02; });
 
       // ---------------------------------------------- léghajó és rázkódás
-      hajo.position.y = 3.5 + 0.12 * Math.sin(time * 0.9); hajo.rotation.z = 0.02 * Math.sin(time * 1.3);
+      hajo.position.y = HAJO + 0.12 * Math.sin(time * 0.9); hajo.rotation.z = 0.02 * Math.sin(time * 1.3);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 0.7;
       shot.x = r * Math.sin(time * 71);
       // A bemelegítésnél távolabbról néz, hogy a tábla alatt is mindenki látszódjon, a rajtnál pedig közel jön.
       tavolrol += ((s.bemutato && s.bemutato.n < s.bemutato.db ? 1 : 0) - tavolrol) * (elso ? 1 : 1 - Math.exp(-2.2 * dt));
-      shot.width = 19.9 + 3.2 * tavolrol; shot.height = 11.2 + 1.8 * tavolrol;
+      shot.width = KEP.width + 2.8 * tavolrol; shot.height = KEP.height + 1.6 * tavolrol;
       // Ha valaki kiugrana a kép tetején, a kamera lágyan utánaemelkedik, hogy mindenki végig látsszon.
       const legfelso = figures.reduce((m, f, i) => (f && !f.out && s.lives[i] > 0 ? Math.max(m, f.y + 2.5) : m), 0);
-      emel += (Math.max(0, Math.min(1.8, legfelso - 10.3)) - emel) * (1 - Math.exp(-6 * dt));
+      emel += (Math.max(0, Math.min(1.8, legfelso - 10.1)) - emel) * (1 - Math.exp(-6 * dt));
       shot.y = KOZEP + 0.5 * tavolrol + emel + r * Math.sin(time * 83 + 1);
     },
   };

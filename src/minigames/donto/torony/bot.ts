@@ -1,7 +1,7 @@
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { CSAP, esik, FEL, PLAFON, SZEL, tavol, TEMPO, type Kep, type Polc } from './state.ts';
+import { AGYU, CSAP, esik, FEL, PLAFON, SZEL, tavol, TEMPO, type Kep, type Polc } from './state.ts';
 
 /** Egy bot figyelme. Azt látja, amit a kijelzőn egy ember is: kinézi, hová érkezzen, és néha lecsap arra, aki alatta van. */
 export class ToronyBot {
@@ -73,6 +73,8 @@ export class ToronyBot {
     if (p.f === 2) ar -= 3;
     if (s.tasak && Math.abs(s.tasak.y - p.y) < 0.2 && folott > 0.9) ar -= 6 * Math.max(0, 1 - Math.abs(x - s.tasak.x));
     for (const r of s.rugok) if (Math.abs(r.y - p.y) < 0.1 && Math.abs(r.x - x) < 1) ar -= folott < 3.5 ? 1.6 : 0.3;
+    // Savágyú: nem arra a szintre érkezik, amelyiken épp átmenne a lövés.
+    for (const g of s.lovesek) { const mikor = Math.max(0, g.k) + (Math.max(0, (g.x - x) * g.o)) / AGYU.v; if (g.y > p.y && g.y < p.y + 1.6 && mikor > t - 0.45 && mikor < t + 0.6) ar += 4; }
     for (const w of s.sulyok) if (Math.abs(w.x - x) < 1.5 && w.y > p.y) ar += 3;
     arena.actors.forEach((b, j) => {
       if (j === slot || !(lives[j] > 0) || s.moz[j][0] > 3) return;

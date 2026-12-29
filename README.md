@@ -137,7 +137,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Kriokarate | Találd el a sáv közepét, de figyelj, néha gumi kerül a bakra |
 | Klóncsirke | A szélhez igazítsd az ütést, a csirke úgyis visszajön reklamálni |
 | Sugármosoda | Mosd le a világító koszt, aztán nézz fel az égre |
-| Vágd ketté! | Felezz szemre, a piócát pedig harmadold |
+| Vágd ketté! | Felezz szemre, az utolsót pedig harmadold |
 | Pukivacsora | Hallgasd meg Konort és Kolent, aztán tippeld meg sorban, mit ettek |
 
 [Az új játékok képernyői és telefonjai](docs/kepek/uj-jatekok.jpg) · [Szabályok](docs/UJ-JATEKOK.md)
@@ -176,7 +176,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Kriokarate | CIRKUSZI ELŐADÁS | Egyetlen sima jégtömb sincs: minden körben gumi, óriástömb, csel vagy dobszó jön. |
 | Klóncsirke | GYORSTÜZELÉS | Öt dobás lesz, de mindegyikre csak négy másodperced van célozni. |
 | Sugármosoda | SÁRBIRKÓZÁS | Minden kocsi egyenesen a sárgödörből jön, ezért szinte minden foltot háromszor kell átsúrolni. |
-| Vágd ketté! | HARMADOLÓS | Most nemcsak a piócát, hanem mindent két vonallal, három egyenlő részre kell vágni. |
+| Vágd ketté! | HARMADOLÓS | Most nemcsak az utolsót, hanem mindent két vonallal, három egyenlő részre kell vágni. |
 | Pukivacsora | VISSZAFELÉ | A sort fordítva kell megadnod: az utolsó pukival kezdd, és az elsővel fejezd be. |
 
 </details>

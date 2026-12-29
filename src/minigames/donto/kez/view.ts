@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, CapsuleGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, ConeGeometry, type Object3D,
+  CanvasTexture, CapsuleGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry, TorusGeometry, ConeGeometry, type Object3D,
 } from 'three';
 import { FINALS } from '../../../shared/dontok.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
@@ -15,8 +15,8 @@ import { orias, resz } from './kez3d.ts';
 import { BARD, bardHely, bardZ, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, JELZES, kozepe, MAROK_R, NEZO, ROBBAN, szelek, TAPS_Z, TENYER, TU_R, ZSINOR, type KezState } from './state.ts';
 
 const CUKOR = '#ea7d92', TINTA = '#2a3440';
-/** A gyűrött takaró ráncai nem vághatják el a rájuk festett jeleket: ennyivel kerülnek előrébb. */
-const ELORE = -5000;
+/** A takaróra fektetett jelek ennyivel kerülnek a felülete elé, hogy ne villogjanak. */
+const ELORE = -900;
 const KAMERA = { y: 0.42, z: -0.45 };
 
 /** A tenyér sziluettje: ugyanaz a forma, mint a kézé, az ellipszise tölti ki a lapot. `teli`: tömör, különben csak a körvonala. */
@@ -55,10 +55,10 @@ export function kez(): View<DontoState> {
   const terem = korterem(root), agyam = agy(root), arc = fejKellek(root), kezek = [orias(root, -1), orias(root, 1)];
 
   // ------------------------------------------------- a kéz jelei a takarón
-  const teli = tenyerkep(true), korvonal = tenyerkep(false), lapG = new PlaneGeometry(320 / 72, 400 / 72).rotateX(-Math.PI / 2);
+  const teli = tenyerkep(true), korvonal = tenyerkep(false), lapG = () => new PlaneGeometry(320 / 72, 400 / 72, 12, 14).rotateX(-Math.PI / 2);
   const arny = (map: CanvasTexture | null, color: string) => { const m = jel(color, 0); m.map = map; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = ELORE; return m; };
   const jelek = kezek.map((_, n) => {
-    const node = put(root, new Group()), belul = new Mesh(lapG, arny(teli, TINTA)), kor = new Mesh(lapG, arny(korvonal, TINTA)), gy = fekvo(new RingGeometry(MAROK_R - 0.2, MAROK_R, 48), arny(null, TINTA)), gyt = fekvo(new CircleGeometry(MAROK_R - 0.2, 40), arny(null, TINTA));
+    const node = put(root, new Group()), belul = new Mesh(lapG(), arny(teli, TINTA)), kor = new Mesh(lapG(), arny(korvonal, TINTA)), gy = fekvo(new RingGeometry(MAROK_R - 0.2, MAROK_R, 48), arny(null, TINTA)), gyt = fekvo(new RingGeometry(0.01, MAROK_R - 0.2, 40, 4), arny(null, TINTA));
     belul.renderOrder = 2; kor.renderOrder = 3;
     // A canvas teteje a kéz tövét mutatja.
     node.add(belul, kor, gy, gyt);
@@ -66,10 +66,10 @@ export function kez(): View<DontoState> {
     return { node, belul, kor, gy, gyt };
   });
   // Célkereszt: ide hajítja azt, akit fölkapott.
-  const cel = COLORS.map((c) => c), celGy = fekvo(new RingGeometry(HUPPAN_R - 0.28, HUPPAN_R, 48), arny(null, '#ffffff')), celT = fekvo(new CircleGeometry(HUPPAN_R - 0.28, 40), arny(null, '#ffffff')), celK = fekvo(new RingGeometry(HUPPAN_R, HUPPAN_R + 0.1, 48), arny(null, TINTA));
+  const celGy = fekvo(new RingGeometry(HUPPAN_R - 0.28, HUPPAN_R, 48), arny(null, '#ffffff')), celT = fekvo(new RingGeometry(0.01, HUPPAN_R - 0.28, 40, 4), arny(null, '#ffffff')), celK = fekvo(new RingGeometry(HUPPAN_R, HUPPAN_R + 0.1, 48), arny(null, TINTA));
   root.add(celGy, celT, celK);
   const nyilM = arny(null, TINTA), nyilak = Array.from({ length: 8 }, () => { const o = nyil(nyilM); root.add(o); return o; });
-  const savM = arny(null, TINTA), savJ = fekvo(new PlaneGeometry(1, TAPS_Z * 2), savM); root.add(savJ);
+  const savM = arny(null, TINTA), savJ = fekvo(new PlaneGeometry(1, TAPS_Z * 2, 26, 8), savM); root.add(savJ);
   const csillag = new Zapor(90, 'szilank', 0.5), toll = new Zapor(70, 'szilank', 1.1), csepp = new Zapor(70, 'csepp', 0.5);
   root.add(csillag.mesh, toll.mesh, csepp.mesh);
 
@@ -79,7 +79,7 @@ export function kez(): View<DontoState> {
     const g = resz().rak(new SphereGeometry(0.56, 24, 18).scale(1.12, 1, 1), CUKOR, 0, 0, 0);
     for (let i = 0; i < 3; i++) g.rak(new TorusGeometry(0.555 - 0.05 * Math.abs(i - 1), 0.075, 8, 30).rotateY(Math.PI / 2), '#fff4ee', (i - 1) * 0.36, 0, 0);
     for (const o of [-1, 1]) g.rak(new ConeGeometry(0.5, 0.62, 8, 1, true).rotateZ(o * Math.PI / 2).scale(1, 1, 0.55), '#f7b9c4', o * 0.86, 0, 0).rak(new SphereGeometry(0.16, 10, 8), CUKOR, o * 0.62, 0, 0);
-    const m = g.kesz(test); m.material = (m.material as typeof m.material & { clone(): never }); (m.material as unknown as { side: number }).side = DoubleSide;
+    const m = g.kesz(test), a = (m.material as MeshStandardMaterial).clone(); a.side = DoubleSide; m.material = a;
     const feny = derenges('#ffd98a', 3.4); feny.renderOrder = 4; feny.rotation.x = -shot.pitch * Math.PI / 180; root.add(feny);
     const gyuru = fekvo(new RingGeometry(0.85, 1.08, 40), arny(null, '#ffffff')); root.add(gyuru);
     return { node, test, feny, gyuru, id: -1, x: 0, y: 0, z: 0, volt: -9, ugr: new Rugo(1, 4, 0.3), nyom: Array.from({ length: 6 }, () => { const o = oval(root, '#f7b9c4', 0, -20, 0, 0.2); o.castShadow = false; return o; }) };
@@ -105,7 +105,7 @@ export function kez(): View<DontoState> {
   for (const b of bombak) for (const m of [b.gyuru.material, b.telik.material]) { m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = ELORE; }
   const bardok = [0, 1].map(() => bardKellek(root, BARD.hossz, 1.9));
   const rud = put(root, new Group()); { const c = oszlop(rud, SZIN.fem2, 0, 0, 0, 0.17, 30); c.rotation.z = Math.PI / 2; for (const o of [-1, 1]) oval(rud, '#efb9aa', o * 8.3, 0, 0, 0.36); }
-  const bardJel = fekvo(new PlaneGeometry(1, 0.34), arny(null, TINTA)); root.add(bardJel);
+  const bardJel = fekvo(new PlaneGeometry(1, 0.34, 40, 1), arny(null, TINTA)); root.add(bardJel);
   const bardArny = [0, 1].map(() => { const o = fekvo(new CircleGeometry(1, 28), arny(null, TINTA)); root.add(o); return o; });
   // Óriás injekciós tű: üveghenger, benne rózsaszín löttyel, alul a hegye.
   const lotty = zsele('#e79ab4', { atlatszo: 0.95 }), uvegM = new MeshBasicMaterial({ color: '#dff0f7', transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false });
@@ -117,7 +117,7 @@ export function kez(): View<DontoState> {
     for (let i = 0; i < 4; i++) box(node, TINTA, 0, 2.4 + i * 0.5, 0.76, i % 2 ? 0.3 : 0.5, 0.07, 0.04, 0.01).castShadow = false;
     oszlop(node, white, 0, 4.44, 0, 0.98, 0.2);
     const dug = put(node, new Group()); oszlop(dug, SZIN.sotet, 0, 0, 0, 0.66, 0.22); oszlop(dug, white, 0, 1.1, 0, 0.16, 2.1); oszlop(dug, white, 0, 2.2, 0, 0.7, 0.22);
-    const g1 = fekvo(new RingGeometry(TU_R - 0.14, TU_R, 40), arny(null, SZIN.veszely)), g2 = fekvo(new CircleGeometry(TU_R - 0.14, 36), arny(null, SZIN.veszely)), kereszt = put(root, new Group());
+    const g1 = fekvo(new RingGeometry(TU_R - 0.14, TU_R, 40), arny(null, SZIN.veszely)), g2 = fekvo(new RingGeometry(0.01, TU_R - 0.14, 36, 3), arny(null, SZIN.veszely)), kereszt = put(root, new Group());
     for (let i = 0; i < 4; i++) { const v = fekvo(new PlaneGeometry(0.16, 0.7), g1.material); v.rotation.y = i * Math.PI / 2; v.position.set(Math.sin(i * Math.PI / 2) * TU_R, 0, Math.cos(i * Math.PI / 2) * TU_R); kereszt.add(v); }
     root.add(g1, g2);
     return { id: -1, node, le, dug, g1, g2, kereszt };
@@ -125,7 +125,7 @@ export function kez(): View<DontoState> {
   // Bilincs: két karika és tizenkét láncszem.
   const lanc = put(root, new Group()), karika = [0, 1].map(() => { const g = put(lanc, new Group()); const a = rim(g, SZIN.fem2, 0, 0, 0, 0.74, 0.14); a.castShadow = true; box(g, TINTA, 0, 0.74, 0, 0.4, 0.34, 0.34, 0.08); return g; });
   const szemG = new TorusGeometry(0.2, 0.065, 8, 16), szemek = Array.from({ length: 13 }, () => { const m = put(lanc, new Mesh(szemG, enamel('#8197a6'))); m.castShadow = true; return m; });
-  const lancJel = fekvo(new PlaneGeometry(1, 0.2), arny(null, TINTA)); root.add(lancJel);
+  const lancJel = fekvo(new PlaneGeometry(1, 0.2, 24, 1), arny(null, TINTA)); root.add(lancJel);
   const parnaG = new CapsuleGeometry(0.34, 0.5, 6, 14).rotateZ(Math.PI / 2).scale(1, 0.72, 1.15), parnak = Array.from({ length: 7 }, () => { const node = put(root, new Group()), m = put(node, new Mesh(parnaG, enamel('#fbf8fb'))); m.castShadow = true; const s = COLORS.map((c) => { const r = rim(node, c, 0, 0, 0, 0.29, 0.07); r.rotation.y = Math.PI / 2; r.scale.set(1.2, 0.85, 1); return r; }); return { id: -1, node, s }; });
   const rengM = arny(null, '#ffffff'), rengGy = fekvo(new RingGeometry(0.72, 1, 72), rengM), rengB = arny(null, '#ffffff'), rengK = fekvo(new RingGeometry(0.9, 1, 72), rengB); root.add(rengGy, rengK);
 
@@ -136,13 +136,30 @@ export function kez(): View<DontoState> {
   // A lábtámlán lévő kiírás és alatta a kórlap.
   const felirat = gauge(root, 0, -1.2, FEL_Z + 1.34, 12.4, 1.2, 16);
 
-  let szakasz = 0, remeg = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], szemx = 0, konf = 0;
+  let szakasz = 0, remeg = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], konf = 0;
   const utes: Utes[] = Array.from({ length: 4 }, () => ({ x: 0, z: 0, t: 9, ero: 0 })); let kovU = 0;
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, holVolt = COLORS.map(() => 0), forgas = COLORS.map(() => 0);
   const ut = (x: number, z: number, ero: number) => { const u = utes[kovU = (kovU + 1) % utes.length]; u.x = x; u.z = z; u.t = 0; u.ero = ero; };
   const talaj = (x: number, z: number, time: number) => agyam.magas(x, z, time, utes, elozo);
-  /** A takaró ráncára fektet egy jelet. */
   const fektet = (o: Object3D, x: number, z: number, time: number, fel = 0.06) => o.position.set(x, talaj(x, z, time) + fel, z);
+  // Ami a takaróra van festve, az a ráncait is követi, a leszakadt oldalon pedig lehajlik.
+  const foltok = [...jelek.flatMap((j) => [j.belul, j.kor, j.gy, j.gyt]), celGy, celT, celK, ...nyilak, savJ, bardJel, ...bardArny, ...tuk.flatMap((o) => [o.g1, o.g2]), lancJel, ...gyuruk, ...cukrok.map((c) => c.gyuru), ...bombak.flatMap((b) => [b.gyuru, b.telik])]
+    .map((m, n) => { const g = m.geometry.getAttribute('position'); m.frustumCulled = false; return { m, g, alap: Float32Array.from(g.array), fel: 0.05 + (n % 5) * 0.006 }; });
+  const simit = (bal: number, jobb: number, ol: number, time: number) => {
+    for (const { m, g, alap, fel } of foltok) {
+      const p = m.parent!;
+      if (!m.visible || !p.visible) continue;
+      const px = p === root ? 0 : p.position.x, pz = p === root ? 0 : p.position.z, tukor = p.scale.x < 0 ? -1 : 1, c = Math.cos(m.rotation.y), sn = Math.sin(m.rotation.y);
+      if (p !== root) p.position.y = 0;
+      m.position.y = 0;
+      for (let i = 0; i < g.count; i++) {
+        const lx = alap[i * 3] * m.scale.x, lz = alap[i * 3 + 2] * m.scale.z, x = px + tukor * (m.position.x + lx * c + lz * sn), z = pz + m.position.z - lx * sn + lz * c;
+        const kint = ol > 0 ? x - jobb : ol < 0 ? bal - x : 0;
+        g.setY(i, (kint > 0.1 ? -0.3 - kint : talaj(x, Math.max(-FEL_Z, Math.min(FEL_Z, z)), time) + fel) / (m.scale.y || 1));
+      }
+      g.needsUpdate = true;
+    }
+  };
 
   function reset() {
     szakasz = 0; remeg = 0; elozo = null; kezMod = ['', '']; pan = 0;
@@ -178,7 +195,6 @@ export function kez(): View<DontoState> {
         }
         szakasz = k;
       }
-      const agydb = agyam.darab;
       agyam.mutat(t, time, dt, utes);
 
       // ---------------------------------------------------------- a kezek
@@ -216,7 +232,7 @@ export function kez(): View<DontoState> {
       const tart = t.kezek.find((h) => h.m === 'tart' || h.m === 'hajit'), repul = t.baj.findIndex((b, i) => b === 'marok' && figures[i]?.air && t.ota[i] < IDO.tart + IDO.hajit + IDO.repul + 0.2), aldozat = tart && tart.a >= 0 ? tart.a : repul;
       celGy.visible = celT.visible = celK.visible = !vege && aldozat >= 0 && (!!tart);
       if (tart && celGy.visible) {
-        const lukt = 1 + 0.06 * Math.sin(time * 15), szin = COLORS[aldozat] ?? cel[0];
+        const lukt = 1 + 0.06 * Math.sin(time * 15), szin = COLORS[aldozat];
         for (const o of [celGy, celT, celK]) { fektet(o, tart.tx, tart.tz, time, 0.12); o.scale.setScalar(lukt); }
         celGy.material.color.set(szin); celT.material.color.set(szin); celGy.material.opacity = 1; celT.material.opacity = 0.38 + 0.14 * Math.sin(time * 15); celK.material.opacity = 0.9;
         izgat = 1;
@@ -234,9 +250,8 @@ export function kez(): View<DontoState> {
 
       // -------------------------------------------------- a Páciens feje
       const nez = t.cukor[0], cx = nez?.x ?? 0, cz = nez?.z ?? 2;
-      szemx = cx;
       const gyoz = vege && s.win.length ? poses[s.win[0]] : null;
-      arc.mutat(time, dt, gyoz?.x ?? szemx, gyoz?.y ?? (nez?.y ?? 1), gyoz?.z ?? cz, t.kezek[0]?.m === 'alszik' ? 0.25 : 1, faj, izgat);
+      arc.mutat(time, dt, gyoz?.x ?? cx, gyoz?.y ?? (nez?.y ?? 1), gyoz?.z ?? cz, t.kezek[0]?.m === 'alszik' ? 0.25 : 1, faj, izgat);
       terem.tal.visible = !!t.ol; if (t.ol) terem.tal.position.x = t.ol * 6.4;
       terem.mutat(time, vege ? 0 : gond);
 
@@ -247,14 +262,14 @@ export function kez(): View<DontoState> {
         const o = cukrok[n];
         o.node.visible = o.feny.visible = !!c; o.gyuru.visible = !!c && c.h === -1;
         if (!c) { for (const q of o.nyom) q.position.y = -20; return; }
-        const gazda = c.h >= 0 ? poses[c.h] : null, meret = figures[c.h]?.air ? 1 : 1;
+        const gazda = c.h >= 0 ? poses[c.h] : null;
         if (o.volt !== c.h) { o.ugr.ide(1.55); o.volt = c.h; }
         const m = o.ugr.fele(1, dt);
         const ty = gazda ? gazda.node.position.y + talajok[c.h] + 2.05 : c.y + (c.h === -1 && c.y < 3 ? talaj(c.x, c.z, time) : 0) + 0.55 + (c.y < 0.05 && c.h === -1 ? 0.22 + 0.16 * Math.sin(time * 5) : 0);
         const f = gazda ? 1 - Math.exp(-40 * dt) : 1;
         o.x += ((gazda?.x ?? c.x) - o.x) * f; o.y += (ty - o.y) * f; o.z += ((gazda?.z ?? c.z) + (gazda ? 0.1 : 0) - o.z) * f;
         const r = gazda ? gond * 0.09 : 0;
-        o.node.position.set(o.x + r * Math.sin(time * 61), o.y + r * Math.sin(time * 53), o.z); o.node.scale.setScalar(m * meret * (gazda ? 1.12 : 1.2));
+        o.node.position.set(o.x + r * Math.sin(time * 61), o.y + r * Math.sin(time * 53), o.z); o.node.scale.setScalar(m * (gazda ? 1.12 : 1.2));
         const repulo = c.h === -1 && c.y > 0.4;
         if (repulo) o.test.rotation.z -= dt * 17; else o.test.rotation.z += (0.25 * Math.sin(time * 2.6) - o.test.rotation.z % (Math.PI * 2)) * Math.min(1, dt * 12);
         o.test.rotation.y = repulo ? 0 : 0.5 * Math.sin(time * 1.7);
@@ -383,6 +398,7 @@ export function kez(): View<DontoState> {
       });
 
       if (vege && (konf -= dt) <= 0) { konf = 0.3; const g = poses[s.win[0]]; if (g) particles.burst(g.x + (Math.random() - 0.5) * 4, 3 + Math.random() * 2, g.z - 0.4, 7, COLORS[s.win[0]], 7); }
+      simit(bal, jobb, k >= 3 ? t.ol : 0, time);
       // -------------------------------------------- felirat és rázkódás
       const mp = Math.ceil(t.valt), utes2 = t.kezek.some((h) => h.m === 'emel' || h.m === 'csap' || h.m === 'csel'), csippent = t.kezek.some((h) => h.m === 'csip' || h.m === 'pocok');
       const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : tart ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `HAJRÁ: ${mp}`, '#ffc27a'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : k === 4 ? ['TELE CSÍK = RENGÉS A TÖBBIEKRE', '#ffe3a8'] : s.t > 4 && s.t < 9 ? ['TARTSD MEG: TELE CSÍK = +1 ÉLET', '#ffe3a8'] : [FINALS.kez, '#d9efe0'];
@@ -392,9 +408,8 @@ export function kez(): View<DontoState> {
       // Ha lecsuklott az egyik szárny, lassan a megmaradt fél felé fordul.
       const kf = elso ? 1 : 1 - Math.exp(-1.4 * dt);
       pan += ((k >= 3 ? 0.66 * kozep : 0) - pan) * kf; tavol += ((k >= 3 ? 1 : 0) - tavol) * kf;
-      shot.width = 24.2 - 2.6 * tavol; shot.height = shot.width * 9 / 16; shot.z = KAMERA.z - 0.35 * tavol;
+      shot.width = 24.2 - 1.9 * tavol; shot.height = shot.width * 9 / 16; shot.z = KAMERA.z + 0.55 * tavol;
       shot.x = pan + r * Math.sin(time * 71); shot.y = KAMERA.y + r * Math.sin(time * 83 + 1);
-      void agydb;
     },
   };
 }

@@ -178,7 +178,7 @@ export class Kez implements Rules<DontoState> {
     if (this.end < Infinity) { this.lecseng(dt); return; }
     this.jelenlet();
     if (!this.maradt().length) { this.end = this.t; return; }
-    this.szakaszol(dt);
+    this.szakaszol();
     if (this.t >= this.kovetkezo) this.kiad();
     this.mozog(dt);
     this.cukorka(dt);
@@ -210,7 +210,7 @@ export class Kez implements Rules<DontoState> {
     if (this.szakasz < 3 || this.ol < 0) blocks.push(fal(FEL_X + 0.5, 0, 1, 12));
     this.level = { blocks, killY: -30 };
   }
-  private szakaszol(_dt: number): void {
+  private szakaszol(): void {
     const { szakasz } = this.terv, { rng, actors } = this.arena, k = this.szakasz;
     if (k === 2 && !this.ol && this.t >= szakasz[2] - 2.9) {
       // Az a szárny csúszik le, amelyiken kevesebben állnak.
@@ -273,7 +273,7 @@ export class Kez implements Rules<DontoState> {
     f.t += dt; a.vx = a.vz = a.vy = 0; a.grounded = false;
     if (f.mi === 'marok') {
       const h = this.kezek[f.n];
-      if (!h || (h.m !== 'tart' && h.m !== 'hajit' && h.m !== 'fog')) { p0(this.szemely[i]); return; }
+      if (!h || (h.m !== 'tart' && h.m !== 'hajit' && h.m !== 'fog')) { this.szemely[i].fogva = null; return; }
       a.x = h.x; a.z = h.z + 0.35; a.y = Math.max(0, h.y - 2.1);
       return;
     }
@@ -391,11 +391,11 @@ export class Kez implements Rules<DontoState> {
 
   // ------------------------------------------------------------- a cukorka
 
-  /** Kipattan a kezéből. `kitol`: a fejesugró felé könnyebben jut, mert mögé esik. */
-  private kiejt(i: number, felé?: { x: number; z: number }): void {
+  /** Kipattan a kezéből. `fele`: aki kiütötte, afelé pattan, különben előre. */
+  private kiejt(i: number, fele?: { x: number; z: number }): void {
     const c = this.nala(i), a = this.arena.actors[i], { rng } = this.arena;
     if (!c) return;
-    const w = felé ? Math.atan2(felé.x - a.x, felé.z - a.z) + rng.range(-0.6, 0.6) : rng.range(-1.7, 1.7), v = rng.range(3, 4.8);
+    const w = fele ? Math.atan2(fele.x - a.x, fele.z - a.z) + rng.range(-0.6, 0.6) : rng.range(-1.7, 1.7), v = rng.range(3, 4.8);
     Object.assign(c, { h: -1, x: a.x, y: a.y + 1.5, z: a.z, vx: Math.sin(w) * v, vy: 8.5, vz: Math.cos(w) * v, volt: i, tilt: 0.9, hever: 0, ut: -1 });
     this.szemely[i].gyava = 0;
   }
@@ -513,7 +513,7 @@ export class Kez implements Rules<DontoState> {
         // A földön heverő cukorkára nem csap: arra a felcsippentés jár.
         if (!this.elok().length || (sajat && sajat.h < 0 && this.cukor.length > h.cukor)) { h.var = 0.15; return; }
         // A bárdok közé nem nyúl be.
-        if (this.bard !== null && h.tz + TENYER_ELOL > bardZ(this.bard + 1) - 0.4) { h.var = 0.15; return; }
+        if (this.bard !== null && h.tz + TENYER.z > bardZ(this.bard + 1) - 0.4) { h.var = 0.15; return; }
         // Egyszerre csak az egyik kéz készülhet, különben nincs hová menekülni.
         if (this.kezek.some((q) => q !== h && ['emel', 'csap', 'nyul', 'fog', 'soprok', 'sopor', 'tapsk', 'taps'].includes(q.m) && q.k < 0.6)) { h.var = 0.2; return; }
         this.tamad(h);
@@ -918,7 +918,4 @@ export class Kez implements Rules<DontoState> {
     };
   }
 }
-/** Idáig ér előre a lecsapó tenyér. */
-const TENYER_ELOL = 2.5;
-const p0 = (p: Szemely) => { p.fogva = null; };
 const r = (n: number) => Math.round(n * 100) / 100;

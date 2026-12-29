@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { box, cap, enamel, oval, put, rim, white } from '../../asztal.ts';
 import { smooth } from '../../kozos.ts';
 import { oszlop, SZIN } from '../kellek.ts';
-import { ARNYAS, BOR, KOROM, PIZSAMA, PIZSAMA2, resz, VARRAT } from './kez3d.ts';
+import { ARNYAS, BOR, PIZSAMA, PIZSAMA2, resz, VARRAT } from './kez3d.ts';
 import { FEL_X, FEL_Z, HASAD, NEZO, type KezState } from './state.ts';
 
 /** Halvány korall és kék csíkok, krémszín alapon. */
@@ -49,7 +49,7 @@ export function agy(root: Object3D) {
     r.setAttribute('position', pa); r.setAttribute('normal', g.getAttribute('normal')); r.setAttribute('uv', g.getAttribute('uv')); r.setIndex(reszek[n]);
     const m = new Mesh(r, anyag); m.receiveShadow = m.castShadow = true; m.frustumCulled = false; belso.add(m);
     const [x0, x1] = n === 1 ? [-HASAD, HASAD] : n ? [HASAD, FEL_X] : [-FEL_X, -HASAD], x = (x0 + x1) / 2, w = x1 - x0;
-    box(belso, '#f3f6f7', x, -0.85, 0, w - 0.04, 1.2, FEL_Z * 2 - 0.1, 0.22);
+    box(belso, '#f3f6f7', x, -1.2, 0, w - 0.04, 0.9, FEL_Z * 2 - 0.1, 0.22);
     box(belso, KERET, x, -1.62, 0, w - 0.02, 0.4, FEL_Z * 2 + 0.5, 0.12);
     // Visszahajtott lepedő a takaró felső szélén.
     const haj = put(belso, new Mesh(new RoundedBoxGeometry(w + 0.02, 0.62, 1.25, 5, 0.3), enamel('#f7f8fb')), x, 0.02, -FEL_Z - 0.42); haj.castShadow = haj.receiveShadow = true;
@@ -62,7 +62,6 @@ export function agy(root: Object3D) {
     }
     return { csuklo, belso, szog: 0, v: 0 };
   });
-  // Varrás ott, ahol majd elválik.
   // Lábtámla elöl: rajta a kiírás. Fejtámla hátul.
   box(root, white, 0, -1.35, FEL_Z + 0.95, 14.6, 1.75, 0.5, 0.24);
   for (const o of [-1, 1]) { oszlop(root, KERET, o * 7.6, -1.6, FEL_Z + 0.95, 0.32, 3.2); oval(root, KORALL, o * 7.6, 0.1, FEL_Z + 0.95, 0.42); }
@@ -73,7 +72,7 @@ export function agy(root: Object3D) {
   for (const o of [-1, 1]) { oszlop(root, KERET, o * 8.6, 0.6, -9.6, 0.36, 6.6); oval(root, KORALL, o * 8.6, 4.1, -9.6, 0.5); }
 
   let elso = true, csavart = -1;
-  const f = { gyur: 0, belul: 0 };
+  const f = { gyur: 0 };
   /** A takaró magassága egy pontban, ugyanez viszi a figurákat is. */
   const magas = (x: number, z: number, time: number, utes: readonly Utes[], s: KezState | null): number => {
     let y = 0.045 * Math.sin(time * 1.4) * Math.cos(x * 0.22) * Math.cos(z * 0.35);
@@ -90,7 +89,6 @@ export function agy(root: Object3D) {
   };
   return {
     magas,
-    darab,
     mutat(s: KezState, time: number, dt: number, utes: readonly Utes[]) {
       f.gyur += ((s.szakasz >= 2 ? 1 : 0) - f.gyur) * (elso ? 1 : 1 - Math.exp(-4 * dt));
       for (let j = 0; j < sorok; j++) for (let i = 0; i <= NX; i++) {
@@ -218,4 +216,3 @@ export function korterem(root: Object3D) {
     },
   };
 }
-export { KOROM };

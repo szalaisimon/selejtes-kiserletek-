@@ -65,7 +65,7 @@ export function orias(root: Object3D, o: -1 | 1) {
     .rak(new SphereGeometry(1, 22, 14).scale(1.02, 0.56, 0.8), BOR, 0, 0.02, -2.15);
   for (let i = 0; i < 4; i++) tenyer.rak(new SphereGeometry(0.47, 18, 12).scale(1, 0.82, 0.95), BOR, 1.0 - i * 0.67, 0.1, 0.22 - [0, 0, 0.05, 0.16][i]);
   tenyer.rak(new CapsuleGeometry(0.035, 1.5, 3, 6), VARRAT, -0.25, 0.51, -1.05, 0, 0, 1.25);
-  for (let i = 0; i < 5; i++) tenyer.rak(new BoxGeometry(0.07, 0.06, 0.42), VARRAT, -0.82 + i * 0.29, 0.5, -1.05 + (i - 2) * 0.0, 0, 0.15 * (i % 2 ? 1 : -1));
+  for (let i = 0; i < 5; i++) tenyer.rak(new BoxGeometry(0.07, 0.06, 0.42), VARRAT, -0.82 + i * 0.29, 0.5, -1.05, 0, 0.15 * (i % 2 ? 1 : -1));
   tenyer.kesz(kez);
 
   const ujjak = [0, 1, 2, 3].map((i) => {
@@ -93,7 +93,7 @@ export function orias(root: Object3D, o: -1 | 1) {
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; cs.rak(new BoxGeometry(0.07, 0.07, 0.42), VARRAT, Math.sin(a) * 0.93, Math.cos(a) * 0.93, 0.35 + (i % 2 ? 0.04 : -0.04)); }
   cs.rak(new CylinderGeometry(1.0, 0.98, 0.55, 30, 1, true).rotateX(Math.PI / 2), '#f7fafc', 0, 0, 1.05);
   cs.kesz(csuk);
-  const cimke = lcd(csuk, 1.25, 0.46, 0, 1.02, 1.05, 90); cimke.draw('SELEJT', (c, a, b) => { c.fillStyle = '#f7fafc'; c.fillRect(0, 0, a, b); c.fillStyle = '#2b3a3c'; c.font = `900 ${b * 0.86}px Tabla, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SELEJT', a / 2, b * 0.55, a * 0.94); });
+  const cimke = lcd(csuk, 1.25, 0.46, 0, 1.02, 1.05, 90); cimke.mesh.rotation.z = Math.PI; cimke.draw('SELEJT', (c, a, b) => { c.fillStyle = '#f7fafc'; c.fillRect(0, 0, a, b); c.fillStyle = '#2b3a3c'; c.font = `900 ${b * 0.86}px Tabla, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SELEJT', a / 2, b * 0.55, a * 0.94); });
   const ujja = (parent: Object3D, h0: number) => { const s = resz(), db = 7; for (let i = 0; i < db; i++) s.rak(new CylinderGeometry(1.22 + 0.03 * (i % 2), 1.22, (1 - h0) / db + 0.002, 26, 1, true).rotateX(Math.PI / 2), i % 2 ? PIZSAMA2 : PIZSAMA, 0, 0, h0 + (i + 0.5) * (1 - h0) / db); s.rak(new TorusGeometry(1.2, 0.13, 8, 30).scale(1, 1, 0.3), PIZSAMA2, 0, 0, h0); s.kesz(parent); };
   ujja(alkar, 0.42); ujja(felkar, 0);
   const konyokG = resz().rak(new SphereGeometry(1.24, 22, 16), PIZSAMA, 0, 0, 0); const konyokM = konyokG.kesz(karok);
@@ -104,7 +104,7 @@ export function orias(root: Object3D, o: -1 | 1) {
   return {
     node, karok, kez,
     reset() { uj = true; },
-    /** `time`: folyamatos óra a lengésekhez, `gond`: a cukorka baja, 0-1: ettől remeg a mutatóujja. */
+    /** `time`: folyamatos óra a lengésekhez. */
     mutat(h: Keze | undefined, time: number, dt: number) {
       node.visible = karok.visible = !!h && h.m !== 'alszik';
       if (!h || h.m === 'alszik') { uj = true; return; }
@@ -167,7 +167,7 @@ export function orias(root: Object3D, o: -1 | 1) {
       });
       if (uj) { ha.ide(t.h[0]); hb.ide(t.h[1]); szet.ide(t.szet); }
       szet.fele(t.szet, dt);
-      const be = ha.fele(t.h[0], dt), hj = hb.fele(t.h[1], dt), okes = okeIgy += ((h.m === 'oke' ? 1 : 0) - okeIgy) * (1 - Math.exp(-8 * dt));
+      const be = ha.fele(t.h[0], dt), hj = hb.fele(t.h[1], dt), okes = (okeIgy += ((h.m === 'oke' ? 1 : 0) - okeIgy) * (1 - Math.exp(-8 * dt)));
       huvelyk.rotation.set(0.55 * Math.max(0, be), 0.72 - 0.75 * be + okes * 0.45, 0); hk.rotation.set(0.3 * hj, -0.75 * hj - 0.12, 0); hv.rotation.set(0.15 * hj, -0.55 * hj - 0.08, 0);
 
       // Kar: a csuklótól a hátul lebegő könyökig, onnan a vállig.
@@ -179,8 +179,6 @@ export function orias(root: Object3D, o: -1 | 1) {
       feszit(alkar, csuklo, konyok, 1); feszit(felkar, konyok, vall, 1);
       konyokM.position.copy(konyok);
       csuk.position.copy(csuklo); csuk.quaternion.copy(alkar.quaternion);
-      // A karszalag felirata mindig fölül legyen.
-      csuk.rotateZ(0);
       uj = false;
     },
   };

@@ -1,11 +1,24 @@
-## Újdonságok az 1.4.3-ban
+## Újdonságok az 1.5.0-ban
 
-- **Új döntő: Billenő tálca**, a Petricsészék helyén. A tálca arra dől, ahol többen álltok, alatta sav van. Lökhetitek egymást, a bombát és a golyót is. A kiesők a telefonjukról golyót guríthatnak a többiek közé.
-- Próbát csak gombbal lehet indítani, betűre már semmi nem indul el, és futó játékot nem szakít félbe.
-- A minijátékok sorsolásánál mindig több játék közül dől el, mi jön. A dob gyenge gépen is pörög.
-- Gyors nyomkodásnál a telefon oldala nem dob hibát.
+**Négy új döntő**, mindegyikben mást csinál a második gomb:
+- **A Páciens keze** - tartsd magadnál a cukorkát, és az utolsó pillanatban dobd másra.
+- **Fagyasztó** - fújd jégkockává a másikat, és csúsztasd a gödörbe.
+- **Savtorony** - mássz a sav elől, és rántsd le, aki fölötted van.
+- **Nagymosás** - vitesd fel magad a forgó dobbal, és ess rá valakire.
 
-A Billenő tálca azonnal kipróbálható: a váróban **Próba**, majd alul a **Döntők** sorában az utolsó kép.
+**Minden döntő bemelegítéssel indul:** a csapdák egyenként mutatkoznak be, és még senki sem veszít életet. Utána is nyugodtabb a tempó, és nincsenek világító feliratok a pályán. A Billenő tálca új kinézetet kapott.
+
+**A szörnyek megszöktek a laborból:** hat játék költözött új helyszínre.
+- **Klóncsirke** (tanya): pontos célív helyett csak becslés látszik.
+- **Hol a béka?** (tópart): gyorsabb cserék, pattanósabb békák.
+- **Hörcsögkerék** (aréna): a BAL és a JOBB gomb időnként helyet cserél, és jön a banánhéj.
+- **Kriokarate** (havas dojo): igazi csapás és törés, egyedi körökkel.
+- **Sugármosoda** (autómosó): új víz, hab és kosz, reagáló autók.
+- **Zuhanórepülés** (ég): könnyebb, a rések széle pirosan világít.
+
+Az **Instabil lombikban** nagyobb a hely, és felszárad a sav.
+
+A döntők azonnal kipróbálhatók: a váróban **Próba**, majd alul a **Döntők** sora.
 
 Ha korábban futtattad a `TUZFAL-ENGEDELYEZES.bat` fájlt, az új mappában futtasd újra.
 

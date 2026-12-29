@@ -36,7 +36,7 @@ Minden úton közös a fog. A megállás kötelező, a töréshez csak a kocka s
 
 A váró **Próba** gombja alatt a [hat döntő közvetlenül elindítható](kepek/donto-proba.jpg). Ilyenkor mindenki három életet kap az éles rajtnál. A próba nem írja át az utolsó kisorsolt pályát. A táblás játszma továbbra is a testrészek alapján ad életeket.
 
-Külön ellenőrzésként pályánként 25 önálló döntő futott három kezdőélettel, minden 2–6 fős létszámnál öt maggal. Mind a 150 esetben egy győztes maradt. A Szalag átlaga 69,9 mp, a Centrifugáé 65,4 mp, a Polcoké 71,8 mp, a Mélyhűtőé 68,9 mp, a Műtőasztalé 66,3 mp, a Billenő tálcáé 71,2 mp volt. A későbbi táblamérések az eredeti játszmákra vonatkoznak.
+Minden döntő kb. 25-35 másodperces bemelegítéssel indul, ahol a csapdák egyenként mutatkoznak be, életvesztés nélkül. Botokkal, három élettel, a rajttól mérve a döntők átlaga 2-6 fővel 54 és 85 mp közé esett, és minden mért meccsnek egy győztese volt. Sok élettel, hat játékossal A Páciens keze 110-130 mp is lehet, ezért ott a hajrában három élet fölött többet visz egy találat.
 
 ![A döntő sorsolása](kepek/paciens/sorsolas.jpg)
 
@@ -61,17 +61,4 @@ A táblamérés 2250 futásból állt. Minden pályahosszhoz, 2–6 fős létsz�
 | Közepes | 9,80 | 735 / 750 | 12 |
 | Hosszú | 12,65 | 750 / 750 | 16 |
 
-A foggal együtt mért eredmények miatt a rajt és a szobák hossza is eltér. A hosszú pálya két hételemű szakaszt és egy hételemes agyszobát kapott. A szalag szélességét és hosszát közel 6%-kal növeltük. A többi döntőben a hajrá a 61. másodpercben kezdődik, a szalagon megmaradt a 80. másodperc.
-
-| Döntő | Rövid után (mp) | Közepes után (mp) | Hosszú után (mp) |
-|---|---:|---:|---:|
-| Szalag | 84,71 | 92,22 | 94,76 |
-| Centrifuga | 90,19 | 100,70 | 104,72 |
-| Polcok | 92,49 | 99,37 | 103,99 |
-| Mélyhűtő | 90,60 | 101,56 | 103,74 |
-| Műtőasztal | 90,33 | 100,10 | 103,51 |
-| Billenő tálca | 87,90 | 92,94 | 95,17 |
-
-A külön kétfős ellenőrzésben a hat döntőpályán egyenként 500 meccset játszottunk. Az első ülés 1494-szer, a második 1506-szor nyert. Ez a minta nem mutat tartós előnyt egyik ülésnek sem. Ebben a mérésben még a Petricsészék szerepelt. A helyére került Billenő tálcát külön mértük: 500 kétfős meccsből az első ülés 246-szor, a második 254-szer nyert. Az élő társaság játékélményét a botmérés önmagában nem minősíti.
-
-A külön szerverpróbán a valódi minijátékokat is a botok játszották. A 193 játszma lefedte a három hossz, az öt létszám és a hat döntő mind a 90 kombinációját. A hatodik helyen egy lecsatlakozott telefon helyére beülő gép játszott. Az egymást követő döntők egyszer sem ismétlődtek. A döntőpályánkénti átlag 90,14 és 102,64 másodperc közé esett. A Billenő tálcával megismételve 202 játszma futott végig, a döntőpályánkénti átlag 91,19 és 102,12 másodperc közé esett.
+A foggal együtt mért eredmények miatt a rajt és a szobák hossza is eltér. A hosszú pálya két hételemű szakaszt és egy hételemes agyszobát kapott. Az élő társaság játékélményét a botmérés önmagában nem minősíti.

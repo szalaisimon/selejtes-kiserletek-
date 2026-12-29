@@ -64,10 +64,10 @@ A `test/minigames/egyensuly.test.ts` játékonként 100 azonos erősségű és 1
 
 | Játék | Helyek szerinti χ² | Nehéz botok részesedése a vegyes győzelmekből | Leghosszabb botjáték |
 | --- | ---: | ---: | ---: |
-| Hol a béka? | 5,19 | 74,33% | 81,22 mp |
-| Hörcsögkerék | 4,73 | 91% | 75,85 mp |
-| Kriokarate | 5,12 | 86% | 55,83 mp |
-| Klóncsirke | 5,99 | 82,5% | 37,55 mp |
+| Hol a béka? | 5,18 | 74,33% | 76,38 mp |
+| Hörcsögkerék | 5,87 | 88% | 76,78 mp |
+| Kriokarate | 2,93 | 81,5% | 69,87 mp |
+| Klóncsirke | 3,93 | 81,5% | 37,55 mp |
 | Sugármosoda | 10,89 | 89,5% | 50,95 mp |
 | Vágd ketté! | 3,44 | 84% | 61,38 mp |
 | Pukivacsora | 7,04 | 89,83% | 73,23 mp |

@@ -511,7 +511,7 @@ export class Fagyaszto implements Rules<DontoState> {
     const a = actors[i], p = this.szemely[i];
     a.place(x, 6, z);
     a.grounded = false;
-    p.csont = 0; p.golyoban = 0; p.fagyott = -1; p.derm = 0; p.lokve = 0; p.all = 0; p.ved = a.guard = VEDETT;
+    p.csont = 0; p.golyoban = 0; p.fagyott = -1; p.derm = 0; p.lokve = 0; p.all = 0; p.ved = a.guard = VEDETT - 0.5 * Math.min(1, this.iram);
   }
 
   private ujBaj(i: number, baj: Baj): void { this.szemely[i].baj = baj; this.szemely[i].ota = 0; }
@@ -521,7 +521,7 @@ export class Fagyaszto implements Rules<DontoState> {
     if (p.ved > 0 || this.talalt.has(i)) return;
     this.talalt.add(i);
     if (!this.bemutato.fut) this.elvitt[ok] = (this.elvitt[ok] ?? 0) + 1;
-    p.ved = VEDETT;
+    p.ved = VEDETT - 0.5 * Math.min(1, this.iram);
     this.ujBaj(i, baj);
     this.arena.emit(baj === 'csont' ? { type: 'fell', slot: i, cue: 'loccs' } : { type: 'hit', slot: i, cue: baj === 'ho' ? 'puff' : undefined });
   }
@@ -607,7 +607,8 @@ export class Fagyaszto implements Rules<DontoState> {
   }
   dob(c: Csapda): void {
     const { rng } = this.arena;
-    if (c === 'golyo') { this.golyo(-1); return; }
+    // Néhány táblán már nem férne el a jégvirág: ki kellene kerülni, de nincs merre.
+    if (c === 'golyo' || (c === 'virag' && this.godrok.length > LAPOK - 5)) { this.golyo(-1); return; }
     if (c === 'virag') {
       this.virag.push({ id: ++this.id, ...this.hova(1.8), k: JELZES.virag });
       this.szol('tikk');

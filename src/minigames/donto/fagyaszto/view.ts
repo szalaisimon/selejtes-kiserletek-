@@ -156,7 +156,7 @@ export function fagyaszto(): View<DontoState> {
 
   let szakasz = 0, remeg = 0, valaki = 0;
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, most = { t: null as FagyasztoState | null };
-  const porgas = COLORS.map(() => 0);
+  const porgas = COLORS.map(() => 0), dermVolt = COLORS.map(() => 0), allt = COLORS.map(() => -9);
   const csobban = (x: number, z: number, db: number, ero: number) => { loccs.burst(x, SAV_Y + 0.2, z, db, SZIN.sav, ero * 0.6, 0.24, SAV_Y, 1.5); loccs.burst(x, SAV_Y + 0.2, z, db >> 1, SZIN.hab, ero * 0.45, 0.16, SAV_Y, 1.9); };
   const torik = (x: number, y: number, z: number, db: number, ero: number) => { szilank.burst(x, y, z, db, '#c5ebfb', ero, 0.34); szilank.burst(x, y, z, db >> 1, '#ffffff', ero * 0.8, 0.2); };
 
@@ -164,7 +164,7 @@ export function fagyaszto(): View<DontoState> {
   const szaltoz = (o: Object3D, szog: number, h: number) => { o.rotation.x += szog; o.position.y += h * (1 - Math.cos(szog)); o.position.z -= h * Math.sin(szog); };
 
   function reset() {
-    szakasz = 0; remeg = 0; hat.reset(); kedv.reset(); porgas.fill(0); loccs.clear(); szilank.clear(); hoesik.clear();
+    szakasz = 0; remeg = 0; hat.reset(); kedv.reset(); porgas.fill(0); dermVolt.fill(0); allt.fill(-9); loccs.clear(); szilank.clear(); hoesik.clear();
     for (const l of lapok) { l.esik = 9; l.volt = false; }
     for (const l of [sugarak, goly, viragok]) for (const o of l) o.id = -1;
     for (const l of [goly, viragok]) for (const o of l) o.volt = false;
@@ -375,9 +375,11 @@ export function fagyaszto(): View<DontoState> {
       if (db) valaki += (elol / db - valaki) * (1 - Math.exp(-4 * dt));
 
       // ---------------------------------------------- felirat és rázkódás
-      const allo = figures.some((f, i) => s.lives[i] > 0 && t.jeg[i] === -1 && t.derm[i] > 0.3 && t.derm[i] < 1 && Math.hypot(f.vx, f.vz) < 0.5);
+      // Csak a lassan növő zúzmara számít, a lehelettől kapott dér nem.
+      let allo = false;
+      t.derm.forEach((d, i) => { const no = d - dermVolt[i]; if (no > 0 && no < 0.12 && d > 0.25) allt[i] = time; dermVolt[i] = d; allo ||= t.jeg[i] === -1 && time - allt[i] < 0.25 && time >= allt[i]; });
       const mp = Math.ceil(t.valt), kar = t.lanc.db >= 3 && t.lanc.t < 1.6;
-      felirat(vege ? 'FRISSEN TARTVA!' : t.valt ? (k === 1 ? `SZÉTTÖRIK A JÉG: ${mp}` : `NYÍLIK AZ AJTÓ: ${mp}`) : kar ? `KARAMBOL: ${t.lanc.db} EGY LÖKÉSSEL!` : t.szel && t.szel.k > 0 ? 'SZÉL JÖN, FUSS SZEMBE!' : t.szel ? 'FUSS SZEMBE A SZÉLLEL!' : t.tasak ? '+1 ÉLET A GÖDÖR SZÉLÉN!' : t.baj.some((b, i) => b === 'huh' && t.ota[i] < 1.3) ? 'HAJSZÁLON MÚLT!' : s.t < 9 ? 'FÚJD MEG, AZTÁN FUSS NEKI!' : allo ? 'NE ÁLLJ EGY HELYBEN, MEGFAGYSZ!' : k === 3 ? 'FOGY A JÉG!' : FINALS.fagyaszto,
+      felirat(vege ? 'FRISSEN TARTVA!' : t.valt ? (k === 1 ? `SZÉTTÖRIK A JÉG: ${mp}` : `NYÍLIK AZ AJTÓ: ${mp}`) : kar ? `KARAMBOL: ${t.lanc.db} EGY LÖKÉSSEL!` : t.szel && t.szel.k > 0 ? 'SZÉL JÖN, FUSS SZEMBE!' : t.szel ? 'FUSS SZEMBE A SZÉLLEL!' : t.tasak ? '+1 ÉLET A GÖDÖR SZÉLÉN!' : t.baj.some((b, i) => b === 'huh' && t.ota[i] < 1.3) ? 'HAJSZÁLON MÚLT!' : (s.bemutato ? !s.bemutato.n : s.t < 9) ? 'FÚJD MEG, AZTÁN FUSS NEKI!' : allo ? 'NE ÁLLJ EGY HELYBEN, MEGFAGYSZ!' : k === 3 ? 'FOGY A JÉG!' : FINALS.fagyaszto,
         t.valt ? '#ffc894' : kar ? '#ffd98a' : t.szel ? '#ffc894' : t.tasak ? '#ffb3bf' : '#c9f1ff');
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.5;

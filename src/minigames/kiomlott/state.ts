@@ -26,6 +26,7 @@ export const SZAKASZ = 6;
 /** A `mi` szakasz `k`-adik sora `n` sávon: a magas sávok bitjei. A ZŰRZAVAR véletlen, azt a szabály sorsolja. `t`: fordítva indul. */
 export function minta(mi: number, k: number, n: number, t: boolean): number {
   const sok = n > 1, telik = (x: boolean) => (x !== t ? TELE : 0);
+  if (mi === 1 && n === 2) return (k % 4 < 2) === t ? 2 : 1; // Két sávon oldalt vált.
   if (mi === 1 && sok) { const b = (1 << (k % (n - 1) + 1)) - 1; return t ? (2 ** n - 1) & ~b : b; } // Sávonként tolódik a határ.
   if (mi === 3 && sok) return (2 ** n - 1) & (k % 2 === (t ? 1 : 0) ? 0b010101 : 0b101010);
   return mi === 4 ? telik(k % 6 < 3) : telik(k % 2 === 0);

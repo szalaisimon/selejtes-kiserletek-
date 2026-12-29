@@ -27,8 +27,9 @@ export class Karate extends Rounds<KarateState> {
     const { rng } = arena;
     // Négy egyedi kör a tízből, a hat fajtából mindig más négy, az utolsó pedig mindig óriástömb: ott még lehet fordítani.
     const [a, b, c, d] = rng.shuffle([...EGYEDI]);
+    // Az utolsó előtti ne legyen óriástömb, mert úgy elveszne a finálé súlya.
     this.terv = Array.from({ length: 10 }, () => param(JEG));
-    [[rng.int(1, 2), a], [4, b], [6, c], [8, d]].forEach(([r, k]) => (this.terv[r] = param(k as Kor, k === CSEL ? rng.int(0, VALTOZATOK - 1) : 0)));
+    [[rng.int(1, 2), a], [4, b], [6, d === ORIAS ? d : c], [8, d === ORIAS ? c : d]].forEach(([r, k]) => (this.terv[r] = param(k as Kor, k === CSEL ? rng.int(0, VALTOZATOK - 1) : 0)));
     // Cirkusz: sima jég helyett is mutatvány jön, két egyforma sosem egymás után.
     if (arena.mutans) for (let r = 0; r < 9; r++) {
       const kor = rng.pick(EGYEDI.filter((k) => (r ? k !== korOf(this.terv[r - 1]) : k !== GUMI && k !== LEBEG) && (r < 8 || k !== ORIAS)));

@@ -10,7 +10,9 @@ export async function nevtabla(root: Object3D, nevek: readonly string[], magas: 
   keret.position.z = -0.05; betuk.forEach((m) => { m.position.z = 0.07; m.visible = false; });
   node.add(keret, lap, ...betuk); node.rotation.set(-shot.pitch * Math.PI / 180, (shot.yaw ?? 0) * Math.PI / 180, 0, 'YXZ'); node.visible = false; root.add(node);
   let k = 0;
+  /** `n` -1: ennek a változatnak nincs neve, nincs tábla. */
   return { node, mutat(n: number, kint: boolean, dt: number, time: number): void {
+    if (n < 0) { k = 0; node.visible = false; return; }
     k = Math.max(0, Math.min(1, k + (kint ? dt : -dt) / 0.18)); node.visible = k > 0;
     if (!node.visible) return;
     betuk.forEach((m, i) => { m.visible = i === n; });

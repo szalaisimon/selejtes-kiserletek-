@@ -25,7 +25,7 @@ describe('Gumikar', () => {
       assert.equal(row.length, n);
       row.forEach(({ x, axis }, i) => {
         assert.ok(Math.abs(x) < HX - 1.5); assert.ok(Math.abs(x + row[n - 1 - i].x) < 1e-9);
-        if (i) assert.ok(x - row[i - 1].x >= 4);
+        if (i) assert.ok(x - row[i - 1].x >= 3.6);
         assert.ok(axis * x <= 0, 'a szélső befelé fordul'); assert.ok(Math.abs(axis) + SECTOR < Math.PI / 2);
         for (const side of [-1, 0, 1]) {
           const h = { x, z: LINE, axis, angle: axis + side * SECTOR, length: 0, back: false }, far = wall(h);
@@ -126,5 +126,17 @@ describe('Gumikar', () => {
     w.step(dt); assert.notDeepEqual(state().targets.find(t => t.kind === 'gold'), gold);
     assert.deepEqual(state().targets.filter(t => t.kind !== 'gold'), start.targets);
     assert.ok(LOOT.gold.points > LOOT.small.points);
+  });
+  test('a szélső hely sem rosszabb a középsőnél', () => {
+    for (const n of [4, 5, 6]) {
+      const pont = Array(n).fill(0) as number[], db = 160;
+      for (let seed = 1; seed <= db; seed++) {
+        const w = new World(seed * 7919); w.seats.forEach((s, i) => { s.out = i >= n; }); w.setMode('gumikar');
+        for (let i = 0; i < ROUND * 60 + 600 && !w.done; i++) w.step(dt);
+        pont.forEach((_, i) => { pont[i] += w.seats[i].score / db; });
+      }
+      const atlag = pont.reduce((a, b) => a + b) / n;
+      for (const p of pont) assert.ok(Math.abs(p / atlag - 1) < 0.09, `${n} fő: ${pont.map((x) => x.toFixed(1))}`);
+    }
   });
 });

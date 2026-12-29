@@ -12,7 +12,7 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Egy sorban állnak a tálca mögött, a helyük sorrendjében. A szélsők kissé befelé fordulnak. */
 export function ports(count: number): { x: number; axis: number }[] {
-  const gap = count >= 6 ? 4.1 : count === 5 ? 4.9 : count === 4 ? 6 : count === 3 ? 7.5 : 9;
+  const gap = count >= 6 ? 3.7 : count === 5 ? 4.6 : count === 4 ? 6 : count === 3 ? 7.5 : 9;
   return Array.from({ length: count }, (_, i) => { const x = (i - (count - 1) / 2) * gap; return { x, axis: -0.055 * x }; });
 }
 

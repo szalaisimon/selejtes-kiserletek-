@@ -67,7 +67,7 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
       shake += dt * (10 + 40 * danger);
       // Lefelé les a zsákmányra, csapáskor összeszorítja a szemét. A tábla a beállás alatt és az elején bemondja, milyen kedve van.
       const alatt = poses.filter((_, i) => where[i] === 'alatt'), kire = alatt.length ? alatt.reduce((s, p) => s + p.x, 0) / alatt.length / 7 : 0;
-      szem.mutat(phase === 'lent' ? { nyit: 0.12, szemold: -0.5, gyors: 0 } : ARCOK[melyik], kire, -0.75, dt, time);
+      szem.mutat(phase === 'lent' ? { nyit: 0.12, szemold: -0.5, gyors: 0 } : ARCOK[melyik] ?? ARCOK[1], kire, -0.75, dt, time);
       tabla.mutat(melyik, phase === 'be' || (phase === 'ereszkedik' && t < 0.9), dt, time);
       loccs.update(dt);
       const valaki = where.includes('lapos');

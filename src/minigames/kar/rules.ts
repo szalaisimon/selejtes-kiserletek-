@@ -90,7 +90,7 @@ export class Kar implements Rules<KarState> {
   }
   state(): KarState {
     const { phase, t } = this.game, { angle, speed, want } = this.arm, r = (n: number) => Math.round(n * 1000) / 1000;
-    return { kind: 'kar', program: this.program, phase, t: r(t), angle: r(angle), speed: phase === 'megy' ? r(speed) : 0, want: r(want), rush: this.arm.rush, votes: [] };
+    return { kind: 'kar', program: this.arena.mutans ? -1 : this.program, phase, t: r(t), angle: r(angle), speed: phase === 'megy' ? r(speed) : 0, want: r(want), rush: this.arm.rush, votes: [] };
   }
   private get program(): number { return this.programok[Math.max(0, this.menet) % PROGRAMOK.length]; }
   /** Mindig más mögül indul, így nem ugyanaz ugrik elsőnek. */

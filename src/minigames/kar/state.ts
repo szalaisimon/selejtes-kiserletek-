@@ -6,7 +6,7 @@ export const PROGRAMOK = [
   { nev: 'LASSÚ TŰZ', tart: 1.5, all: 7, esely: 0.4, vissza: 0.4, kulonbseg: 0.55 },
 ] as const;
 export interface KarState {
-  /** A `PROGRAMOK` sorszáma. */ program: number;
+  /** A `PROGRAMOK` sorszáma, -1: elfajult. */ program: number;
   kind: 'kar'; phase: 'indul' | 'megy' | 'vege'; t: number;
   /** A kar állása, radián, és a sebessége, radián/mp. Negatív: visszafelé forog. */
   angle: number; speed: number;

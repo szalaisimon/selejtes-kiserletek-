@@ -47,13 +47,13 @@ A cél: ugyanaz a játék estéről estére, sőt menetről menetre más legyen.
 | Mutagén-terítés | TÜKÖRECSET | Az ecseted a pálya túloldalán is fest, pontosan veled szemben. |
 | Mutáns-kötélhúzás | ZSÍROS KÁBEL | A kábel feleannyi húzástól is megindul, úgyhogy egy gyenge pillanat elég a bukáshoz. |
 | Instabil lombik | LILA LÁZ | Folyamatosan jönnek a lila minták, és mindig arra fröccsen a sav, aki lemaradt róluk. |
-| Zuhanórepülés | HURRIKÁN | Kétszer olyan sűrűn fúj a szél, és sokkal messzebbre sodor. |
+| Zuhanórepülés | HURRIKÁN | Sokkal sűrűbben fúj a szél, és sokkal messzebbre sodor. |
 | Röntgen | FALÁNK SZÖRNY | A szörny minden körben két tárgyat nyelt le, és mindkettőt el kell találnod. |
 | Csontdaru | RÉSZEG DARU | A daru hol lomhán, hol kapkodva leng, ezért nem lehet megszokni az ütemét. |
 | Gumikar | ARANYLÁZ | Egymás után röpködnek át az aranybogarak, mindegyikért kár volna lemaradni. |
 | Hol a béka? | BOLHÁS BÉKA | A béka már az első menettől kezdve átugrik egy másik álarc alá. |
 | Hörcsögkerék | BANÁNHULLÁM | Minden futamban sorra potyognak a banánhéjak, úgyhogy folyton meg kell állni. |
-| Kriokarate | CIRKUSZI ELŐADÁS | Egyetlen sima jégtömb sincs: minden körben gumi, óriástömb, csel vagy dobszó jön. |
+| Kriokarate | CIRKUSZI ELŐADÁS | Egyetlen sima jégtömb sincs: minden körben valami mutatvány jön. |
 | Klóncsirke | GYORSTÜZELÉS | Öt dobás lesz, de mindegyikre csak négy másodperced van célozni. |
 | Sugármosoda | SÁRBIRKÓZÁS | Minden kocsi egyenesen a sárgödörből jön, ezért szinte minden foltot háromszor kell átsúrolni. |
 | Vágd ketté! | HARMADOLÓS | Most nemcsak az utolsót, hanem mindent két vonallal, három egyenlő részre kell vágni. |

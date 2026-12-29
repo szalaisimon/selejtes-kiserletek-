@@ -124,7 +124,7 @@ export class Pres implements Rules<PresState> {
   }
 
   state(): PresState {
-    return { kind: 'pres', kedv: this.kedv, phase: this.phase, t: Math.round(this.t * 100) / 100, height: Math.round(this.height * 100) / 100, where: this.where, close: this.close };
+    return { kind: 'pres', kedv: this.arena.mutans ? -1 : this.kedv, phase: this.phase, t: Math.round(this.t * 100) / 100, height: Math.round(this.height * 100) / 100, where: this.where, close: this.close };
   }
 
   private enter(phase: PresState['phase']): void { this.phase = phase; this.t = 0; }

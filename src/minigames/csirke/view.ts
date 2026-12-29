@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, type Material, type Mesh } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { box, cap, gauge, ink, oval, put, rim, white, splash, pulse } from '../asztal.ts';
 import { backdrop, shadowCatcher } from '../diszlet.ts';
@@ -99,6 +99,9 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
     box(hammer, white, 0, 2, 0, 0.31, 0.89, 0.87);
     const flag = put(g, new Group());
     const distance = gauge(flag, 0, 0.5, 0, 3.8, 1.05, 20);
+    // Az eredmény a földet ért madarak előtt látszik, a nagy pulyka se takarja el.
+    let elol = 30;
+    flag.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m && !Array.isArray(m)) { const k = m.clone(); k.depthTest = false; k.transparent = true; (o as Mesh).material = k; o.renderOrder = elol++; } });
     const mark = box(g, color, 0, 0.1, 0, 0.18, 0.1, 1.92);
     const line = box(g, color, 0, 0.084, 0, 1, 0.04, 0.14);
     // Hozzávetőleges célterület: széles, csíkos folt, amely a szöggel együtt vándorol. A röppályának csak az eleje látszik.

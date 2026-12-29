@@ -47,7 +47,7 @@ export async function loadLombik(load: Load): Promise<View<LombikState>> {
   const tabla = new Group(), lap = new Mesh(new RingGeometry(0, 1, 4, 1, Math.PI / 4), new MeshBasicMaterial({ color: '#ffffff', toneMapped: false })), keret = new Mesh(lap.geometry, new MeshBasicMaterial({ color: INK, toneMapped: false }));
   const nevek = await Promise.all(LOMBIKOK.map((f) => lettering(f.nev, 1.15, INK)));
   keret.position.z = -0.03; nevek.forEach((m) => { m.position.z = 0.03; m.visible = false; }); tabla.add(keret, lap, ...nevek);
-  tabla.rotation.set(-shot.pitch * Math.PI / 180, w, 0, 'YXZ'); tabla.position.set(0, OSZLOP_MAGAS + 4.4, 0); tabla.visible = false; tabla.renderOrder = 20; root.add(tabla);
+  tabla.rotation.set(-shot.pitch * Math.PI / 180, w, 0, 'YXZ'); tabla.position.set(0, OSZLOP_MAGAS + 3.3, 0); tabla.visible = false; tabla.renderOrder = 20; root.add(tabla);
   let kesz = false, tablaT = 0;
   root.add(back, model, shadowCatcher(2 * SUGAR + 0.6, 2 * SUGAR + 0.6), ...lombikok.flatMap((l) => (l.node === lombik ? [l.gyuru, l.hullam, l.feny] : [l.node, l.gyuru, l.hullam, l.feny])), ...bubbles, loccs.mesh, szilank.mesh);
 

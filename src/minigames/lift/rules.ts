@@ -134,7 +134,7 @@ export class Lift implements Rules<LiftState> {
 
   state(): LiftState {
     const r = (n: number) => Math.round(n * 100) / 100;
-    return { kind: 'lift', phase: this.phase, t: r(this.t), round: this.round, loud: r(this.loud), floor: this.floor, jarat: this.jarat, stops: this.trip.stops,
+    return { kind: 'lift', phase: this.phase, t: r(this.t), round: this.round, loud: r(this.loud), floor: this.floor, jarat: this.arena.mutans ? -1 : this.jarat, stops: this.trip.stops,
       belly: this.belly.map(r), gas: this.gas.map(r), caught: this.phase === 'szidas' || this.phase === 'repul' || this.phase === 'ajto' ? this.caught : [], near: this.near,
       laugh: this.phase === 'szidas' ? this.belly.flatMap((b, i) => (b >= 0 && !this.caught.includes(i) && this.arena.holding(i) ? [i] : [])) : [] };
   }

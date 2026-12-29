@@ -13,6 +13,7 @@ export const KEDVEK = [
 export interface PresState {
   kind: 'pres';
   /** A `KEDVEK` sorszáma. */
+  /** -1: elfajult, a mutáció sávja mondja a nevét. */
   kedv: number;
   /** `be`: beállnak, `ereszkedik`: bármikor lecsaphat, `lent`: lecsapott, `fel`: felemelkedik, látszik, ki lapult ki. */
   phase: 'be' | 'ereszkedik' | 'lent' | 'fel';

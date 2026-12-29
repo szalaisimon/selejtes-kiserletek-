@@ -134,7 +134,7 @@ function connect() {
         for (const ev of msg.events) {
           if (match?.screen !== 'play' || held) continue;
           kamera.esemeny(ev, performance.now());
-          if (ev.type === 'score' && match.mode !== 'mutagen' && match.mode !== 'gumikar' && !modeOf(match.mode).controls.gesture && match.mode !== 'beka') plus(ev.slot, (ev.points ?? 1) < 0 ? String(ev.points) : `+${ev.points ?? 1}`);
+          if (ev.type === 'score' && match.mode !== 'mutagen' && !modeOf(match.mode).controls.gesture && match.mode !== 'beka') plus(ev.slot, (ev.points ?? 1) < 0 ? String(ev.points) : `+${ev.points ?? 1}`);
           else if (ev.type === 'fell' && modeOf(match.mode).score === 'tuleles') plus(ev.slot, '-1');
         }
       }

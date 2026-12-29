@@ -130,7 +130,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Instabil lombik | Gyűjts aranyat, és fröccsents savat |
 | Zuhanórepülés | Zuhanj át a réseken, mielőtt a viharfelhő villáma megcsap |
 | Röntgen | Találd ki elsőként, mit nyelt le a szörny |
-| Gumikar | Kapd el a lényeket a közös medencében. A béka +1, a polip +3, a denevér +5, az aranybogár +9, a bomba −4 pont |
+| Gumikar | Lődd ki a gumikezed, amikor a színes fénycsíkod a kiszemelt lényre ér. Mindegyik alá oda van írva, mennyit ér: +1, +3, +5, az aranybogár +9, a bomba −4 |
 | Csontdaru | Építsd a legmagasabb csonttornyot |
 | Hol a béka? | Kövesd a négy álarc alatt bujkáló békát |
 | Hörcsögkerék | Váltott lábbal taposs nyolcvanat, miközben a BAL és a JOBB helyet cserél |

@@ -130,7 +130,7 @@ export const MODES: readonly Mode[] = [
     leiras: 'Nyomd meg az EJTSD! gombot, amikor a lengő csont pont a tornyod fölött van, mert három mellé ejtett csonttól az egész torony összedől. A legmagasabb torony nyer, és plusz pont jár a leghosszabb pontos sorozatért.', seconds: 50, arena: null, score: 'sajat', items: 0,
     rules: 'csontdaru', hideClock: true, controls: { stick: false, buttons: [{ action: 'tap', label: 'EJTSD!' }] } },
   { id: 'gumikar', name: 'Gumikar', family: 'ugyesseg', verb: 'KAPD EL!', hint: 'Kapd el a koronás bogarat, kerüld a bombákat!',
-    leiras: 'Nyomd meg a KAPD EL! gombot, amikor a nyíl a kiszemelt lényre mutat. A kisebbeket gyorsabban behúzod, a repülő aranybogár 9 pontot ér, a bomba 4-et levon.', seconds: ROUND + 4, arena: null, score: 'sajat', items: 0,
+    leiras: 'Nyomd meg a KAPD EL! gombot, amikor a színes fénycsíkod a kiszemelt lényre ér. A lény alá írt szám a pontja: a kicsi többet ér, az aranybogár kilencet, a bomba négyet levon.', seconds: ROUND + 4, arena: null, score: 'sajat', items: 0,
     rules: 'gumikar', controls: { stick: false, buttons: [{ action: 'tap', label: 'KAPD EL!' }] } },
   { id: 'beka', name: 'Hol a béka?', family: 'memoria', verb: 'KÖVESD A BÉKÁT!', hint: 'Figyelj, a végén már át is ugrik!',
     leiras: 'Kövesd a béka álarcát, majd nyomd meg a helyét jelző 1, 2, 3 vagy 4 gombot. A találat két pontot ér, az utolsó négyet, és ha tévedsz, a fejeden landol.', seconds: 89, arena: null, score: 'sajat', items: 0,

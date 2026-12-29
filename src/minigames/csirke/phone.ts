@@ -1,7 +1,7 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { flight, windText } from './flight.ts';
+import { flight, guess, windText } from './flight.ts';
 
-/** Szélcsendben és az aktuális széllel is ugyanazt a lövést vetítjük előre. */
+/** A telefon is csak azt mutatja, amit a kijelző: merre fúj a szél, milyen szögben állsz, és nagyjából hova érhetsz. */
 export const szog: Factory = ({ duration, param: wind, saved }, submit, color) => {
   let angle = saved[0] ?? 45;
   return {
@@ -14,7 +14,7 @@ export const szog: Factory = ({ duration, param: wind, saved }, submit, color) =
     finish() {
       submit([angle]);
     },
-    paint(c) {
+    paint(c, ms) {
       const white = '#edf2ee';
       c.lineCap = 'round';
       c.fillStyle = white;
@@ -22,33 +22,22 @@ export const szog: Factory = ({ duration, param: wind, saved }, submit, color) =
       c.fillText(windText(wind), 4, 6);
       c.fillStyle = color;
       c.textAlign = 'right';
-      c.fillText(wind < 0 ? 'CÉLOZZ LAPOSABBAN!' : wind > 0 ? 'CÉLOZZ MAGASABBRA!' : '45° AZ IDEÁLIS', 96, 6);
+      c.fillText('CSAK BECSLÉS!', 96, 6);
       c.fillStyle = '#87ada9';
       c.fillRect(4, 30, 92, 0.5);
-      const arc = (w: number, ghost: boolean) => {
-        const f = flight(angle, w);
-        c.strokeStyle = ghost ? '#a2bab9' : color;
-        c.setLineDash(ghost ? [1.6, 1.6] : []);
-        c.lineWidth = ghost ? 0.57 : 1.04;
-        c.beginPath();
-        for (let i = 0; i <= 44; i++) {
-          const t = (i * f.duration) / 44;
-          c.lineTo(6 + Math.max(0, f.x(t)) * 0.93, 30 - f.y(t) * 0.93);
-        }
-        c.stroke();
-        c.setLineDash([]);
-        c.fillStyle = c.strokeStyle;
-        c.beginPath();
-        c.arc(6 + f.meters * 0.93, 30, 1.4, 0, Math.PI * 2);
-        c.fill();
+      // Kezdeti irány, aztán széttartó legyező: a vége széles sáv, nem egy pont.
+      const g = guess(angle, wind, ms / 1000), f = flight(angle, wind), end = Math.max(1, f.meters);
+      const edge = (to: number, back: boolean) => {
+        for (let n = 0; n <= 24; n++) { const t = ((back ? 24 - n : n) * f.duration) / 24, k = t / f.duration; c.lineTo(6 + Math.max(0, f.x(t) + (to - end) * k * k) * 0.8, 30 - f.y(t) * 0.55); }
       };
-      if (wind) arc(0, true);
-      arc(wind, false);
+      c.fillStyle = color;
+      c.globalAlpha = 0.34;
+      c.beginPath(); edge(g.to, false); edge(g.from, true); c.closePath(); c.fill();
+      c.globalAlpha = 1;
+      c.fillRect(6 + g.from * 0.8, 29, (g.to - g.from) * 0.8, 2.4);
       c.font = '900 4.2px Tabla';
       c.fillStyle = white;
-      c.fillText('– –  SZÉL NÉLKÜL', 96, 37);
-      c.fillStyle = color;
-      c.fillText('━━  A RÖPTÖD', 96, 42);
+      c.fillText('━━  KB. IDÁIG REPÜL', 96, 39);
       c.translate(12, 93);
       c.textAlign = 'center';
       c.font = '900 5px Tabla';

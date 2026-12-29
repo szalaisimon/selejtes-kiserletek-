@@ -16,3 +16,13 @@ export function optimum(wind: number) {
 export function windText(wind: number) {
   return wind === 0 ? 'SZÉLCSEND' : wind < 0 ? '← ELLENSZÉL ' + -wind : 'HÁTSZÉL ' + wind + ' →';
 }
+
+/**
+ * A célzás közben látható becslés, méterben: nagyjából hova érhet a csirke. A valódi hossz mindig benne van, de sosem kötött helyen:
+ * a sáv a szöggel és az idővel is vándorol, ezért sem a közepéből, sem a legtávolabbi állásából nem olvasható ki a legjobb szög.
+ */
+export function guess(degrees: number, wind: number, seconds: number) {
+  const meters = flight(degrees, wind).meters, half = 11 + 2 * Math.sin(seconds * 1.7 + wind);
+  const off = half * 0.86 * (0.62 * Math.sin(degrees * 0.47 + wind * 1.9 + seconds * 1.1) + 0.38 * Math.sin(degrees * 0.21 - wind * 0.8 - seconds * 1.9));
+  return { from: Math.max(0, meters + off - half), to: Math.max(4, meters + off + half) };
+}

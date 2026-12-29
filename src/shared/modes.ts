@@ -142,7 +142,7 @@ export const MODES: readonly Mode[] = [
     leiras: 'Nyomd meg az ÜSS! gombot, amikor a jelző a zöld sávba ér. A közepén két tömböt törsz át, a szélén egyet, és a harmadik hibánál lefagy a kezed.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'karate', hideClock: true, controls: { stick: false, gesture: 'sav', buttons: [{action:'tap',label:'ÜSS!'}] } },
   { id: 'csirke', name: 'Klóncsirke', family: 'szemmertek', verb: 'REPÍTSD EL!', hint: 'Hátszélben célozz 45° fölé, ellenszélben alá!',
-    leiras: 'Húzd az ujjad a telefonon, és nézd a színes ívet a lövésig. Szélcsendben 45° a legjobb, hátszélben célozz magasabbra, ellenszélben laposabban.', seconds: 89, arena: null, score: 'sajat', items: 0,
+    leiras: 'Húzd az ujjad a telefonon, és figyeld a szélzsákot: hátszélben célozz 45° fölé, ellenszélben alá. A színes sáv csak nagyjából mutatja, meddig repül a csirke.', seconds: 89, arena: null, score: 'sajat', items: 0,
     rules: 'csirke', hideClock: true, controls: { stick: false, gesture: 'szog', buttons: [] } },
   { id: 'mosoda', name: 'Sugármosoda', family: 'ugyesseg', verb: 'MOSD LE!', hint: 'Ami világít, azt háromszor súrold át! Vigyázz a galambbal!',
     leiras: 'Súrold át a sarat egyszer, a zöld foltokat háromszor, és figyelj a sárzáporokra. Minden koszosabb autóért pontot kapsz, egálnál az idő dönt, a főorvos kocsija dupláz.', seconds: 89, arena: null, score: 'sajat', items: 0,

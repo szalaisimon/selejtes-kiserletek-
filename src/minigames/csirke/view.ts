@@ -1,10 +1,16 @@
 import { Group } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
-import { bench, blue, box, cap, gauge, ink, oval, put, rim, white, splash, pulse } from '../asztal.ts';
+import { box, cap, gauge, ink, oval, put, rim, white, splash, pulse } from '../asztal.ts';
+import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { smooth } from '../kozos.ts';
-import type { View } from '../view.ts';
+import type { Shot, View } from '../view.ts';
 import type { CsirkeState } from './rules.ts';
-import { flight, windText, optimum } from './flight.ts';
+import { flight, guess, windText, optimum } from './flight.ts';
+
+/** A tanya színei. Telített csak a játékos lehet. */
+const FA = '#ecd9bd', FA2 = '#cfb08c', VAJ = '#ffe8b8';
+/** Ahogy a rajtnál áll: a mérőszalag nullája, 10 méter 2,1 egység. */
+const NULLA = -9.5, METER = 0.21;
 
 function chicken(parent: Group, color: string) {
   const bird = put(parent, new Group());
@@ -31,47 +37,72 @@ function chicken(parent: Group, color: string) {
   return { bird, head, feet, wings };
 }
 export async function loadCsirke(): Promise<View<CsirkeState>> {
-  const lab = await bench('csirke', 32, 1.7, 32),
-    { root } = lab;
-  const fan = put(root, new Group(), -7, 4.1, -7);
-  box(root, white, -7, 1.62, -7, 0.6, 3.2, 0.72);
-  rim(root, blue, -7, 4.1, -7, 2.14, 0.28);
-  cap(fan, white, 0, 0, 0, 0.56, 0.52);
-  for (let i = 0; i < 5; i++) {
-    const a = i * Math.PI * 0.4;
-    oval(fan, '#a8d7e5', 1.18 * Math.cos(a), 1.18 * Math.sin(a), 0, 0.87, 0.39, 0.17).rotation.z = a + 0.32;
+  // A kamera párja: art/labor/helyszin_csirke.py.
+  const shot: Shot = { x: 0, y: 4.5, z: 0, width: 33, height: 16.5, pitch: 20, fov: 21, tavol: 1 }, root = new Group();
+  root.add(await backdrop('csirke', shot), shadowCatcher(33, 21, 0, 0, 1.6));
+
+  // Szélzsák: hat csíkos gyűrű egy rúdon. A dőlése a szél ereje, az iránya a szél iránya.
+  const RUD = { x: -13.4, y: 6.7, z: -8.4 };
+  cap(root, white, RUD.x, RUD.y / 2, RUD.z, 0.13, RUD.y + 0.5).rotation.x = 0;
+  oval(root, FA2, RUD.x, 0.1, RUD.z, 0.6, 0.3, 0.6);
+  oval(root, ink, RUD.x, RUD.y + 0.3, RUD.z, 0.2);
+  const zsak = Array.from({ length: 6 }, (_, j) => {
+    const g = put(root, new Group()), m = cap(g, j % 2 ? white : '#ef9f90', 0.31, 0, 0, 0.62 - j * 0.07, 0.64);
+    m.rotation.set(0, 0, Math.PI / 2);
+    return g;
+  });
+  let szel = 0;
+
+  // A tehén feje a kerítés fölött: kérődzik, és a leghosszabb repülést nézi.
+  const tehen = put(root, new Group(), 8.6, 2.65, -11.2);
+  box(tehen, white, 0, 0, 0, 1.25, 1.35, 1, 0.42);
+  oval(tehen, '#8d9aa6', -0.4, 0.3, 0.36, 0.36, 0.42, 0.24);
+  const pofa = put(tehen, new Group(), 0, -0.62, 0.35);
+  box(pofa, '#f4c3b8', 0, 0, 0, 1.35, 0.78, 0.95, 0.36);
+  for (const o of [-1, 1]) {
+    oval(pofa, '#c98f86', o * 0.3, 0.08, 0.46, 0.09, 0.12, 0.05);
+    oval(tehen, ink, o * 0.32, 0.22, 0.5, 0.14, 0.18, 0.09);
+    oval(tehen, white, o * 0.32 + 0.04, 0.29, 0.58, 0.045);
+    oval(tehen, o < 0 ? '#8d9aa6' : white, o * 0.85, 0.32, 0, 0.42, 0.2, 0.14).rotation.z = o * -0.35;
+    oval(tehen, FA, o * 0.45, 0.82, 0, 0.13, 0.32, 0.13).rotation.z = o * -0.3;
   }
-  const ribbon = Array.from({ length: 11 }, () => box(root, '#f1ae98', 0, 0, 0, 0.45, 0.47, 0.12));
-  const status = gauge(root, 4.68, 4.28, -7, 8.15, 1.4, 22);
-  for (const r of [0.88, 1.47]) rim(root, blue, -7, 4.1, -6.59, r, 0.05);
-  for (let i = 0; i < 4; i++) box(root, white, -7, 4.1, -6.59, 0.095, 4.14, 0.085).rotation.z = (i * Math.PI) / 4;
-  box(root, '#fff0c8', 1, 0.065, 7.4, 22, 0.12, 1.4);
-  for (let j = 0; j <= 100; j++) {
-    const x = -9.5 + 0.21 * j;
-    box(root, ink, x, 0.15, 6.99, 0.052, 0.045, j % 5 ? 0.4 : 0.86);
-    if (j % 10 === 0) gauge(root, x, 0.39, 7.54, 1.47, 0.84, 36)(String(j));
+  const szemhej = [-1, 1].map((o) => box(tehen, '#8d9aa6', o * 0.32, 0.3, 0.56, 0.36, 0.2, 0.1, 0.05));
+
+  const status = gauge(root, 1.6, 8.3, -9.4, 9.6, 1.5, 20);
+  // Mérőszalag: egy hosszú, fehér léc a rét szélén.
+  box(root, white, 1, 0.1, 9.7, 22, 0.2, 1.25, 0.1);
+  for (let j = 0; j <= 100; j += 2) {
+    const x = NULLA + METER * j;
+    box(root, ink, x, 0.21, 9.28, 0.055, 0.03, j % 10 ? 0.3 : 0.55, 0.01);
+    if (j % 10 === 0) gauge(root, x, 0.52, 9.92, 1.4, 0.84, 30)(String(j));
   }
   const lanes = COLORS.map((color) => {
     const g = put(root, new Group());
-    box(g, white, -12.89, 1.19, 0, 1.45, 2.38, 2.28, 0.32);
-    box(g, blue, -11.72, 1.57, 0, 0.24, 1.72, 1.73);
-    box(g, ink, -11.56, 1.57, 0, 0.15, 1.34, 1.42);
-    box(g, color, -12.89, 2.42, 0, 0.85, 0.16, 1.38);
-    box(g, '#eefaff', 1, 0.055, 1.14, 21, 0.06, 0.09);
+    // Kis tyúkól, a tetején a gazdája színe.
+    box(g, FA, -12.89, 1.05, 0, 1.5, 2.1, 2.1, 0.2);
+    for (const y of [0.55, 1.1, 1.65]) box(g, FA2, -12.89, y, 1.04, 1.36, 0.06, 0.06, 0.02);
+    for (const o of [-1, 1]) box(g, color, -12.89, 2.42, o * 0.56, 1.8, 0.2, 1.36, 0.08).rotation.x = o * 0.5;
+    box(g, FA2, -12.1, 0.95, 0, 0.12, 1.5, 1.3, 0.05);
+    box(g, ink, -12.04, 0.95, 0, 0.1, 1.3, 1.1, 0.05);
+    box(g, white, 1, 0.03, 1.24, 21, 0.05, 0.1, 0.02).castShadow = false;
     const hammer = put(g, new Group(), -10.83, 1.14, 0.37);
-    box(hammer, blue, 0, 0.99, 0, 0.22, 2.15, 0.22);
+    box(hammer, FA2, 0, 0.99, 0, 0.22, 2.15, 0.22);
     box(hammer, color, 0, 2, 0, 1.28, 0.84, 0.83, 0.26);
     box(hammer, white, 0, 2, 0, 0.31, 0.89, 0.87);
     const flag = put(g, new Group());
-    const distance = gauge(flag, 0, 0.42, 0, 3.8, 1.13, 32);
+    const distance = gauge(flag, 0, 0.5, 0, 3.8, 1.05, 20);
     const mark = box(g, color, 0, 0.1, 0, 0.18, 0.1, 1.92);
     const line = box(g, color, 0, 0.084, 0, 1, 0.04, 0.14);
-    const dots = Array.from({ length: 15 }, () => oval(g, color, 0, 0, 0, 0.085));
+    // Hozzávetőleges célterület: széles, csíkos folt, amely a szöggel együtt vándorol. A röppályának csak az eleje látszik.
+    const savk = put(g, new Group()), sav = box(savk, color, 0, 0.05, 0, 1, 0.06, 1.5, 0.02), csikok = Array.from({ length: 9 }, () => box(savk, white, 0, 0.09, 0, 0.16, 0.05, 1.5, 0.02));
+    sav.castShadow = false;
+    for (const v of csikok) v.castShadow = false;
+    const dots = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.085));
     const trail = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.14));
-    return { g, hammer, flag, distance, mark, line, dots, trail, angle: 45, puff: splash(g, '#ffe5ac'), ...chicken(g, color) };
+    return { g, hammer, flag, distance, mark, line, savk, sav, csikok, dots, trail, angle: 45, tol: 0, ig: 0, puff: splash(g, '#ffe5ac'), ...chicken(g, color) };
   });
   return {
-    ...lab,
+    root, shot, shadows: true, premium: true, background: '#dcebdc',
     reset() {
       for (const lane of lanes) lane.angle = 45;
     },
@@ -82,13 +113,22 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
       const short = Math.min(...landed),
         longest = Math.max(...landed);
       const revenge = reveal && s.t > 4.5 && short < longest;
-      fan.rotation.z -= dt * s.wind;
-      ribbon.forEach((v, j) => {
-        const direction = Math.atan2(-4, s.wind) + 0.4 * Math.cos(j * 0.72 - time * 9) * Math.min(1, Math.abs(s.wind) / 5);
-        const prev = ribbon[j - 1]?.position;
-        v.position.set((prev?.x ?? -7) + Math.cos(direction) * 0.36, (prev?.y ?? 4.1) + Math.sin(direction) * 0.36, -6.43);
-        v.rotation.z = direction;
+      // Lengve áll be, erős szélben vízszintesen lobog.
+      szel += (s.wind - szel) * (1 - Math.exp(-dt * 3));
+      const ero = Math.min(1, Math.abs(szel) / 12), ir = szel < 0 ? -1 : 1;
+      zsak.forEach((g, j) => {
+        const lej = -Math.PI / 2 * (1 - ero ** 0.6) * (1 - 0.06 * j) + (0.05 + 0.13 * ero) * Math.sin(time * (3 + 6 * ero) - j * 0.8), a = ir > 0 ? lej : Math.PI - lej;
+        const prev = zsak[j - 1];
+        g.position.set(prev ? prev.position.x + Math.cos(prev.rotation.z) * 0.58 : RUD.x, prev ? prev.position.y + Math.sin(prev.rotation.z) * 0.58 : RUD.y, RUD.z + 0.1);
+        g.rotation.z = a;
       });
+      const legjobb = s.distances.indexOf(longest), repul = reveal && s.t > 0.3 && legjobb >= 0, lep = Math.max(0, Math.min(1, (s.t - 0.34) / 2.4));
+      const nez = repul ? -0.75 + 1.1 * lep : 0.22 * Math.sin(time * 0.6);
+      tehen.rotation.y += (nez - tehen.rotation.y) * (1 - Math.exp(-dt * 5));
+      tehen.rotation.x += ((repul && s.t < 2.2 ? -0.3 : 0.05) - tehen.rotation.x) * (1 - Math.exp(-dt * 4));
+      const rag = repul ? 0 : 1;
+      pofa.position.set(0.1 * rag * Math.sin(time * 5), -0.62 - 0.05 * rag * Math.abs(Math.sin(time * 5)), 0.35);
+      for (const v of szemhej) v.scale.y = (time * 0.31) % 1 > 0.96 ? 1.9 : 0.35;
       status(
         reveal && s.t >= 3.37
           ? 'IDEÁLIS SZÖG   ' + optimum(s.wind) + '°'
@@ -97,7 +137,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
 
       poses.forEach((p, i) => {
         const lane = lanes[i],
-          { g, hammer, flag, distance, bird, head, feet, wings, mark, dots, line, trail, puff } = lane;
+          { g, hammer, flag, distance, bird, head, feet, wings, mark, savk, sav, csikok, dots, line, trail, puff } = lane;
         g.visible = p.shown;
         if (!p.shown) return;
         g.position.z = p.z;
@@ -172,14 +212,21 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
                 : flying
                   ? 'Wave'
                   : null;
-        // A színes célpont a telefonon látható, széllel számolt ív végéig ér.
+        // Csak becslés: a sáv széle a szög állítása közben végig vándorol, a közepe nem a valódi hossz.
+        const cel = eject === 1 && !reveal, g2 = guess(a, s.wind, s.t), puha = 1 - Math.exp(-dt * 11);
+        savk.visible = cel && s.phase === 'active';
+        if (savk.visible) {
+          lane.tol += (g2.from - lane.tol) * (lane.ig ? puha : 1); lane.ig += (g2.to - lane.ig) * (lane.ig ? puha : 1);
+          const x0 = NULLA + lane.tol * METER, w = (lane.ig - lane.tol) * METER, nyit = smooth((s.t - 0.6) / 0.35);
+          sav.position.x = x0 + w / 2; sav.scale.x = Math.max(0.001, w * nyit);
+          csikok.forEach((v, j) => { const u = ((j + time * 0.35) % 9) / 9; v.position.x = x0 + w * (0.5 + (u - 0.5) * nyit); v.scale.set(Math.min(1, Math.min(u, 1 - u) * 12) + 0.001, 1, 0.62); });
+        } else lane.ig = 0;
         const preview = flight(lane.angle, s.wind);
         dots.forEach((v, j) => {
-          const at = ((j + 1) / dots.length) * preview.duration;
-          const target = j === dots.length - 1;
-          v.visible = eject === 1 && !reveal && (target || preview.x(at) > 1.6);
-          v.position.set(-9.5 + Math.max(0, preview.x(at)) * 0.21, 0.15 + preview.y(at) * 0.21, 0);
-          v.scale.setScalar(target ? 0.22 + 0.04 * Math.sin(time * 8) : 0.079);
+          const at = 0.12 + j * 0.13;
+          v.visible = cel && at < preview.duration * 0.55;
+          v.position.set(NULLA + Math.max(0, preview.x(at)) * METER, 0.6 + preview.y(at) * METER, 0);
+          v.scale.setScalar(0.15 - j * 0.013);
         });
         trail.forEach((v, j) => {
           const at = t - 0.045 * (j + 1);

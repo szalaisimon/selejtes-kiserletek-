@@ -4,7 +4,7 @@ import { World } from '../../src/server/world.ts';
 import { futas } from '../../src/minigames/kerek/phone.ts';
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
 import { blocks, band, sweep } from '../../src/minigames/karate/state.ts';
-import { optimum } from '../../src/minigames/csirke/flight.ts';
+import { guess, optimum } from '../../src/minigames/csirke/flight.ts';
 import { flight } from '../../src/minigames/csirke/rules.ts';
 import { initial } from '../../src/minigames/mosoda/state.ts';
 import { measure } from '../../src/minigames/vagas/area.ts';
@@ -256,6 +256,22 @@ test('A csirke visszajelzése minden szélben a leghosszabb egész fokos lövés
   }
 });
 
+test('A csirke becslése tartalmazza a valódi hosszt, de a sávból nem olvasható ki a legjobb szög', () => {
+  let messze = 0, all = 0;
+  for (let wind = -15; wind <= 15; wind++) {
+    if (!wind) continue;
+    for (let s = 0; s < 7; s += 0.5) {
+      const kozep: number[] = [], vege: number[] = [];
+      for (let a = 10; a <= 80; a++) {
+        const g = guess(a, wind, s), m = flight(a, wind).meters;
+        assert.ok(g.from <= m && g.to >= m && (m < 25 || g.to - g.from >= 17), `${wind} ${a} ${s}`);
+        kozep[a] = (g.from + g.to) / 2; vege[a] = g.to;
+      }
+      for (const l of [kozep, vege]) { all++; if (Math.abs(l.indexOf(Math.max(...l.slice(10))) - optimum(wind)) >= 4) messze++; }
+    }
+  }
+  assert.ok(messze / all > 0.6, `${messze} / ${all}`);
+});
 test('A szike tárgyai közösek, változnak és ugyanazon a műtéten belül nem ismétlődnek',()=>{
   const deck=new Set<number>();
   for(let seed=1;seed<=10;seed++){

@@ -25,14 +25,14 @@ export class Csirke extends Rounds<CsirkeState> {
   spawn(i: number) {
     return {
       x: -11.3,
-      z: lineup(this.arena, this.arena.actors.filter((_, j) => this.active(j)).length > 4 ? 2.4 : 3.52)[i],
+      z: lineup(this.arena, this.arena.actors.filter((_, j) => this.active(j)).length > 4 ? 2.75 : 3.7)[i],
       angle: 1.28,
     };
   }
   protected prepare() {
     let w: number;
     do w = this.arena.rng.int(-15, 15);
-    while (w === this.wind);
+    while (w === 0 || w === this.wind); // Szélcsendben a 45° mindig jó lenne.
     this.wind = w;
     this.target = optimum(w);
     this.distances = [];

@@ -1,7 +1,6 @@
 import {
-  CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, BackSide, Path, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, TorusGeometry, type Object3D,
+  CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, BackSide, Path, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, TorusGeometry, type Object3D, type Scene,
 } from 'three';
-import { FINALS } from '../../../shared/dontok.ts';
 import { playerScale } from '../../../shared/modes.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
 import { box, enamel, gauge, ink, oval, put, rim, white } from '../../asztal.ts';
@@ -19,6 +18,8 @@ const ELOL = 0.9, HATUL = -4.4, sav = (i: number) => -0.35 - i * 0.24;
 const FAL = '#e3d5de', CSEMPE = '#d6c5d1', GEP = '#f4faf7', MENTA = '#a9d9c8', MENTA2 = '#7fbfae', ZOKNI = '#33465c', CSIK = '#f3e7cf';
 /** Szakaszonként a dob falának és hátlapjának a színe: menta, hideg kék, felhevült barack. */
 const DOBSZIN = ['#d5ece4', '#c9e2f0', '#f3d9c9'].map((c) => new Color(c)), HATSZIN = ['#bfe0d5', '#b2d3e8', '#edc4ae'].map((c) => new Color(c));
+/** A perem fogai: a 3. szakaszban fekete-fehér veszélyjelzés. */
+const FOGSZIN = ['#9ccfc0', '#7fb2d6', SZIN.sotet].map((c) => new Color(c));
 const VIZSZIN = '#8fd3dc';
 const CIPO = { jo: new Color('#58e0b0'), fogy: new Color('#ffc34d'), veg: new Color('#ff5a4d'), ures: new Color('#5d7280') };
 const KAMERA = { y: 6.68, height: 17.4 };
@@ -98,9 +99,9 @@ export function mosas(): View<DontoState> {
   // Körbefutó nyilak a gép négy sarkában: merre forog a dob.
   const nyilG = new ShapeGeometry(new Shape([[-0.5, 0.62], [0.12, 0], [-0.5, -0.62], [-0.06, -0.62], [0.56, 0], [-0.06, 0.62]].map(([x, y]) => ({ x, y }) as never)));
   const nyilM = jel(MENTA2, 1), nyilak = Array.from({ length: 12 }, (_, i) => {
-    const sarok = i >> 2, a = [0.78, 2.36, -0.78, -2.36][sarok] ?? 0, m = i % 3 - 1;
+    const m = i % 3 - 1;
     const n = put(dobG, new Mesh(nyilG, nyilM)), al = (i < 3 ? 0.785 : i < 6 ? 2.356 : i < 9 ? -0.785 : -2.356) + m * 0.1;
-    void a; n.position.set(Math.sin(al) * (R + 2.35), -Math.cos(al) * (R + 2.35), 1.13); n.rotation.z = al; n.userData.m = m;
+    n.position.set(Math.sin(al) * (R + 2.35), -Math.cos(al) * (R + 2.35), 1.13); n.rotation.z = al;
     return n;
   });
 
@@ -125,7 +126,7 @@ export function mosas(): View<DontoState> {
     for (let i = 0; i < 48; i++) { const a = (i + 0.5) / 48 * Math.PI * 2; hatul.setMatrixAt(i, m4.makeTranslation(Math.sin(a) * (i % 2 ? 5.2 : 4.4), Math.cos(a) * (i % 2 ? 5.2 : 4.4), HATUL + 0.02)); }
   }
   // Fogazott perem elöl, közvetlenül a talpak vonalán: a legközelebbi mozgó jel.
-  const fogM = [enamel('#f7fcfa'), enamel('#9ccfc0')];
+  const fogM = [enamel('#f7fcfa'), enamel('#9ccfc0').clone()];
   for (let i = 0; i < 36; i++) { const m = put(forog, new Mesh(new RingGeometry(R + 0.02, R + 0.42, 6, 1, i / 36 * Math.PI * 2, Math.PI / 18), fogM[i % 2]), 0, 0, ELOL); m.receiveShadow = true; }
   // Bordák: a 2. szakasztól emelkednek ki a falból.
   const bordak = [0, 1, 2].map((i) => {
@@ -140,7 +141,7 @@ export function mosas(): View<DontoState> {
   const vizG = new CylinderGeometry(R - 0.02, R - 0.02, ELOL - HATUL - 0.25, 72).rotateX(Math.PI / 2), viz = folyadek(vizG, VIZSZIN, { atlatszo: 0.62, hullam: 0.012, buborek: 9, meniszkusz: 0.018 });
   put(dobG, viz.mesh, 0, 0, (ELOL + HATUL) / 2 + 0.05); viz.mesh.renderOrder = 6; viz.mesh.visible = false; (viz.mesh.material as { depthWrite: boolean }).depthWrite = false;
   const hab = Array.from({ length: 22 }, (_, i) => { const o = oval(dobG, i % 4 ? '#ffffff' : '#e3f5f7', 0, 0, 0, 0.3); o.castShadow = false; return { o, u: (i + 0.5) / 22 * 2 - 1, z: [0.72, 0.35, 0.6][i % 3], r: 0.26 + 0.2 * ((i * 7) % 5) / 4 }; });
-  const ido = { value: 0 }, bubM = buborekanyag('#cfeff2', ido), bub = Array.from({ length: 16 }, (_, i) => { const m = put(dobG, new Mesh(vegyG, bubM)); m.renderOrder = 4; return { m, x: Math.sin(i * 7.7) * 4.6, f: i * 0.173, r: 0.12 + 0.16 * ((i * 5) % 7) / 6 }; });
+  const ido = { value: 0 }, bubM = buborekanyag('#cfeff2', ido), bub = Array.from({ length: 16 }, (_, i) => { const m = put(dobG, new Mesh(gombG, bubM)); m.renderOrder = 4; return { m, x: Math.sin(i * 7.7) * 4.6, f: i * 0.173, r: 0.12 + 0.16 * ((i * 5) % 7) / 6 }; });
 
   // --------------------------------------------------------------- csapdák
   const zoknik = Array.from({ length: 6 }, () => zokniModell(dobG)), ruha = COLORS.map(() => zokniModell(dobG));
@@ -159,7 +160,7 @@ export function mosas(): View<DontoState> {
   const ivG = new RingGeometry(R - 0.06, R + 0.44, 20, 1, -Math.PI / 2 - (TALAL + 0.15) / R, 2 * (TALAL + 0.15) / R), ziv = new RingGeometry(R - 0.06, R + 0.44, 20, 1, -Math.PI / 2 - ZOKNI_TALAL / R, 2 * ZOKNI_TALAL / R), pottyG = new CircleGeometry(0.13, 14);
   const celkereszt = (color: string, g: RingGeometry) => {
     const m = jel(color, 1), sz = jel('#ffffff', 1), iv = put(dobG, new Mesh(g, m), 0, 0, ELOL + 0.05), nyil = put(dobG, new Mesh(nyilG, m)), pont = Array.from({ length: 9 }, () => put(dobG, new Mesh(pottyG, m)));
-    const alap = put(dobG, new Mesh(nyilG, sz)); alap.scale.setScalar(1.25);
+    const alap = put(dobG, new Mesh(nyilG, sz)); alap.scale.setScalar(1.05);
     for (const o of [iv, nyil, ...pont]) o.renderOrder = 8; alap.renderOrder = 7;
     const el = () => { iv.visible = nyil.visible = alap.visible = false; for (const p of pont) p.visible = false; };
     el();
@@ -172,7 +173,7 @@ export function mosas(): View<DontoState> {
         iv.visible = nyil.visible = alap.visible = true; iv.rotation.z = a; iv.scale.setScalar(1 + 0.012 * Math.sin(time * 16) * ero);
         const fel = 0.75 + 0.22 * Math.abs(Math.sin(time * 8)), d = 1 - (fel + 0.3) / R;
         for (const n of [nyil, alap]) { n.position.set(lx * R / Math.hypot(lx, ly) * d, ly * R / Math.hypot(lx, ly) * d, 0.7); n.rotation.z = a - Math.PI / 2; }
-        nyil.position.z = 0.72; nyil.scale.setScalar(0.95);
+        nyil.position.z = 0.72; nyil.scale.setScalar(0.8);
         pont.forEach((p, i) => { const u = (i + 1 + (time * 1.5) % 1) / 10 * t; p.visible = u < t * 0.93; p.position.set(x + vx * u, y + vy * u - 13 * u * u, 0.6); p.scale.setScalar(0.7 + 0.5 * (i / 9)); });
       },
     };
@@ -190,9 +191,10 @@ export function mosas(): View<DontoState> {
 
   const loccs = new Zapor(110, 'csepp', 0.45); dobG.add(loccs.mesh);
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const px = COLORS.map(() => 0), py = COLORS.map(() => 0), fel = COLORS.map(() => 0), volt = COLORS.map(() => false), cx = COLORS.map(() => 0), cy = COLORS.map(() => 0), csucs = COLORS.map(() => 0), eltol = COLORS.map(() => 0);
+  const px = COLORS.map(() => 0), py = COLORS.map(() => 0), fel = COLORS.map(() => 0), volt = COLORS.map(() => false), bent = COLORS.map(() => false), cx = COLORS.map(() => 0), cy = COLORS.map(() => 0), csucs = COLORS.map(() => 0), eltol = COLORS.map(() => 0);
   const zx = new Map<number, { x: number; y: number }>();
-  let elso = true, fi = 0, wLat = 0, remeg = 0, zoom = 0, tarcsaA = -0.95, magX = 0, magY = 9, allt = 0;
+  let lampa: HemisphereLight | null = null;
+  let elso = true, fi = 0, remeg = 0, zoom = 0, tarcsaA = -0.95, magX = 0, magY = 9, allt = 0;
 
   function reset() { elso = true; remeg = zoom = 0; volt.fill(false); for (const z of zoknik) z.id = -1; for (const r of ragok) r.id = -1; zx.clear(); kedv.reset(); loccs.clear(); }
   const csobban = (x: number, db: number, ero: number) => { const y = -R + 0.3; loccs.burst(x, y + 1, 0.3, db, VIZSZIN, ero * 0.5, 0.2, y, 1.6); loccs.burst(x, y + 1, 0.3, db >> 1, '#ffffff', ero * 0.4, 0.16, y, 1.8); };
@@ -213,14 +215,19 @@ export function mosas(): View<DontoState> {
     update(s, { poses, figures, time, dt, particles }) {
       const t = s.mosas;
       if (!t) return;
+      if (elso && !lampa) {
+        // Gyors módban nincs tükröződő szoba, ami derítene: egy plusz derítőfény pótolja, hogy ne legyen sötétebb a kép.
+        let sc: Object3D = root; while (sc.parent) sc = sc.parent;
+        lampa = new HemisphereLight('#ffffff', '#efe6e4', (sc as Scene).environment ? 0 : 1.5); if (lampa.intensity) root.add(lampa);
+      }
       const puha = (k: number) => (elso ? 1 : 1 - Math.exp(-k * dt)), all = t.mod === 'csend', porog = t.mod === 'porog' || (t.mod === 'fel' && t.k < 0.6), vege = s.phase === 'vege';
       loccs.update(all ? 0 : dt); ido.value = time;
 
       // -------------------------------------------------------- a gép
-      wLat = t.w; fi += wLat * dt; fi += kul(t.fi, fi) * puha(18);
+      fi += t.w * dt; fi += kul(t.fi, fi) * puha(18);
       forog.rotation.z = fi;
       const k = t.szakasz - 1, lassan = elso ? 1 : 1 - Math.exp(-2.6 * dt);
-      falM.color.lerp(DOBSZIN[k], lassan); hatM.color.lerp(HATSZIN[k], lassan);
+      falM.color.lerp(DOBSZIN[k], lassan); hatM.color.lerp(HATSZIN[k], lassan); fogM[1].color.lerp(FOGSZIN[k], lassan);
       for (const b of bordak) b.position.y = -R - 0.95 + 0.95 * t.borda + (BORDA_H - 0.95);
       const gyors = clamp01((Math.abs(t.w) - 1) / 1.6);
       csikM.opacity += (0.5 * gyors - csikM.opacity) * puha(6);
@@ -264,7 +271,7 @@ export function mosas(): View<DontoState> {
         const cel = log ? 0.25 * Math.sin(time * 9) + (z.k < JELZES.zar ? 0.12 * Math.sin(time * 46) : 0) : z.f ? a : Math.sin(time * 13) * 0.35;
         o.szog += kul(cel, o.szog) * puha(log ? 30 : 14);
         o.node.rotation.z = o.szog + (log ? Math.PI : 0);
-        o.node.position.set(q.x, q.y + (log ? (1 - be) * 1.6 : 0), -0.55); o.node.scale.setScalar(1.12);
+        o.node.position.set(q.x, q.y + (log ? (1 - be) * 1.6 : 0), -0.55); o.node.scale.setScalar(0.94);
         const lap = z.f ? 0.62 : log ? 1 + 0.12 * Math.sin(time * 9) : 1.15;
         o.test.scale.y += (lap - o.test.scale.y) * puha(16); o.test.scale.x = 1 / Math.sqrt(o.test.scale.y); o.test.position.y = z.f ? -0.28 : 0;
         const emelkedik = z.f && Math.abs(a) > 1.6 && a * t.w > 0 && !porog;
@@ -338,7 +345,7 @@ export function mosas(): View<DontoState> {
 
         // Mindenki másképp jár.
         let latszik = true;
-        if (baj === 'lapos' && ota < 1.4) { const l = lapul(ota); p.node.scale.x *= l.x; p.node.scale.z *= l.x; p.node.scale.y *= l.y; }
+        if (baj === 'lapos' && ota < 1.4) { const l = lapul(ota); p.node.scale.x *= 1 + (l.x - 1) * 0.85; p.node.scale.z *= l.x; p.node.scale.y *= Math.max(0.24, l.y); }
         if (baj === 'ment' && ota < 2) { const kicsi = ota < 0.15 ? ota / 0.15 : ota < 1.35 ? 1 : 1 - (1 - Math.exp(-8 * (ota - 1.35)) * Math.cos(20 * (ota - 1.35))); p.node.scale.multiplyScalar(1 - 0.58 * kicsi); if (ota < 0.8 && Math.random() < dt * 26) particles.burst(px[i], py[i] + R, 0.5, 1, '#ffffff', 2); }
         if (magnesen) {
           // Átvilágítja az áram: hol ő látszik, hol a csontváza.
@@ -376,7 +383,9 @@ export function mosas(): View<DontoState> {
         const kosz = clamp01((t.kosz[i] - 0.45) / 0.3);
         legyek[i].forEach((o, j) => { o.visible = kosz > j * 0.33 + 0.05; const w = time * (3.4 + j) + j * 2.1 + i; o.position.set(px[i] + sx * 1.1 + Math.cos(w) * 1.05, py[i] + sy * 1.1 + Math.sin(w * 1.3) * 0.45, z + 0.7 + 0.3 * Math.sin(w)); });
         if (t.azik[i] > 0.05 && Math.random() < dt * 30 * t.azik[i]) particles.burst(px[i], py[i] + R + 0.6, 0.6, 1, '#ffffff', 2.5);
-        if (f.air && t.viz && h > 0.5 && py[i] - DEREK < szint && f.vy < -8) csobban(px[i], 10, 9);
+        const merul = !!t.viz && h > 0.5 && py[i] - DEREK * 0.8 < szint;
+        if (merul && !bent[i] && f.air && f.vy < -6) csobban(px[i], 22, 10);
+        bent[i] = merul;
       });
 
       // Életszámok: a falon állók talpa alatt, a gép peremén; a repülőké velük megy.
@@ -405,20 +414,18 @@ export function mosas(): View<DontoState> {
       }
 
       // ------------------------------------------------ felirat, kamera, csend
-      const mp = Math.ceil(t.valt);
-      felirat(vege ? 'TISZTÁRA MOSTA ŐKET!' : all ? '. . .' : t.mod === 'fel' ? 'CENTRIFUGA! FUSS FÖL!' : t.mod === 'porog' ? `LEÁLL: ${Math.max(1, Math.ceil(t.k / 0.7))}` : ford ? 'IRÁNYVÁLTÁS!' : t.tasak ? '+1 ÉLET A DOB TETEJÉN!' : t.viz && t.viz.k > -VIZ.tart ? 'FORRÓ LÚG! FÖL A FALRA!' : ['MOSÁS', 'ÖBLÍTÉS', 'CENTRIFUGA'][k] ?? FINALS.mosas,
+      felirat(vege ? 'TISZTÁRA MOSTA ŐKET!' : all ? '. . .' : t.mod === 'fel' ? 'CENTRIFUGA! FUSS FÖL!' : t.mod === 'porog' ? `LEÁLL: ${Math.max(1, Math.ceil(t.k / 0.7))}` : ford ? 'IRÁNYVÁLTÁS!' : t.tasak ? '+1 ÉLET A DOB TETEJÉN!' : t.viz && t.viz.k > -VIZ.tart ? 'FORRÓ LÚG! FÖL A FALRA!' : ['MOSÁS', 'ÖBLÍTÉS', 'CENTRIFUGA'][k],
         all || ford || t.mod !== 'megy' ? '#ffb347' : t.tasak ? '#ff9fb0' : t.viz ? '#8fe6f0' : '#bff3df');
-      void mp;
       allt = all ? allt + dt : 0;
       // A leálláskor a kamera kicsit közelebb hajol, és megáll a remegés is.
       zoom += ((all ? 1 : t.mod === 'potyog' ? 0.5 : 0) - zoom) * puha(all ? 9 : 2.5);
       remeg = Math.max(0, remeg - dt);
       const q = csend || (all && allt > 0.12) ? 0 : remeg * remeg * 1.2 + raz;
       shot.height = KAMERA.height * (1 - 0.035 * zoom); shot.width = shot.height * 16 / 9;
-      shot.x = q * Math.sin(time * 71); shot.y = KAMERA.y + 0.15 * zoom + q * Math.sin(time * 83 + 1);
+      shot.x = q * Math.sin(time * 71); shot.y = KAMERA.y + 0.24 * zoom + q * Math.sin(time * 83 + 1);
       elso = false;
     },
   };
 }
 const RAGO = new Color(SZIN.rago);
-const vegyG = new CapsuleGeometry(1, 0.001, 8, 18);
+const gombG = new CapsuleGeometry(1, 0.001, 8, 18);

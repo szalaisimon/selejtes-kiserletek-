@@ -16,17 +16,17 @@ const CSAPDAK: readonly Csapda[] = ['zokni', 'magnes', 'zokni', 'viz', 'ragacs',
 const PAROK: readonly (readonly [Csapda, Csapda])[] = [['viz', 'zokni'], ['magnes', 'zokni'], ['ragacs', 'magnes'], ['zokni', 'zokni'], ['viz', 'magnes'], ['ragacs', 'zokni']];
 
 /** Az első csapda, a centrifugák kezdete (az első kettő után új szakasz jön) és a tasakok érkezése, mp. */
-const ELES = { elso: 2.8, porges: [15, 35], tasak: [8.5, 25, 46] };
+const ELES = { elso: 2.8, porges: [15.5, 37], tasak: [8.5, 25, 46] };
 const PROBA = { elso: 2.8, porges: [10, 27], tasak: [7, 20, 40], vege: 54 };
 /** Szakaszonként a dob szögsebessége, és hogy mennyi szünet van két csapda közt. */
-const FORGAS = [0.52, 0.64, 0.74], SZUNET = [3.3, 5, 2.4];
+const FORGAS = [0.52, 0.64, 0.74], SZUNET = [3.8, 5.8, 2.7];
 /** A centrifugában a dob ekkorát forog, de a cipő csúszik: ennyivel sodor. */
 const PORGO = 3.1, SODOR = 1.5;
 /** Tapadás futva és állva: állva csak kb. 30 fokig viszi fel a dob az embert, futva 60 fokig jut. */
 const MU = { fut: 1.75, all: 0.6 };
-const UGRAS = 11.5, VEDETT = 2, LAPOS = 0.85, MAGNES_FOG = 0.75, RAGAD = 3.2;
+const UGRAS = 11.5, VEDETT = 2.4, LAPOS = 0.85, MAGNES_FOG = 0.75, RAGAD = 3.2;
 /** Ennyi idő alatt lesz teljesen koszos, aki nem kapaszkodik föl: a gép mindig a legkoszosabbra céloz. */
-const KOSZ = 13;
+const KOSZ = 15;
 const BOSSZU = { alap: 5, tobb: 1.4 };
 
 interface Szemely extends Test {
@@ -62,6 +62,7 @@ export class Mosas implements Rules<DontoState> {
   private tasak: MosasState['tasak'] = null;
   private tasakNo = 0;
   private kovetkezo: number;
+  private kovKoszos = 0;
   private sorban: Csapda[] = [];
   private par: number;
   private id = 0;
@@ -143,6 +144,11 @@ export class Mosas implements Rules<DontoState> {
     if (!this.elok().length) { this.end = this.t; return; }
     this.gep(dt);
     if (this.mod === 'megy' && this.t >= this.kovetkezo) this.kiad();
+    // Aki csupa kosz (legyek körözik), annak külön zokni jár, amíg föl nem kapaszkodik, vagy el nem talál valakit.
+    if (this.mod === 'megy' && this.t >= this.kovKoszos && this.elok().some((i) => this.szemely[i].kosz >= 1)) {
+      this.kovKoszos = this.t + 2.8;
+      this.dob('zokni');
+    }
     // A csend alatt minden megáll a levegőben.
     if (this.mod !== 'csend') {
       this.zuhog(dt);
@@ -368,7 +374,7 @@ export class Mosas implements Rules<DontoState> {
       const d = kul(p.th, q.th), sz = 1.45 / PALYA;
       if (Math.abs(d) >= sz) continue;
       // Aki tapad, azt alig lehet arrébb tolni; a centrifugában viszont csak pár ember fér el fönt.
-      const el = (sz - Math.abs(d)) * (d < 0 ? -1 : 1) * dt, ero = (r: Szemely) => (this.porog ? 9 : r.fog ? 1.2 : 6);
+      const el = (sz - Math.abs(d)) * (d < 0 ? -1 : 1) * dt, ero = (r: Szemely) => (this.porog ? 9 : r.fog ? 2.6 : 6);
       p.th += el * ero(p); q.th -= el * ero(q);
     }
   }
@@ -459,8 +465,8 @@ export class Mosas implements Rules<DontoState> {
 
   /** A gép a legkoszosabbat mossa: arra céloz, aki rég nem kapaszkodott föl. */
   private celpont(): number {
-    const { rng } = this.arena, elok = this.elok();
-    return elok.map((i) => ({ i, k: rng.next() * 0.55 + this.szemely[i].kosz })).sort((a, b) => b.k - a.k)[0]?.i ?? 0;
+    const { rng } = this.arena, elok = this.elok(), foglalt = [this.magnes?.cel, ...this.zoknik.filter((z) => z.k > 0).map((z) => z.cel)];
+    return elok.map((i) => ({ i, k: rng.next() * 0.55 + this.szemely[i].kosz - (foglalt.includes(i) ? 2 : 0) })).sort((a, b) => b.k - a.k)[0]?.i ?? 0;
   }
 
   private kiad(): void {
@@ -473,8 +479,8 @@ export class Mosas implements Rules<DontoState> {
     }
     if (!this.sorban.length) this.sorban = rng.shuffle([...CSAPDAK]);
     this.dob(this.sorban.pop()!);
-    if (this.t > 70 && rng.chance(0.55)) this.dob('zokni'); // Hosszú meccs végén egyre több a ruha.
-    this.kovetkezo = this.t + SZUNET[k - 1] * (k === 3 ? (1 - 0.68 * clamp01((this.t - 52) / 28)) * (this.elok().length < 4 ? 0.72 : 1) : 1);
+    if (this.t > 66 && rng.chance(this.elok().length < 4 ? 0.95 : 0.55)) this.dob('zokni'); // Hosszú meccs végén egyre több a ruha.
+    this.kovetkezo = this.t + SZUNET[k - 1] * (k === 3 ? (1 - 0.78 * clamp01((this.t - 56) / 26)) * (this.elok().length < 4 ? 0.72 : 1) : 1);
   }
   dob(c: Csapda): void {
     if (c === 'zokni') this.zokni(-1, this.arena.rng.chance(0.5) ? 1 : -1);
@@ -487,6 +493,7 @@ export class Mosas implements Rules<DontoState> {
     }
   }
   private zokni(by: number, ol: -1 | 1): void {
+    if (this.zoknik.length >= 4) return;
     this.zoknik.push({ id: ++this.id, x: ol * OLDAL, y: 3, vx: 0, vy: 0, k: JELZES.zokni, f: 0, by, cel: this.celpont(), esik: 0 });
     this.szol('csipp');
   }
@@ -573,7 +580,12 @@ export class Mosas implements Rules<DontoState> {
       const p = this.szemely[i], talp = p.y - DEREK * (p.fold ? Math.cos(p.th) : 1);
       const benne = !!v && v.k < 0 && v.h > 0.6 && p.magn <= 0 && talp < -R + v.h - 0.35;
       p.azik = benne && p.ved <= 0 ? p.azik + dt / VIZ.azik : Math.max(0, p.azik - dt * 1.6);
-      if (p.azik >= 1) this.talal(i, 'ment');
+      if (p.azik >= 1) {
+        // Kiköpi a víz: így látszik, mekkorára ment össze.
+        this.talal(i, 'ment');
+        if (p.fold) { p.ragad = 0; this.levalik(p); }
+        p.vy = 12; p.vx *= 0.4;
+      }
     }
   }
 

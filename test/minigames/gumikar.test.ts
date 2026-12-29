@@ -2,34 +2,76 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { World } from '../../src/server/world.ts';
 import { ports } from '../../src/minigames/gumikar/rules.ts';
-import { HALF, LOOT, ROUND, SECTOR, type Arm, type GumikarState, type Kind, type Target } from '../../src/minigames/gumikar/state.ts';
+import { contact, first, HX, HZ, LINE, LOOT, ROUND, SECTOR, wall, type Arm, type GumikarState, type Kind, type Target } from '../../src/minigames/gumikar/state.ts';
 
 const dt = 1 / 60;
 
-/** Két azonosan célzó játékos a középen lévő egyetlen tárgyra lőhet. */
+/** Két játékos pontosan a középen lévő egyetlen tárgyra céloz. */
 function setup(kind: Kind) {
   const w = new World(123);
   w.seats.forEach((s, i) => { s.out = i >= 2; w.setBot(i, false); });
   w.setMode('gumikar');
   const r = w.rules as unknown as { time: number; hands: (Arm & { clock: number })[]; targets: Target[] };
-  for (const h of r.hands) h.clock = 0;
+  for (const h of r.hands) { h.clock = 0; h.axis = Math.atan2(-h.x, -h.z); }
   r.targets = [{ kind, x: 0, z: 0, owner: -1 }];
   const step = (n: number) => { for (let i = 0; i < n; i++) w.step(dt); };
   return { w, r, step };
 }
 
 describe('Gumikar', () => {
-  test('két játékos szemben, hatan két szemközti oldalt feleznek', () => {
+  test('egy sorban, a helyük sorrendjében állnak, a kép közepére igazítva, és senki sem lő ki a tálcából', () => {
     for (let n = 2; n <= 6; n++) {
-      const points = ports(n);
-      assert.equal(new Set(points.map(p => JSON.stringify(p))).size, n);
-      for (const { x, z } of points) assert.equal(Math.max(Math.abs(x), Math.abs(z)), HALF + 0.75);
-      assert.equal(points[0].z, -points[1].z);
-      if (n === 6) for (const side of [-1, 1]) {
-        const pair = points.filter(p => p.x * side > HALF);
-        assert.equal(pair.length, 2); assert.equal(pair[0].z, -pair[1].z);
-      }
+      const row = ports(n);
+      assert.equal(row.length, n);
+      row.forEach(({ x, axis }, i) => {
+        assert.ok(Math.abs(x) < HX - 1.5); assert.ok(Math.abs(x + row[n - 1 - i].x) < 1e-9);
+        if (i) assert.ok(x - row[i - 1].x >= 4);
+        assert.ok(axis * x <= 0, 'a szélső befelé fordul'); assert.ok(Math.abs(axis) + SECTOR < Math.PI / 2);
+        for (const side of [-1, 0, 1]) {
+          const h = { x, z: LINE, axis, angle: axis + side * SECTOR, length: 0, back: false }, far = wall(h);
+          assert.ok(far > 5); assert.ok(Math.abs(h.x + Math.sin(h.angle) * far) <= HX + 1e-6 && h.z + Math.cos(h.angle) * far <= HZ + 1e-6);
+        }
+      });
     }
+  });
+
+  test('a lények nagyok, nem lógnak egymásba, és az aranybogár folyosója üres', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const { targets } = new World(seed, 'gumikar').extra() as GumikarState;
+      assert.equal(targets.length, 14); assert.equal(targets.filter((t) => t.kind === 'bomb').length, 3);
+      targets.forEach((t, i) => {
+        const r = LOOT[t.kind].radius;
+        assert.ok(Math.abs(t.x) + r < HX && Math.abs(t.z) + r < HZ);
+        for (const o of targets.slice(0, i)) assert.ok(Math.hypot(t.x - o.x, t.z - o.z) > r + LOOT[o.kind].radius);
+        assert.ok(Math.abs(t.z - 1.75) > r + LOOT.gold.radius - 0.3);
+      });
+    }
+  });
+
+  test('a célzófény mindig arra mutat, amit a lövés tényleg elkap', () => {
+    let caught = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = new World(seed, 'gumikar');
+      w.seats.forEach((_, i) => w.setBot(i, false));
+      for (let i = 0; i < 20 + seed * 5; i++) w.step(dt);
+      const s = w.extra() as GumikarState, slot = seed % 6, { target, at } = first(s.arms[slot], s.targets);
+      if (target?.kind === 'gold' || s.targets.some((t) => t.kind === 'gold')) continue;
+      w.press(slot, 'tap', 1);
+      let mine: Target | undefined;
+      for (let i = 0; i < 120 && !mine; i++) { w.step(dt); mine = (w.extra() as GumikarState).targets.find((t) => t.owner === slot); }
+      assert.equal(mine?.kind, target?.kind);
+      if (target) { caught++; assert.ok(at === contact(s.arms[slot], target) && at < wall(s.arms[slot])); }
+    }
+    assert.ok(caught > 10);
+  });
+
+  test('aranylázban egyszerre több aranybogár is átrepül, és mindegyik el is tűnik', () => {
+    const w = new World(5);
+    w.seats.forEach((_, i) => w.setBot(i, false));
+    w.setMode('gumikar', false, true);
+    let most = 0;
+    for (let i = 0; i < 60 * (ROUND - 1); i++) { w.step(dt); const g = (w.extra() as GumikarState).targets.filter((t) => t.kind === 'gold'); most = Math.max(most, g.length); assert.ok(g.every((t) => Math.abs(t.x) < HX)); }
+    assert.ok(most >= 1 && most <= 2);
   });
 
   test('az első találat foglal, csak behúzás után jár pont, nem lehet újralőni', () => {
@@ -51,10 +93,11 @@ describe('Gumikar', () => {
 
   test('a nagy minta lassabb és kevesebbet ér, a bomba mínuszba vihet', () => {
     const times = (['big', 'mid', 'small', 'bomb'] as const).map(kind => {
-      const { w, step } = setup(kind);
+      const { w } = setup(kind), events: string[] = [];
       w.press(0, 'tap', 1);
       let ticks = 0;
-      while (!w.seats[0].score && ticks++ < 180) step(1);
+      while (!w.seats[0].score && ticks++ < 180) for (const e of w.step(dt)) if (e.slot === 0) events.push(e.type);
+      assert.equal(events.includes('hit'), kind === 'bomb', 'csak a bomba üt vissza');
       assert.equal(w.seats[0].score, LOOT[kind].points);
       return ticks;
     });

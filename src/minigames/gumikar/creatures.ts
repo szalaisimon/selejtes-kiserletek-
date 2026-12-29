@@ -1,13 +1,34 @@
 import {
-  CanvasTexture, Color, ConeGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, SphereGeometry, type Group,
+  CanvasTexture, Color, ConeGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, type Group,
 } from 'three';
 import { glow } from '../premium.ts';
 import { LOOT, type Kind, type Target } from './state.ts';
 
 const ink = '#12132c', white = '#fffdf3', coral = '#ff5273', yellow = '#ffb300';
 const signs = [-1, 1];
-export const GUIDE: Kind[] = ['big', 'mid', 'small', 'gold', 'bomb'];
+/** A lények ennyit dőlnek hátra, a kamera felé: így szemből látszik az arcuk. */
+const TILT = -0.5;
+
+/** Értékjelvény: egyetlen képen mind az öt, a lény elé tűzve. Fehér a jó, fekete a rossz. */
+const TAGS: Kind[] = ['big', 'mid', 'small', 'gold', 'bomb'];
+function tags(root: Group, count: number) {
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!;
+  canvas.width = 256 * TAGS.length; canvas.height = 160;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12;
+  TAGS.forEach((kind, i) => {
+    const { points } = LOOT[kind], bad = points < 0;
+    c.fillStyle = bad ? '#17212c' : kind === 'gold' ? '#fff3bf' : '#ffffff'; c.strokeStyle = bad ? '#ffffff' : '#163649';
+    c.beginPath(); c.roundRect(256 * i + 22, 12, 212, 136, 52); c.fill(); c.stroke();
+    c.font = '900 138px Tabla, sans-serif'; c.fillStyle = bad ? '#ffffff' : '#163649';
+    c.fillText((bad ? '−' : '+') + Math.abs(points), 256 * i + 128, 87);
+  });
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
+  const material = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+  const shapes = TAGS.map((_, i) => { const g = new PlaneGeometry(1.6, 1), uv = g.getAttribute('uv'); for (let k = 0; k < 4; k++) uv.setX(k, (i + uv.getX(k)) / TAGS.length); return g; });
+  return Array.from({ length: count }, () => { const m = new Mesh(shapes[0], material); m.rotation.x = TILT; m.renderOrder = 8; m.visible = false; root.add(m); return { m, shapes }; });
+}
 
 /** A lények egyforma alkatrészeit együtt küldjük a videokártyára. */
 export function creatures(root: Group) {
@@ -18,11 +39,11 @@ export function creatures(root: Group) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const c = canvas.getContext('2d')!, gradient = c.createRadialGradient(32, 32, 1, 32, 32, 32);
-  gradient.addColorStop(0, '#001125e8'); gradient.addColorStop(.58, '#00112588'); gradient.addColorStop(1, '#00112500');
+  gradient.addColorStop(0, '#1d3f5c99'); gradient.addColorStop(.6, '#1d3f5c55'); gradient.addColorStop(1, '#1d3f5c00');
   c.fillStyle = gradient; c.fillRect(0, 0, 64, 64);
   const shadows = new InstancedMesh(new PlaneGeometry(2, 2), new MeshBasicMaterial({
     map: new CanvasTexture(canvas), transparent: true, depthWrite: false, toneMapped: false,
-  }), 24);
+  }), 30);
   const batches = [flesh, tips, lights, shadows];
   const tint = new Color(), local = new Matrix4(), pose = new Matrix4();
   for (const mesh of batches) {
@@ -33,8 +54,9 @@ export function creatures(root: Group) {
     mesh.instanceColor!.setUsage(DynamicDrawUsage);
     root.add(mesh);
   }
-  const halo = glow(root, '#ffb425', 3.5);
-  halo.material.opacity = .65;
+  const halo = glow(root, '#ffb425', 5);
+  halo.material.opacity = .6;
+  const badges = tags(root, 24), lean = new Matrix4(), turn = new Matrix4();
 
   /** Az arc helyi síkjában x jobbra, y felfelé, z a néző felé mutat. */
   function part(color: string, x: number, y: number, z: number, w: number, h = w, d = w, roll = 0, mesh: InstancedMesh = flesh) {
@@ -60,33 +82,33 @@ export function creatures(root: Group) {
     const blink = held ? 1 : Math.max(.13, Math.min(1, (1-Math.cos(time*1.82+phase))*160));
     const look = held ? 0 : .26*Math.sin(phase+time*1.6);
     if (kind === 'big') {
-      part('#46d685', 0, -.09, 0, .98, .78, .68);
-      part('#ceff87', 0, -.35, .39, .75, .48, .29);
+      part('#8fd8b4', 0, -.09, 0, .98, .78, .68);
+      part('#e6f7d3', 0, -.35, .39, .75, .48, .29);
       for (const s of signs) {
-        part('#1daa7a', s*.73, -.52+.05*flap, .06, .25, .39, .25, -.53*s);
-        part('#72ec9a', s*.43, -.73, .36, .26, .18, .2);
-        part('#43d778', s*.46, .42, .15, .48, .5, .47);
+        part('#6dbb98', s*.73, -.52+.05*flap, .06, .25, .39, .25, -.53*s);
+        part('#aee8c9', s*.43, -.73, .36, .26, .18, .2);
+        part('#8fd8b4', s*.46, .42, .15, .48, .5, .47);
         eye(s*.44, .42, .47, .364, blink, look-.11*s);
         part(coral, s*.61, -.11, .59, .15, .085, .05);
       }
       part(ink, 0, -.22, .67, held ? .22 : .39, held ? .32 : .17+wave*.04, .08);
       part(coral, 0, -.30, .74, .19, .092, .04);
     } else if (kind === 'mid') {
-      const blue = '#269cff';
+      const blue = '#b9a8ea';
       for (let i=-2; i<=2; i++) {
         const bob = Math.sin(phase+time*5+i*1.6);
-        part(i%2 ? '#40eaff' : blue, i*.37, -.58+.09*bob, .18, .20, .43, .22, i*.19+.16*bob);
+        part(i%2 ? '#d9cffa' : blue, i*.37, -.58+.09*bob, .18, .20, .43, .22, i*.19+.16*bob);
       }
       part(blue, 0, .16, 0, .93, .86, .77);
-      for (const s of signs) part('#5df1ff', s*.71, .72, .12, .17, .39, .16, -s*(.64+.16*wave));
+      for (const s of signs) part('#d2c6f7', s*.71, .72, .12, .17, .39, .16, -s*(.64+.16*wave));
       eye(0, .23, .62, .60, blink, look);
       part(ink, 0, -.52, .55, .21, held ? .22 : .105, .11);
     } else if (kind === 'small') {
       for (const s of signs) {
-        part('#bc47d8', s*.59, .6, 0, .45, .68+.06*flap, .43, -s*(.42+.1*flap), tips);
-        part('#ff93da', s*.94, -.05+.16*flap, 0, .48, .22, .21, s*flap*.55);
+        part('#d993bb', s*.59, .6, 0, .45, .68+.06*flap, .43, -s*(.42+.1*flap), tips);
+        part('#fbd3e4', s*.94, -.05+.16*flap, 0, .48, .22, .21, s*flap*.55);
       }
-      part('#f658cb', 0, 0, .04, 1.01, .89, .78);
+      part('#f3b3cf', 0, 0, .04, 1.01, .89, .78);
       for (const s of signs) {
         eye(.43*s, .12, .64, .365, blink, look);
         part(white, s*.22, -.51, .77, .12, .19, .1, Math.PI, tips);
@@ -122,30 +144,29 @@ export function creatures(root: Group) {
     }
   }
 
-  /** A kézben ficánkoló lény felemelkedik. Az árnyék a medence alján marad. */
-  function draw(kind: Kind, x: number, z: number, time: number, guide: boolean, held: boolean) {
-    const r = LOOT[kind].radius, gold = kind === 'gold';
-    const phase = guide || gold || held ? 0 : x*5.2+z*2.7;
-    const wave = Math.sin(time*3+phase);
-    const roll = guide ? 0 : held ? .39*Math.sin(time*19) : .084*wave;
-    const stretch = guide || kind === 'bomb' ? 1 : 1+(held ? .09 : .043)*Math.sin(time*(held ? 21 : 3.7)+phase);
-    const size = guide ? (gold ? .62 : kind === 'small' ? .69 : .86) : r*(held ? .86 : gold ? 1.15 : 1);
-    const y = guide ? 1.1 : held ? 1.91 : gold ? 1.08+.12*Math.sin(time*8) : r*.76+.045*wave;
-    if (!guide) {
-      pose.makeRotationX(-Math.PI/2).setPosition(x, .033, z+.13);
-      part(white, 0, 0, 0, r*1.59, r*1.36, 1, 0, shadows);
-      if (gold) { halo.visible = true; halo.position.set(x, y-.4, z); }
-    }
-    const a = size*Math.cos(roll), b = size*Math.sin(roll);
-    pose.set(a/stretch,-b*stretch,0,x, 0,0,size,y, -b/stretch,-a*stretch,0,z, 0,0,0,1);
-    animal(kind, guide ? .55 : time, phase, held);
+  /** `scared`: valaki épp rá céloz. `home`: a behúzott lény útja a szájig, 1-ről 0-ra. */
+  function draw({ kind, x, z, owner }: Target, i: number, time: number, scared: boolean, home: number) {
+    const r = LOOT[kind].radius, gold = kind === 'gold', held = owner >= 0;
+    const phase = gold || held ? 0 : x*5.2+z*2.7, wave = Math.sin(time*3+phase);
+    const roll = held ? .3*Math.sin(time*19) : scared && kind !== 'bomb' ? .07*Math.sin(time*34) : .06*wave;
+    const stretch = 1+(held ? .1 : .035)*Math.sin(time*(held ? 21 : 3.7)+phase);
+    const size = r*Math.min(1, .3+home), y = held ? r+.35 : gold ? 2.05+.16*Math.sin(time*6) : r*.86;
+    pose.makeRotationX(-Math.PI/2).setPosition(x, .03, z+.1);
+    part(white, 0, 0, 0, size*(gold ? 1.1 : 1.45), size*(gold ? .8 : 1.15), 1, 0, shadows);
+    pose.makeRotationX(TILT).multiply(turn.makeRotationZ(roll)).multiply(lean.makeScale(size*stretch, size/stretch, size)).setPosition(x, y, z);
+    if (gold) { halo.visible = true; halo.position.set(x, y, z-.6); }
+    animal(kind, time, phase, held);
+    const { m, shapes } = badges[i], w = kind === 'small' || gold ? 1.08 : 1.2;
+    m.visible = true; m.geometry = shapes[TAGS.indexOf(kind)];
+    m.scale.setScalar(w*Math.min(1, .3+home));
+    m.position.set(x, Math.max(.66, y-size*.62), z+size*1.05);
   }
 
-  return (targets: Target[], time: number) => {
+  return (targets: readonly Target[], time: number, scared: ReadonlySet<Target>, home: (owner: number) => number) => {
     halo.visible = false;
     for (const mesh of batches) mesh.count = 0;
-    for (const t of targets) draw(t.kind, t.x, t.z, time, false, t.owner >= 0);
-    for (let i=0; i<GUIDE.length; i++) draw(GUIDE[i], 14.48, (i-2)*2.46, time, true, false);
+    for (const { m } of badges) m.visible = false;
+    targets.slice(0, badges.length).forEach((t, i) => draw(t, i, time, scared.has(t), t.owner < 0 ? 1 : home(t.owner)));
     for (const mesh of batches) mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
   };
 }

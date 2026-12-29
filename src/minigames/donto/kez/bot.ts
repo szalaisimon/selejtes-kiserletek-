@@ -153,9 +153,9 @@ export class KezBot {
     if (b && b.k > 0 && (b.a === slot || b.b === slot)) { const o = actors[b.a === slot ? b.b : b.a]; ar += Math.max(0, BILINCS.szakad + 0.5 - Math.hypot(x - o.x, z - o.z)) * 0.8; }
     for (const i of elok) if (i !== slot) {
       const t = actors[i], d = Math.hypot(x - t.x, z - t.z), gazda = s.cukor.some((c) => c.h === i);
-      ar += Math.max(0, 1.9 - d) * 1.1;
+      ar += Math.max(0, 2.8 - d) * 1.3;
       // A cukorkáshoz dobótávolságba húzódik, a saját cukorkájával viszont elkerüli a többieket.
-      if (gazda && !enyem && this.artos) ar += Math.max(0, d - 5) * 0.5;
+      if (gazda && !enyem && this.artos) ar += Math.max(0, d - 6) * 0.5;
       if (enyem) ar += Math.max(0, 3.4 - d) * 0.5;
     }
     if (!enyem) for (const c of s.cukor) if (c.h === -1 && c.y < 4 && (this.kell || !this.artos)) ar -= 7 / (1 + Math.hypot(x - c.x, z - c.z));

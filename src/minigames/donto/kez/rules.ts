@@ -9,7 +9,7 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { KezBot } from './bot.ts';
 import {
-  BARD, bardHely, bardZ, BILINCS, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, kozepe, MAROK_R, nezoHely, NEZO, RENGES_V, ROBBAN, SODOR, SOPOR_X, SOPOR_Y, szelek, TALBAN, TAPS_Z, TELIK, TU_R, ZSINOR,
+  BARD, bardHely, bardZ, BILINCS, BOMBA_R, FEL_X, FEL_Z, HUPPAN_R, IDO, inEllipszis, JELZES, kozepe, MAROK_R, nezoHely, NEZO, RENGES_V, ROBBAN, SODOR, SOPOR_X, SOPOR_Y, szelek, TALBAN, TAPS_Z, TELIK, TENYER, TU_R, ZSINOR,
   type Baj, type Bomba, type Cukor, type Keze, type KezMod, type KezState, type Parna, type Tu,
 } from './state.ts';
 
@@ -248,7 +248,7 @@ export class Kez implements Rules<DontoState> {
       const p = this.szemely[i], a = actors[i];
       p.ved = Math.max(0, p.ved - dt); p.ota += dt; p.bosszu = Math.max(0, p.bosszu - dt); p.kezben = Math.max(0, p.kezben - dt); p.parna = Math.max(0, p.parna - dt); p.dobta += dt;
       if (n < 0) return;
-      if (n === 0 && !p.fogva) { const h = nezoHely(i); a.place(h.x, NEZO.y, h.z, -Math.sign(h.x) * 0.7); return; }
+      if (n === 0 && !p.fogva) { const h = nezoHely(i, this.szakasz >= 3 ? this.ol : 0); a.place(h.x, NEZO.y, h.z, -Math.sign(h.x) * 0.7); return; }
       if (n > 0 && !this.nala(i)) p.gyava += dt;
       if (p.fogva) { this.viszi(i, p.fogva, dt); return; }
       p.all = a.speed > 2.5 ? 0 : p.all + dt;
@@ -286,9 +286,9 @@ export class Kez implements Rules<DontoState> {
     }
     if (f.mi === 'bard') {
       // Rákenődött a bárd lapjára: viszi magával, aztán lepottyan.
-      if (this.bard === null || f.t > 1.15) { a.vx = 0; this.szemely[i].fogva = null; a.push((this.szel[0] + this.szel[1]) / 2 > a.x ? 2 : -2, 3, -3.5); return; }
+      if (this.bard === null || f.t > 1.15) { const v = this.bele(a.x, a.z, 0.8); a.x = v.x; a.z = v.z; a.vx = 0; this.szemely[i].fogva = null; a.push((this.szel[0] + this.szel[1]) / 2 > a.x ? 2 : -2, 3, -3.5); return; }
       const b = bardHely(f.n, this.bard, kozepe(this.szakasz, this.ol), this.szakasz < 3 ? 1 : 0.72);
-      a.x = b.x; a.y = b.y + 0.35; a.z = bardZ(this.bard) + 0.25;
+      a.x = b.x + f.tx; a.y = b.y + 0.35 + Math.abs(f.tx) * 0.5; a.z = bardZ(this.bard) + 0.25;
       return;
     }
     if (f.mi === 'lufi') {
@@ -313,7 +313,7 @@ export class Kez implements Rules<DontoState> {
     this.kiejt(i);
     if (p.ved <= 0) this.talal(i, 'tal', 'leeses'); else this.ujBaj(i, 'tal');
     this.arena.emit({ type: 'fell', slot: i, cue: 'loccs' });
-    p.fogva = { mi: 'tal', t: 0, n: 0, x: Math.sign(a.x || 1) * (this.ol ? 5.1 : 9.4), y: -2.6, z: Math.max(-1.2, Math.min(1.2, a.z)), tx: 0, tz: 0, eles: false };
+    p.fogva = { mi: 'tal', t: 0, n: 0, x: Math.sign(a.x || 1) * 6.4, y: -3.3, z: Math.max(-1.2, Math.min(1.2, a.z)), tx: 0, tz: 0, eles: false };
   }
 
   /** Ahol a legkevesebb a baj: távol a kezektől, a csapdáktól és a többiektől. */
@@ -375,7 +375,7 @@ export class Kez implements Rules<DontoState> {
       p.ota += dt; p.ved = 0; p.csik = 0;
       if (this.lives[i] < 0) return;
       const a = actors[i];
-      if (this.lives[i] === 0) { if (p.fogva && p.fogva.t < TALBAN && (p.fogva.mi === 'tal')) { p.fogva.t += dt; return; } p.fogva = null; const h = nezoHely(i); a.place(h.x, NEZO.y, h.z, -Math.sign(h.x) * 0.7); return; }
+      if (this.lives[i] === 0) { if (p.fogva && p.fogva.t < TALBAN && (p.fogva.mi === 'tal')) { p.fogva.t += dt; return; } p.fogva = null; const h = nezoHely(i, this.szakasz >= 3 ? this.ol : 0); a.place(h.x, NEZO.y, h.z, -Math.sign(h.x) * 0.7); return; }
       a.move(0, 0);
       if (p.fogva) { if (p.fogva.mi === 'repul') { p.fogva.eles = false; this.viszi(i, p.fogva, dt); return; } p.fogva = null; }
       if (a.y < -0.8 || !this.agyon(a.x)) a.place(kozepe(this.szakasz, this.ol), 6, 0);
@@ -395,7 +395,7 @@ export class Kez implements Rules<DontoState> {
   private kiejt(i: number, felé?: { x: number; z: number }): void {
     const c = this.nala(i), a = this.arena.actors[i], { rng } = this.arena;
     if (!c) return;
-    const w = felé ? Math.atan2(felé.x - a.x, felé.z - a.z) + rng.range(-0.6, 0.6) : rng.range(0, Math.PI * 2), v = rng.range(3, 4.6);
+    const w = felé ? Math.atan2(felé.x - a.x, felé.z - a.z) + rng.range(-0.6, 0.6) : rng.range(-1.7, 1.7), v = rng.range(3, 4.8);
     Object.assign(c, { h: -1, x: a.x, y: a.y + 1.5, z: a.z, vx: Math.sin(w) * v, vy: 8.5, vz: Math.cos(w) * v, volt: i, tilt: 0.9, hever: 0, ut: -1 });
     this.szemely[i].gyava = 0;
   }
@@ -448,9 +448,8 @@ export class Kez implements Rules<DontoState> {
     this.jegyez('tele');
     this.arena.emit({ type: 'safe', slot: i, cue: 'ding' });
     if (this.szakasz < 4) { if (!this.arena.practice) this.lives[i] = Math.min(MAXELET, this.lives[i] + 1); return; }
-    // Hajrá: gyógyulás helyett rengést küld a többiekre.
-    this.renges = { x: a.x, z: a.z, r: 0.5, by: i };
-    this.szol('dobb');
+    // Hajrá: gyógyulás helyett rengést küld a többiekre. Előbb fölugrik, és csak a dobbanásától indul a gyűrű.
+    this.renges = { x: a.x, z: a.z, r: -RENGES_V * 0.7, by: i };
   }
 
   // ------------------------------------------------------------------ a kéz
@@ -486,7 +485,7 @@ export class Kez implements Rules<DontoState> {
     if (mi === 'sopor') {
       // A korlát felől indul: aki nem ugrik, azt a szakadék felé viszi.
       const ir = this.ol || (rng.chance(0.5) ? 1 : -1), [a, b] = this.szel;
-      this.valt(h, 'soprok'); h.a = ir; h.tx = ir > 0 ? a + 0.6 : b - 0.6; h.tz = 0.2;
+      this.valt(h, 'soprok'); h.a = ir; h.tx = ir > 0 ? a + 0.6 : b - 0.6; h.tz = 1.7;
       this.szol('suhan');
     }
     if (mi === 'taps') {
@@ -505,9 +504,9 @@ export class Kez implements Rules<DontoState> {
         if (this.cukor.length && h.k > h.var) { this.valt(h, 'vissza'); h.tx = c.x; h.tz = c.z; this.szol('ajto'); }
         return;
       case 'les': {
-        // A Páciens feje előtt lebeg, a mutatóujja a cukorkára szegeződik.
+        // A Páciens feje mellett lebeg, hogy az arca is látszódjon, a mutatóujja a cukorkára szegeződik.
         kovet(9);
-        this.megy(h, Math.max(-7, Math.min(7, h.tx * 0.82 + (this.kezek.length > 1 ? o * 1.5 : 0))), 4.1 + 0.15 * Math.sin(this.t * 2.3 + n), -4.7 + 0.18 * h.tz, 6, dt);
+        this.megy(h, o * 3.5 + h.tx * 0.34, 3.7 + 0.15 * Math.sin(this.t * 2.3 + n), -4.7 + 0.18 * h.tz, 6, dt);
         const sajat = this.cukor[h.cukor];
         if (sajat && sajat.h === -1 && sajat.y < 0.2 && sajat.hever > HEVER && this.elok().length > 1) { this.valt(h, 'csip'); h.tx = sajat.x; h.tz = sajat.z; h.hx = h.x; h.hz = h.z; return; }
         if ((h.var -= dt) > 0) return;
@@ -538,10 +537,18 @@ export class Kez implements Rules<DontoState> {
         if (u >= 1) { h.x = h.tx; h.z = h.tz; this.valt(h, 'lent'); this.lecsap(h); }
         return;
       }
-      case 'lent': if (h.k >= IDO.lent) this.valt(h, 'vissza'); return;
+      case 'lent':
+        // Amíg ott fekszik, tömör: aki nem alatta van, azt a szélére tolja.
+        for (const i of this.elok()) {
+          const a = actors[i], dx = a.x - h.x, dz = a.z - h.z, d = Math.hypot(dx / (TENYER.x + 0.35), dz / (TENYER.z + 0.35));
+          if (d >= 1 || a.y > 1 || (this.szemely[i].baj === 'lapos' && this.szemely[i].ota < IDO.lent + 0.2)) continue;
+          const v = this.bele(h.x + dx / Math.max(0.05, d), h.z + dz / Math.max(0.05, d), 0.6); a.x = v.x; a.z = v.z;
+        }
+        if (h.k >= IDO.lent) this.valt(h, 'vissza');
+        return;
       case 'vissza':
-        this.megy(h, h.tx * 0.82, 4.1, -4.4, 6.5, dt);
-        if (h.k >= IDO.vissza) { this.valt(h, 'les'); h.a = -1; const [a, b] = TURELEM[this.szakasz - 1]; h.var = rng.range(a, b) * (this.kezek.length > 1 && n ? 1.2 : 1) * (this.maradt().length < 3 ? 1.45 : 1); }
+        this.megy(h, o * 2.4 + h.tx * 0.5, 3.9, -4.4, 6.5, dt);
+        if (h.k >= IDO.vissza) { this.valt(h, 'les'); h.a = -1; const [a, b] = TURELEM[this.szakasz - 1]; h.var = rng.range(a, b) * (this.kezek.length > 1 && n ? 1.2 : 1) * (this.szakasz === 4 ? 1 - 0.55 * clamp01((this.t - this.terv.szakasz[3]) / 30) : [1.7, 1.7, 1.7, 1.25][this.maradt().length] ?? 1); }
         return;
       case 'nyul':
         kovet(13);
@@ -577,14 +584,14 @@ export class Kez implements Rules<DontoState> {
         if (!a || this.lives[h.a] <= 0) { this.valt(h, 'vissza'); return; }
         if (h.k > 0.35) { const v = this.bele(h.tx + a.wishX * 10 * dt, h.tz + a.wishZ * 10 * dt, 0.6); h.tx = v.x; h.tz = v.z; }
         const kx = kozepe(this.szakasz, this.ol);
-        this.megy(h, kx + (h.hz ? 0 : 0) + (h.tx - kx) * 0.25, 6.1 + 0.25 * Math.sin(h.k * 15), -2.6, 6, dt);
+        this.megy(h, kx + (h.tx - kx) * 0.25, 4.9 + 0.2 * Math.sin(h.k * 15), -1.9, 6, dt);
         if (h.k >= IDO.tart) { this.valt(h, 'hajit'); this.szol('suhan'); }
         return;
       }
       case 'hajit': {
         // Hátralendít, aztán előre: az ív csúcsán engedi el.
         const u = h.k / IDO.hajit;
-        this.megy(h, h.x, u < 0.55 ? 6.6 : 4.8, u < 0.55 ? -4.6 : -0.8, 16, dt);
+        this.megy(h, h.x, u < 0.55 ? 5.8 : 4.4, u < 0.55 ? -4.2 : -0.6, 16, dt);
         if (h.a >= 0 && u >= 0.8) {
           const f = this.szemely[h.a]?.fogva, a = actors[h.a];
           if (f?.mi === 'marok') Object.assign(f, { mi: 'repul', t: 0, x: a.x, y: a.y, z: a.z, tx: h.tx, tz: h.tz });
@@ -617,16 +624,16 @@ export class Kez implements Rules<DontoState> {
       }
       case 'soprok':
         // Az élére állítva dobol az ujjaival, aztán nekilendül.
-        this.megy(h, h.tx - h.a * (h.k > IDO.soprok - 0.35 ? 0.9 : 0), h.k < 0.5 ? 2.6 : 1.1, h.tz, 9, dt);
+        this.megy(h, h.tx - h.a * (h.k > IDO.soprok - 0.35 ? 0.9 : 0), h.k < 0.5 ? 2.6 : 0.55, h.tz, 9, dt);
         for (const m of [0.65, 0.85, 1.05]) if (atlep(m)) this.szol('tikk');
         if (h.k >= IDO.soprok) { this.valt(h, 'sopor'); this.szol('suhan'); }
         return;
       case 'sopor': {
         const [a, b] = this.szel;
-        h.x += h.a * (7 + 7 * clamp01(h.k / 0.35)) * dt; h.y = 1.1;
+        h.x += h.a * (7 + 7 * clamp01(h.k / 0.35)) * dt; h.y = 0.55;
         for (const i of this.elok()) {
           const q = actors[i];
-          if (Math.abs(q.x - h.x) > SOPOR_X + q.radius * 0.5 || q.y > SOPOR_Y || q.y < -0.5) continue;
+          if (Math.abs(q.x - h.x) > (q.z > h.tz - 2.7 ? SOPOR_X : SOPOR_X * 0.6) + q.radius * 0.4 || q.y > SOPOR_Y || q.y < -0.5) continue;
           if (this.talal(i, 'sodor', 'sopres')) q.knock(h.a * 11, 8.5, 0, 0.55, 0.4, 0.05);
         }
         for (const q of this.bomba) if (q.y < 1 && Math.abs(q.x - h.x) < SOPOR_X + BOMBA_R) { q.vx = h.a * 15; q.vy = 5; }
@@ -639,7 +646,7 @@ export class Kez implements Rules<DontoState> {
         const elso = this.kezek[0];
         if (!n) { if (h.k < IDO.tapsk - 0.42) kovet(10); } else { h.tx = elso.tx; h.tz = elso.tz; }
         const [a, b] = this.szel, nyit = smooth(h.k / 0.6), ki = 3.6 + 0.9 * smooth((h.k - 0.8) / 0.4);
-        this.megy(h, n ? Math.min(b + 1.6, elso.tx + ki) * nyit + h.x * (1 - nyit) : Math.max(a - 1.6, elso.tx - ki) * nyit + h.x * (1 - nyit), 2, elso.tz - 0.2, 10, dt);
+        this.megy(h, n ? Math.min(b + 1.6, elso.tx + ki) * nyit + h.x * (1 - nyit) : Math.max(a - 1.6, elso.tx - ki) * nyit + h.x * (1 - nyit), 1.6, elso.tz - 0.2, 10, dt);
         if (h.k >= IDO.tapsk) { this.valt(h, 'taps'); h.hx = h.x; }
         return;
       }
@@ -725,8 +732,8 @@ export class Kez implements Rules<DontoState> {
     }
     if (!this.sorban.length) this.sorban = rng.shuffle<Csapda>(k === 1 ? ['tu', 'bomba'] : ['tu', 'bomba', 'tu', 'bomba', 'bilincs', 'bard']);
     this.dob(this.sorban.pop()!);
-    const hajra = clamp01((this.t - this.terv.szakasz[2]) / 45);
-    this.kovetkezo = this.t + (k === 1 ? 3.4 : 2.1 - 1.2 * hajra);
+    const hajra = clamp01((this.t - this.terv.szakasz[2]) / 40);
+    this.kovetkezo = this.t + (k === 1 ? 3.4 : 2.1 - 1.3 * hajra);
   }
   dob(c: Csapda): void {
     const { rng, actors } = this.arena, elok = this.elok(), id = ++this.id;
@@ -839,7 +846,7 @@ export class Kez implements Rules<DontoState> {
       for (const i of this.elok()) {
         const a = actors[i];
         if (Math.abs(a.z - z) > BARD.z + a.radius * 0.55 || Math.abs(a.x - b.x) > BARD.fel + a.radius * 0.5 || a.y + a.height * 0.9 < b.y || a.y > b.y + 1.6) continue;
-        if (this.talal(i, 'bard', 'bard')) { this.szemely[i].fogva = { mi: 'bard', t: 0, n, x: 0, y: 0, z: 0, tx: 0, tz: 0, eles: false }; this.szemely[i].ved = VEDETT + 1; }
+        if (this.talal(i, 'bard', 'bard')) { const hany = this.szemely.filter((q) => q.fogva?.mi === 'bard').length; this.szemely[i].fogva = { mi: 'bard', t: 0, n, x: 0, y: 0, z: 0, tx: [0, 0.85, -0.85, 1.5][hany % 4], tz: 0, eles: false }; this.szemely[i].ved = VEDETT + 1; }
       }
       // A láncot is elvágja.
       const l = this.bilincs;
@@ -876,7 +883,10 @@ export class Kez implements Rules<DontoState> {
   private reng(dt: number): void {
     const g = this.renges, { actors } = this.arena;
     if (!g) return;
+    const elott = g.r;
     g.r += RENGES_V * dt;
+    if (elott < 0 && g.r >= 0) this.szol('dobb');
+    if (g.r < 0) return;
     for (const i of this.elok()) {
       const a = actors[i], d = Math.hypot(a.x - g.x, a.z - g.z);
       if (i === g.by || Math.abs(d - g.r) > 0.35 || a.y > 0.3) continue;

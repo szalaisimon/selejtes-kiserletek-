@@ -13,8 +13,8 @@ export const HASAD = 2;
 export const TENYER = { x: 1.95, z: 2.5 };
 /** A markoló kéz, a bedobott játékos, a tű és a bomba hatósugara. */
 export const MAROK_R = 1.7, HUPPAN_R = 1.9, TU_R = 1.15, BOMBA_R = 0.5, ROBBAN = 2.6, SODOR = 3.9;
-/** Taps: ennyire széles sávot fog be. Söprés: ilyen vastag és ilyen magas a tenyér éle. */
-export const TAPS_Z = 1.9, SOPOR_X = 1.2, SOPOR_Y = 0.85;
+/** Taps: ennyire széles sávot fog be. Söprés: ennyire széles és ilyen magas a laposan csúszó tenyér. */
+export const TAPS_Z = 1.9, SOPOR_X = 1.6, SOPOR_Y = 0.8;
 /** Ennyi mp alatt telik meg a csík, ha végig nála a cukorka. */
 export const TELIK = 4.4;
 /** A kéz mozdulatainak hossza, mp. A `zar` alatt már nem követi a cukorkát: ennyi idő van hozzávágni valakihez. */
@@ -33,9 +33,9 @@ export const BARD = { y: 7.6, hossz: 7.3, ki: 0.78, per: 2.5, ido: 5.4, fel: 0.9
 export const RENGES_V = 8.5;
 /** A leesettek ennyi ideig ülnek az ágytálban. */
 export const TALBAN = 1.35;
-/** A kiesettek helye az éjjeliszekrényeken. */
+/** A kiesettek helye az éjjeliszekrényeken. Ha az ágy egyik fele lecsúszott, mind a megmaradt oldalra ülnek át. */
 export const NEZO = { x: 10.35, y: 0.55, z: [-2.6, 0, 2.6] };
-export const nezoHely = (i: number) => ({ x: i % 2 ? NEZO.x : -NEZO.x, z: NEZO.z[i >> 1] });
+export const nezoHely = (i: number, ol = 0) => (ol ? { x: -ol * NEZO.x + (i % 2 ? 0.45 : -0.45), z: (i - 2.5) * 1.3 } : { x: i % 2 ? NEZO.x : -NEZO.x, z: NEZO.z[i >> 1] });
 
 /**
  * `alszik` a takaró alatt, `les` mutat rá, `emel` ütésre emel, `csel` csak úgy tesz, `csap` lecsap (közben `zar`), `lent` ott fekszik, `vissza`,
@@ -81,7 +81,7 @@ export const kozepe = (szakasz: number, ol: number) => { const [a, b] = szelek(s
 export const bardZ = (k: number) => BARD.elol - (BARD.elol - BARD.hatul) * Math.sin(Math.PI * clamp01(k / BARD.ido)) ** 1.2;
 /** Az n. bárd (0, 1): a felfüggesztése, a szöge és az éle. Egymáshoz képest késve lengenek. */
 export function bardHely(n: number, k: number, kozep: number, arany = 1): { fx: number; szog: number; x: number; y: number } {
-  const lenduletben = smooth((k + JELZES.bard * 0.55) / 0.8), a = BARD.ki * Math.sin(2 * Math.PI * (k / BARD.per) + Math.PI / 2 + n * 0.75) * (0.35 + 0.65 * lenduletben);
+  const lenduletben = smooth((k + JELZES.bard * 0.55) / 0.8), a = BARD.ki * Math.sin(2 * Math.PI * (k / BARD.per) + Math.PI / 2 + n * (arany < 1 ? 0.26 : 0.75)) * (0.35 + 0.65 * lenduletben);
   const fx = kozep + (n ? 1 : -1) * 3.9 * arany;
   return { fx, szog: a, x: fx + BARD.hossz * Math.sin(a), y: BARD.y - BARD.hossz * Math.cos(a) };
 }

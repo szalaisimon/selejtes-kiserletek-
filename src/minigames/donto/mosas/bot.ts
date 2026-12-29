@@ -1,7 +1,7 @@
 import { hiba, lassu } from '../../kozos.ts';
 import type { Arena } from '../../rules.ts';
 import type { Ugyesseg } from '../bot.ts';
-import { DEREK, FUT, koz, kul, lejto, R, SZAPPAN, UGRAS, NEHEZ, ZOKNI, TASAK_H, type MosasState } from './state.ts';
+import { DEREK, FUT, koz, kul, LABDA, lejto, R, SZAPPAN, UGRAS, NEHEZ, ZOKNI, TASAK_H, szog, type MosasState } from './state.ts';
 
 /** Amit egy játékosról a képen is látni. */
 export interface Test {
@@ -37,9 +37,9 @@ export class MosasBot {
     let cel = -s.ir * (0.08 + this.hely) + (elottem - (tarsak.length - 1) / 2) * koz(tarsak.length) / R, siet = 0;
 
     // Ami felém tart a falon: mikor ér ide a közepe?
-    const jon = (kulcs: string, th: number, k: number, fel: number, zokni: boolean) => {
+    const jon = (kulcs: string, th: number, k: number, fel: number, zokni: boolean, w = s.w) => {
       // Ami még száll, arra is figyel: oda néz, ahová érkezik.
-      const d = kul(th + s.w * k * 0.5, p.th), rel = s.w - p.om, t = Math.max(k, Math.abs(d) / Math.max(0.05, Math.abs(rel)));
+      const d = kul(th + w * k * 0.5, p.th), rel = w - p.om, t = Math.max(k, Math.abs(d) / Math.max(0.05, Math.abs(rel)));
       // Már fölötte jár: tovább fut, különben a végére esne.
       if (d * rel > 0 && zokni && p.h && Math.abs(d) * R < fel + 1) siet = -Math.sign(d);
       if (d * rel > 0 && Math.abs(d) * R > fel) { if (Math.abs(d) > 0.5) this.latta.delete(kulcs); return; }
@@ -59,6 +59,21 @@ export class MosasBot {
     // A frissen dobott sajátja még nem árt neki.
     for (const o of s.szappan) if (o.by !== slot || this.ido > this.dobta + 0.8) jon('s' + o.id, o.th, o.k, SZAPPAN.fel, false);
     if (s.zokni) jon('z', s.zokni.th, s.zokni.k, ZOKNI.fel * s.zokni.m, true);
+    const l = s.labda;
+    if (l && !p.ved) {
+      // Amíg lapul mellette, addig is odébb áll.
+      if (l.g > 0 && !l.vx && !l.vy) { const d = kul(szog(l.x, l.y), p.th); if (Math.abs(d) * R < 2.1) siet = d > 0 ? -1 : 1; }
+      else if (l.g > 0) jon('l' + l.n, szog(l.x, l.y), 0, LABDA.r + LABDA.test, false, (l.vx * Math.cos(szog(l.x, l.y)) + l.vy * Math.sin(szog(l.x, l.y))) / R);
+      else {
+        // Száll: megnézi, hová esik, és onnan elszalad.
+        let x = l.x, y = l.y, vy = l.vy, t = l.k;
+        for (; t < 1.6 && Math.hypot(x, y) < R - LABDA.r + 0.05; t += 0.05) { vy -= LABDA.g * 0.05; x += l.vx * 0.05; y += vy * 0.05; }
+        const kulcs = 'e' + l.n, o = this.latta.get(kulcs) ?? { mikor: this.ido + u.react * lass * rng.range(0.7, 1.4) + (rng.chance(u.daze * hiba(arena, slot)) ? rng.range(0.3, 1.2) : 0), csuszas: 0 };
+        this.latta.set(kulcs, o);
+        const d = kul(szog(x, y), p.th);
+        if (this.ido >= o.mikor && y < 0 && t < 1.3 && Math.abs(d) * R < 2.3) siet = d > 0 ? -1 : 1;
+      }
+    }
     if (this.latta.size > 40) this.latta.clear();
 
     if (s.tasak && Math.abs(s.tasak.th) < 1.1) {

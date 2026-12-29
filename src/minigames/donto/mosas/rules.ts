@@ -7,21 +7,24 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { MosasBot, type Test } from './bot.ts';
 import {
-  CSUSZ, DEREK, DOBAS, FUT, KOR, koz, kul, lejto, NEHEZ, PALYA, R, SZAPPAN, SZEL, tar, TASAK_H, tolt, UGRAS, VALT, ZOKNI,
-  type Baj, type Mod, type MosasState, type Targy, type Zokni,
+  CSUSZ, DEREK, DOBAS, FUT, KOR, koz, kul, LABDA, lejto, NEHEZ, PALYA, R, SZAPPAN, SZEL, tar, TASAK_H, tolt, UGRAS, VALT, ZOKNI,
+  szog, type Baj, type Labda, type Mod, type MosasState, type Targy, type Zokni,
 } from './state.ts';
 
 const LECKEK: readonly Lecke[] = [
-  { id: 'futas', cim: 'FUTÁS', mit: 'A dob visz! Fuss ellene, és próbáld ki az UGRÁST!', mp: 6.5 },
-  { id: 'szappan', cim: 'SZAPPAN', mit: 'Dobj egyet, aztán ugord át, mert körbeér!', mp: 9.5 },
-  { id: 'valt', cim: 'IRÁNYVÁLTÁS', mit: 'Kattog a gomb? Megáll, és visszafelé indul!', mp: 6.2 },
-  { id: 'zokni', cim: 'ÓRIÁSZOKNI', mit: 'Széles! Fuss neki, és úgy ugord át!', mp: 6 },
+  { id: 'futas', cim: 'FUTÁS', mit: 'A dob visz! Fuss ellene, és próbáld ki az UGRÁST!', mp: 5.5 },
+  { id: 'szappan', cim: 'SZAPPAN', mit: 'Dobj egyet, aztán ugord át, mert körbeér!', mp: 8.5 },
+  { id: 'valt', cim: 'IRÁNYVÁLTÁS', mit: 'Kattog a gomb? Megáll, és visszafelé indul!', mp: 5.4 },
+  { id: 'zokni', cim: 'ÓRIÁSZOKNI', mit: 'Széles! Fuss neki, és úgy ugord át!', mp: 5 },
+  { id: 'labda', cim: 'MOSÓLABDA', mit: 'Ha gurul, ugord át! Ha pattan, fuss át alatta!', mp: 6.5 },
 ];
 /** A rajt után, mp: a szakaszok, és hogy először mikor jön gépi szappan, zokni, tasak, irányváltás. A próba csak a nyugodt első szakaszig megy. */
-const ELES = { szakasz: [0, 15, 32], szappan: 3, zokni: 10, tasak: 7, valt: 17.5 };
-const PROBA = { szakasz: [0, 99, 99], szappan: 3, zokni: 99, tasak: 7, valt: 99, vege: 15 };
+const ELES = { szakasz: [0, 15, 32], szappan: 3, zokni: 13, tasak: 7, valt: 17.5, labda: 5 };
+const PROBA = { szakasz: [0, 99, 99], szappan: 3, zokni: 99, tasak: 7, valt: 99, labda: 5, vege: 15 };
 /** Szakaszonként a dob szögsebessége, és két gépi szappan, zokni, irányváltás közt eltelő idő. */
-const FORGAS = [0.68, 0.82, 0.96], SZUNET = [5.5, 4.5, 3.6], ZOKNIK = [13, 13, 10], VALTAS = [99, 9.5, 7.5], TASAKOK = 12;
+const FORGAS = [0.68, 0.82, 0.96], SZUNET = [5.5, 4.5, 3.6], ZOKNIK = [11, 10, 8], VALTAS = [99, 9.5, 7.5], TASAKOK = 12;
+/** Szakaszonként ennyi ideig van bent a mosólabda, és ennyi idő múlva jön a következő. */
+const LABDAK = { bent: [8, 9, 11], szunet: [7, 5.5, 3.5] };
 /** Ennél gyorsabban csak a legvégén forog, akkor is lassan emelkedve: aki teljes erőből fut, az itt még épp hogy helyben marad. */
 const CSUCSFORGAS = 1.34;
 /** A bemelegítésben kicsit gyorsabban ér körbe a szappan, hogy a dobója is meglássa. */
@@ -47,6 +50,7 @@ interface Szemely extends Test {
   bosszu: number; nez: number; esett: number | null; bot: MosasBot;
   /** Melyik tárgy fölött jár éppen, és mekkora volt a legkisebb hézag. */ folott: number; hezag: number;
 }
+interface Bentlabda extends Labda { /** Merre és milyen gyorsan gurul, és mennyi ideje van még, és meddig lapul. */ v: number; mp: number; all: number; /** Ennyit vár még arra, aki az útjában áll. */ turel: number }
 interface Bent extends Targy { /** Mennyit utazott már, radián. */ ut: number }
 const BOTOK: Ugyesseg = { react: 0.4, slip: 0.055, daze: 0.13 };
 
@@ -63,7 +67,7 @@ export class Mosas implements Rules<DontoState> {
   /** Mennyivel indultak több élettel a rendes háromnál, 0-1. */
   private readonly sok: number;
   private readonly terv: typeof ELES & { vege?: number };
-  private readonly kov: { szappan: number; zokni: number; tasak: number; valt: number };
+  private readonly kov: { szappan: number; zokni: number; tasak: number; valt: number; labda: number };
   private szakasz: 1 | 2 | 3 = 1;
   private mod: Mod = 'megy';
   private k = 0;
@@ -75,6 +79,7 @@ export class Mosas implements Rules<DontoState> {
   private szappan: Bent[] = [];
   private zokni: (Bent & Zokni) | null = null;
   private tasak: Bent | null = null;
+  private labda: Bentlabda | null = null;
   private id = 0;
   private talalt = new Set<number>();
   private kep: MosasState | null = null;
@@ -87,8 +92,8 @@ export class Mosas implements Rules<DontoState> {
     const bent = actors.map((_, i) => i).filter(playing), sok = clamp01((bent.reduce((a, i) => a + arena.lives(i), 0) / Math.max(1, bent.length) - 3) / 4);
     this.sok = sok;
     this.terv = arena.practice ? PROBA : { ...ELES, szakasz: [0, 15 - 7 * sok, 32 - 17 * sok], valt: 17.5 - 8 * sok };
-    const { szappan, zokni, tasak, valt } = this.terv;
-    this.kov = { szappan, zokni, tasak, valt };
+    const { szappan, zokni, tasak, valt, labda } = this.terv;
+    this.kov = { szappan, zokni, tasak, valt, labda };
     this.ir = rng.chance(0.5) ? 1 : -1;
     this.w = 0;
     this.lives = actors.map((_, i) => (playing(i) ? Math.min(MAXELET, Math.max(1, Math.round(arena.lives(i)) || 1)) : -1));
@@ -140,16 +145,17 @@ export class Mosas implements Rules<DontoState> {
 
   private elok(): number[] { return this.lives.flatMap((n, i) => (n > 0 ? [i] : [])); }
 
-  /** A bemelegítés egy lépése: futás, szappan, egyetlen irányváltás, egyetlen zokni. */
+  /** A bemelegítés egy lépése: futás, szappan, egyetlen irányváltás, egyetlen zokni, egyetlen mosólabda. */
   private tanit(dt: number): void {
     const { uj, vege } = this.bemutato.lep(dt), { lecke, ota } = this.bemutato;
-    if (uj || !lecke) { this.szappan = []; this.zokni = null; }
+    if (uj || !lecke) { this.szappan = []; this.zokni = this.labda = null; }
     if (uj) { this.lecke = 0; this.szol('ding'); }
     // Az első szappanok ne egyszerre jöjjenek.
     if (vege) for (const i of this.elok()) { const p = this.szemely[i]; p.ved = VEDETT; p.tolt = Math.min(p.tolt, this.arena.rng.range(0, 0.6)); }
     if (this.lecke || ota < 0.5) return;
     if (lecke?.id === 'valt') { this.lecke = 1; this.modba('jelez'); }
     if (lecke?.id === 'zokni') { this.lecke = 1; this.zokniz(-1, 2.3); }
+    if (lecke?.id === 'labda') { this.lecke = 1; this.labdaz(99); }
   }
 
   step(dt: number): void {
@@ -162,6 +168,7 @@ export class Mosas implements Rules<DontoState> {
     this.szakaszol();
     this.gep(dt);
     this.utazik(dt);
+    this.pattog(dt);
     this.mozog(dt);
     this.utkozik();
     this.levon();
@@ -189,8 +196,9 @@ export class Mosas implements Rules<DontoState> {
     const n = this.szakasz - 1;
     if (t >= kov.valt) { this.modba('jelez'); return; }
     if (t >= kov.zokni) kov.zokni = t + (this.zokniz(-1) ? ZOKNIK[n] * (elok < 3 ? 0.8 : 1) : 0.5); // Ha nincs neki hely, mindjárt újra próbálja.
-    // A gép csak akkor ad szappant, ha a játékosok nem dobtak eleget.
-    if (t >= kov.szappan) { if (this.szappan.length < tar(elok, n + 1) - (elok < 3 ? 1 : 2)) this.szappanoz(-1, Math.PI); kov.szappan = t + SZUNET[n]; }
+    if (this.labda) kov.labda = t + LABDAK.szunet[n]; else if (t >= kov.labda) this.labdaz(LABDAK.bent[n]);
+    // A gép csak akkor ad szappant, ha a játékosok nem dobtak eleget, és nem jár bent a mosólabda.
+    if (t >= kov.szappan) { if (!this.labda && this.szappan.length < tar(elok, n + 1) - (elok < 3 ? 1 : 2)) this.szappanoz(-1, Math.PI); kov.szappan = t + SZUNET[n]; }
     if (t >= kov.tasak && this.szakasz < 3 && !this.tasak) { const th = this.szabad(Math.PI, 0.5); if (th !== null) { this.tasak = { id: ++this.id, th, k: 0, el: 1, by: -1, ut: 0 }; kov.tasak = t + TASAKOK; this.szol('csipp'); } }
   }
 
@@ -253,6 +261,52 @@ export class Mosas implements Rules<DontoState> {
     this.zokni = { id: ++this.id, th, k: DOBAS, el: 1, by, ut: 0, m };
     this.szol('dobb');
     return true;
+  }
+
+  /** Fönt megjelenik a mosólabda, egy pillanatig lebeg, aztán lepottyan. */
+  private labdaz(mp: number): void {
+    this.labda = { x: 0, y: R - 1.1, vx: 0, vy: 0, k: LABDA.lebeg, g: 0, el: 1, n: 0, v: this.arena.rng.chance(0.5) ? 1 : -1, mp: mp + LABDA.lebeg, all: 0, turel: 0 };
+    this.szol('csipp');
+  }
+  /** Nem a dobbal megy: gurul a falán, a szélén visszafordul, aztán nagyot pattan át rajta. */
+  private pattog(dt: number): void {
+    const l = this.labda;
+    if (!l) return;
+    l.mp -= dt; l.el = clamp01(l.mp / LABDA.fogy);
+    if (l.mp <= 0) { this.labda = null; this.szol('pukk'); return; }
+    if (l.k > 0) { l.k = Math.max(0, l.k - dt); return; }
+    const r = R - LABDA.r, v = LABDA.v[this.szakasz - 1] * (l.all > 0 ? 0 : 1);
+    if (l.g > 0) {
+      let th = szog(l.x, l.y);
+      if (Math.abs(th) > LABDA.szel) l.v = -Math.sign(th);
+      // Két veszély sosem ér oda egyszerre: a szappant szétpukkasztja, a zokniról visszapattan, a zökkenés alatt pedig áll.
+      this.szappan = this.szappan.filter((s) => s.k > 0 || Math.abs(kul(s.th, th)) * R > LABDA.puk);
+      if (this.zokni) { const d = kul(this.zokni.th, th); if (Math.abs(d) * R < LABDA.puk + ZOKNI.fel * this.zokni.m) l.v = d > 0 ? -1 : 1; }
+      if (this.mod === 'fek' || this.mod === 'all') l.all = Math.max(l.all, LABDA.lapul);
+      // Összelapulva nem bánt senkit, és kicsit megvárja, amíg elállnak előle.
+      if (l.all > dt || l.all < -0.5 || l.turel <= 0 || !this.elok().some((i) => { const p = this.szemely[i], d = kul(p.th, th) * R; return !p.fazis && !p.ved && Math.abs(d) < LABDA.ut; })) l.all -= dt; else l.turel -= dt;
+      th += l.v * v / r * dt;
+      // Senkit sem lep meg: addig gurul, amíg van mellette valaki.
+      if (l.g > dt || !this.elok().some((i) => { const p = this.szemely[i]; return !p.fazis && !p.ved && Math.abs(kul(p.th, th)) * R < LABDA.ures; })) l.g -= dt;
+      l.x = Math.sin(th) * r; l.y = -Math.cos(th) * r; l.vx = Math.cos(th) * l.v * v; l.vy = Math.sin(th) * l.v * v;
+      if (l.g > 0) return;
+      // Nagyot pattan, mindig a dob közepe felé.
+      if (th * l.v > 0.35) l.v = -l.v;
+      l.g = 0; l.n++;
+      l.vx = l.v * v * 0.8; l.vy = LABDA.ugrik;
+      this.szol('hopp');
+      return;
+    }
+    l.vy -= LABDA.g * dt; l.x += l.vx * dt; l.y += l.vy * dt;
+    const d = Math.hypot(l.x, l.y);
+    if (d < r || l.x * l.vx + l.y * l.vy <= 0) return;
+    // Földet ért: innen gurul tovább, a következő pattanásig.
+    l.x *= r / d; l.y *= r / d; l.n++;
+    // Arra indul, amerre messzebb van a legközelebbi játékos.
+    const itt = szog(l.x, l.y), hely = (o: number) => Math.min(...this.elok().map((i) => kul(this.szemely[i].th, itt) * o).filter((d) => d > 0), 1.2 - itt * o);
+    if (Math.abs(hely(1) - hely(-1)) > 0.05) l.v = hely(1) > hely(-1) ? 1 : -1; else if (l.vx) l.v = Math.sign(l.vx);
+    l.g = this.arena.rng.range(1.4, 2.2); l.all = LABDA.lapul; l.turel = 1.1;
+    this.szol('puff');
   }
 
   private utazik(dt: number): void {
@@ -358,6 +412,12 @@ export class Mosas implements Rules<DontoState> {
         // Magára húzza, és vele megy: a többiek megússzák.
         if (p.h < ZOKNI.magas && !p.ved) { this.rekord(p, 'zokni', z.by); this.zokni = null; }
       }
+      const l = this.labda;
+      if (!p.fazis && l && !l.k && l.el >= 1 && !(l.g > 0 && l.all > 0) && !p.ved) {
+        // A figura tengelye a fal felől a dob közepe felé áll: ennek a legközelebbi pontjától mérünk.
+        const s = Math.sin(p.th), c = -Math.cos(p.th), alja = R - p.h, m = Math.max(alja - LABDA.fej, Math.min(alja - LABDA.lab, l.x * s + l.y * c));
+        if (Math.hypot(l.x - s * m, l.y - c * m) < LABDA.r + LABDA.test) this.rekord(p, 'labda', -1);
+      }
       if (p.fazis) continue;
       // Hajszálon múlt: a talpa épp hogy elment fölötte.
       if (folott && !p.ved) { const h = p.h - folott.magas; if (p.folott !== folott.id) { p.folott = folott.id; p.hezag = h; } else p.hezag = Math.min(p.hezag, h); } else if (p.folott) {
@@ -398,7 +458,7 @@ export class Mosas implements Rules<DontoState> {
 
   /** Eldőlt: a dob megáll, minden szappan szétpukkan, a győztes az aljára érkezik. Aki éppen repül, még leesik. */
   private lecseng(dt: number): void {
-    this.szappan = []; this.zokni = this.tasak = null; this.mod = 'megy'; this.k = 0;
+    this.szappan = []; this.zokni = this.tasak = this.labda = null; this.mod = 'megy'; this.k = 0;
     this.w *= Math.exp(-2.5 * dt); this.fi += this.w * dt;
     for (const p of this.szemely) {
       if (this.lives[p.i] < 0) continue;
@@ -439,10 +499,11 @@ export class Mosas implements Rules<DontoState> {
   /** Lépésenként egyszer készül el: a botok és a kijelző ugyanazt nézik. */
   private allapot(): MosasState { return this.kep ??= this.rogzit(); }
   private rogzit(): MosasState {
-    const targy = (o: Targy) => ({ id: o.id, th: r4(o.th), k: r(o.k), el: r(o.el), by: o.by }), sz = this.szemely, z = this.zokni;
+    const targy = (o: Targy) => ({ id: o.id, th: r4(o.th), k: r(o.k), el: r(o.el), by: o.by }), sz = this.szemely, z = this.zokni, l = this.labda;
     return {
       szakasz: this.szakasz, mod: this.mod, k: r(this.k), fi: r4(this.fi), w: r4(this.w), ir: this.ir,
       szappan: this.szappan.map(targy), zokni: z && { ...targy(z), m: r(z.m) }, tasak: this.tasak && targy(this.tasak),
+      labda: l && { x: r(l.x), y: r(l.y), vx: r(l.vx), vy: r(l.vy), k: r(l.k), g: r(l.g), el: r(l.el), n: l.n },
       baj: sz.map((p) => p.baj), ota: sz.map((p) => r(Math.min(9, p.ota))), fazis: sz.map((p) => p.fazis), kie: sz.map((p) => p.kie), tolt: sz.map((p) => r(p.tolt)),
     };
   }

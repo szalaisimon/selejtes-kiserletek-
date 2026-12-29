@@ -25,13 +25,20 @@ export const VALT = { jelez: 1.7, fek: 0.6, all: 0.4 };
 /** A gyógyító tasak ilyen magasan lebeg a fal fölött: el kell ugrani érte. */
 export const TASAK_H = 2.75;
 
-/** `szappan`: rálépett. `zokni`: beleszaladt. `vitte`: nem futott, és a dob fölvitte. */
-export type Baj = '' | 'szappan' | 'zokni' | 'vitte';
+/**
+ * Mosólabda: nem utazik a dobbal, hanem ide-oda jár benne. Hol gurul, akkor át kell ugrani, hol nagyot pattan, akkor át lehet futni alatta.
+ * `r`: a sugara a szabályban, `test`: a figura vastagsága, `lab` és `fej`: a figura alja és teteje a talpától. `lebeg`: ennyi ideig lóg fent, mielőtt leesik. `szel`: ezen a szögön túl visszafordul. `lapul`: földet érve ennyi ideig lapul, mielőtt elindul. `ures`: csak akkor pattan föl, ha ennyire senki sincs hozzá közel. `puk`: ennyire közel szétpukkasztja a szappant, és ennyire a zokni előtt fordul vissza. `ut`: ennyi helyet vár maga mellett, mielőtt elindul.
+ */
+export const LABDA = { r: 0.5, test: 0.2, lab: 0.35, fej: 1.95, g: 16, ugrik: 11.8, v: [4.4, 4.9, 5.4], lebeg: 0.9, szel: 1.15, lapul: 0.55, ures: 2.3, puk: 2.4, ut: 1.6, fogy: 0.4 };
+/** `szappan`: rálépett. `zokni`: beleszaladt. `vitte`: nem futott, és a dob fölvitte. `labda`: eltalálta a mosólabda. */
+export type Baj = '' | 'szappan' | 'zokni' | 'vitte' | 'labda';
 /** `megy`: rendes forgás, `jelez`: kattog a gomb, `fek`: lassul, `all`: áll, és utána visszafelé indul. */
 export type Mod = 'megy' | 'jelez' | 'fek' | 'all';
 /** Ami a dob falán utazik. `k`: ennyi mp múlva ér földet, utána 0. `el`: mennyi van még belőle, 1-0. `by`: ki dobta, -1 a gép. */
 export interface Targy { id: number; th: number; k: number; el: number; by: number }
 export interface Zokni extends Targy { /** Mérete. */ m: number }
+/** A mosólabda közepe a dob közepétől, és a sebessége. `k`: ennyi mp múlva esik le, `g`: ennyi ideig gurul még, 0: a levegőben van. `el`: 1-0, a végén szétpukkan. `n`: hányadszor váltott mozgást. */
+export interface Labda { x: number; y: number; vx: number; vy: number; k: number; g: number; el: number; n: number }
 
 export interface MosasState {
   szakasz: 1 | 2 | 3;
@@ -43,6 +50,7 @@ export interface MosasState {
   szappan: Targy[];
   zokni: Zokni | null;
   tasak: Targy | null;
+  labda: Labda | null;
   /** Helyenként: utolsó baj, mióta (mp), hol tart benne (0: túl van rajta, 1: csúszik, 2: zuhan, 3: lapos), kinek a szappana volt (-1 a gépé), mennyire van kész az új szappana (0-1). */
   baj: Baj[]; ota: number[]; fazis: number[]; kie: number[]; tolt: number[];
 }

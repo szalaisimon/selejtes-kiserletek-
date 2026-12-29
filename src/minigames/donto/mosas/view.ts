@@ -12,7 +12,7 @@ import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
 import { jel, lapul, oszlop, parosit, reng, SZIN } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
-import { alak, CSUSZ, DEREK, DOBAS, FELUL, kul, MERET, PALYA, R, szog, TASAK_H, VALT, ZOKNI as ZM, type Targy } from './state.ts';
+import { alak, CSUSZ, DEREK, DOBAS, FELUL, kul, LABDA, MERET, PALYA, R, szog, TASAK_H, VALT, ZOKNI as ZM, type Targy } from './state.ts';
 
 /** A dob szájának és hátlapjának mélysége, és hogy hol futnak benne a játékosok: mind ugyanazon az íven, csak kicsit egymás mögött. */
 const ELOL = 0.9, HATUL = -3.6, sav = (sor: number) => 0.15 - sor * 0.75;
@@ -41,6 +41,17 @@ function zokniModell(root: Object3D) {
   for (const o of [-1, 1]) { oval(test, white, 0.02 + o * 0.21, 0.92, 0.5, 0.2, 0.23, 0.12); oval(test, ink, 0.04 + o * 0.21, 0.88, 0.6, 0.09); }
   node.visible = false;
   return { node, test, alap: szine(szar) };
+}
+
+/** Mosólabda: gumigolyó kerek bütykökkel és két mérges szemmel. A bütykök mutatják, ahogy gurul, a szeme mindig felénk néz. */
+function labdaModell(root: Object3D) {
+  const node = put(root, new Group()), forog = put(node, new Group()), gumi = new MeshStandardMaterial({ color: '#f2b233', roughness: 0.45 }), butyok = new MeshStandardMaterial({ color: '#e8842c', roughness: 0.5 });
+  put(forog, new Mesh(new SphereGeometry(0.5, 26, 18), gumi)).castShadow = true;
+  const g = new SphereGeometry(0.135, 12, 9);
+  for (let i = 0; i < 26; i++) { const y = 1 - (i + 0.5) / 13, r = Math.sqrt(1 - y * y), a = i * 2.39996, m = put(forog, new Mesh(g, butyok), Math.cos(a) * r * 0.51, y * 0.51, Math.sin(a) * r * 0.51); m.castShadow = true; }
+  for (const o of [-1, 1]) { oval(node, white, o * 0.19, 0.08, 0.53, 0.165, 0.19, 0.1); oval(node, ink, o * 0.17, 0.06, 0.62, 0.075); box(node, ink, o * 0.2, 0.29, 0.6, 0.3, 0.075, 0.08, 0.03).rotation.z = o * 0.42; }
+  node.visible = false;
+  return { node, forog };
 }
 
 const habG = new SphereGeometry(1, 14, 10), habM = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 });
@@ -142,6 +153,8 @@ export function mosas(): View<DontoState> {
   // ------------------------------------------------- ami a falon utazik
   const zokni = zokniModell(dobG), ruha = COLORS.map((c) => { const z = zokniModell(dobG); z.alap.color.set(c); return z; });
   const szappanok = Array.from({ length: 6 }, () => szappanModell(dobG));
+  // A labda árnyéka a falon: repülés közben oda kerül, ahová le fog esni.
+  const labda = labdaModell(dobG), celM = jel(ink, 0.3), celpont = put(dobG, new Mesh(new CircleGeometry(1, 28), celM)); celpont.visible = false;
   const ido = { value: 0 }, tasak = put(dobG, new Group()), gomb = new SphereGeometry(1, 28, 20);
   box(tasak, white, 0, 0, 0, 0.86, 1, 0.42, 0.17); box(tasak, SZIN.sziv, 0, 0, 0.2, 0.58, 0.2, 0.08, 0.03); box(tasak, SZIN.sziv, 0, 0, 0.2, 0.2, 0.58, 0.08, 0.03);
   const tasakBub = put(tasak, new Mesh(gomb, buborekanyag('#ff9fb2', ido))); tasakBub.scale.setScalar(0.98); tasakBub.renderOrder = 6; tasak.visible = false;
@@ -161,9 +174,9 @@ export function mosas(): View<DontoState> {
 
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, nulla = () => COLORS.map(() => 0);
   const px = nulla(), py = nulla(), fel = nulla(), volt = COLORS.map(() => false), cx = nulla(), cy = nulla(), eltol = nulla(), ir = nulla(), fel0 = nulla(), csatt = nulla(), kint = nulla(), pukkan = nulla(), epp = nulla(), bok = nulla(), kesz = nulla(), melyseg = nulla();
-  let elso = true, fi = 0, remeg = 0, tanit = 0, tarcsaA = -0.95, zid = -1, zth = 0, tth = 0, tid = -1, termet = 1, fordul = 1, kattan = 0;
+  let elso = true, fi = 0, remeg = 0, tanit = 0, tarcsaA = -0.95, zid = -1, zth = 0, tth = 0, tid = -1, termet = 1, fordul = 1, kattan = 0, lx = 0, ly = 0, lott = false, lcsatt = 9, ln = 0;
 
-  function reset() { elso = true; remeg = 0; zid = tid = -1; volt.fill(false); csatt.fill(9); kint.fill(9); pukkan.fill(9); epp.fill(9); for (const c of cimkek) c.mesh.userData.ott = false; for (const z of szappanok) { z.id = -1; z.node.visible = false; } kedv.reset(); }
+  function reset() { elso = true; remeg = 0; zid = tid = -1; lott = false; volt.fill(false); csatt.fill(9); kint.fill(9); pukkan.fill(9); epp.fill(9); for (const c of cimkek) c.mesh.userData.ott = false; for (const z of szappanok) { z.id = -1; z.node.visible = false; } kedv.reset(); }
   reset();
   /** Egy pontot a dob falához állít: `th` szögnél, `h` magasan a fal fölött. */
   const allit = (o: Object3D, th: number, h: number, z: number, dol = 0) => { o.position.set(Math.sin(th) * (R - h), -Math.cos(th) * (R - h), z); o.rotation.z = th + dol; };
@@ -251,6 +264,27 @@ export function mosas(): View<DontoState> {
         allit(tasak, tth, TASAK_H + 0.12 * Math.sin(time * 3), -0.3); tasak.rotation.z = 0.16 * Math.sin(time * 2.6);
         const p = 1 + 0.05 * Math.sin(time * 6); tasak.scale.set(p, 2 - p, 1).multiplyScalar(1.12 * smooth(t.tasak.el * 2));
       }
+      // ------------------------------------------------------- a mosólabda
+      const l = t.labda;
+      if (lott && !l) { for (const c of ['#f2b233', '#ffffff', '#e8842c']) particles.burst(lx, ly + R, 0.8, 9, c, 6); }
+      labda.node.visible = celpont.visible = !!l;
+      if (l) {
+        if (!lott || Math.hypot(l.x - lx, l.y - ly) > 2.5) { lx = l.x; ly = l.y; if (!lott) { ln = l.n; lcsatt = 9; } }
+        lx += l.vx * dt; ly += l.vy * dt; lx += (l.x - lx) * puha(26); ly += (l.y - ly) * puha(26);
+        if (l.n !== ln) { ln = l.n; lcsatt = 0; if (l.g > 0) { remeg = Math.max(remeg, 0.3); particles.burst(lx, ly + R - 0.3, 0.8, 10, '#ffffff', 5); } }
+        lcsatt += dt;
+        const a = szog(lx, ly), all = l.g > 0 && !l.vx && !l.vy, be = l.k > 0 ? smooth((LABDA.lebeg - l.k) * 4) : 1;
+        // Földet érve ellapul, és amíg vár, remeg: utána indul.
+        const lap = l.g > 0 ? 0.42 * Math.exp(-5 * lcsatt) + (all ? 0.12 + 0.05 * Math.sin(time * 34) : 0) : -0.12 * clamp01(Math.abs(l.vy) / 12), m = 1.3 * be * (0.4 + 0.6 * l.el);
+        labda.node.position.set(lx + Math.sin(a) * lap * 0.5, ly - Math.cos(a) * lap * 0.5 + (l.k > 0 ? 0.12 * Math.sin(time * 14) : 0), 0.55);
+        labda.node.rotation.z = l.g > 0 ? a : 0; labda.node.scale.set(m * (1 + lap * 0.6), m * (1 - lap), m);
+        labda.forog.rotation.z -= (l.g > 0 ? l.vx * Math.cos(a) + l.vy * Math.sin(a) : l.vx * 1.6) / 0.6 * dt;
+        let ex = l.x, ey = l.y, vy = l.vy;
+        if (!l.g) for (let n = 0; n < 60 && Math.hypot(ex, ey) < R - LABDA.r + 0.02; n++) { vy -= LABDA.g / 30; ex += l.vx / 30; ey += vy / 30; }
+        const magas = l.g > 0 ? 0 : clamp01((R - LABDA.r - Math.hypot(lx, ly)) / 4);
+        allit(celpont, szog(ex, ey), 0.12, 0.75); celpont.scale.set(0.85 - 0.25 * magas, 0.13, 1); celM.opacity = (l.g > 0 ? 0.22 : 0.3 + 0.2 * Math.sin(time * 16)) * be;
+      }
+      lott = !!l;
       buborekok.forEach((b, i) => { const u = (time * (0.07 + i * 0.008) + i * 0.29) % 1, x = Math.sin(i * 2.3) * 3.6 + 0.5 * Math.sin(time * 0.9 + i * 2), r = (0.2 + (i % 3) * 0.12) * Math.min(1, u * 8, (1 - u) * 14); b.position.set(x, -4.6 + 8.6 * u, HATUL + 0.7 + (i % 2) * 0.3); b.scale.setScalar(r + 0.001); });
 
       // ------------------------------------------------------------ játékosok

@@ -101,7 +101,7 @@ A tíz hang receptje a `src/display/pukik.ts` fájlban van. Úgy születnek, min
 
 A Gumikar saját tenyésztőgépe az `art/labor/gumikar.py` szkripttel készül. A Blender és a játék kamerájának azonos beállításokkal kell futnia. A képre a `src/minigames/gumikar/view.ts` illeszti rá a kijelzőket és a karokat. Az animált lényeket a `creatures.ts` testrészenként, négy közös rajzolási hívással jeleníti meg.
 
-A Zuhanórepülés, a Röntgen és a Csontdaru csak prémium változatban készült, a képeik forrása az `art/labor/ujak.py`. A modelleket és a háttereket az `art/` mappa Python-szkriptjei készítik Blenderrel (`bpy`). A kimenet a `public/models/` és a `public/premium/` mappába kerül. A játék futtatásához ezek nem kellenek. Új prémium pályához a `src/display/graphics.ts` listájába kell egy sor.
+A Zuhanórepülés, a Röntgen és a Csontdaru csak prémium változatban készült. A Röntgen és a Csontdaru képének forrása az `art/labor/ujak.py`, a Zuhanórepülés ege élő jelenet (`src/minigames/zuhanas/eg.ts`). A modelleket és a háttereket az `art/` mappa Python-szkriptjei készítik Blenderrel (`bpy`). A kimenet a `public/models/` és a `public/premium/` mappába kerül. A játék futtatásához ezek nem kellenek. Új prémium pályához a `src/display/graphics.ts` listájába kell egy sor.
 
 ### A tábla (Páciens)
 

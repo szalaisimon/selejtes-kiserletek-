@@ -118,7 +118,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 | Mutagén-terítés | Fesd a saját színedre a padlót |
 | Mutáns-kötélhúzás | Húzzátok a másik csapatot a savba |
 | Instabil lombik | Gyűjts aranyat, és fröccsents savat |
-| Zuhanórepülés | Zuhanj át a réseken, mielőtt a daráló bekap |
+| Zuhanórepülés | Zuhanj át a réseken, mielőtt a viharfelhő villáma megcsap |
 | Röntgen | Találd ki elsőként, mit nyelt le a szörny |
 | Gumikar | Kapd el a lényeket a közös medencében. A béka +1, a polip +3, a denevér +5, az aranybogár +9, a bomba −4 pont |
 | Csontdaru | Építsd a legmagasabb csonttornyot |

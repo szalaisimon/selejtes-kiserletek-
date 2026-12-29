@@ -107,7 +107,7 @@ export function fagyaszto(): View<DontoState> {
   const csontok = COLORS.map((c) => csontvaz(root, c)), kedv = new Kedv(COLORS.length);
   const korom = bevonat(root, '#1d1a26', shot.pitch), ho = bevonat(root, '#f4fbff', shot.pitch), derM = bevonat(root, FAGY, shot.pitch, false);
   // Jégkocka: zselés, gömbölyű élű tömb, kívül fehér élekkel, a homlokán és a tetején futnak a repedések.
-  const kockaG = new RoundedBoxGeometry(1.86, 2.55, 1.86, 5, 0.26), kockaM = zsele('#86cdee', { atlatszo: 0.36, feny: 1 }), elG = new CylinderGeometry(0.085, 0.085, 1, 8), elM = jel('#f4fcff', 0.85), sapkaG = new RoundedBoxGeometry(1.96, 0.26, 1.96, 4, 0.12), torM = new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), torM2 = new MeshBasicMaterial({ color: '#3c7ea3', toneMapped: false }), torG = new BoxGeometry(1, 1, 0.05);
+  const kockaG = new RoundedBoxGeometry(1.86, 2.55, 1.86, 5, 0.26), kockaM = zsele('#55b2e2', { atlatszo: 0.4, feny: 1 }), elG = new CylinderGeometry(0.085, 0.085, 1, 8), elM = jel('#f4fcff', 0.85), sapkaG = new RoundedBoxGeometry(1.96, 0.26, 1.96, 4, 0.12), torM = new MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), torM2 = new MeshBasicMaterial({ color: '#3c7ea3', toneMapped: false }), torG = new BoxGeometry(1, 1, 0.05);
   const dersM = zsele('#e2f4fc', { atlatszo: 0.93 }), tetoM = zsele('#d3effb', { atlatszo: 0.56 });
   const kockak = COLORS.map((color, s) => {
     const node = put(root, new Group()), test = put(node, new Group(), 0, 1.22, 0), h = put(test, new Mesh(kockaG, kockaM)); h.renderOrder = 6; h.castShadow = true;
@@ -206,7 +206,7 @@ export function fagyaszto(): View<DontoState> {
           const vissza = g.z >= 0 && g.z < BEFAGY ? 1 - g.z / BEFAGY : -1;
           if (vissza >= 0) y = -1.9 * (1 - smooth(vissza)) ** 1.4;
           else { y = -14 * l.esik * l.esik; dol = l.esik * 1.1; if (y < SAV_Y - 0.4 && y + 14 * dt > SAV_Y - 0.4 && l.esik < 0.6) csobban(lapX(n), lapZ(n), 10, 7); }
-        } else if (g) { const u = 1 - g.k / JELZES.godor; x = 0.05 * u * Math.sin(time * 55 + n); y = 0.05 * u * Math.sin(time * 47); dol = 0.012 * u * Math.sin(time * 39); } else if (k >= 2) y = 0.025 * Math.sin(time * 1.6 + l.f * 9);
+        } else if (g) { const u = 1 - g.k / JELZES.godor; x = 0.05 * u * Math.sin(time * 55 + n); y = 0.05 * u * (Math.sin(time * 47) - 1); dol = 0.012 * u * Math.sin(time * 39); } else if (k >= 2) y = 0.025 * (Math.sin(time * 1.6 + l.f * 9) - 1);
         l.node.visible = y > -2.6;
         l.node.position.set(lapX(n) + x, y, lapZ(n)); l.node.rotation.set(dol, 0, dol * 0.6); l.node.scale.set(res, 1, res);
         const u = g && !nyitva ? 1 - g.k / JELZES.godor : elo * 0.55;

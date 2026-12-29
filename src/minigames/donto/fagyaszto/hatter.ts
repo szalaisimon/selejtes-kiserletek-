@@ -38,10 +38,10 @@ export function hatter(root: Object3D, pitch: number) {
   const borso = zsele(BORSO, { atlatszo: 1 }), gomb = new SphereGeometry(1, 18, 12);
   for (const [x, z, r] of [[-10.6, -1.6, 0.62], [-11.7, -0.9, 0.78], [-10.4, 0.4, 0.5], [-11.4, 1.3, 0.66], [-10.5, 2.6, 0.58], [11.9, 3.4, 0.6], [10.6, 4.1, 0.5]]) { const m = put(root, new Mesh(gomb, borso), x, -0.1 + r * 0.9, z); m.scale.setScalar(r); m.castShadow = true; }
   // Halrudak jobbra, a dobozukon az elrejtett pecsét.
-  const doboz = put(root, new Group(), 11.7, 0.9, -4.2); doboz.rotation.y = -0.3;
+  const doboz = put(root, new Group(), 11.05, 0.9, -4.5); doboz.rotation.y = -0.3;
   box(doboz, '#c3dbe9', 0, 0.45, 0, 2.7, 2.9, 1.1, 0.12); box(doboz, white, 0, 0.35, 0.53, 2.2, 1.15, 0.12, 0.05);
   oval(doboz, '#e9c79f', 0, 1.35, 0.55, 0.62, 0.26, 0.12); box(doboz, '#e9c79f', 0.68, 1.35, 0.55, 0.3, 0.42, 0.14, 0.06); oval(doboz, ink, -0.36, 1.42, 0.67, 0.06);
-  void lettering('SELEJT', 0.66, '#d98a83').then((m) => { put(doboz, m, 0, 0.36, 0.61); m.rotation.z = -0.12; });
+  void lettering('SELEJT', 0.56, '#d98a83').then((m) => { put(doboz, m, 0, 0.36, 0.61); m.rotation.z = -0.12; });
   for (const [x, y, z, a] of [[10.7, 0.15, -1.6, 0.3], [11.6, 0.15, -0.9, -0.2], [11.1, 0.75, -1.25, 1.2], [10.9, 0.15, 0.9, 1.35], [11.8, 0.15, 1.9, 0.1]]) box(root, '#ecc99c', x, y, z, 0.72, 0.62, 2.1, 0.16).rotation.y = a;
   for (const [x, z, r] of [[-12.6, 3.9, 1.3], [12.8, 0.4, 1], [-12.4, -2.4, 1], [9.9, 5.6, 0.8], [-10.1, 5.4, 0.9]]) der(root, x, -0.1, z, r);
 
@@ -63,8 +63,8 @@ export function hatter(root: Object3D, pitch: number) {
   oval(szem, white, 0, 0, 0, 1.12, 0.98, 0.5);
   const iris = put(szem, new Group(), 0, 0, 0.36); oval(iris, '#6fa5c9', 0, 0, 0, 0.5, 0.5, 0.2); oval(iris, ink, 0, 0, 0.12, 0.25, 0.25, 0.12); oval(iris, white, -0.14, 0.17, 0.22, 0.09);
   const hej = oval(szem, BOR2, 0, 0.55, 0.05, 1.24, 0.75, 0.62);
-  const orca = [-1, 1].map((o) => oval(fej, '#b9d0b2', o * 1.55, -0.35, 1.45, 0.75));
-  const szaj = put(fej, new Group(), 0, -0.3, 1.95); rim(szaj, '#d9a59b', 0, 0, 0, 0.42, 0.17); oval(szaj, '#5b4450', 0, 0, -0.05, 0.38, 0.38, 0.1);
+  const orca = [-1, 1].map((o) => oval(fej, '#b9d0b2', o * 1.55, -0.2, 1.45, 0.75));
+  const szaj = put(fej, new Group(), 0, -0.1, 1.98); rim(szaj, '#d9a59b', 0, 0, 0, 0.42, 0.17); oval(szaj, '#5b4450', 0, 0, -0.05, 0.38, 0.38, 0.1);
 
   // Két ajtószárny, belül ajtópolc üvegekkel és tojásokkal.
   const ajto = [-1, 1].map((o) => {
@@ -94,7 +94,7 @@ export function hatter(root: Object3D, pitch: number) {
       konyha.visible = nyit > 0.005 || valt > 0;
       const be = szel && szel.k > 0 ? smooth(1 - szel.k / JELZES.szel) : 0, fuj = szel && szel.k <= 0 ? smooth(-szel.k / 0.12) * (1 - smooth((-szel.k - TART.szel + 0.25) / 0.25)) : 0, ir = szel?.ir ?? 0;
       const jon = smooth(nyit);
-      fej.position.set(ir * 0.5 * be, 0.9 - 4 * (1 - jon) + 0.35 * be + 0.08 * Math.sin(time * 1.7), -1.2 + 0.5 * fuj);
+      fej.position.set(ir * 0.5 * be, 1.4 - 4 * (1 - jon) + 0.35 * be + 0.08 * Math.sin(time * 1.7), -1.2 + 0.5 * fuj);
       fej.rotation.set(-0.12 * be + 0.1 * fuj, ir * 0.28 * Math.max(be, fuj), 0);
       for (const m of orca) m.scale.setScalar(0.75 * (1 + 0.55 * be - 0.25 * fuj) + 0.02 * Math.sin(time * 45) * be);
       szaj.scale.setScalar(0.55 + 0.75 * fuj + (fuj ? 0.06 * Math.sin(time * 50) : 0) - 0.2 * be);

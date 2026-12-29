@@ -118,7 +118,7 @@ export class ToronyBot {
   }
   /** Van-e elérhető láb fölötte. */
   private lab(s: Kep, a: Actor, lancban = false): boolean {
-    return this.arena.actors.some((b, j) => j !== this.slot && s.fog[j][0] < 3 && this.arena.playing(j) && (!lancban || s.fog[j][0] === 2) && !this.arena.actors[j].guard && b.y - a.y > (b.grounded ? 1.1 : LABERT.le) && b.y - a.y < LABERT.fel && Math.abs(b.x - a.x) < LABERT.x && (b.grounded || s.fog[j][0] > 0));
+    return this.arena.actors.some((b, j) => j !== this.slot && s.fog[j][0] < 3 && this.arena.playing(j) && (!lancban || s.fog[j][0] === 2) && !this.arena.actors[j].guard && b.y - a.y > LABERT.le && b.y - a.y < LABERT.fel && Math.abs(b.x - a.x) < LABERT.x && (b.grounded || s.fog[j][0] > 0));
   }
 
   /** Amelyik bárd `mp`-n belül ott seper, ahol ő áll. */
@@ -150,7 +150,7 @@ export class ToronyBot {
     const viz = this.jovo(s), folott = p.y - viz;
     let ar = folott < 0.15 ? 30 - folott * 4 : folott < this.merev ? (this.merev - folott) * 1.5 : (folott - this.merev) * 0.25;
     if (p.y > 11.4) ar += 6;
-    if (p.f === 4) return this.arena.actors.some((b, j) => j !== this.slot && lives[j] > 0 && s.fog[j][0] === 1 && Math.abs(b.y + LOG - p.y) < 0.3) ? 60 : this.latja(-1) ? -20 : 60;
+    if (p.f === 4) return this.arena.actors.some((b, j) => j !== this.slot && lives[j] > 0 && s.fog[j][0] === 1 && Math.abs(b.y + LOG - p.y) < 0.7) ? 60 : this.latja(-1) ? -20 : 60;
     if (p.f === 2) ar -= 5;
     if (p.f === 3) ar += 1.5;
     if (p.f === 1) ar += 1.2;

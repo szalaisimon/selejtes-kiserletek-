@@ -9,7 +9,7 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { ToronyBot } from './bot.ts';
 import {
-  BARD, bardHegy, CSO, CSONT, csoVeg, elerheto, EMELET, FEL, FELHO, GEJZIR, HOROG, HULLAM, hullamzas, JELZES, LAB, LABERT, LOG, MASZIK, NYUL, RANT, REPED, RUGO_R, tavol, TETO, ULLO_R, VALT,
+  ALAPMERET, BARD, bardHegy, CSO, CSONT, csoVeg, elerheto, EMELET, FEL, FELHO, GEJZIR, HOROG, HULLAM, hullamzas, JELZES, LAB, LABERT, LOG, MASZIK, NYUL, RANT, REPED, RUGO_R, tavol, TETO, ULLO_R, VALT,
   type Baj, type Bard, type Cso, type Hullam, type Kep, type Mod, type Polc, type PolcFajta, type Ullo,
 } from './state.ts';
 
@@ -27,7 +27,7 @@ const SAV = { be: -2.4, rendes: [0.9, 1.9], ido: 7 }, TEMPO = [0.55, 1];
 const HUZ = { y: 7.8, ero: 0.75 };
 /** A csúcs helye a képen, és hogy a sav meddig emelkedik alatta. */
 const CSUCS = { y: 7.3, w: 2.1 };
-const VEDETT = 1.7, /** Ennyi ideig sziszeg a talpa, mielőtt elkapja a sav. */ AZIK = 0.24, LAPOS = 0.85, PATTAN = 15.5;
+const VEDETT = 2, /** Ennyi ideig sziszeg a talpa, mielőtt elkapja a sav. */ AZIK = 0.24, LAPOS = 0.85, PATTAN = 15.5;
 /** A kapás ennyi ideig tart, és ennyi ideig nem próbálhatja újra, ha nem fogott semmit. */
 const KAPAS = { tart: 0.26, szunet: 0.16 };
 /** A csúcson az első özönvíz ideje, és ennyi mp-enként jön a többi. */
@@ -77,7 +77,7 @@ export class Torony implements Rules<DontoState> {
   private bardok: (Bard & { volt: number })[] = [];
   private rugok: { id: number; x: number; y: number; k: number; p: number }[] = [];
   private cso: (Cso & { p: number }) | null = null;
-  private ullok: (Ullo & { v: number })[] = [];
+  private ullok: (Ullo & { v: number; volt: boolean })[] = [];
   private tasak: { p: number; u: number } | null = null;
   private tasakDb = 0;
   private id = 0;
@@ -106,6 +106,9 @@ export class Torony implements Rules<DontoState> {
     this.epit();
   }
 
+  /** A lógás hossza ezeknél a figuráknál. */
+  private get log(): number { return LOG * this.arena.actors[0].mods.size / ALAPMERET; }
+  private get lab(): number { return LAB * this.arena.actors[0].mods.size / ALAPMERET; }
   get done(): boolean { return this.t >= this.end + 3; }
   get tension(): number { return this.win.length ? 0.08 : Math.min(1, 0.3 + this.t / 95); }
 
@@ -226,20 +229,23 @@ export class Torony implements Rules<DontoState> {
       const sorok = [...new Set(this.polcok.filter((p) => p.k >= 0).map((p) => p.y))].sort((a, b) => a - b);
       let elozo: P[] = [];
       for (const y of sorok) {
-        const sor = this.polcok.filter((p) => p.y === y && p.k >= 0), uj: P[] = [];
-        for (const p of sor) {
-          const w = Math.min(p.w, rng.range(2.8, 3.5)), bal = p.x - p.w / 2, jobb = p.x + p.w / 2;
-          // Lehetőleg az alatta lévő emelet közelében marad meg.
-          const kozel = elozo.length ? elozo[rng.int(0, elozo.length - 1)].x + rng.range(-1.6, 1.6) : rng.range(bal, jobb), x = Math.max(bal + w / 2, Math.min(jobb - w / 2, kozel));
-          for (const [a, b] of [[bal, x - w / 2], [x + w / 2, jobb]]) if (b - a > 0.7) { const d = this.polc((a + b) / 2, y, b - a - 0.1, 0); d.k = -0.01; d.v = rng.range(0, 1.5); }
+        const sor = this.polcok.filter((p) => p.y === y && p.k >= 0);
+        let uj: { p: P; x: number; w: number }[] = [];
+        for (let n = 0; n < 40; n++) {
+          uj = sor.map((p) => {
+            // Lehetőleg az alatta lévő emelet közelében marad meg.
+            const w = Math.min(p.w, rng.range(2.8, 3.5)), szel = (p.w - w) / 2, kozel = elozo.length ? rng.pick(elozo).x + rng.range(-1.6, 1.6) : rng.range(p.x - szel, p.x + szel);
+            return { p, w, x: Math.max(p.x - szel, Math.min(p.x + szel, kozel)) };
+          });
+          if (elozo.every((e) => uj.some((u) => elerheto(e, { ...u, y })))) break;
+          // Biztos, ami biztos: ha a véletlen elvágná az utat, középen marad egy szélesebb darab.
+          if (n === 39) uj[0] = { p: sor[0], x: 0, w: 6.4 };
+        }
+        for (const { p, x, w } of uj) {
+          for (const [a, b] of [[p.x - p.w / 2, x - w / 2], [x + w / 2, p.x + p.w / 2]]) if (b - a > 0.7) { const d = this.polc((a + b) / 2, y, b - a - 0.1, 0); d.k = -0.01; d.v = rng.range(0, 1.5); }
           p.x = x; p.w = w; p.block = { ...p.block, x, w: w + 0.4 } as Block;
-          uj.push(p);
         }
-        if (elozo.length && !elozo.every((e) => uj.some((p) => elerheto(e, p)))) {
-          // Biztos, ami biztos: ha a véletlen elvágná az utat, középen szélesebb darab marad.
-          const p = uj[0]; p.x = Math.max(-FEL + 2.6, Math.min(FEL - 2.6, elozo[0].x * 0.4)); p.w = 5.2; p.block = { ...p.block, x: p.x, w: p.w + 0.4 } as Block;
-        }
-        elozo = uj;
+        elozo = uj.map((u) => u.p);
       }
       this.felso = elozo;
       this.kovetkezo = Math.max(this.kovetkezo, this.t + 1.4);
@@ -357,7 +363,7 @@ export class Torony implements Rules<DontoState> {
   /** Ő és mindenki, aki alatta lóg. */
   private lanc(i: number): number[] { const ki = [i]; for (let j = this.fogo(i); j >= 0 && !ki.includes(j); j = this.fogo(j)) ki.push(j); return ki; }
 
-  private modba(i: number, mod: Mod): void { const p = this.szemely[i]; p.mod = mod; p.mt = 0; p.ero = 0; p.raz = 0; p.kap = 0; p.le = 0; }
+  private modba(i: number, mod: Mod): void { const p = this.szemely[i]; if (mod) this.arena.actors[i].angle = 0; p.mod = mod; p.mt = 0; p.ero = 0; p.raz = 0; p.kap = 0; p.le = 0; }
   /** Elengedi, amit fog, és akik a lábán lógtak, azok is esnek. */
   private elenged(i: number, vy = -1): void {
     for (const j of this.lanc(i).slice(1)) this.szabadul(j, vy);
@@ -392,17 +398,17 @@ export class Torony implements Rules<DontoState> {
   private kap(i: number): void {
     const { actors, emit } = this.arena, a = actors[i], p = this.szemely[i];
     let kit = -1, ar = Infinity;
-    if (p.ved <= 0) for (const j of this.elok()) {
+    for (const j of this.elok()) {
       const q = this.szemely[j], b = actors[j], dy = b.y - a.y, dx = Math.abs(b.x - a.x);
-      if (j === i || q.mod === 3 || q.ved > 0 || q.csuszos > 0 || (q.mod === 0 && !b.grounded) || dy < (q.mod === 0 ? 1.1 : LABERT.le) || dy > LABERT.fel || dx > LABERT.x || this.fogo(j) >= 0 || this.lanc(i).includes(j)) continue;
-      if (dx + Math.abs(dy - LAB) * 0.5 < ar) { ar = dx + Math.abs(dy - LAB) * 0.5; kit = j; }
+      if (j === i || q.mod === 3 || q.ved > 0 || q.csuszos > 0 || (q.mod === 0 && !b.grounded) || dy < LABERT.le || dy > LABERT.fel || dx > LABERT.x || this.fogo(j) >= 0 || this.lanc(i).includes(j)) continue;
+      if (dx + Math.abs(dy - this.lab) * 0.5 < ar) { ar = dx + Math.abs(dy - this.lab) * 0.5; kit = j; }
     }
     if (kit >= 0) {
       this.modba(i, 2);
       p.kit = kit;
       // Új láncszem: mindenki fölötte elölről kezdheti a rázást, így nő a lánc.
       for (const j of this.felette(i)) this.szemely[j].raz = 0;
-      p.ox = a.x - actors[kit].x; p.oy = a.y - (actors[kit].y - LAB);
+      p.ox = a.x - actors[kit].x; p.oy = a.y - (actors[kit].y - this.lab);
       emit({ type: 'grab', slot: i, by: kit, cue: 'csipp' });
       return;
     }
@@ -417,7 +423,7 @@ export class Torony implements Rules<DontoState> {
     const u = szabad.sort((n, m) => Math.abs(n - itt) - Math.abs(m - itt))[0];
     this.modba(i, 1);
     p.polc = jo.id; p.u = u;
-    p.ox = a.x - (jo.x + u); p.oy = a.y - (jo.y - LOG);
+    p.ox = a.x - (jo.x + u); p.oy = a.y - (jo.y - this.log);
     emit({ type: 'grab', slot: i, cue: 'tikk' });
   }
 
@@ -433,18 +439,18 @@ export class Torony implements Rules<DontoState> {
         if (!s || s.k < 0) { this.leesik(i, 'polc', 0); return; }
         a.x = s.x + p.u + p.ox; a.vx = a.vy = a.vz = 0; a.grounded = false;
         if (p.mod === 1) {
-          a.y = s.y - LOG + p.oy;
+          a.y = s.y - this.log + p.oy;
           if (this.lefele(i, dt)) this.elenged(i);
         } else {
           const u = clamp01(p.mt / MASZIK);
-          a.y = s.y - LOG * (1 - smooth(u));
+          a.y = s.y - this.log * (1 - smooth(u));
           if (u >= 1) { this.modba(i, 0); p.polc = -1; a.place(a.x, s.y, 0, a.angle); p.csuszos = 0.25; }
         }
         return;
       }
       if (p.mod === 2) {
         const b = actors[p.kit], fold = this.polcok.filter((s) => s.k >= 0 && s.f !== 4 && s.y <= a.y + 0.3 && tavol(s, a.x) < 0.2).reduce((m, s) => Math.max(m, s.y), -99);
-        a.x = b.x + p.ox; a.y = Math.max(b.y - LAB + p.oy, fold); a.vx = a.vy = a.vz = 0; a.grounded = a.y === fold;
+        a.x = b.x + p.ox; a.y = Math.max(b.y - this.lab + p.oy, fold); a.vx = a.vy = a.vz = 0; a.grounded = a.y === fold;
         if (this.lefele(i, dt)) this.elenged(i);
         return;
       }
@@ -463,6 +469,9 @@ export class Torony implements Rules<DontoState> {
       // A papírrá vágott lassan, lengve hull.
       if (p.baj === 'papir' && p.ota < 1.5) a.vy = Math.max(a.vy, -4.5);
       if (Math.abs(a.x) > FEL + 2.2) { a.x = Math.sign(a.x) * (FEL + 2.2); a.vx = 0; }
+      // A kép teteje fölé senki sem repül ki.
+      if (a.y > TETO - 1.6 && a.vy > 0) a.vy *= Math.exp(-14 * dt);
+      if (a.y > TETO) { a.y = TETO; a.vy = Math.min(0, a.vy); }
       for (const e of a.drainEvents()) emit({ type: e, slot: i });
       if (a.grounded && elott > -50 && this.lefele(i, dt)) {
         const s = this.alatta(a);
@@ -484,7 +493,7 @@ export class Torony implements Rules<DontoState> {
     });
     // A lábba kapaszkodók felülről lefelé, mert a helyük a fölöttük lévőétől függ.
     for (const i of this.elok()) if (this.szemely[i].mod < 2 && this.fogo(i) >= 0) for (const j of this.lanc(i).slice(1)) if (this.szemely[j].mod === 2) lep(j);
-    for (const c of collideActors(actors, (i) => this.lives[i] > 0 && this.szemely[i].mod === 0 && this.fogo(i) < 0)) {
+    for (const c of this.utkozik()) {
       actors[c.by].z = actors[c.on].z = 0;
       if (c.type !== 'stomp') continue;
       // Fejre ugrás: jóval magasabbra visz, mint egy ugrás, az alsó összenyomódik.
@@ -499,6 +508,16 @@ export class Torony implements Rules<DontoState> {
       this.szemely[c.on].ok = 'fej'; this.szemely[c.on].okt = 0;
       emit({ type: 'hit', slot: c.on, by: c.by, cue: 'hopp' });
     }
+  }
+  /** Csak azok tolják egymást, akik közt nincs polc: aki fölöttünk áll, annak a lábát el kell érni, nem kilökni alóla magunkat. */
+  private utkozik(): { type: string; by: number; on: number }[] {
+    const { actors } = this.arena, jo = this.elok().filter((i) => this.szemely[i].mod === 0 && this.fogo(i) < 0), ki: { type: string; by: number; on: number }[] = [];
+    for (const [n, i] of jo.entries()) for (const j of jo.slice(n + 1)) {
+      const [fent, lent] = actors[i].y > actors[j].y ? [actors[i], actors[j]] : [actors[j], actors[i]];
+      if (Math.abs(fent.x - lent.x) > 2 || this.polcok.some((p) => p.k >= 0 && p.f !== 4 && p.y > lent.y + 0.3 && p.y < fent.y + 0.1 && tavol(p, fent.x) < 0.3)) continue;
+      for (const c of collideActors([actors[i], actors[j]])) ki.push({ type: c.type, by: c.by ? j : i, on: c.on ? j : i });
+    }
+    return ki;
   }
   private lefele(i: number, dt: number): boolean {
     const p = this.szemely[i], { x, z } = this.arena.stick(i);
@@ -549,7 +568,7 @@ export class Torony implements Rules<DontoState> {
       if (polc) {
         const b = actors[i], ux = logott ? u : Math.max(-polc.w / 2 + 0.2, Math.min(polc.w / 2 - 0.2, b.x - polc.x));
         this.modba(i, logott ? 1 : 3);
-        p.kit = -1; p.polc = polc.id; p.u = ux; p.ox = b.x - (polc.x + ux); p.oy = b.y - (polc.y - LOG); p.csuszos = 0.4;
+        p.kit = -1; p.polc = polc.id; p.u = ux; p.ox = b.x - (polc.x + ux); p.oy = b.y - (polc.y - this.log); p.csuszos = 0.4;
       } else this.szabadul(i, -1);
     }
   }
@@ -720,7 +739,7 @@ export class Torony implements Rules<DontoState> {
     this.ozon = this.t + OZON[1];
     this.kovetkezo = Math.max(this.kovetkezo, this.t + HOROG.jelez + HOROG.all + 1.4);
     this.hullam = { k: HOROG.jelez, m: this.csucs!.y + HOROG.szint - this.sav, a: HOROG.all };
-    this.bardok = this.bardok.filter((b) => b.k < 0);
+    this.bardok = this.bardok.filter((b) => b.k < 0); this.rugok = [];
     this.horog = this.polc(0, TETO + 2, 0.7, 4);
     this.szol('dobb'); this.szol('ajto');
   }
@@ -745,7 +764,7 @@ export class Torony implements Rules<DontoState> {
   }
   private ullo(ol: -1 | 1, by: number): void {
     const c = this.celpont(ol), x = c ? c.x : ol * this.arena.rng.range(1, FEL - 1);
-    this.ullok.push({ id: ++this.id, x: Math.max(-FEL, Math.min(FEL, x)), y: TETO + 0.6, k: JELZES.ullo, by, v: 0 });
+    this.ullok.push({ id: ++this.id, x: Math.max(-FEL, Math.min(FEL, x)), y: TETO + 0.6, k: JELZES.ullo, by, v: 0, volt: false });
     this.szol('csipp');
   }
 
@@ -764,7 +783,7 @@ export class Torony implements Rules<DontoState> {
         if (this.szemely[i].mod !== 0 || !a.grounded || Math.abs(a.y - r.y) > 0.1 || Math.abs(a.x - r.x) > RUGO_R + 0.35) continue;
         this.elenged(i);
         // Két emeletet repít föl, de kifelé: aki nem kormányoz vissza, a savban köt ki.
-        a.push(Math.sign(a.x || rng.range(-1, 1)) * 7.5, 18.5, 0);
+        a.push(Math.sign(a.x || rng.range(-1, 1)) * 8.5, 18, 0, 0.5);
         this.ujBaj(i, 'rugo');
         this.szemely[i].ok = 'rugo'; this.szemely[i].okt = -0.8;
         emit({ type: 'safe', slot: i, cue: 'hopp' });
@@ -821,6 +840,9 @@ export class Torony implements Rules<DontoState> {
       for (const i of this.elok()) {
         const a = actors[i], s = this.szemely[i];
         if (s.ved > 0 || Math.abs(a.x - u.x) > ULLO_R + a.radius * 0.5 || u.y > a.y + a.height || elott < a.y) continue;
+        // Csak az elsőt lapítja ki, a láncban alatta lévőket már csak lesodorja.
+        if (u.volt) { if (s.mod) this.leesik(i, 'lanc', 0.3); continue; }
+        u.volt = true;
         this.talal(i, 'ullo', 'lapos');
         if (s.mod) { this.leesik(i, 'polc', LAPOS); } else { this.elenged(i); a.vx = 0; a.stun = LAPOS; }
       }

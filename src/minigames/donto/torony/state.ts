@@ -7,12 +7,12 @@
 export const FEL = 5.7, EMELET = 2.75;
 /** Eddig látszik a kép teteje. */
 export const TETO = 13;
-/** A lógó talpa ennyivel van a polc alatt, a lábba kapaszkodóé ennyivel a másik talpa alatt. */
-export const LOG = 2, LAB = 1.75;
+/** A lógó talpa ennyivel van a polc alatt, a lábba kapaszkodóé ennyivel a másik talpa alatt, 0,84-es figuránál. A kisebb figura (5-6 fő) arányosan kevesebbel. */
+export const LOG = 2.1, LAB = 1.8, ALAPMERET = 0.84;
 /** Kinyújtott kézzel ennyire ér föl (a talptól), és ennyire oldalra. */
-export const NYUL = { le: 0.85, fel: 2.65, x: 0.95 };
+export const NYUL = { le: 0.4, fel: 2.95, x: 0.95 };
 /** Akkora a lábért nyúlás hatóköre: függőlegesen és oldalra. */
-export const LABERT = { le: 0.5, fel: 2.7, x: 1.1 };
+export const LABERT = { le: 0.4, fel: 2.7, x: 1.1 };
 /** A felhúzódzkodás ideje. */
 export const MASZIK = 0.3;
 /** Ennyi ideig rángatja a lábat, mire lerántja; három vagy több ember láncánál ennyi ideig. Ennyi UGRÁS rázza le, és láncban minden további ember ennyivel nehezebb. */
@@ -24,7 +24,7 @@ export const JELZES = { hullam: 1.6, rugo: 1.65, bard: 1.4, cso: 1.2, ullo: 1.25
 /** A savhullám: ennyi idő alatt nő meg, ennyi ideig áll, ennyi alatt húzódik vissza. */
 export const HULLAM = { fel: 0.4, all: 0.45, le: 0.7 };
 /** Az özönvíz: a sav ennyi előjelzés után elönti a csúcsot, és ennyi ideig ott marad. Közben ilyen magasan lóg a csúcs fölött a mentőhorog, amin egy embernek van hely. */
-export const HOROG = { jelez: 2.8, all: 1.9, y: 4.4, szint: 0.3 };
+export const HOROG = { jelez: 2.8, all: 1.9, y: 4.65, szint: 0.18 };
 /** A bárd: a nyél hossza, a legnagyobb kitérése, egy teljes lengés ideje, hányat lendül, és az éle sugara. */
 export const BARD = { hossz: 3.7, ki: 1.15, ido: 2.3, db: 1.5, r: 0.6 };
 /** A csőposta: a szája ennyire kapja be, ennyi ideig utazik benne, ennyi ideig van nyitva. */

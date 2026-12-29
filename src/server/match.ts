@@ -58,7 +58,7 @@ export class Match {
   options: GameOptions = { ...DEFAULT_OPTIONS };
   /** Az ünneplésből hátralévő mp, és ami utána a táblára kerül. */
   private party = 0;
-  /** Ennek a döntőnek a bemelegítését már mindenki végignézte. A próba újraindulását túléli, új embernél és új döntőnél törlődik. */
+  /** Ennek a döntőnek a bemelegítése a próbában már lement egyszer. A próba újraindulását túléli, új döntőnél törlődik. */
   private warmed = false;
   /** Hibák az utolsó rendben befejezett játék óta. */
   private faults = 0;
@@ -121,7 +121,7 @@ export class Match {
     if (warming && !warmup!.fut) this.warmed = true;
     if (this.board && this.screen === 'play') count(this.board.stats, this.world.mode.id, events);
     if (this.world.done) {
-      if (this.screen === 'practice') this.world.setMode(this.world.mode.id, true); // A próba újrakezdődik, amíg mindenki kész nem lesz.
+      if (this.screen === 'practice') this.rehearse(); // A próba újrakezdődik, amíg mindenki kész nem lesz.
       else { this.flow.finish(); this.end(); }
     }
     return events;
@@ -166,10 +166,6 @@ export class Match {
     // A döntőben egy gép átvétele nem törölheti a már elért helyezést.
     if (!this.finale || this.world.seats[slot].out) this.world.resetSlot(slot);
     this.owners = [...new Set([...this.owners, slot])];
-    if (this.finale) {
-      this.warmed = false; // Ő még nem látta a bemelegítést.
-      if (this.screen === 'countdown') this.lineUp();
-    }
   }
   /** A döntő induló életei: a táblán gyűjtött életek, igazítva, hogy ne dőljön el előre. */
   private finalLives(): number[] { return this.board!.finalLives(this.world.seats.map((s) => !s.out)); }
@@ -249,6 +245,7 @@ export class Match {
     this.board = null;
     this.waiting = null;
     this.round = 0;
+    this.warmed = false;
     this.dressBots();
     this.world.finalId = finalId ?? 'szalag';
     this.world.lives.fill(PRACTICE_LIVES);
@@ -295,6 +292,7 @@ export class Match {
       this.round--;
       this.begin(FINALE.id);
       this.warmed = warmed;
+      if (warmed) this.world.rules?.bemutato?.atugor(true);
       if (live) { this.flow.skipPractice(); this.flow.step(0, []); this.lineUp(); this.go(this.flow.phase); }
     } else if (starting || this.live || this.screen === 'countdown') {
       // Élesben az addigi pont számít. A próbában még senkinek sincs, ott mindenki egyforma.
@@ -303,9 +301,14 @@ export class Match {
     } // A táblán és az ünneplés alatt elég, hogy a hibás szabály eltűnt.
   }
 
-  /** Tiszta lap a rajthoz, mindenki a helyén. Amit a próbában már végignéztek, élesben nem megy le még egyszer. */
+  /** Tiszta lap a rajthoz, mindenki a helyén. A bemelegítés a próba része, élesben sosem megy le, akkor sem, ha a próbát félbehagyták. */
   private lineUp(): void {
     this.world.setMode(this.world.mode.id);
+    this.world.rules?.bemutato?.atugor(true);
+  }
+  /** Próba, tiszta lappal. A bemelegítés döntőnként egyszer megy le, az újrakezdett próba már a játékkal indul. */
+  private rehearse(): void {
+    this.world.setMode(this.world.mode.id, true);
     if (this.warmed) this.world.rules?.bemutato?.atugor(true);
   }
 
@@ -316,13 +319,15 @@ export class Match {
       this.lastFamily = mode.family;
       this.lastGame = id;
     }
+    // Ugyanannak a döntőnek az ismételt próbáján sem jön elő újra.
+    if (!finale || this.board || !this.finale) this.warmed = false;
     this.round++;
     this.result = null;
-    this.warmed = false;
     this.seatFigures();
     if (this.board && finale) this.world.finalId = this.lastFinal = this.board.chosen as FinalId;
     if (this.board && finale) this.world.lives = this.finalLives();
     this.world.setMode(id, true);
+    if (this.warmed) this.world.rules?.bemutato?.atugor(true);
     // A döntőben kizárólag az utolsó túlélő állítja meg a játékot.
     this.flow = new RoundFlow(finale ? null : mode.seconds);
     this.go(this.flow.phase);

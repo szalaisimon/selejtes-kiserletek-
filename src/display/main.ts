@@ -195,7 +195,7 @@ function tick() {
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
   const donto = frameState.extra;
   lesson((s === 'practice' || s === 'play') && donto?.kind === 'donto' ? donto.bemutato : undefined);
-  sound.lottery(s==='board'&&match?.board?.phase==='sorsolas'?left:null);
+  sound.lottery(s==='board'&&match?.board?.phase==='sorsolas'?table.drawLeft(left):null);
   if (s === 'board') { table.tick(left); stage.boardClock(left); }
   else if (s === 'practice') {
     hide(wait, left === null);

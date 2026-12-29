@@ -7,6 +7,9 @@ import { eventText, screenText, stepText, waitText } from '../shared/palyaszoveg
 import { COLORS, MAX_PLAYERS } from '../shared/protocol.ts';
 import { ROLL_TIME } from './kockak.ts';
 
+/** A sorsoló dob: ennyi kártya fut el, gyorsan indul, és hosszan kigurul. */
+const REEL = { start: 1, cards: 24, easing: 'cubic-bezier(.22,.62,.28,1)' };
+
 
 const SLOTS = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
 const make = (className: string, html = '') => { const e = document.createElement('div'); e.className = className; e.innerHTML = html; return e; };
@@ -19,6 +22,8 @@ export class BoardLabels {
   private next = make('sorsolo');
   private drawKey = '';
   private spin?: Animation;
+  /** A sorsoló képei betöltéskor lejönnek, hogy az első pörgésnél se akadjon el a dob. */
+  private readonly pictures = [...MODES.map((m) => `jatek-${m.id}`), ...FINAL_IDS.map((id) => `donto-${id}`)].map((name) => Object.assign(new Image(), { src: `/palyak/${name}.jpg` }));
   private drawTitle?: HTMLElement;
   private drawWinner = '';
   private row = make('lapok');
@@ -124,16 +129,15 @@ export class BoardLabels {
     this.drawWinner = upper(label(selected));
     this.drawTitle.textContent = manual ? 'KIVÁLASZTVA' : 'SORSOLÁS';
     const reel = make('dob'), strip = make('szalag');
-    // Csökkentett mozgásnál nem csúszik a dob, hanem másodpercenként háromszor vált kártyát. A sorsolás így is látszik.
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, steps = 12;
-    const stop = 18, start = reduced ? stop - steps : 2, win = ids.indexOf(selected);
+    // A dob mindig folyamatosan csúszik. A Windows akkumulátorkímélő módja is csökkentett mozgást kér, attól még sorsolásnak kell látszania.
+    const stop = REEL.start + REEL.cards, start = REEL.start, win = ids.indexOf(selected);
     strip.innerHTML = Array.from({length: stop+3}, (_,i) => card(ids[(win+i-stop+ids.length*stop)%ids.length])).join('');
     strip.children[stop].className = 'nyertes';
     reel.append(strip, make('mutato'));
     this.next.append(reel);
     const shift = (n: number) => `translate3d(${-100*n}%,0,0)`;
     this.spin = strip.animate([{ transform: shift(start) }, { transform: shift(stop) }], {
-      duration: DRAW.spin*1000, delay: DRAW.preview*1000, easing: reduced ? `steps(${steps})` : 'cubic-bezier(.12,.48,.15,1)', fill: 'both'
+      duration: DRAW.spin*1000, delay: DRAW.preview*1000, easing: REEL.easing, fill: 'both'
     });
   }
 
@@ -151,11 +155,11 @@ export class BoardLabels {
     this.remaining = left;
     const b = this.board;
     if (b?.phase === 'sorsolas' && this.spin && this.drawTitle && left !== null) {
-      const reveal = left <= DRAW.result;
-      // A dob magától pörög, így egy megakadt képkocka nem állítja meg. A szerver órájához csak akkor igazítjuk, ha elcsúszott.
-      const at = Math.max(0, (DRAW_TIME - left) * 1000);
-      const now = Number(this.spin.currentTime ?? -1e9), stopped = (DRAW.preview + DRAW.spin) * 1000;
-      if (Math.abs(now - at) > 150 || (reveal && now < stopped)) this.spin.currentTime = at;
+      // A dob magától pörög, és menet közben semmi sem ráncigálja: egy lassú gép órája sem állíthatja vissza.
+      // Csak az elején igazodik a szerverhez, vagy ha a kijelző sokat kihagyott, például most nyitották meg.
+      const at = Math.max(0, (DRAW_TIME - left) * 1000), now = Number(this.spin.currentTime ?? 0), stopped = (DRAW.preview + DRAW.spin) * 1000, off = at - now;
+      if ((now < stopped && off > 1200) || (now < DRAW.preview * 800 && Math.abs(off) > 150)) this.spin.currentTime = at;
+      const reveal = Number(this.spin.currentTime ?? 0) >= stopped;
       this.next.classList.toggle('megvan', reveal);
       const label = reveal ? this.drawWinner : b.chooser !== null ? 'KIVÁLASZTVA' : 'SORSOLÁS';
       if (this.drawTitle.textContent !== label) this.drawTitle.textContent = label;
@@ -191,6 +195,8 @@ export class BoardLabels {
     if (p.textContent !== text) p.textContent = text;
   }
 
+  /** Ennyi van hátra a látható dob szerint: a kattogás is ehhez igazodik, így a hang és a kép mindig együtt jár. */
+  drawLeft(left: number | null): number | null { return left === null || !this.spin ? left : DRAW_TIME - Number(this.spin.currentTime ?? 0) / 1000; }
   /** A sorsoló vagy a választó lapja teljesen eltakarja a táblát. */
   get covering(): boolean { return !this.next.hidden; }
 

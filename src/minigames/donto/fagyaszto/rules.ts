@@ -9,7 +9,7 @@ import type { Ugyesseg } from '../bot.ts';
 import { MAXELET, type DontoState } from '../state.ts';
 import { FagyasztoBot } from './bot.ts';
 import {
-  BOMBA_R, CSONT, DERM, ERKELY, FAGYOTT, FEL_X, FEL_Z, JELZES, kupban, LAPOK, lapN, lapX, lapZ, LEHEL, OSZLOP, ROBBAN, SODOR, SOR, SUGAR_UGRAS, sugarUt, TART, TX, TZ, utTav, VIRAG_R, ZSINOR,
+  BEFAGY, BOMBA_R, CSONT, DERM, ERKELY, FAGYOTT, FEL_X, FEL_Z, JELZES, kupban, LAPOK, lapN, lapX, lapZ, LEHEL, OSZLOP, ROBBAN, SODOR, SOR, SUGAR_UGRAS, sugarUt, TART, TX, TZ, utTav, VIRAG_R, ZSINOR,
   type Baj, type Bomba, type FagyasztoState, type Godor, type Golyo, type Sugar, type Szel, type Virag,
 } from './state.ts';
 
@@ -19,17 +19,17 @@ const CSAPDAK: readonly Csapda[] = ['sugar', 'golyo', 'bomba', 'virag'];
 const PAROK: readonly (readonly [Csapda, Csapda])[] = [['sugar', 'golyo'], ['virag', 'bomba'], ['golyo', 'bomba'], ['sugar', 'virag'], ['golyo', 'golyo'], ['bomba', 'sugar']];
 
 /** Az első csapda, a szakaszok kezdete és a tasakok érkezése, mp. A próba tömörített: mindenből látni valamit. */
-const ELES = { elso: 3, szakasz: [0, 17, 35], tasak: [11, 22, 31] };
+const ELES = { elso: 3, szakasz: [0, 18, 37], tasak: [9, 18, 26, 33] };
 const PROBA = { elso: 3, szakasz: [0, 16, 32], tasak: [9, 20], vege: 50 };
 /** Szakaszonként ennyi gödör van egyszerre, és ennyi ideig maradnak nyitva. */
-const GODOR = { db: [1, 2, 3], nyitva: [7, 7.5, 8] };
+const GODOR = { db: [1, 2, 3], nyitva: [5.5, 6.5, 8] };
 /** Az utolsó szakaszban ennyi mp után a gödrök már nem fagynak vissza, de legalább ennyi tábla mindig marad. */
-const OROK = 14, MARAD = 5;
+const OROK = 12, MARAD = 5;
 
 /** A csúszós jég: ennyire tapad a talp. */
 const TAPAD = 0.5;
 /** Ennyi ideig védett, akit baj ért, és ennyi ideig nem fagyasztható újra, aki kitört. */
-const VEDETT = 1.7, IMMUN = 2;
+const VEDETT = 2.1, IMMUN = 2;
 /** Ennyi állás után kezd rátelepedni a zúzmara, és ennyivel nő mp-enként. */
 const ZUZMARA = { utan: 1.5, no: 0.42, fogy: 0.17 };
 /** Egy gombnyomás ennyit tör a jégen; ennél előbb senki sem tör ki. */
@@ -52,7 +52,7 @@ interface Szemely {
 }
 
 /** Átlagos bot: a jégen későn fékez, ezért kicsit figyelmetlenebb. */
-const BOTOK: Ugyesseg = { react: 0.45, slip: 0.12, daze: 0.22 };
+const BOTOK: Ugyesseg = { react: 0.4, slip: 0.12, daze: 0.22 };
 
 /** Fagyasztó: leheletből jégkocka, nekifutásból biliárd, a gödör a lyuk. */
 export class Fagyaszto implements Rules<DontoState> {
@@ -75,7 +75,7 @@ export class Fagyaszto implements Rules<DontoState> {
   private lanc = { by: -1, kik: new Set<number>(), t: 9 };
   private id = 0;
   private kovetkezo: number;
-  private kovGodor = 1.6;
+  private kovGodor = 3.4;
   private kovSzel = Infinity;
   private hanyTasak = 0;
   private sorban: Csapda[];
@@ -270,7 +270,7 @@ export class Fagyaszto implements Rules<DontoState> {
       for (const b of this.bombak) if (b.y < 1.2 && b.k <= ZSINOR && kupban(a, p.szog, b.x, b.z, BOMBA_R)) { b.vx = x * 11; b.vz = z * 11; }
       for (const g of this.golyok) if (g.k <= 0 && !(p.erte >> (8 + g.id % 16) & 1) && kupban(a, p.szog, g.x, g.z, g.r) && Math.abs(x) > 0.3 && Math.sign(x) !== Math.sign(g.vx)) {
         p.erte |= 1 << (8 + g.id % 16);
-        g.vx = Math.sign(x) * (Math.abs(g.vx) + 1.5); g.by = i; g.ol = -g.ol;
+        g.vx = Math.sign(x) * (Math.abs(g.vx) + 1.5); g.by = i;
         this.arena.emit({ type: 'safe', slot: i, cue: 'hopp' });
       }
     }
@@ -286,7 +286,7 @@ export class Fagyaszto implements Rules<DontoState> {
   private megfagy(i: number): void {
     const p = this.szemely[i], a = this.arena.actors[i];
     if (p.immun > 0 || p.ved > 0 || p.fagyott >= 0 || p.csont > 0 || p.golyoban) return;
-    p.fagyott = 0; p.tor = 0; p.derm = 1; p.all = 0; p.lokott = 0; p.fuj = 9;
+    p.fagyott = 0; p.tor = 0; p.derm = 1; p.all = 0; p.lokott = 0; p.fuj = 9; p.tolt = 0;
     a.stopDash(0); a.freeze = 0; a.stun = 0;
     this.szamol.fagyas++;
     this.arena.emit({ type: 'hit', slot: i, cue: 'pukk' });
@@ -440,6 +440,8 @@ export class Fagyaszto implements Rules<DontoState> {
     p.fagyott = -1; p.derm = 0; p.tor = 0;
     if (p.ved <= 0) this.talal(i, 'csont', ok); else { this.ujBaj(i, 'csont'); this.arena.emit({ type: 'fell', slot: i, cue: 'loccs' }); }
     p.csont = CSONT;
+    // Amíg integet benne valaki, a gödör nem fagy rá.
+    for (const g of this.godrok) if (g.n === n && g.z >= 0) g.z = Math.max(g.z, CSONT + BEFAGY);
     // A csontváz jégkockában bukkan fel, ha úgy esett be: ezt a kijelző a `jeg` helyett a magasságából tudja.
     a.place(n < 0 ? Math.max(-FEL_X + 1, Math.min(FEL_X - 1, a.x)) : lapX(n), jegben ? -2 : -1, n < 0 ? FEL_Z + 1 : lapZ(n));
     a.grounded = false;
@@ -544,13 +546,13 @@ export class Fagyaszto implements Rules<DontoState> {
     if (k === 2) {
       this.par = (this.par + rng.int(1, PAROK.length - 1)) % PAROK.length;
       for (const c of PAROK[this.par]) this.dob(c);
-      this.kovetkezo = this.t + 2.5;
+      this.kovetkezo = this.t + 2.8;
       return;
     }
     if (!this.sorban.length) this.sorban = rng.shuffle(k === 1 ? [...CSAPDAK] : [...CSAPDAK, 'golyo', 'bomba', 'bomba']);
     this.dob(this.sorban.pop()!);
     const hajra = clamp01((this.t - this.terv.szakasz[2]) / 30);
-    this.kovetkezo = this.t + (k === 1 ? 2.3 : 1.35 - 0.7 * hajra);
+    this.kovetkezo = this.t + (k === 1 ? 2.5 : 1.35 - 0.7 * hajra);
   }
   dob(c: Csapda): void {
     const { rng } = this.arena;
@@ -568,12 +570,12 @@ export class Fagyaszto implements Rules<DontoState> {
     this.sugar.push({ id: ++this.id, x: honnan * (FEL_X + 0.4), z: honnan ? 0 : -FEL_Z - 0.4, a: kozep - ir * (honnan ? 0.95 : 1.25), ir, k: JELZES.sugar, kor: honnan ? 1.9 : 2.5 });
     this.szol('ajto');
   }
-  private bomba(): void { this.bombak.push({ id: ++this.id, ...this.hova(0.9), y: 13, k: JELZES.bomba + ZSINOR, vx: 0, vy: 0, vz: 0 }); }
+  private bomba(): void { if (this.bombak.length < 4) this.bombak.push({ id: ++this.id, ...this.hova(0.9), y: 13, k: JELZES.bomba + ZSINOR, vx: 0, vy: 0, vz: 0 }); }
   private golyo(by: number): void {
     const { rng } = this.arena;
-    if (this.golyok.length >= 4) return;
+    if (this.golyok.length >= 3) return;
     const ol = rng.chance(0.5) ? -1 : 1, z = this.celpont().z + rng.range(-0.5, 0.5);
-    this.golyok.push({ id: ++this.id, ol, by, k: JELZES.golyo, kor: 0, x: ol * (FEL_X - 0.4), y: 0, z: Math.max(-FEL_Z + 1.1, Math.min(FEL_Z - 1.1, z)), vx: -ol * 8.6, r: 0.75, bent: 0 });
+    this.golyok.push({ id: ++this.id, by, k: JELZES.golyo, kor: 0, x: ol * (FEL_X - 0.4), y: 0, z: Math.max(-FEL_Z + 1.1, Math.min(FEL_Z - 1.1, z)), vx: -ol * 8.6, r: 0.75, bent: 0 });
     this.szol('ajto');
   }
 
@@ -614,12 +616,12 @@ export class Fagyaszto implements Rules<DontoState> {
     for (const g of this.golyok) {
       if (g.k > 0) { g.k -= dt; if (g.k <= 0) this.szol('suhan'); continue; }
       g.kor += dt;
-      g.r = Math.min(1.3, g.r + 0.42 * dt);
+      g.r = Math.min(1.2, g.r + 0.38 * dt);
       g.x += g.vx * dt;
       if (g.y < 0 || !this.jeges(g.x, g.z) && Math.abs(g.x) < FEL_X) g.y -= 7 * dt;
       for (const i of this.elok()) {
         const a = actors[i], p = this.szemely[i], d = Math.hypot(a.x - g.x, a.z - g.z);
-        if (g.y < -0.5 || d > g.r * 0.9 + a.radius * 0.6 || a.y > g.r * 1.4) continue;
+        if (g.y < -0.5 || d > g.r * 0.9 + a.radius * 0.6 || a.y > g.r * 1.1) continue;
         if (p.fagyott >= 0) {
           // A jégkockát odébb üti, mint egy dákó.
           if (Math.abs(a.vx) < Math.abs(g.vx)) { a.vx = g.vx * 1.8; a.vz += (a.z - g.z) * 5; if (g.by >= 0) { p.lokte = g.by; p.lokve = 3; } this.arena.emit({ type: 'hit', slot: i, cue: 'pukk' }); }
@@ -731,13 +733,13 @@ export class Fagyaszto implements Rules<DontoState> {
       szakasz: this.szakasz, valt: kov < 3 ? r(kov) : 0,
       godrok: this.godrok.map((g) => ({ id: g.id, n: g.n, k: r(g.k), z: r(g.z) })),
       sugar: this.sugar.map((s) => ({ id: s.id, x: r(s.x), z: r(s.z), a: r3(s.a), ir: s.ir, k: r(s.k) })),
-      golyok: this.golyok.map((g) => ({ id: g.id, x: r(g.x), y: r(g.y), z: r(g.z), vx: r(g.vx), r: r(g.r), ol: g.ol, k: r(g.k), by: g.by, bent: g.bent })),
+      golyok: this.golyok.map((g) => ({ id: g.id, x: r(g.x), y: r(g.y), z: r(g.z), vx: r(g.vx), r: r(g.r), k: r(g.k), by: g.by, bent: g.bent })),
       bombak: this.bombak.map((b) => ({ id: b.id, x: r(b.x), y: r(b.y), z: r(b.z), k: r(b.k) })),
       virag: this.virag.map((v) => ({ id: v.id, x: r(v.x), z: r(v.z), k: r(v.k) })),
       szel: this.szel && { id: this.szel.id, k: r(this.szel.k), ir: this.szel.ir },
       tasak: this.tasak && { x: r(this.tasak.x), y: r(this.tasak.y), z: r(this.tasak.z) },
-      jeg: sz.map((p) => (p.fagyott >= 0 ? r(Math.max(p.tor, clamp01(p.fagyott / FAGYOTT) ** 3)) : -1)), derm: sz.map((p) => r(p.derm)), fuj: sz.map((p) => r(p.fuj)), tolt: sz.map((p) => r(p.tolt)),
-      baj: sz.map((p) => p.baj), ota: sz.map((p) => r(Math.min(9, p.ota))),
+      jeg: sz.map((p) => (p.fagyott >= 0 ? r(Math.max(p.tor, clamp01(p.fagyott / FAGYOTT) ** 3)) : -1)), derm: sz.map((p) => r(p.derm)), fuj: sz.map((p) => (p.fuj < LEHEL.tolt ? r(p.fuj) : 9)),
+      baj: sz.map((p) => p.baj), ota: sz.map((p) => (p.ota < 3 ? r(p.ota) : 9)),
       lanc: { by: this.lanc.by, db: this.lanc.kik.size, t: r(Math.min(9, this.lanc.t)) },
     };
   }

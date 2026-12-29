@@ -20,6 +20,8 @@ export class FagyasztoBot {
   /** Kit üldöz, és meddig: utána mást keres. */
   private aldozat = -1;
   private turelem = 0;
+  /** Vadászat után egy ideig csak magára vigyáz: így nem gyűlnek mind egy kupacba. */
+  private pihen = true;
   private readonly kedvenc: Pont;
   constructor(private readonly arena: Arena, private readonly slot: number, private readonly u: Ugyesseg, private readonly bantos: boolean) {
     this.kedvenc = { x: arena.rng.range(-0.6, 0.6) * FEL_X, z: arena.rng.range(-0.5, 0.4) * FEL_Z };
@@ -66,7 +68,7 @@ export class FagyasztoBot {
     for (const g of s.golyok) {
       if (g.k > 0 || this.vak(g.id) || Math.abs(g.z - a.z) > g.r + a.radius) continue;
       const kozel = (a.x - g.x) * Math.sign(g.vx) - g.r - a.radius * 0.6, mp = kozel / Math.max(1, Math.abs(g.vx - a.vx));
-      if (kozel > 0.3 && kozel < LEHEL.tav - 1 && s.tolt[slot] <= 0 && rng.chance(dt * 7 / lom)) { this.fordul(g.x - a.x, g.z - a.z); nyom('grab'); return; }
+      if (kozel > 0.3 && kozel < LEHEL.tav - 1 && s.fuj[slot] >= LEHEL.tolt && rng.chance(dt * 7 / lom)) { this.fordul(g.x - a.x, g.z - a.z); nyom('grab'); return; }
       if (kozel > -0.3 && mp < 0.19 + this.elter) { nyom('jump'); return; }
     }
     const kockak = elok.filter((i) => s.jeg[i] >= 0).map((i) => { const b = arena.actors[i]; return { x: b.x, z: b.z, r: b.radius * 1.05 }; });
@@ -76,7 +78,7 @@ export class FagyasztoBot {
       this.volt.set(g.id, t);
       if (seb > 0.5 && t > -0.2 && t / seb < 0.2 + this.elter * 0.8) { nyom('jump'); return; }
     }
-    if (!this.bantos || s.tolt[slot] > 0) return;
+    if (!this.bantos || s.fuj[slot] < LEHEL.tolt) return;
     // Bomba a közelében: másokra fújja.
     const bomba = s.bombak.find((b) => b.k < ZSINOR && b.k > 0.3 && !this.vak(b.id) && Math.hypot(b.x - a.x, b.z - a.z) < 2.6);
     if (bomba && rng.chance(dt * 4 / lom)) { this.fordul(bomba.x - a.x, bomba.z - a.z); nyom('grab'); return; }
@@ -103,7 +105,7 @@ export class FagyasztoBot {
   private vadasz(s: FagyasztoState, a: Actor, elok: readonly number[], vedett: readonly boolean[], itt: number): Pont | null {
     if (itt > 6) return null;
     const { actors, rng } = this.arena;
-    if ((this.turelem -= this.dont) <= 0) { this.aldozat = -1; this.turelem = rng.range(1.5, 3.5); }
+    if ((this.turelem -= 0.14) <= 0) { this.aldozat = -1; this.pihen = !this.pihen; this.turelem = this.pihen ? rng.range(0.8, 2.6) : rng.range(1.8, 3.6); }
     const kocka = elok.filter((i) => i !== this.slot && s.jeg[i] >= 0 && s.jeg[i] < 0.75).map((i) => ({ i, d: Math.hypot(actors[i].x - a.x, actors[i].z - a.z) })).sort((p, q) => p.d - q.d)[0];
     if (kocka && kocka.d < 7 && actors[kocka.i].speed < 5) {
       const c = actors[kocka.i], lyuk = s.godrok.filter((g) => g.k < 0.4 && (g.z < 0 || g.z > 0.8)).map((g) => ({ x: lapX(g.n), z: lapZ(g.n) }));
@@ -121,13 +123,13 @@ export class FagyasztoBot {
       return { x: c.x + (c.x - a.x), z: c.z + (c.z - a.z) };
     }
     // Az életet adó tasak fontosabb a vadászatnál.
-    if (s.tasak) return null;
+    if (s.tasak || this.pihen) return null;
     if (this.aldozat < 0 || !elok.includes(this.aldozat) || vedett[this.aldozat]) {
       const jo = elok.filter((i) => i !== this.slot && s.jeg[i] < 0 && !vedett[i]);
       if (!jo.length) return null;
       this.aldozat = jo.map((i) => ({ i, d: Math.hypot(actors[i].x - a.x, actors[i].z - a.z) - s.derm[i] * 3 + rng.range(0, 3) })).sort((p, q) => p.d - q.d)[0].i;
     }
-    const b = actors[this.aldozat], d = Math.hypot(b.x - a.x, b.z - a.z) || 1, m = 2.9, cel = { x: b.x + (a.x - b.x) / d * m, z: b.z + (a.z - b.z) / d * m };
+    const b = actors[this.aldozat], d = Math.hypot(b.x - a.x, b.z - a.z) || 1, m = 3.2, cel = { x: b.x + (a.x - b.x) / d * m, z: b.z + (a.z - b.z) / d * m };
     return this.ara(s, cel.x, cel.z, []) < 5 ? cel : null;
   }
 

@@ -19,7 +19,7 @@ export const FAGYOTT = 2.6;
 export const BOMBA_R = 0.55, ROBBAN = 2.9, SODOR = 4.2, ZSINOR = 1.8;
 export const VIRAG_R = 1.2;
 /** Előjelzés, mp. */
-export const JELZES = { godor: 1.7, sugar: 1.5, golyo: 1.5, bomba: 1, virag: 1, szel: 1.4 };
+export const JELZES = { godor: 1.9, sugar: 1.5, golyo: 1.5, bomba: 1, virag: 1, szel: 1.4 };
 /** Ennyi ideig pásztáz a sugár, él a jégvirág, fúj a szél. */
 export const TART = { sugar: 3.6, virag: 7, szel: 1.9 };
 /** A sugár magassága: ennél magasabbra ugorva alatta marad. */
@@ -35,7 +35,7 @@ export interface Godor { id: number; n: number; k: number; z: number }
 /** `a`: merre süt most (0: +z), `ir`: merre fordul. `k`: indulásig, utána negatív. */
 export interface Sugar { id: number; x: number; z: number; a: number; ir: number; k: number }
 /** `bent`: kiket visz magában (bitek), `by`: melyik kieső gurította. */
-export interface Golyo { id: number; x: number; y: number; z: number; vx: number; r: number; ol: number; k: number; by: number; bent: number }
+export interface Golyo { id: number; x: number; y: number; z: number; vx: number; r: number; k: number; by: number; bent: number }
 export interface Bomba { id: number; x: number; y: number; z: number; k: number }
 export interface Virag { id: number; x: number; z: number; k: number }
 export interface Szel { id: number; k: number; /** Vízszintes irány: -1 balra, 1 jobbra; közben mindig a peremhez is tol. */ ir: number }
@@ -49,8 +49,8 @@ export interface FagyasztoState {
   tasak: { x: number; y: number; z: number } | null;
   /** Helyenként: -1, ha nincs jégkockában, különben hol tart a kitörés (0-1). */
   jeg: number[];
-  /** Mennyire dermedt (0-1), hány mp-e fúj, mennyi idő múlva fújhat újra. */
-  derm: number[]; fuj: number[]; tolt: number[];
+  /** Mennyire dermedt (0-1), és hány mp-e kezdett fújni: `LEHEL.tolt` után fújhat újra. */
+  derm: number[]; fuj: number[];
   baj: Baj[]; ota: number[];
   /** A mostani jégbiliárd: ki lökte, hányat mozdított meg, mióta. */
   lanc: { by: number; db: number; t: number };

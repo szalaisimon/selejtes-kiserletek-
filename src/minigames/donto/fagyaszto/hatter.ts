@@ -90,7 +90,7 @@ export function hatter(root: Object3D, pitch: number) {
       // Rugósan csapódik ki, és kicsit visszaleng. Előtte megzörren.
       v += (26 * (cel - nyit) - 5.5 * v) * Math.min(dt, 0.05); nyit += v * Math.min(dt, 0.05);
       const raz = szakasz === 2 && valt > 0 ? 0.012 * Math.sin(time * 40) * (1 - valt / 3) : 0;
-      for (const { g, o } of ajto) { g.rotation.y = o * (nyit * 1.75 + raz + (szakasz === 2 && valt > 0 ? 0.03 * (1 - valt / 3) : 0)); g.visible = nyit < 1.4; }
+      for (const { g, o } of ajto) { g.rotation.y = -o * (nyit * 1.75 + raz + (szakasz === 2 && valt > 0 ? 0.03 * (1 - valt / 3) : 0)); g.visible = nyit < 0.97 || v > 0; }
       konyha.visible = nyit > 0.005 || valt > 0;
       const be = szel && szel.k > 0 ? smooth(1 - szel.k / JELZES.szel) : 0, fuj = szel && szel.k <= 0 ? smooth(-szel.k / 0.12) * (1 - smooth((-szel.k - TART.szel + 0.25) / 0.25)) : 0, ir = szel?.ir ?? 0;
       const jon = smooth(nyit);

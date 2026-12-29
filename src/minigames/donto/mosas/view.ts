@@ -1,5 +1,5 @@
 import {
-  CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, BackSide, Path, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, TorusGeometry, type Object3D, type Scene,
+  CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, BackSide, Path, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, TorusGeometry, type Object3D,
 } from 'three';
 import { playerScale } from '../../../shared/modes.ts';
 import { COLORS, type WorldEvent } from '../../../shared/protocol.ts';
@@ -193,7 +193,6 @@ export function mosas(): View<DontoState> {
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const px = COLORS.map(() => 0), py = COLORS.map(() => 0), fel = COLORS.map(() => 0), volt = COLORS.map(() => false), bent = COLORS.map(() => false), cx = COLORS.map(() => 0), cy = COLORS.map(() => 0), csucs = COLORS.map(() => 0), eltol = COLORS.map(() => 0);
   const zx = new Map<number, { x: number; y: number }>();
-  let lampa: HemisphereLight | null = null;
   let elso = true, fi = 0, remeg = 0, zoom = 0, tarcsaA = -0.95, magX = 0, magY = 9, allt = 0;
 
   function reset() { elso = true; remeg = zoom = 0; volt.fill(false); for (const z of zoknik) z.id = -1; for (const r of ragok) r.id = -1; zx.clear(); kedv.reset(); loccs.clear(); }
@@ -215,11 +214,6 @@ export function mosas(): View<DontoState> {
     update(s, { poses, figures, time, dt, particles }) {
       const t = s.mosas;
       if (!t) return;
-      if (elso && !lampa) {
-        // Gyors módban nincs tükröződő szoba, ami derítene: egy plusz derítőfény pótolja, hogy ne legyen sötétebb a kép.
-        let sc: Object3D = root; while (sc.parent) sc = sc.parent;
-        lampa = new HemisphereLight('#ffffff', '#efe6e4', (sc as Scene).environment ? 0 : 1.5); if (lampa.intensity) root.add(lampa);
-      }
       const puha = (k: number) => (elso ? 1 : 1 - Math.exp(-k * dt)), all = t.mod === 'csend', porog = t.mod === 'porog' || (t.mod === 'fel' && t.k < 0.6), vege = s.phase === 'vege';
       loccs.update(all ? 0 : dt); ido.value = time;
 

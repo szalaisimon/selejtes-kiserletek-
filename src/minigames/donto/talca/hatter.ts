@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry,
   SRGBColorSpace, TubeGeometry, Vector3, type Object3D, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -14,16 +14,8 @@ export const MED = { x: 13.7, z: 8.05, r: 1.5 };
 const PULT = -0.12, FAL_Z = -13.6;
 const KEK = '#a9d3ea', CSEMPE = ['#eec8b5', '#ebbfaa', '#f1d1c1'], FUGA = '#f8e6db', KROM = '#aebfcb', LILA = '#cfc6ea', MENTA = '#bfe6d3', VAJ = '#f5e3b5', BARACK = '#f3c3ae';
 
-/** `?gyors=1` módban nincs környezeti fény, minden megvilágított felület sötét és szürke lenne. */
-const gyors = () => new URLSearchParams(location.search).get('gyors') === '1';
-/** Zománc a helyszín és a tálca hálóihoz. Gyors módban olcsóbb anyag, amelyhez a hiányzó szórt fényt a saját színe adja. */
-export function zomanc(p: { map?: Texture; vertexColors?: boolean; roughness?: number }): MeshStandardMaterial | MeshLambertMaterial {
-  if (!gyors()) return new MeshStandardMaterial({ roughness: 0.27, metalness: 0.09, ...p });
-  const m = new MeshLambertMaterial({ map: p.map ?? null, vertexColors: !!p.vertexColors });
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.42;'); };
-  m.customProgramCacheKey = () => 'zomanc';
-  return m;
-}
+/** Zománc a helyszín és a tálca hálóihoz. */
+export const zomanc = (p: { map?: Texture; vertexColors?: boolean; roughness?: number }) => new MeshStandardMaterial({ roughness: 0.27, metalness: 0.09, ...p });
 let fenyes: ReturnType<typeof zomanc> | undefined;
 /** Álló részek egyetlen hálóba: a csoport minden zománc hálója a saját színével, egy anyaggal. Egy rajzolási hívás marad belőle. */
 export function egyesit(g: Object3D): Mesh {

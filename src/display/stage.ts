@@ -423,6 +423,8 @@ export class Stage {
     this.sun.shadow.intensity = this.renderer.shadowMap.autoUpdate ? 1 : 0; // Különben az utolsó árnyékok odaégnének.
     // A közös pályákon a reaktorlé zöldje világít vissza, saját színpadon semleges a fény.
     this.sky.groundColor.set(table || (game && this.own) ? '#b9aea0' : '#5cff6a');
+    // Az olcsóbb anyag nem tükröz, a gyors indításnál pedig tükröződő szoba sincs: a hiányzó szórt fényt az ég pótolja, különben sötét és szürke lenne a kép.
+    this.sky.intensity = game && this.own && (!LEVELS[this.premium ? 0 : this.level].rich || !this.scene.environment) ? 2.5 : 0.9;
     // A táblán a vihar kékje világít hátulról: a bábuk körvonala elválik a testtől.
     this.back.color.set(table ? '#8fc4ff' : game && this.own ? '#ffffff' : '#7dff5a');
     this.back.intensity = table ? 2.6 : 1.6;

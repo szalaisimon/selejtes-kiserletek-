@@ -58,10 +58,7 @@ export async function bench(id: string, width: number, y: number, pitch: number,
   root.add(await backdrop(id, shot), arnyek);
   const labels: Record<string, [string, number, number, number, number]> = {
     vagas: ['EGYBEN OLCSÓBB', 7.24, 7.22, -1.65, 5.42],
-    beka: ['NEM KIRÁLYFI', 7.4, 5.25, -5, 3.54],
     kerek: ['HELYBEN FUTÁS', -9.7, 1.8, -8, 4.7],
-    karate: ['JÉG · HASZNÁLT', 7, 4.8, -4.2, 3.85],
-    csirke: ['SZABADTARTÁS', 11.7, 4.45, -7, 4.1],
     mosoda: ['IVÓVÍZ VOLT', 7.8, 3.36, -6.8, 4.24],
   };
   const tag = put(root, new Group());

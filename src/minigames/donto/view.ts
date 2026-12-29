@@ -343,24 +343,25 @@ const FEHER = new Color('#ffffff');
 
 const SAJAT_NEZET = { kez, fagyaszto, torony, mosas, talca };
 
-/** Egy sorsolás alatt csak a kiválasztott színpad látszik. */
-export async function loadDonto(load:Load):Promise<View<DontoState>>{
- const belt=await conveyor(load),root=new Group(),cache=new Map<string,View<DontoState>>();
- root.add(belt.root);
- let current=belt;
- return {
-  root,shadows:true,background:belt.background,
-  get shot(){return current.shot},
-  reset(){current.reset?.()},
-  handle(e,ctx){current.handle?.(e,ctx)},
-  update(s,ctx){
-   const id=melyikDonto(s);
-   if(id!=='szalag'&&!cache.has(id)){
-     const view=SAJAT_NEZET[id]();cache.set(id,view);root.add(view.root);
-   }
-   current.root.visible=false;
-   current=cache.get(id)??belt;
-   current.root.visible=true;current.update(s,ctx);
-  }
- };
+/**
+ * Mind a hat színpad betöltéskor elkészül: így kapják meg a közös minőségi szintek anyagait, és a döntő első képkockája sem akad meg.
+ * Egyszerre csak a kisorsolt látszik.
+ */
+export async function loadDonto(load: Load): Promise<View<DontoState>> {
+  const szalag = await conveyor(load), root = new Group();
+  const mind = { szalag, ...Object.fromEntries(Object.entries(SAJAT_NEZET).map(([id, nezet]) => [id, nezet()])) } as Record<ReturnType<typeof melyikDonto>, View<DontoState>>;
+  for (const v of Object.values(mind)) { v.root.visible = v === szalag; root.add(v.root); }
+  let current = szalag;
+  return {
+    root, shadows: true,
+    get background() { return current.background; },
+    get shot() { return current.shot; },
+    reset() { current.reset?.(); },
+    handle(e, ctx) { current.handle?.(e, ctx); },
+    update(s, ctx) {
+      const next = mind[melyikDonto(s)];
+      if (next !== current) { current.root.visible = false; current = next; current.root.visible = true; }
+      current.update(s, ctx);
+    },
+  };
 }

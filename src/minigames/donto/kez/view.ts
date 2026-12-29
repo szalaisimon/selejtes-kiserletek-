@@ -136,7 +136,7 @@ export function kez(): View<DontoState> {
   // A lábtámlán lévő kiírás és alatta a kórlap.
   const felirat = gauge(root, 0, -1.2, FEL_Z + 1.34, 12.4, 1.2, 16);
 
-  let szakasz = 0, remeg = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], konf = 0;
+  let szakasz = 0, remeg = 0, celX = 0, celZ = 0, pan = 0, tavol = 0, elozo: KezState | null = null, kezMod = ['', ''], konf = 0;
   const utes: Utes[] = Array.from({ length: 4 }, () => ({ x: 0, z: 0, t: 9, ero: 0 })); let kovU = 0;
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, holVolt = COLORS.map(() => 0), forgas = COLORS.map(() => 0);
   const ut = (x: number, z: number, ero: number) => { const u = utes[kovU = (kovU + 1) % utes.length]; u.x = x; u.z = z; u.t = 0; u.ero = ero; };
@@ -230,10 +230,12 @@ export function kez(): View<DontoState> {
         gond = Math.max(gond, kesz, fog ? fk : 0); if (ut2 || fog) izgat = 1;
       });
       const tart = t.kezek.find((h) => h.m === 'tart' || h.m === 'hajit'), repul = t.baj.findIndex((b, i) => b === 'marok' && figures[i]?.air && t.ota[i] < IDO.tart + IDO.hajit + IDO.repul + 0.2), aldozat = tart && tart.a >= 0 ? tart.a : repul;
-      celGy.visible = celT.visible = celK.visible = !vege && aldozat >= 0 && (!!tart);
-      if (tart && celGy.visible) {
+      celGy.visible = celT.visible = celK.visible = !vege && aldozat >= 0;
+      // Elengedés után is ott marad, amíg földet nem ér: ez elől kell elfutni.
+      if (tart && tart.a >= 0) { celX = tart.tx; celZ = tart.tz; }
+      if (celGy.visible) {
         const lukt = 1 + 0.06 * Math.sin(time * 15), szin = COLORS[aldozat];
-        for (const o of [celGy, celT, celK]) { fektet(o, tart.tx, tart.tz, time, 0.12); o.scale.setScalar(lukt); }
+        for (const o of [celGy, celT, celK]) { fektet(o, celX, celZ, time, 0.12); o.scale.setScalar(lukt); }
         celGy.material.color.set(szin); celT.material.color.set(szin); celGy.material.opacity = 1; celT.material.opacity = 0.38 + 0.14 * Math.sin(time * 15); celK.material.opacity = 0.9;
         izgat = 1;
       }
@@ -401,7 +403,7 @@ export function kez(): View<DontoState> {
       simit(bal, jobb, k >= 3 ? t.ol : 0, time);
       // -------------------------------------------- felirat és rázkódás
       const mp = Math.ceil(t.valt), utes2 = t.kezek.some((h) => h.m === 'emel' || h.m === 'csap' || h.m === 'csel'), csippent = t.kezek.some((h) => h.m === 'csip' || h.m === 'pocok');
-      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : tart ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `HAJRÁ: ${mp}`, '#ffc27a'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : k === 4 ? ['TELE CSÍK = RENGÉS A TÖBBIEKRE', '#ffe3a8'] : s.t > 4 && s.t < 9 ? ['TARTSD MEG: TELE CSÍK = +1 ÉLET', '#ffe3a8'] : [FINALS.kez, '#d9efe0'];
+      const [szo, szin] = vege ? ['JÓ ÉJT, SELEJT!', '#ffe3a8'] : celGy.visible ? ['KORMÁNYOZD! ESS RÁ VALAKIRE!', '#ffb9a8'] : t.valt ? [k === 1 ? `MEGRÁNTJA A TAKARÓT: ${mp}` : k === 2 ? `LECSÚSZIK ${t.ol ? (t.ol > 0 ? 'A JOBB' : 'A BAL') : 'AZ ÁGY'} FELE: ${mp}` : `HAJRÁ: ${mp}`, '#ffc27a'] : utes2 ? ['DOBD MÁSRA!', '#ffb9a8'] : sopor ? ['SÖPÖR! UGORJ!', '#ffb9a8'] : taps ? ['TAPS! KI A SÁVBÓL!', '#ffb9a8'] : t.renges ? ['RENGÉS! UGORJ!', '#ffb9a8'] : csippent ? ['SENKINEK SE KELL? AKKOR A GYÁVÁÉ!', '#ffe3a8'] : k === 4 ? ['TELE CSÍK = RENGÉS A TÖBBIEKRE', '#ffe3a8'] : s.t > 4 && s.t < 9 ? ['TARTSD MEG: TELE CSÍK = +1 ÉLET', '#ffe3a8'] : [FINALS.kez, '#d9efe0'];
       felirat(szo, szin);
       remeg = Math.max(0, remeg - dt);
       const r = csend ? 0 : remeg * remeg * 1.5;

@@ -55,6 +55,14 @@ A táblát telefonok nélkül is megnézheted: indítás után nyisd meg a `/kij
 - A malac csak akkor repül, ha van itt csatlakozott ember. A lelőtt malacokat a kijelző számolja, oldalfrissítéskor elölről.
 - A jóslatok a `src/shared/joslat.ts` fájlban vannak, a végeredmény díjainak neve szerint. Új díjhoz jóslat is kell, ezt a `test/szilveszter.test.ts` ellenőrzi.
 
+## Mutációk, kamera, trutyi, lelet
+
+- A mutációk neve és egymondatos leírása a `src/shared/mutaciok.ts`. A szabály az `Arena.mutans` jelzőt olvassa a játék saját `rules.ts` fájljában, a `World.setMode` harmadik paramétere állítja. Mutáció nem kér új mozdulatot a telefonon, és a döntőknek nincs mutációjuk. Új játékhoz mutáció és lelet is kell, ezt a `test/mutacio.test.ts` őrzi.
+- A `Match.elfajzik` dönti el, elfajzik-e a kör: „néha" állásban az első kör sosem, utána minden kimaradt kör növeli az esélyt. Saját véletlene van, ezért a játékok és a tábla sorsolása ugyanaz marad. A próba és az éles kör mindig egyforma.
+- A visszajátszás a `src/display/kamera.ts`: kis képeket ment a vászonról egy körbeforgó tárba, legfeljebb 20-at másodpercenként. Ha egy mentés sokáig tart, ritkábban ment, és túl kevés kockánál a visszajátszás elmarad. A `Match` ünneplése (`CELEBRATE`) ezért 6,4 másodperc.
+- A telefon `trutyi` üzenetét a `Match.trutyi` engedélyezi: `kor` az ünneplésnél és a táblán, `bosszu` a kiesőknek játék közben. A szerver telefononként 350, bosszúnál 1500 ms-onként enged át egyet. A rajz a `src/display/trutyi.ts`.
+- A leletek és a zárójelentés szövegei a `src/shared/lelet.ts` fájlban vannak. A kör eseményeiből és a helyezésből választ, és egy estén nem ismétel, amíg van új.
+
 ## Beállítások, útvonal és döntő
 
 - A váróban a Játékválasztó és a Próba nyitása közben a `choosing` üzenet miatt a VIP sem indíthat. A kijelző bontásakor a szerver is törli a zárolást.

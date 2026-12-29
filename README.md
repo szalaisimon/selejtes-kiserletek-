@@ -84,6 +84,14 @@ Az **orr** három mezővel visszatüsszent. A **kereszt** műtétet jelent. Kaps
 
 A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kimarad. Mindegyiken mást csinál a második gomb. A **Szalag** a darálóba húz. **A Páciens kezében** a cukorkát tartjátok magatoknál, és az utolsó pillanatban másra dobjátok. A **Fagyasztóban** jégkockává fújjátok egymást, és a gödörbe csúsztatjátok. A **Savtoronyban** egy nagy, álló küzdőtéren magatoktól pattogtok a sav fölött, egymás fejére zuhantok, oldalról pedig savágyúk lőnek. A **Nagymosásban** a forgó dobban futtok, és a szappan, amit a többiek alá dobsz, körbeér hozzád is, közben egy mosólabda gurul és pattog köztetek. A **Billenő tálca** arra dől, ahol többen álltok, és alatta sav van. [Képek és mérések](docs/PACIENS.md)
 
+**Mutációk.** Bármelyik minijáték elfajzhat: ilyenkor egyetlen szabálya megváltozik, a kezelése ugyanaz marad. A képernyő tetejéről zöld nyálka csorog, a próbakör pedig egy mondatban elmondja, mi más. A **Beállítások** alatt a **Mutációk** sorban választhatod, hogy sosem, néha (ez az alap) vagy mindig jöjjenek. A **Próba** menü **Mutációval** gombjával bármelyiket külön is kipróbálhatod.
+
+**Biztonsági kamera.** Minden éles kör után lassítva visszajátsszuk a legcikibb pillanatot. A **szóköz** átugorja. A képekből a végeredménynél fotóalbum lesz, az **A** gomb nyitja, és egyetlen képként le is mentheted.
+
+**Trutyi.** Az ünneplésnél és a tábla fölött a telefonodra koppintva trutyit dobhatsz a laptop képernyőjére. Aki egy minijátékból kiesik, bosszúból játék közben is dobálhat, ritkábban. Pontot nem ér.
+
+**Kórlap.** Minden kör után orvosi leletet kapsz a telefonodra, a játszma végén pedig zárójelentést.
+
 **Szilveszteri extrák.** A váróban és a végeredménynél a telefonra koppintva rakétát lőhetsz a laptop képernyőjére. Eltalálhatod vele a győztest, vagy az időnként átrepülő szerencsemalacot. A játszma végén mindenki kap egy újévi jóslatot a telefonjára. Ezek pontot nem érnek.
 
 <table>
@@ -137,13 +145,51 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 </details>
 
 <details>
+<summary><b>Mind a 29 mutáció</b></summary>
+
+| Játék | Mutáció | Mi változik |
+|---|---|---|
+| Prés | TÜRELMETLEN PRÉS | A prés szinte azonnal lecsaphat, és már az első menetben is ijesztget. |
+| Zörög a lift | HAZUDÓS LIFT | A lift szinte minden megálló előtt becsap: elhalkul, aztán mégis továbbzörög. |
+| Dől a ház | SZÉDÜLŐ HÁZ | A ház minden menetben megfordul, úgyhogy a jó helyed mindig átkerül a túloldalra. |
+| Szemdekázás | SZEMZÁPOR | Már az elején több szem jön, és repülés közben sokkal gyakrabban gondolják meg magukat. |
+| Trutyicsík | TURBÓTRUTYI | Mindenki gyorsabban csúszik, és minden csepptől kétszer akkorát nő a csíkja. |
+| Két kosár | TITKOS SÚLY | A súlyok csak az ugrás után zuhannak le, és senki sem tudja, melyik kosárba. |
+| Söprögető | BOLOND KEVERŐ | A rúd folyton megáll és meggondolja magát, ráadásul hamarabb vadul meg. |
+| Utolsó talpon | SZAPPANOS TABLETTA | Valaki beszappanozta a tablettát, ezért mindenki csúszik, mint a jégen. |
+| Defibrillátor | SZÍVRITMUSZAVAR | A szív minden menetben sántít: rövid és hosszú dobbanások váltják egymást. |
+| Csurig | GYŰSZŰLOMBIK | Feleannyi fér a lombikba, úgyhogy sokkal hamarabb kifut. |
+| Csempejárat | HUNYORGÓ PADLÓ | A jó csempék alig egy pillanatra látszanak, de menet közben többször is felvillannak. |
+| Forró lombik | IKERLOMBIK | Az elejétől két lombik jár körbe, kettesben pedig feleannyi ideig ég a kanóc. |
+| Futószalag | EGÉRINVÁZIÓ | Gyorsabban megy a szalag, és hemzsegnek rajta az egerek. |
+| Kiömlött! | SZÖKŐÁR | A hullám már a rajtnál vágtat, és rögtön vegyesen jönnek az akadályok. |
+| Szkenner-teszt | BOLOND LÁMPA | A sárga hol rövid, hol hosszú, és néha piros helyett újra zöld jön utána. |
+| Mutagén-terítés | TÜKÖRECSET | Az ecseted a pálya túloldalán is fest, pontosan veled szemben. |
+| Mutáns-kötélhúzás | ZSÍROS KÁBEL | A kábel feleannyi húzástól is megindul, úgyhogy egy gyenge pillanat elég a bukáshoz. |
+| Instabil lombik | LILA LÁZ | Folyamatosan jönnek a lila minták, és mindig arra fröccsen a sav, aki lemaradt róluk. |
+| Zuhanórepülés | HURRIKÁN | Kétszer olyan sűrűn fúj a szél, és sokkal messzebbre sodor. |
+| Röntgen | FALÁNK SZÖRNY | A szörny minden körben két tárgyat nyelt le, és mindkettőt el kell találnod. |
+| Csontdaru | RÉSZEG DARU | A daru hol lomhán, hol kapkodva leng, ezért nem lehet megszokni az ütemét. |
+| Gumikar | ARANYLÁZ | Egymás után röpködnek át az aranybogarak, mindegyikért kár volna lemaradni. |
+| Hol a béka? | BOLHÁS BÉKA | A béka már az első menettől kezdve átugrik egy másik álarc alá. |
+| Hörcsögkerék | BANÁNHULLÁM | Minden futamban sorra potyognak a banánhéjak, úgyhogy folyton meg kell állni. |
+| Kriokarate | CIRKUSZI ELŐADÁS | Egyetlen sima jégtömb sincs: minden körben gumi, óriástömb, csel vagy dobszó jön. |
+| Klóncsirke | GYORSTÜZELÉS | Öt dobás lesz, de mindegyikre csak négy másodperced van célozni. |
+| Sugármosoda | SÁRBIRKÓZÁS | Minden kocsi egyenesen a sárgödörből jön, ezért szinte minden foltot háromszor kell átsúrolni. |
+| Vágd ketté! | HARMADOLÓS | Most nemcsak a piócát, hanem mindent két vonallal, három egyenlő részre kell vágni. |
+| Pukivacsora | VISSZAFELÉ | A sort fordítva kell megadnod: az utolsó pukival kezdd, és az elsővel fejezd be. |
+
+</details>
+
+<details>
 <summary><b>Billentyűk a laptopon</b></summary>
 
 | Billentyű | Mit csinál |
 |---|---|
-| <kbd>Szóköz</kbd> | Indítás, tovább |
+| <kbd>Szóköz</kbd> | Indítás, tovább, a visszajátszás átugrása |
 | <kbd>Esc</kbd> | Vissza a váróba. Futó játszmából csak a 2 másodpercen belüli második nyomás lép ki |
 | <kbd>B</kbd> | Beállítások a váróban |
+| <kbd>A</kbd> | Fotóalbum a végeredménynél |
 | <kbd>Z</kbd> | Zene hangereje |
 | <kbd>H</kbd> | Effektek hangereje |
 | <kbd>M</kbd> | Némítás |

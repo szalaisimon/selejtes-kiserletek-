@@ -1,8 +1,10 @@
 /** A 2.0 mutációi: minden játék elfajzott változata végigmegy, tényleg más, és a játszma jól adagolja őket. */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Rng } from '../src/game/rng.ts';
 import { CELEBRATE, Match } from '../src/server/match.ts';
+import { startServer } from '../src/server/server.ts';
 import { World } from '../src/server/world.ts';
 import { HULLAM, musor } from '../src/minigames/kerek/state.ts';
 import { csomag, kibont } from '../src/minigames/vagas/shape.ts';
@@ -10,6 +12,7 @@ import { KEPALAIRAS, LELETEK, lelet, ujKarton, ures, zarojelentes } from '../src
 import { MODES } from '../src/shared/modes.ts';
 import { MUTACIOK } from '../src/shared/mutaciok.ts';
 import { DEFAULT_OPTIONS, type GameOptions } from '../src/shared/protocol.ts';
+import { openDisplay, openPhone } from './kliens.ts';
 
 const DT = 1 / 60;
 /** Olyan ember, aki a táblán rögtön megnyomja, amit kérdeznek tőle. */
@@ -183,4 +186,26 @@ describe('leletek', () => {
     assert.equal(z.diagnozis, LELETEK.lift.kor); assert.equal(z.eros, 'Prés, 1. hely'); assert.equal(z.tunet, '1 győzelem, 3 baleset, 2 trutyi');
     assert.equal(zarojelentes(rng, { korok: [{ mode: 'pres', hely: 1, db: 4 }], baj: 0, trutyi: 0 }, new Set())!.diagnozis, 'Gyanúsan egészséges');
   });
+});
+
+test('a szerveren trutyit csak akkor és olyan sűrűn lehet dobni, ahogy szabad', async () => {
+  const server = await startServer({ port: 0, publicDir: `${process.env.OUT || 'dist'}/public` });
+  try {
+    const phone = await openPhone(server.port, 'trutyi-teszt'), laptop = await openDisplay(server.port), kapott = () => laptop.inbox.filter((m) => m.t === 'trutyi');
+    phone.send({ t: 'trutyi', x: 0.5, y: 0.5 });
+    await sleep(60);
+    assert.equal(kapott().length, 0, 'a váróban rakéta jár');
+    server.match.pick('korong', undefined, true);
+    (server.match as unknown as { flow: { finish(): void } }).flow.finish(); (server.match as unknown as { finish(): void }).finish();
+    assert.equal(server.match.screen, 'results');
+    for (const bad of [{ x: 'a', y: 1 }, { x: null, y: 0 }, {}]) phone.send({ t: 'trutyi', ...bad });
+    for (let i = 0; i < 5; i++) phone.send({ t: 'trutyi', x: 7, y: -2 });
+    await sleep(80);
+    assert.deepEqual(kapott(), [{ t: 'trutyi', slot: 0, x: 1, y: 0 }]);
+    await sleep(330);
+    phone.send({ t: 'trutyi', x: 0.25, y: 0.5 });
+    await sleep(60);
+    assert.equal(kapott().length, 2);
+    phone.leave(); laptop.ws.terminate();
+  } finally { await server.close(); }
 });

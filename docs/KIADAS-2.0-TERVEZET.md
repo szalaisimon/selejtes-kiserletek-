@@ -1,0 +1,47 @@
+# Tervezet a 2.0 kiadási szövegéhez
+
+> Ez még nem jelent meg. Ha átnézted és jó, másold a tartalmát a `.github/KIADAS.md` elejére a szilveszteri rész helyett, léptesd a verziót a [Kiadás](FEJLESZTES.md#kiadás) lépései szerint, majd töröld ezt a fájlt.
+
+## Újdonságok a 2.0-ban: MUTÁCIÓ
+
+- **Mind a 29 játék elfajulhat** - egyetlen szabály megváltozik, és amit eddig tudtál, az már nem elég. Beszappanozott tabletta, két lombik, hazudós lift, visszafelé sorolt pukik.
+- **Biztonsági kamera** - minden kör után lassítva láthatjátok a legcikibb pillanatot. Az este végén fotóalbum készül belőlük, és el is menthetitek.
+- **Trutyi** - koppints a telefonodra, és dobd tele a képernyőt. Aki kiesik, bosszúból játék közben is dobálhat.
+- **Kórlap** - minden kör után orvosi lelet, a végén zárójelentés, diagnózissal és kezeléssel.
+- **Te döntöd el, mennyi legyen** - a Beállításokban a mutáció lehet sosem, néha vagy mindig, a Próba menüben pedig bármelyiket külön is kipróbálhatod.
+
+A sima körök szabályai, a tábla és a döntők nem változtak.
+
+## Mind a 29 mutáció
+
+| Játék | Mutáció | Mi változik |
+|---|---|---|
+| Prés | TÜRELMETLEN PRÉS | A prés szinte azonnal lecsaphat, és már az első menetben is ijesztget. |
+| Zörög a lift | HAZUDÓS LIFT | A lift szinte minden megálló előtt becsap: elhalkul, aztán mégis továbbzörög. |
+| Dől a ház | SZÉDÜLŐ HÁZ | A ház minden menetben megfordul, úgyhogy a jó helyed mindig átkerül a túloldalra. |
+| Szemdekázás | SZEMZÁPOR | Már az elején több szem jön, és repülés közben sokkal gyakrabban gondolják meg magukat. |
+| Trutyicsík | TURBÓTRUTYI | Mindenki gyorsabban csúszik, és minden csepptől kétszer akkorát nő a csíkja. |
+| Két kosár | TITKOS SÚLY | A súlyok csak az ugrás után zuhannak le, és senki sem tudja, melyik kosárba. |
+| Söprögető | BOLOND KEVERŐ | A rúd folyton megáll és meggondolja magát, ráadásul hamarabb vadul meg. |
+| Utolsó talpon | SZAPPANOS TABLETTA | Valaki beszappanozta a tablettát, ezért mindenki csúszik, mint a jégen. |
+| Defibrillátor | SZÍVRITMUSZAVAR | A szív minden menetben sántít: rövid és hosszú dobbanások váltják egymást. |
+| Csurig | GYŰSZŰLOMBIK | Feleannyi fér a lombikba, úgyhogy sokkal hamarabb kifut. |
+| Csempejárat | HUNYORGÓ PADLÓ | A jó csempék alig egy pillanatra látszanak, de menet közben többször is felvillannak. |
+| Forró lombik | IKERLOMBIK | Az elejétől két lombik jár körbe, kettesben pedig feleannyi ideig ég a kanóc. |
+| Futószalag | EGÉRINVÁZIÓ | Gyorsabban megy a szalag, és hemzsegnek rajta az egerek. |
+| Kiömlött! | SZÖKŐÁR | A hullám már a rajtnál vágtat, és rögtön vegyesen jönnek az akadályok. |
+| Szkenner-teszt | BOLOND LÁMPA | A sárga hol rövid, hol hosszú, és néha piros helyett újra zöld jön utána. |
+| Mutagén-terítés | TÜKÖRECSET | Az ecseted a pálya túloldalán is fest, pontosan veled szemben. |
+| Mutáns-kötélhúzás | ZSÍROS KÁBEL | A kábel feleannyi húzástól is megindul, úgyhogy egy gyenge pillanat elég a bukáshoz. |
+| Instabil lombik | LILA LÁZ | Folyamatosan jönnek a lila minták, és mindig arra fröccsen a sav, aki lemaradt róluk. |
+| Zuhanórepülés | HURRIKÁN | Kétszer olyan sűrűn fúj a szél, és sokkal messzebbre sodor. |
+| Röntgen | FALÁNK SZÖRNY | A szörny minden körben két tárgyat nyelt le, és mindkettőt el kell találnod. |
+| Csontdaru | RÉSZEG DARU | A daru hol lomhán, hol kapkodva leng, ezért nem lehet megszokni az ütemét. |
+| Gumikar | ARANYLÁZ | Egymás után röpködnek át az aranybogarak, mindegyikért kár volna lemaradni. |
+| Hol a béka? | BOLHÁS BÉKA | A béka már az első menettől kezdve átugrik egy másik álarc alá. |
+| Hörcsögkerék | BANÁNHULLÁM | Minden futamban sorra potyognak a banánhéjak, úgyhogy folyton meg kell állni. |
+| Kriokarate | CIRKUSZI ELŐADÁS | Egyetlen sima jégtömb sincs: minden körben gumi, óriástömb, csel vagy dobszó jön. |
+| Klóncsirke | GYORSTÜZELÉS | Öt dobás lesz, de mindegyikre csak négy másodperced van célozni. |
+| Sugármosoda | SÁRBIRKÓZÁS | Minden kocsi egyenesen a sárgödörből jön, ezért szinte minden foltot háromszor kell átsúrolni. |
+| Vágd ketté! | HARMADOLÓS | Most nemcsak a piócát, hanem mindent két vonallal, három egyenlő részre kell vágni. |
+| Pukivacsora | VISSZAFELÉ | A sort fordítva kell megadnod: az utolsó pukival kezdd, és az elsővel fejezd be. |

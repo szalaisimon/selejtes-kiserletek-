@@ -148,7 +148,7 @@ export class Kabel implements Rules<KabelState> {
     this.lead += (right * nl - left * nr) / Math.max(1, nl * nr);
     this.taps.fill(0);
     const lead = Math.abs(this.lead) < 1e-8 ? 0 : this.lead;
-    this.offset = Math.max(-1, Math.min(1, lead / 10));
+    this.offset = Math.max(-1, Math.min(1, lead / (a.mutans ? 5 : 10)));
     this.tension = clamp01(this.tension - dt * 1.6 + (left + right) * 0.16);
     a.actors.forEach((p, i) => {
       if (!a.playing(i)) return;

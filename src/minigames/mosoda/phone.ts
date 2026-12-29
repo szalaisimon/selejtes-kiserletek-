@@ -1,8 +1,8 @@
 import type { Factory } from '../../phone/gesture.ts';
 import { initial, percent, stains, vehicles, wave } from './state.ts';
 /** Csak az áthúzás mos. Álló ujjal, kopogtatással vagy a folt szélét súrolva nem fogy a kosz. */
-export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
-  const start = initial(round),
+export const sikalas: Factory = ({ duration, saved, round, param: kosz }, submit, color) => {
+  const start = initial(kosz),
     dirt = saved.length ? saved.slice(3) : start.slice();
   const travel = stains.map(() => 0);
   const hitAt = stains.map(() => -1000);
@@ -14,7 +14,7 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
     finish() {
       submit(sample());
     },
-    read: (ms) => percent(dirt, round) + '%   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
+    read: (ms) => percent(dirt, kosz) + '%   ·   ' + Math.ceil((duration - ms) / 1000) + ' mp',
     point(kind, a, b, ms) {
       spraying = kind === 'down' || kind === 'move';
       if (kind === 'cancel') {
@@ -58,7 +58,7 @@ export const sikalas: Factory = ({ duration, saved, round }, submit, color) => {
       c.font = '900 7px Tabla';
       c.textAlign = 'center';
       c.fillText(wave(ms) || vehicles[round], 50, 15);
-      const tiszta = percent(dirt, round),
+      const tiszta = percent(dirt, kosz),
         car = ['#f8fcff', '#ffc2ac', '#bbdaef'][round];
       const lap = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
         c.fillStyle = fill;

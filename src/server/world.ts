@@ -21,6 +21,8 @@ const ITEM_RESPAWN = 1.5;
 const SURVIVAL_POINTS = 10;
 const DROP_HEIGHT = 5;
 const PROTECT_SECONDS = 1.3;
+/** Amelyik mutáció a figurák testét rontja el, nem a szabályt. */
+const MUTANS_TEST: Readonly<Record<string, Partial<Actor['mods']>>> = { korong: { grip: 0.32 } };
 
 interface Seat {
   seq: number; bot: boolean;
@@ -70,7 +72,8 @@ export class World {
   }
 
   /** Új próbajáték, nulláról. Ismeretlen azonosítónál nem történik semmi. */
-  setMode(id: string, practice = false): boolean {
+  /** `mutans`: a játék elfajzott változata indul (`MUTACIOK`). */
+  setMode(id: string, practice = false, mutans = false): boolean {
     const mode = findMode(id);
     if (!mode) return false;
     const keepHold = this.mode.id === id && mode.controls.buttons.some((b) => b.action === 'hold');
@@ -88,14 +91,14 @@ export class World {
     this.items.forEach((_, i) => this.spawnItem(i));
     this.sweeper.reset(0, this.rng.range(0, Math.PI * 2));
     this.rules = mode.rules ? RULES[mode.rules]({
-      finalId:this.finalId, practice, actors: this.actors, rng: this.rng, inPlay: this.inPlay,
+      finalId:this.finalId, practice, mutans, actors: this.actors, rng: this.rng, inPlay: this.inPlay,
       playing: (i) => !this.seats[i].out, isBot: (i) => this.seats[i].bot, holding: (i) => this.seats[i].held, hold: (i, on) => { this.seats[i].held = on; },
       stick: (i) => ({ x: this.actors[i].wishX, z: this.actors[i].wishZ }), steer: (i, x, z) => this.actors[i].move(x, z),
       ground: (r) => { const b = this.level.blocks[0]; if (b?.shape === 'disc') b.r = r; }, revive: (i) => this.spawn(i),
       skill: (i) => this.skill[i], lives: (i) => this.lives[i], score: (i, points) => { this.seats[i].score = mode.id === 'vagas' ? Math.round((this.seats[i].score + points) * 100) / 100 : this.seats[i].score + points; }, emit: (e) => { this.events.push(e); },
     }) : null;
     const size = playerScale(mode.id, this.seats.filter(s => !s.out).length);
-    this.actors.forEach((a, i) => { a.move(0, 0); a.mods = { ...NO_MODIFIERS, size, grip: mode.grip ?? 1, ...mode.mods }; this.seats[i].score = this.startScore; this.seats[i].falls = 0; this.seats[i].mind = newMind(); this.spawn(i); });
+    this.actors.forEach((a, i) => { a.move(0, 0); a.mods = { ...NO_MODIFIERS, size, grip: mode.grip ?? 1, ...mode.mods, ...(mutans ? MUTANS_TEST[mode.id] : null) }; this.seats[i].score = this.startScore; this.seats[i].falls = 0; this.seats[i].mind = newMind(); this.spawn(i); });
     return true;
   }
 

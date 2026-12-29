@@ -79,7 +79,7 @@ export class Kiomlott implements Rules<KiomlottState> {
     return this.phase === 'be' ? 0.35 : Math.min(1, 0.4 + 0.45 * this.nehez + (this.bent.length === 2 ? 0.15 : 0));
   }
   /** 0 az elején, 0.45 a 35. mp-ben, onnan gyorsabban nő. */
-  get nehez(): number { const t = Math.max(0, this.t - TIMING.be); return Math.min(1, 0.45 * Math.min(1, t / 33) + 0.55 * clamp01((t - 33) / 24)); }
+  get nehez(): number { const t = Math.max(0, this.t - TIMING.be); return Math.max(this.arena.mutans ? 0.35 : 0, Math.min(1, 0.45 * Math.min(1, t / 33) + 0.55 * clamp01((t - 33) / 24))); }
   /** Egység/mp. */
   get v(): number {
     if (this.phase === 'vege') return this.teljes * (1 - smooth((this.t - this.vegeAt) / 0.9));
@@ -167,7 +167,7 @@ export class Kiomlott implements Rules<KiomlottState> {
       const s = Math.max(this.kovetkezo, utolso ? utolso.s + koz : elol + 2.4 * v);
       if (s > elol + ELORE * v) { this.kovetkezo = s; return; }
       this.kovetkezo = 0;
-      const id = this.id++, vegyes = id >= 6 && rng.chance(0.2 + 0.45 * this.nehez);
+      const id = this.id++, vegyes = id >= (this.arena.mutans ? 2 : 6) && rng.chance(0.2 + 0.45 * this.nehez);
       // Először egy alacsony, aztán egy magas: így magától kiderül a két gomb.
       this.sorok.push({ id, s, m: id < 2 ? id * TELE : vegyes ? rng.int(1, 2 ** this.n - 2) : rng.chance(0.5) ? TELE : 0, by: -1, esik: 0 });
     }

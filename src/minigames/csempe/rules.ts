@@ -24,6 +24,8 @@ export const TIMING = {
   /** Ennyi ideig látszik a DUPLA! az utolsó menet előtt. */
   dupla: 1.3,
 } as const;
+/** Hunyorgó padló: ennyiszeresére rövidül a bemutató, aztán ennyi mp-enként újra felvillannak a jó csempék, ennyi időre. */
+export const HUNYOR = { mutat: 0.45, minden: 2.6, ideig: 0.5 };
 /** Ennyi lépést bír el egy jó csempe: a másodiktól megreped, a harmadiktól recsegni kezd, és leszakad. Aki azonnal továbblép róla, megússza. */
 export const BIR = 2;
 export const PIRULA = 3, CELPONT = [4, 3, 2, 1, 1, 1];
@@ -87,7 +89,9 @@ export class Csempe implements Rules<CsempeState> {
   private get elo(): number { return SZORZO[this.round] > 1 ? TIMING.dupla : 0; }
   /** Az utolsó menet előtt DUPLA!, aztán RAJT!, amint eltűnnek a jelek. */
   get count(): number | null { return this.phase === 'megy' && this.t < 0.6 ? 0 : this.phase === 'be' && this.t < this.elo ? 4 : null; }
-  private get mento(): boolean { const t = this.t - this.omlik + TIMING.mentoElott; return this.phase === 'megy' && t >= 0 && t < TIMING.mento; }
+  private get mento(): boolean { const t = this.t - this.omlik + TIMING.mentoElott; return this.phase === 'megy' && ((t >= 0 && t < TIMING.mento) || (!!this.arena.mutans && this.t >= HUNYOR.minden && this.t < this.omlik && this.t % HUNYOR.minden < HUNYOR.ideig)); }
+  /** Ennyi mp-ig látszanak a menet elején. */
+  private get mutat(): number { return MENETEK[this.round].mutat * (this.arena.mutans ? HUNYOR.mutat : 1); }
   get tension(): number { return this.phase === 'megy' ? Math.min(1, 0.4 + 0.6 * clamp01(this.t > this.omlik ? 1 : (this.t - 3) / 9)) : this.phase === 'mutat' ? 0.25 : 0.1; }
   /** Hányadik oszlopig omlott le a pálya: -1 még a rajt is megvan, 0 csak a rajt csapódott le. */
   private get omlas(): number { return this.phase === 'megy' ? Math.max(-1, Math.floor((this.t - this.omlik) / TIMING.sor)) : this.omlott; }
@@ -115,7 +119,7 @@ export class Csempe implements Rules<CsempeState> {
   bot(slot: number, dt: number): void {
     const b = this.bab[slot], { rng } = this.arena, fajta = this.fajta(slot);
     if (this.phase !== 'megy' || b.hol !== 'r') return;
-    const e = (this.emlek[slot] ??= jegyez(rng, this.jo, MENETEK[this.round].mutat, fajta, hiba(this.arena, slot)));
+    const e = (this.emlek[slot] ??= jegyez(rng, this.jo, this.mutat, fajta, hiba(this.arena, slot)));
     if (b.fogva) return;
     e.var -= dt;
     if (e.var > 0 || b.lep) return;
@@ -184,7 +188,7 @@ export class Csempe implements Rules<CsempeState> {
       else if (b.hol === '-' && arena.playing(i)) Object.assign(b, { hol: 'l', t: 0, c: -1, lep: false, fogva: false, kar: -1, kert: -1, hely: -1, szinez: 0, falt: 0, ki: this.phase !== 'megy' || this.t + TIMING.maszik > this.omlik });
     });
     if (this.phase === 'be' && this.t >= TIMING.be + this.elo) this.valt('mutat', 'ding');
-    else if (this.phase === 'mutat' && this.t >= MENETEK[this.round].mutat) this.valt('megy');
+    else if (this.phase === 'mutat' && this.t >= this.mutat) this.valt('megy');
     else if (this.phase === 'vege' && this.t >= TIMING.vege && this.round < MENETEK.length - 1) { this.round++; this.valt('be'); this.felall(); }
     if (this.phase === 'megy') { this.omol(); this.ment(); }
     this.csempek(dt);
@@ -196,7 +200,8 @@ export class Csempe implements Rules<CsempeState> {
 
   /** Az utolsó felvillanás kezdete: aki még úton van, újra látja, merre rohanhat. */
   private ment(): void {
-    if (!this.mento || this.mentve) return;
+    if (!this.mento) { this.mentve = false; return; }
+    if (this.mentve) return;
     this.mentve = true;
     this.szol(-1, 'ding');
     for (const e of this.emlek) if (e) this.jo.forEach((j, i) => { if (this.arena.rng.chance(0.75)) e.hisz[i] = j ? 1 : -1; });

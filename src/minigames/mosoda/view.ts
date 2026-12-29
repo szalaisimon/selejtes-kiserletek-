@@ -109,8 +109,8 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
     },
     update(s, { poses, time, dt }) {
       const reveal = s.phase === 'reveal', megy = s.phase === 'active';
-      const ms = reveal ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)), start = initial(s.round);
-      const results = s.wash.map((v, i) => (poses[i].shown ? percent(v.slice(3), s.round) : 101));
+      const ms = reveal ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)), start = initial(s.kosz);
+      const results = s.wash.map((v, i) => (poses[i].shown ? percent(v.slice(3), s.kosz) : 101));
       const worst = Math.min(...results), allClean = worst === 100;
       title(reveal ? (allClean ? 'PATYOLAT!' : 'ÖBLÍTÉS') : wave(ms) || `${s.round + 1}/3 · ${vehicles[s.round]} · ${Math.ceil((12000 - ms) / 1000)} mp`);
       const dolgozik = megy && ms < 11900;
@@ -139,7 +139,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
       const count = poses.filter((p) => p.shown).length;
       poses.forEach((p, i) => {
         const w = allasok[i], { g, car, kasztni, szemek, szaj, kerekek, foltok, habok, hullik, csillogok, korona, pamacs, habsapka, splat, hose, glints, fenycsik } = w;
-        const v = s.wash[i], dirt = v.slice(3), clean = percent(dirt, s.round), k = clean / 100;
+        const v = s.wash[i], dirt = v.slice(3), clean = percent(dirt, s.kosz), k = clean / 100;
         g.visible = p.shown;
         if (!p.shown) return;
         const uj = w.round !== s.round;

@@ -56,7 +56,8 @@ export class Haz implements Rules<HazState> {
     this.stuck = actors.map(() => NEAR);
     this.bodies = actors.map(() => ({ dash: 0, cooldown: 0, want: 0, guard: 0, dx: 0, dz: 1 }));
     this.minds = actors.map(() => ({ nerve: rng.next(), care: rng.next(), target: 0, start: 0, next: 0, strike: 0, ox: 0, oz: 0 }));
-    this.turning = rng.shuffle(Array.from({ length: ROUNDS - 1 }, (_, i) => i + 1)).slice(0, TURNS);
+    // Szédülő ház: minden menetben fordul, már az elsőben is.
+    this.turning = arena.mutans ? Array.from({ length: ROUNDS }, (_, i) => i) : rng.shuffle(Array.from({ length: ROUNDS - 1 }, (_, i) => i + 1)).slice(0, TURNS);
     this.begin();
   }
 

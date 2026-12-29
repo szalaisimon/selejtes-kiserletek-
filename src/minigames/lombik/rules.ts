@@ -87,13 +87,14 @@ export class Lombik implements Rules<LombikState> {
   /** Az új lombik a legtisztábbé, egyenlőségnél azé, aki eddig a legkevesebbet tartotta. Öt főtől a végén kettő jön. */
   private indit(): void {
     const { rng } = this.arena, sor = rng.shuffle([...this.jatszik]).sort((a, b) => this.korom[a] - this.korom[b] || this.tartott[a] - this.tartott[b]);
-    const db = sor.length >= 5 && this.n >= ROBBANAS - 2 ? 2 : 1;
+    // Ikerlombik: hárman már az elejétől kettő jár.
+    const db = (sor.length >= 5 && this.n >= ROBBANAS - 2) || (this.arena.mutans && sor.length >= 3) ? 2 : 1;
     this.lombik = sor.slice(0, db).map((slot) => ({ slot, ota: 0, volt: -1 }));
     this.valt('jon');
     this.szol('suhan');
   }
   private erkezik(): void {
-    this.kanoc = this.arena.rng.range(this.min, this.arena.rng.range(this.min + 1, this.max));
+    this.kanoc = this.arena.rng.range(this.min, this.arena.rng.range(this.min + 1, this.max)) * (this.arena.mutans && this.jatszik.length < 3 ? 0.5 : 1);
     for (const i of this.bekormolt) if (!this.lombik.some((l) => l.slot === i)) this.ved[i] = TIMING.vedett;
     this.bekormolt.clear();
     this.orokol();

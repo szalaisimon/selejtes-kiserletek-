@@ -29,6 +29,11 @@ export class Karate extends Rounds<KarateState> {
     const [a, b, c] = rng.shuffle([GUMI, CSEL, DOB, ORIAS] as Kor[]);
     this.terv = Array.from({ length: 10 }, () => param(JEG));
     [[rng.int(1, 2), a], [rng.int(4, 5), b], [rng.int(7, 8), c]].forEach(([r, k]) => (this.terv[r] = param(k as Kor, k === CSEL ? rng.int(0, VALTOZATOK - 1) : 0)));
+    // Cirkusz: sima jég helyett is mutatvány jön, két egyforma sosem egymás után.
+    if (arena.mutans) for (let r = 0; r < 9; r++) {
+      const kor = rng.pick(([GUMI, CSEL, DOB, ORIAS] as Kor[]).filter((k) => (r ? k !== korOf(this.terv[r - 1]) : k !== GUMI) && (r < 8 || k !== ORIAS)));
+      this.terv[r] = param(kor, kor === CSEL ? rng.int(0, VALTOZATOK - 1) : 0);
+    }
     this.terv[9] = param(ORIAS);
     this.misses = arena.actors.map(() => 0);
     this.hits = this.misses.slice();

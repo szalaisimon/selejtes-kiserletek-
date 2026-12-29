@@ -103,7 +103,7 @@ export class Defib implements Rules<DefibState> {
 
   private kezd(): void {
     const { rng } = this.arena, koz: number[] = [];
-    if (this.n === 2) { const rovid = rng.range(0.33, 0.38), hosszu = rng.range(0.82, 0.96); for (let i = 1; i < 2 * UTEM; i++) koz.push(i % 2 ? rovid : hosszu); }
+    if (this.n === 2 || this.arena.mutans) { const rovid = rng.range(0.33, 0.38), hosszu = rng.range(0.82, 0.96); for (let i = 1; i < 2 * UTEM; i++) koz.push(i % 2 ? rovid : hosszu); }
     else { const p = this.n ? rng.range(0.5, 0.58) : rng.range(0.84, 0.98); for (let i = 1; i < 2 * UTEM; i++) koz.push(p); }
     this.t = 0; this.db = 0; this.ekg = null; this.paid = false; this.vesztes = []; this.razva = 0;
     // Előbb a köz kerekedik lépésre, így az ütemek egyenletesek maradnak.

@@ -31,7 +31,7 @@ export async function loadVagas(): Promise<View<VagasState>> {
       lab.tag.visible = machine.visible = !review;
       if (!review) {
         sign(labels[s.objectId]);
-        light(s.round === 4 ? '3 RÉSZ · DUPLA' : s.round + 1 + '/5   ·   2 RÉSZ', mint);
+        light(s.round === 4 ? '3 RÉSZ · DUPLA' : s.round + 1 + '/5   ·   ' + (s.harmad ? '3 RÉSZ' : '2 RÉSZ'), mint);
         reading(s.phase === 'active' ? Math.max(0, 8 - Math.floor(s.t)) + ' mp' : 'SZIKÉT!');
         plate.draw(s.objectId + '/' + s.angle, (c, w, h) => {
           c.scale(w / 100, h / 100);

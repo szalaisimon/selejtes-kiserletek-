@@ -1,10 +1,12 @@
 import { beaten, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
-import { initial, sum, stains } from './state.ts';
+import { initial, SAR, sum, stains } from './state.ts';
 export interface MosodaState extends Clock {
   kind: 'mosoda';
   wash: number[][];
+  /** Milyen koszos ez a menet: az `initial` és a `percent` sorszáma. */
+  kosz: number;
 }
 export class Mosoda extends Rounds<MosodaState> {
   protected seconds = 12;
@@ -20,10 +22,13 @@ export class Mosoda extends Rounds<MosodaState> {
     this.prepare();
   }
   protected prepare() {
-    this.dirt = initial(this.round);
+    this.dirt = initial(this.parameter());
     this.next = this.arena.actors.map(() => 0);
     this.rubbed = this.next.map(() => stains.map(() => -1));
     this.plan = this.next.map(() => [0, 50, 80, ...this.dirt]);
+  }
+  protected parameter() {
+    return this.round + (this.arena.mutans ? SAR : 0);
   }
   spawn(i: number) {
     const slots = this.arena.actors.map((_, j) => j).filter(this.arena.playing),
@@ -85,6 +90,7 @@ export class Mosoda extends Rounds<MosodaState> {
     return {
       ...this.clock(),
       kind: 'mosoda',
+      kosz: this.parameter(),
       wash: this.answers.map((v, i) => v ?? (this.phase === 'active' ? this.preview[i] : null) ?? [0, 50, 80, ...this.dirt]),
     };
   }

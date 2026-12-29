@@ -24,7 +24,7 @@ export class Kar implements Rules<KarState> {
   private readonly pressed: number[];
 
   constructor(private readonly arena: Arena) {
-    this.arm = new Arm(arena.rng, () => arena.actors.flatMap((a, i) => (arena.playing(i) && this.game.up(i) ? [Math.atan2(a.x, a.z)] : [])));
+    this.arm = new Arm(arena.rng, () => arena.actors.flatMap((a, i) => (arena.playing(i) && this.game.up(i) ? [Math.atan2(a.x, a.z)] : [])), arena.mutans);
     this.jumpAt = arena.actors.map(() => LEAD);
     this.game = new Kieses(arena, TABLE, () => this.restart(), RADIUS);
     this.slip = arena.actors.map(() => arena.rng.next());

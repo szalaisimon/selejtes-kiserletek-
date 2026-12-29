@@ -38,19 +38,21 @@ const MUSOR: Tortenik['mi'][][] = [
   ['csere', 'banan', 'csere'],
   ['csere', 'csel', 'banan', 'csere'],
 ];
+/** Banánhullám: ezt a jelzőbitet a `mag` hordozza, így a telefon is ugyanazt a műsort számolja ki. */
+export const HULLAM = 0x8000000;
 export const jelzes = (e: Tortenik) => e.jel ?? JELZES;
 /** A menet eseményei: mindenkinek ugyanaz, ugyanakkor. A `mag` a szerver véletlenje. */
 export function musor(mag: number, round: number): Tortenik[] {
   let s = (mag ^ (round * 7919)) >>> 0;
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) >>> 8) / 0x1000000;
   rnd();
-  const [elso, ...tobbi] = MUSOR[round % 3];
+  const hullam = mag >= HULLAM, [elso, ...tobbi]: Tortenik['mi'][] = hullam ? ['banan', 'banan', 'csere', 'banan', 'banan'] : MUSOR[round % 3];
   for (let i = tobbi.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [tobbi[i], tobbi[j]] = [tobbi[j], tobbi[i]];
   }
-  const koz = [4000, 3600, 2900][round % 3];
-  if (round % 3 === 0) return [{ mi: elso, at: Math.round(7000 + rnd() * 1500), jel: 2 * JELZES }];
+  const koz = hullam ? 2550 : [4000, 3600, 2900][round % 3];
+  if (round % 3 === 0 && !hullam) return [{ mi: elso, at: Math.round(7000 + rnd() * 1500), jel: 2 * JELZES }];
   return [elso, ...tobbi].map((mi, i) => ({ mi, at: Math.round(4700 + i * koz + rnd() * (koz - 1950)) }));
 }
 /** Az első gomb a BAL (1), vagy éppen felcserélődött (-1). */

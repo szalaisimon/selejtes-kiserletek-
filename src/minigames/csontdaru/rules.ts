@@ -64,7 +64,8 @@ export class Csontdaru implements Rules<CsontdaruState> {
       const p = this.spawn(i), a = arena.actors[i];
       a.x = p.x; a.z = p.z; a.y = a.vx = a.vz = 0; a.angle = p.angle; a.grounded = true;
       w.var = Math.max(0, w.var - dt);
-      if (megy) w.fazis += dt * Math.PI * 2 / lenges(w.csont.length);
+      // Részeg daru: a lengés üteme maga is hullámzik, tornyonként máshogy.
+      if (megy) w.fazis += dt * Math.PI * 2 / lenges(w.csont.length) * (arena.mutans ? 1.15 + 0.6 * Math.sin(this.t * 1.9 + i * 2.1) : 1);
       w.daru = KILENG * Math.sin(w.fazis);
       w.billeg = this.billeg(w, this.t);
       // Ami a lejáratkor már esik, az még leér.

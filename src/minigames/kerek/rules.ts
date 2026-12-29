@@ -1,7 +1,7 @@
 import { beaten, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
-import { ALLO, BAJ, BANAN, BANANOS, BIRJA, CEL, CSERES, LEPES, PORGES, RAJT, TEMPO, TURELEM, UTON, jelzes, kioszt, lep, musor, savkoz, utolso, type Futo, type Tortenik } from './state.ts';
+import { ALLO, BAJ, BANAN, BANANOS, BIRJA, CEL, CSERES, HULLAM, LEPES, PORGES, RAJT, TEMPO, TURELEM, UTON, jelzes, kioszt, lep, musor, savkoz, utolso, type Futo, type Tortenik } from './state.ts';
 
 export interface KerekState extends Clock {
   kind: 'kerek';
@@ -38,7 +38,7 @@ export class Kerek extends Rounds<KerekState> {
   }
   protected prepare() {
     const rng = this.arena.rng;
-    this.mag = rng.int(1, 0x7ffffff);
+    this.mag = rng.int(1, 0x7ffffff) + (this.arena.mutans ? HULLAM : 0);
     this.m = musor(this.mag, this.round);
     this.speeds = this.arena.actors.map((_, i) => rng.range(0.84, 1.16) * szint(this.arena, i, 5.2, 5.75, 6.3));
     this.kovetkezo = this.speeds.map((v) => rng.range(0.12, 0.3) + 1 / v);

@@ -472,3 +472,7 @@ export function laser(c: CanvasRenderingContext2D, v: number[], color: string) {
     c.stroke();
   }
 }
+
+/** A telefonnak küldött egyetlen szám: az elforgatás foka, és hogy harmadolni kell-e. */
+export const csomag = (angle: number, harmad: boolean) => angle + (harmad ? 1000 : 0);
+export const kibont = (param: number) => (param > 500 ? { angle: param - 1000, harmad: true } : { angle: param, harmad: false });

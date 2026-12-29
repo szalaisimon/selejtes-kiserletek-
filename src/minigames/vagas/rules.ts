@@ -2,11 +2,13 @@ import { award, lineup, szint } from '../kozos.ts';
 import { Rounds, type Clock } from '../menet.ts';
 import type { Arena } from '../rules.ts';
 import { area, clip, measure } from './area.ts';
-import { labels, shape, type Polygon } from './shape.ts';
+import { csomag, labels, shape, type Polygon } from './shape.ts';
 export type Result = { i: number; v: number[]; sizes: number[]; perfect: boolean; points: number; error: number };
 export interface VagasState extends Clock {
   kind: 'vagas';
   angle: number;
+  /** Két vágás kell, három egyenlő részre. */
+  harmad: boolean;
   objectId: number;
   revealed: Result[];
   result?: Result;
@@ -31,6 +33,9 @@ export class Vagas extends Rounds<VagasState> {
     this.deck = [...arena.rng.shuffle(pool).slice(0, 4), 4];
     this.prepare();
   }
+  private get harmad() {
+    return this.last || !!this.arena.mutans;
+  }
   spawn(i: number) {
     return { x: lineup(this.arena, 2.65)[i], z: 3.64, angle: 0 };
   }
@@ -50,7 +55,7 @@ export class Vagas extends Rounds<VagasState> {
           y = 50 + dy * offset;
         return [x + 7 * dy, y - 7 * dx, x - 7 * dy, y + 7 * dx];
       };
-      return (this.last ? [1 / 3, 2 / 3] : [0.5]).flatMap((f) => {
+      return (this.harmad ? [1 / 3, 2 / 3] : [0.5]).flatMap((f) => {
         let lo = -43,
           hi = 43;
         for (let j = 0; j < 16; j++) {
@@ -67,10 +72,10 @@ export class Vagas extends Rounds<VagasState> {
     return { ...super.phoneTurn(i), objectId: this.deck[this.round] };
   }
   protected parameter() {
-    return this.angle;
+    return csomag(this.angle, this.harmad);
   }
   protected valid(v: number[]) {
-    return !!measure(this.object, v, this.last);
+    return !!measure(this.object, v, this.harmad);
   }
   protected think(i: number) {
     if (this.t < 3.6) return;
@@ -80,7 +85,7 @@ export class Vagas extends Rounds<VagasState> {
     this.order = this.answers
       .flatMap((v, i) => {
         if (!v || !this.active(i)) return [];
-        const result = measure(this.object, v, this.last)!;
+        const result = measure(this.object, v, this.harmad)!;
         return [{ i, v, ...result, points: Math.round(result.points * this.factor * 100) / 100 }];
       })
       .sort((a, b) => b.error - a.error);
@@ -108,6 +113,7 @@ export class Vagas extends Rounds<VagasState> {
       ...this.clock(),
       kind: 'vagas',
       angle: this.angle,
+      harmad: this.harmad,
       objectId: this.deck[this.round],
       revealed,
       interval: this.interval,

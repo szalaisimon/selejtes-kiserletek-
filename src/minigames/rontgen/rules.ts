@@ -38,7 +38,9 @@ export class Rontgen implements Rules<RontgenState> {
   get done(): boolean { return this.kor >= KOROK; }
   private get utolso(): boolean { return this.kor === KOROK - 1; }
   /** Ennyi dolgot kell eltalálni. */
-  private get kell(): number { return this.utolso ? 2 : 1; }
+  private get kell(): number { return this.ketto ? 2 : 1; }
+  /** Két tárgy van a hasában: az utolsó körben mindig, a falánk szörnynél végig. */
+  private get ketto(): boolean { return this.utolso || !!this.arena.mutans; }
   get tension(): number { return this.phase === 'kerdes' ? 0.25 + 0.6 * this.t / HOSSZ : 0.15; }
   spawn(slot: number): { x: number; z: number; angle: number } { return { x: this.hely?.[slot] ?? 0, z: 0, angle: 0 }; }
 
@@ -82,9 +84,9 @@ export class Rontgen implements Rules<RontgenState> {
   private ujKor(): void {
     const { rng } = this.arena, a = rng.shuffle([...CSOPORTOK[this.csoportok[this.kor]]]);
     this.phase = 'keszul'; this.t = 0;
-    if (this.utolso) {
+    if (this.ketto) {
       // Két tárgy két csoportból, és mindkettőnek van egy hasonmása a válaszok között.
-      const b = rng.shuffle([...CSOPORTOK[this.csoportok[0]]]);
+      const b = rng.shuffle([...CSOPORTOK[this.csoportok[(this.kor + 1) % KOROK]]]);
       this.targyak = [a[0], b[0]];
       this.valaszok = rng.shuffle([a[0], a[1], b[0], b[1]]);
     } else { this.targyak = [a[0]]; this.valaszok = rng.shuffle(a); }

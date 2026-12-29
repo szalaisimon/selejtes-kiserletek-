@@ -150,7 +150,7 @@ export class Lift implements Rules<LiftState> {
     this.belly = this.belly.map((b) => (b < 0 ? -1 : 1));
     this.legs = Array.from({ length: stops }, (_, i) => ({ slow: slow[0] + (slow[1] - slow[0]) * i / (stops - 1), run: rng.range(run[0], run[1]), hush: rng.range(hush[0], hush[1]), tricks: [] }));
     // Az első megállás mindig igazi, abból tanulják meg a szabályt.
-    for (const leg of rng.shuffle(this.legs.slice(this.round ? 0 : 1)).slice(0, tricks)) {
+    for (const leg of rng.shuffle(this.legs.slice(this.round ? 0 : 1)).slice(0, this.arena.mutans ? stops : tricks)) {
       const at = rng.range(0.9, leg.run - 0.3), depth = rng.range(0.2, 0.45);
       leg.tricks.push({ at, depth });
       leg.run = at + leg.slow * (1 - depth) + rng.range(0.7, 1.5);

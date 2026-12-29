@@ -8,6 +8,8 @@ export const ROUNDS = 4;
 export const TIMING = { enter: 1, again: 2.5, double: 0.9, beat: 0.6, slam: 0.13, down: 0.75, up: 2, leap: 0.34 };
 /** Menetenként ennyi mp után csaphat le a leghamarabb és a legkésőbb: egyre idegesebb. */
 export const WINDOW: readonly (readonly [number, number])[] = [[2.4, 7.5], [2, 7], [1.6, 6.5], [1.2, 6]];
+/** Türelmetlen prés: szinte rögtön lecsaphat, és az első menetben is ijesztget. */
+export const HAMAR: typeof WINDOW = [[1, 5], [0.9, 4.5], [0.8, 4], [0.7, 3.6]];
 /** Aki ennyivel a csapás előtt ugrott ki, azt még odacsípte: félig laposan ér ki. */
 export const CLOSE = 0.3;
 const GAP = 2.75;
@@ -129,13 +131,13 @@ export class Pres implements Rules<PresState> {
     this.spots = lineup(arena, GAP);
     arena.actors.forEach((_, i) => { this.where[i] = arena.playing(i) ? 'alatt' : 'ures'; });
     this.close.fill(false);
-    const [soon, late] = WINDOW[Math.min(this.round, ROUNDS - 1)];
+    const [soon, late] = (arena.mutans ? HAMAR : WINDOW)[Math.min(this.round, ROUNDS - 1)];
     this.slamAt = rng.range(soon, late);
     // Ereszkedik, megáll, az első kör után néha hirtelen a fejükre zuhan (ijesztgetés), vagy visszahúzódik egy kicsit.
     this.moves = [];
     let at = 0.2, from = TOP;
     while (at < late) {
-      const room = from - LOWEST, sudden = this.round > 0 && rng.chance(0.3 + 0.05 * this.round), back = !sudden && from < 5 && rng.chance(0.3);
+      const room = from - LOWEST, sudden = (this.round > 0 || !!arena.mutans) && rng.chance(arena.mutans ? 0.55 : 0.3 + 0.05 * this.round), back = !sudden && from < 5 && rng.chance(0.3);
       const to = back ? from + rng.range(0.4, 1.1) : from - Math.min(room, sudden ? rng.range(1.2, 2.6) : rng.range(0.5, 1.4)), len = sudden ? 0.12 : rng.range(0.5, 1.1);
       this.moves.push({ at, len, from, to, sudden });
       from = to;

@@ -10,6 +10,8 @@ export const FOLTOK = [3, 14];
 export const FOLT = { no: 1.2, el: 7, fogy: 0.6, szunet: 1.2 };
 /** A lila minta: először ekkor jön, utána ilyen sűrűn, és ennyi ideig várja, hogy valaki elérje. */
 export const LILA = { elso: 8, koz: 8.5, el: 5 };
+/** Lila láz: jóval sűrűbben jönnek. */
+export const LAZ: typeof LILA = { elso: 2.5, koz: 3.4, el: 3 };
 /** Savban: ennyi ideig szédül, utána ennyi ideig védett. */
 export const KABA = 0.8, VEDETT = 1.4;
 const FOG = 0.84;
@@ -33,7 +35,7 @@ export class Kapszula implements Rules<KapszulaState> {
   private readonly sav: (Folt & { vx: number; vz: number; kor: number; n: number })[] = [];
   private readonly froccs: (Point & { t: number } | null)[];
   private lila: (Point & { left: number }) | null = null;
-  private kovLila = LILA.elso;
+  private kovLila: number;
   private lilaNo = 0;
   /** Mikor vett fel aranyat utoljára, mennyit ér a sorozata, és hány pontja van. */
   private readonly utolso: number[];
@@ -60,10 +62,12 @@ export class Kapszula implements Rules<KapszulaState> {
     this.pont = arena.actors.map(() => 0);
     this.kaba = arena.actors.map(() => 0);
     this.ved = arena.actors.map(() => 0);
+    this.kovLila = this.lilak.elso;
     this.akar = arena.actors.map(() => ({ no: 0, igen: false }));
     this.extend();
   }
 
+  private get lilak() { return this.arena.mutans ? LAZ : LILA; }
   private hely(): Point { return { x: this.arena.rng.range(-FALX + 0.4, FALX - 0.4), z: this.arena.rng.range(-FALZ + 0.35, FALZ - 0.35) }; }
   /** Hely egy új foltnak: a másiktól biztosan elég messze, és ha lehet, nem a játékosokon és nem a következő aranyukon. A sarkok közt mindig van szabad. */
   private foltHely(ne: readonly Point[]): Point {
@@ -199,8 +203,8 @@ export class Kapszula implements Rules<KapszulaState> {
     this.froccs.forEach((f, i) => { if (f && (f.t += dt) > MARAD) this.froccs[i] = null; });
     if (this.lila) { if ((this.lila.left -= dt) <= 0) this.lila = null; }
     else if (this.time >= this.kovLila && this.time < HOSSZ - 3) {
-      this.kovLila += LILA.koz;
-      this.lila = { ...this.hely(), left: LILA.el };
+      this.kovLila += this.lilak.koz;
+      this.lila = { ...this.hely(), left: this.lilak.el };
       this.lilaNo++;
       this.arena.emit({ type: 'cue', slot: -1, cue: 'csipp' });
     }

@@ -11,6 +11,8 @@ export const FLIGHT = { lob: 1.5, bomb: 0.85, drop: 1.15, fastest: 0.55 };
 /** Hajrá: ennyivel az első kidőlés után, illetve legkésőbb ekkor kezdődik. Onnantól mp-enként ennyivel rövidül tovább a röpte, legfeljebb eddig. Így a végén majdnem mindig egy marad talpon. */
 export const RUSH = { after: 3, latest: 30, per: 0.04, least: 0.42 };
 /** Csel: ekkortól, ilyen gyakran gondolja meg magát a szem félúton (`at`), és megy máshoz. Előtte az új célra sandít. */
+/** Szemzápor: ekkor jön a második és a harmadik szem, és ilyen gyakori a csel. */
+export const ZAPOR = { jon: [0, 1.5, 5], from: 2, chance: 0.42 };
 export const FEINT = { from: 10, chance: 0.14, at: 0.42 };
 /** Az érkezés, illetve a szédülés végén ennyivel korábbi nyomás nem vész el: földet éréskor ugrik. */
 export const BUFFER = 0.13;
@@ -154,7 +156,7 @@ export class Szem implements Rules<SzemState> {
     e.t += dt;
     if (e.phase === 'var') {
       // Mindig marad, aki épp nem kap szemet, különben nem volna hová fejelni.
-      if (e.t < TIMING.next && this.flights || n && (this.clock < [0, TIMING.second, TIMING.third][n] || this.alive.length < 2 * n + 1)) return;
+      if (e.t < TIMING.next && this.flights || n && (this.clock < (this.arena.mutans ? ZAPOR.jon : [0, TIMING.second, TIMING.third])[n] || this.alive.length < 2 * n + 1)) return;
       const to = this.choose(e);
       if (to >= 0) { Object.assign(e, { phase: 'cso', t: 0, from: -1, to, csel: -1, x0: 0, y0: PIPE_Y, x1: this.spots[to], q: 0 }); this.players[to].visits++; }
     } else if (e.phase === 'cso') {
@@ -182,7 +184,7 @@ export class Szem implements Rules<SzemState> {
     this.arena.emit({ type: 'cue', slot, cue: q > 0.6 ? 'ding' : 'hopp' });
     this.players[to < 0 ? slot : to].visits++;
     this.launch(e, slot, to < 0 ? slot : to, x, y, q);
-    if (to >= 0 && this.clock > FEINT.from && this.arena.rng.chance(FEINT.chance)) e.csel = this.choose(e);
+    if (to >= 0 && this.clock > (this.arena.mutans ? ZAPOR.from : FEINT.from) && this.arena.rng.chance(this.arena.mutans ? ZAPOR.chance : FEINT.chance)) e.csel = this.choose(e);
   }
   private swallow(e: Eye, p: Player, x: number, y: number): void {
     this.set(p, 'nyel');

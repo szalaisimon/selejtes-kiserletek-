@@ -76,6 +76,7 @@ export class Mutagen implements Rules<MutagenState> {
       p.z += p.vz * dt;
       if (x || z) p.angle = Math.atan2(x, z);
       this.brush(i, p.x, p.z);
+      if (a.mutans) this.brush(i, -p.x, -p.z);
     });
     for (let k = 0; k < CELLS; k++) {
       const old = this.board[k], next = this.nearest[k];

@@ -60,7 +60,7 @@ export class Futoszalag implements Rules<FutoszalagState> {
   }
   private get helyek(): number[] { return this.all.flatMap((a, i) => (a < 0 ? [] : [i])); }
   /** Ennyi mp alatt ér egy tárgy a következő helyére. Kevesebben több idejük van, hogy a kör hossza hasonló maradjon. */
-  private get utem(): number { return (1.07 - 0.065 * this.n) * (this.menet > 1 ? 0.88 : 1) * GYORSUL[this.sorozat - 1]; }
+  private get utem(): number { return (1.07 - 0.065 * this.n) * (this.menet > 1 ? 0.88 : 1) * GYORSUL[this.sorozat - 1] * (this.arena.mutans ? 0.84 : 1); }
   private get koz(): number { return HOSSZ / (2 * this.n); }
   private get teljes(): number { return this.koz / this.utem; }
 
@@ -100,6 +100,8 @@ export class Futoszalag implements Rules<FutoszalagState> {
     // Akinek még nincs kész, annak egy hiányzója biztosan jön; a többi vegyes, és mindig van köztük csapda.
     const jon = nyitva.map((i) => rng.pick(this.kell[i]));
     if (this.n > 3) jon.push(EGER, SZEM); else jon.push(rng.chance(0.5) ? EGER : SZEM); // Keveseknél ennyi étel mellett a kettő már sok volna.
+    // Egérinvázió: kettővel több egér, de mindenkinek így is jön egy hiányzója.
+    if (this.arena.mutans) for (let n = 0; n < 2 && jon.length < db; n++) jon.push(EGER);
     while (jon.length < db) jon.push(nyitva.length && rng.chance(0.9) ? rng.pick(this.kell[rng.pick(nyitva)]) : rng.int(0, ETEL - 1));
     this.targy = rng.shuffle(jon.slice(0, db));
     this.lep('be');

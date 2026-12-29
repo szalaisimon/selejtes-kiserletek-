@@ -41,7 +41,7 @@ export class Gumikar implements Rules<GumikarState> {
   private readonly targets: Target[] = [];
   private readonly replenish: { kind: Kind; at: number }[] = [];
   private readonly cells: Point[] = [];
-  private nextGold = 5;
+  private nextGold: number;
   private direction = 1;
   private vertical = false;
   private members = '';
@@ -49,6 +49,7 @@ export class Gumikar implements Rules<GumikarState> {
   constructor(private readonly arena: Arena) {
     this.hands = arena.actors.map(() => ({ x: 0, z: 0, axis: 0, angle: 0, length: 0, back: false,
       cargo: null, dx: 0, dz: 0, clock: arena.rng.range(0, PERIOD), pause: 0, think: 0 }));
+    this.nextGold = arena.mutans ? 1.5 : 5;
     this.seat();
     // A ritka aranymintának középen szabad folyosó marad.
     for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
@@ -159,7 +160,7 @@ export class Gumikar implements Rules<GumikarState> {
       this.vertical = !this.vertical;
       const start = -8.7 * this.direction;
       this.targets.push({ x: this.vertical ? 0 : start, z: this.vertical ? start : 0, kind: 'gold', owner: -1 });
-      this.nextGold = this.time + this.arena.rng.range(8, 11);
+      this.nextGold = this.time + (this.arena.mutans ? this.arena.rng.range(4.7, 5.6) : this.arena.rng.range(8, 11));
     }
     const gold = this.targets.find(t => t.kind === 'gold' && t.owner < 0);
     if (gold) {

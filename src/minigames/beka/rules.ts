@@ -121,7 +121,7 @@ export class Beka implements Rules<BekaState> {
         if (++this.n === swaps[this.round]) {
           this.wait = this.wait.map(() => this.arena.rng.range(0.4, 3.8));
           this.enter('pick');
-        } else if (this.round >= 3 && this.n === swaps[this.round] / 2) {
+        } else if ((this.round >= 3 || this.arena.mutans) && this.n === swaps[this.round] / 2) {
           this.from = this.frog;
           this.to = (this.from + this.arena.rng.int(1, 3)) % 4;
           this.enter('jump');

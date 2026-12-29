@@ -8,6 +8,8 @@ import { CROWN, dropX, dropZ, FINALE, FLIGHT, FREE, HALF_X, HALF_Z, MAX_DROPS, p
 export const TIMING = { be: 0.5, dead: 2, guard: 1.4 };
 /** Kezdő hossz, és ennyivel nő egy csepptől. */
 export const BASE = 3, GROW = 0.8;
+/** Turbótrutyi: ennyiszer gyorsabb, és ennyiszer akkorát nő. */
+export const TURBO = { speed: 1.22, grow: 2 };
 /** Pont egy cseppért és azért, aki a csíkodnak vagy neked jön. */
 export const DROP_POINTS = 1, KILL_POINTS = 10, KING_POINTS = 20;
 /** Ennyi ideig kell benne lennie a csíkban, hogy számítson: a hálózat késése ne öljön. */
@@ -55,7 +57,7 @@ export class Csik implements Rules<CsikState>, Course {
   get done(): boolean { return this.t >= SECONDS; }
   get tension(): number { return this.t < SECONDS - FINALE ? 0.25 + 0.35 * this.t / (SECONDS - FINALE) : 0.85; }
   /** Az utolsó húsz másodpercben fokozatosan felgyorsul. */
-  speed(): number { return SPEED * (1 + 0.24 * smooth((this.t - SECONDS + FINALE) / 6)); }
+  speed(): number { return SPEED * (this.arena.mutans ? TURBO.speed : 1) * (1 + 0.24 * smooth((this.t - SECONDS + FINALE) / 6)); }
   /** Holtversenynél nincs korona. */
   get king(): number {
     if (this.t < CROWN) return -1;
@@ -213,7 +215,7 @@ export class Csik implements Rules<CsikState>, Course {
       }
       if (i < 0) continue;
       this.drops[k] = 0;
-      this.trails[i].want += GROW;
+      this.trails[i].want += GROW * (this.arena.mutans ? TURBO.grow : 1);
       this.score(i, DROP_POINTS);
       this.arena.emit({ type: 'cue', slot: i, cue: 'pukk' });
     }

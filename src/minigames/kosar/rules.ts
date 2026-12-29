@@ -169,14 +169,16 @@ export class Kosar implements Rules<KosarState> {
   private plan(): void {
     const { rng } = this.arena, people = this.people(), most = people === 2 ? 1 : Math.max(0, Math.min(3, people - 3)), fits = [0, 1, 2, 3].filter((n) => n <= most && (n + people) % 2 === 1);
     const n = this.round % 2 === 0 && this.round ? fits[fits.length - 1] ?? 0 : fits[0] ?? 0, side: Side = rng.chance(0.5) ? 1 : 0;
-    this.loads = Array.from({ length: n }, () => ({ side, late: false }));
+    // Titkos súly: a választás alatt semmi sem látszik, csak az ugrás után zuhan le (`lock`).
+    this.loads = this.arena.mutans ? [] : Array.from({ length: n }, () => ({ side, late: false }));
   }
   private people(): number { return this.seats.filter((_, i) => this.arena.playing(i)).length; }
 
   /** Vége a választásnak: mindenki egyszerre ugrik. Innentől semmi sem változtat az eredményen. */
   private lock(): void {
     // Ha közben jött vagy ment valaki, egy súly pótolja, hogy ne lehessen holtpont.
-    if ((this.people() + this.loads.length) % 2 === 0) this.loads.push({ side: this.arena.rng.chance(0.5) ? 1 : 0, late: true });
+    if (this.arena.mutans) { const side: Side = this.arena.rng.chance(0.5) ? 1 : 0; for (let n = this.people() % 2 ? 2 : 1; n > 0; n--) this.loads.push({ side, late: true }); }
+    else if ((this.people() + this.loads.length) % 2 === 0) this.loads.push({ side: this.arena.rng.chance(0.5) ? 1 : 0, late: true });
     this.enter('recseg');
     let n = 0;
     this.seats.forEach((s, i) => {

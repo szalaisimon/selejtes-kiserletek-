@@ -75,9 +75,11 @@ export class Szkenner implements Rules<SzkennerState> {
           break;
         case 'green':
           this.signal = 'amber';
-          this.left = 0.9;
+          // Bolond lámpa: a sárga hossza kiszámíthatatlan, de emberi reakcióidőnél sosem rövidebb.
+          this.left = a.mutans ? a.rng.range(0.6, 1.5) : 0.9;
           break;
         case 'amber':
+          if (a.mutans && a.rng.chance(0.3)) { this.green(); break; }
           this.signal = 'red';
           this.red = 0;
           this.left = a.rng.range(1, 1.85);

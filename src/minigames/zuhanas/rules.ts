@@ -209,7 +209,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
     const { rng } = this.arena, n = ++this.hanyadik, k = clamp01(this.t / 22);
     // A sorok távolsága egységben mért, így a gyorsulással sűrűbben jönnek.
     this.kovSor = (9 - 1.7 * k) / this.v;
-    if (n % 5 === 0) { this.szelek.push({ id: ++this.id, y: ALUL + 3.8, dir: rng.chance(0.5) ? 1 : -1 }); }
+    if (n % (this.arena.mutans ? 2 : 5) === 0) { this.szelek.push({ id: ++this.id, y: ALUL + 3.8, dir: rng.chance(0.5) ? 1 : -1 }); }
     if (n % 3 === 2) this.sulyok.push({ id: ++this.id, x: rng.range(-SZEL + 1, SZEL - 1), y: ALUL + 4.2 });
     this.sorok.push(this.sor(k));
   }
@@ -251,7 +251,7 @@ export class Zuhanas implements Rules<ZuhanasState> {
       a.vx += (want - a.vx) * (1 - Math.exp(-response * dt));
       if (!kiesett) {
         const y = SZINTEK[this.szint[i]];
-        for (const s of this.szelek) if (Math.abs(s.y - y) < 2.1) a.vx += s.dir * FUJ * dt * response / 5;
+        for (const s of this.szelek) if (Math.abs(s.y - y) < 2.1) a.vx += s.dir * FUJ * (arena.mutans ? 1.45 : 1) * dt * response / 5;
         this.tiszta[i] += dt;
         if (this.szint[i] > 0 && this.tiszta[i] >= IDO.gyogyul) this.lejjebb(i);
       }

@@ -138,7 +138,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
       status(
         reveal && s.t >= 3.37
           ? 'IDEÁLIS SZÖG   ' + optimum(s.wind) + '°'
-          : windText(s.wind) + (s.phase === 'active' ? '   ·   ' + Math.max(0, 7 - Math.floor(s.t)) + ' mp' : '')
+          : windText(s.wind) + (s.phase === 'active' ? '   ·   ' + Math.max(0, s.ido - Math.floor(s.t)) + ' mp' : '')
       );
 
       poses.forEach((p, i) => {

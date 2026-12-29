@@ -21,6 +21,8 @@ export class Puki implements Rules<PukiState> {
   private n = 0;
   private mult = 0;
   private sor: Etel[] = [];
+  /** Ezt kell beadni: a hallott sor, vagy a visszafelé mutációban a fordítottja. */
+  private get kell(): Etel[] { return this.arena.mutans ? [...this.sor].reverse() : this.sor; }
   private readonly tipp: Etel[][];
   /** Eddig lehet tippelni. Ha mindenki kész, előbb zár, de egy visszavonás újra kinyitja. */
   private zar = IDO.tipp;
@@ -55,7 +57,7 @@ export class Puki implements Rules<PukiState> {
     const buttons: Controls['buttons'] = ETELEK.map((e, n) => ({ action: VALASZ[n], label: ETEL_NEV[e], etel: e }));
     if (nyitva && tipp.length) buttons.push({ action: 'undo', label: 'VISSZA' });
     const lent = this.nyitott;
-    return { stick: false, buttons, talca: { sor: [...tipp], hely: this.db, nyitva, jo: tipp.slice(0, lent).map((e, n) => e === this.sor[n]) } };
+    return { stick: false, buttons, talca: { sor: [...tipp], hely: this.db, nyitva, jo: tipp.slice(0, lent).map((e, n) => e === this.kell[n]) } };
   }
 
   /** Hány fedő került már le. */
@@ -81,7 +83,7 @@ export class Puki implements Rules<PukiState> {
   bot(i: number, dt: number): void {
     const tipp = this.tipp[i], terv = this.terv[i];
     if (this.phase !== 'tipp' || this.t >= IDO.tipp || tipp.length >= this.db || (terv.at -= dt) > 0) return;
-    const { rng } = this.arena, jo = this.sor[tipp.length];
+    const { rng } = this.arena, jo = this.kell[tipp.length];
     // A hosszú sor közepén mindenki bizonytalanabb.
     const fejben = szint(this.arena, i, 0.66, 0.84, 0.97) - 0.02 * this.round * szint(this.arena, i, 1.5, 1, 0.4);
     tipp.push(rng.chance(fejben) ? jo : rng.pick(ETELEK.filter((e) => e !== jo)));
@@ -174,17 +176,17 @@ export class Puki implements Rules<PukiState> {
         if (this.t >= 0.95 && this.t - dt < 0.95) this.szol('hal', 'kolen');
     }
   }
-  private hibatlan(i: number): boolean { return this.tipp[i].length === this.db && this.tipp[i].every((e, n) => e === this.sor[n]); }
+  private hibatlan(i: number): boolean { return this.tipp[i].length === this.db && this.tipp[i].every((e, n) => e === this.kell[n]); }
   private pont(i: number): number {
     if (!this.arena.playing(i)) return 0;
-    return (this.tipp[i].filter((e, n) => e === this.sor[n]).length + (this.hibatlan(i) ? 2 : 0)) * (this.utolso ? 2 : 1);
+    return (this.tipp[i].filter((e, n) => e === this.kell[n]).length + (this.hibatlan(i) ? 2 : 0)) * (this.utolso ? 2 : 1);
   }
 
   state(): PukiState {
     const { phase, round, n, ki, etel, nyitott } = this, r = (x: number) => Math.round(x * 1000) / 1000, felfed = phase === 'leleplezes';
     return {
       kind: 'puki', round, phase, t: r(this.t), ki, etel, n, mult: r(this.mult), db: phase === 'etlap' || phase === 'kostolo' ? 0 : this.db,
-      sor: this.sor.slice(0, nyitott), bead: this.tipp.map((t, i) => (this.arena.playing(i) ? t.length : 0)), tipp: felfed ? this.tipp.map((t) => [...t]) : [],
+      sor: this.kell.slice(0, nyitott), bead: this.tipp.map((t, i) => (this.arena.playing(i) ? t.length : 0)), tipp: felfed ? this.tipp.map((t) => [...t]) : [],
     };
   }
 }

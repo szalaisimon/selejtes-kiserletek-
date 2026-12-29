@@ -1,8 +1,9 @@
 import type { Factory } from '../../phone/gesture.ts';
-import { crosses, drawObject, laser, line, shape } from './shape.ts';
+import { crosses, drawObject, kibont, laser, line, shape } from './shape.ts';
 export const vagas: Factory = ({ param, round, duration, objectId = round, saved }, submit, color) => {
-  const p = shape(objectId, param),
-    need = round === 4 ? 8 : 4;
+  const { angle, harmad } = kibont(param),
+    p = shape(objectId, angle),
+    need = harmad ? 8 : 4;
   let cuts: number[] = saved.slice(),
     current: number[] = [],
     retry = 0;
@@ -42,7 +43,7 @@ export const vagas: Factory = ({ param, round, duration, objectId = round, saved
       }
     },
     paint(c) {
-      drawObject(c, objectId, param);
+      drawObject(c, objectId, angle);
       laser(c, cuts, color);
       if (current.length && Math.hypot(current[0] - current[2], current[1] - current[3]) > 0) laser(c, current, color);
     },

@@ -8,6 +8,8 @@ export interface CsirkeState extends Clock {
   wind: number;
   angles: number[];
   distances: number[];
+  /** Ennyi mp van célozni. */
+  ido: number;
 }
 
 export class Csirke extends Rounds<CsirkeState> {
@@ -20,6 +22,8 @@ export class Csirke extends Rounds<CsirkeState> {
   private distances: number[] = [];
   constructor(arena: Arena) {
     super(arena);
+    // Gyorstüzelés: több dobás, kevesebb idő.
+    if (arena.mutans) { this.seconds = 4; this.rounds = 5; }
     this.prepare();
   }
   spawn(i: number) {
@@ -44,7 +48,7 @@ export class Csirke extends Rounds<CsirkeState> {
     return v.length === 1 && Number.isInteger(v[0]) && v[0] >= 10 && v[0] <= 80;
   }
   protected think(i: number) {
-    if (this.t < 4.2) return;
+    if (this.t < 0.6 * this.seconds) return;
     const deviation = this.arena.rng.range(-1, 1) * szint(this.arena, i, 32, 18, 8);
     this.submit(i, this.of, [Math.max(10, Math.min(80, Math.round(this.target + deviation)))]);
   }
@@ -70,6 +74,7 @@ export class Csirke extends Rounds<CsirkeState> {
       wind: this.wind,
       angles: this.answers.map((v, i) => v?.[0] ?? this.preview[i]?.[0] ?? 45),
       distances: this.distances,
+      ido: this.seconds,
     };
   }
 }

@@ -31,6 +31,9 @@ export const TEMPO = {
  */
 export const RUSH = { after: 19, up: 1.25, top: 13, /** Ennyit lódít rajta egy kiesett, és ennyi mp után lódíthat újra. */ kick: 0.3, every: 1 };
 
+/** Bolond keverő: ennyi mp után vadul meg, és ennyi mp-enként gondolhatja meg magát. */
+export const BOLOND = { after: 14, every: 3 };
+
 /** A kiesettek ennyi mp-enként fordíthatják meg a kart, és a menet elején ennyi mp után először. */
 export const REVERSE = { every: 6, first: 5 };
 
@@ -56,7 +59,7 @@ export class Arm {
   /** A kiesettek kérték a fordulást: a következő megállás után biztosan visszafelé indul. */
   private forced = false;
 
-  constructor(private readonly rng: Rng, /** Hol állnak a még talpon lévők, radián. */ private readonly standing: () => number[]) {}
+  constructor(private readonly rng: Rng, /** Hol állnak a még talpon lévők, radián. */ private readonly standing: () => number[], private readonly bolond = false) {}
 
   /** `behind`: aki mögött indul, ahhoz ér oda utoljára. */
   reset(behind: number): void {
@@ -67,12 +70,13 @@ export class Arm {
     this.fast = this.forced = false;
     this.want = this.dir * SLOW;
   }
+  private get after(): number { return this.bolond ? BOLOND.after : RUSH.after; }
   /** Innen már csak gyorsul. */
   get rush(): boolean { return this.stage === 'roham'; }
   /** A roham alatt egy kiesett lódít rajta egyet. */
   kick(): void { if (this.rush) this.speed = this.dir * Math.min(RUSH.top, Math.abs(this.speed) + RUSH.kick); }
   /** Ennyi mp múlva kérhető fordulás. A roham alatt már nem. */
-  get rest(): number { return this.time > RUSH.after || this.rush ? Infinity : Math.max(0, Math.max(REVERSE.first - this.time, REVERSE.every - this.sinceStop)); }
+  get rest(): number { return this.time > this.after || this.rush ? Infinity : Math.max(0, Math.max(REVERSE.first - this.time, REVERSE.every - this.sinceStop)); }
   /** A kiesettek közös kérése: a szokott módon előre jelez, két játékos között megáll, aztán visszafelé indul. Hamis, ha most nem lehet. */
   reverse(): boolean {
     if (this.rest || this.stage !== 'tart') return false;
@@ -98,11 +102,11 @@ export class Arm {
       if (this.time >= TEMPO.windup) this.hold(rng.range(0.6, 1.2));
     } else if (this.stage === 'tart' && this.left <= 0) {
       told = true;
-      if (this.time > RUSH.after) {
+      if (this.time > this.after) {
         this.stage = 'jelez';
         this.left = TEMPO.warn;
         this.want = dir * RUSH.top;
-      } else if (!this.fast && this.sinceStop > 9 && this.time > 9 && rng.chance(0.6)) {
+      } else if (!this.fast && (this.bolond ? this.sinceStop > BOLOND.every && rng.chance(0.85) : this.sinceStop > 9 && this.time > 9 && rng.chance(0.6))) {
         this.brake();
       } else {
         this.fast = !this.fast;

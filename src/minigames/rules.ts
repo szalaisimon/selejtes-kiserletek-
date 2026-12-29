@@ -7,6 +7,8 @@ import type { Action, Turn, WorldEvent } from '../shared/protocol.ts';
 export interface Arena {
   readonly finalId?:import('../shared/dontok.ts').FinalId;
   readonly practice?: boolean;
+  /** Az elfajzott változat megy (`MUTACIOK`): ugyanaz a játék, egyetlen elromlott szabállyal. */
+  readonly mutans?: boolean;
   readonly actors: readonly Actor[];
   readonly rng: Rng;
   /** Van-e ezen a helyen játékos (ember vagy bot)? */

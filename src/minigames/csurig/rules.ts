@@ -12,6 +12,8 @@ export const URES = 2, UTOLSO = 0.8, LEGTOBB = 8;
 const LEJAR = [21, 42, 63];
 /** Egy lombik ennyi pontnyit fogad be fejenként. Lombikonként új, és feltűnően más, mint az előző. */
 export const FER = { min: 17, max: 37, elter: 6 };
+/** Gyűszűlombik: feleannyi fér bele. */
+export const GYUSZU: typeof FER = { min: 9, max: 19, elter: 3 };
 /** Egy átfutás hossza mp-ben a játék elején és a végén. */
 const ELEJE = 2.6, VEGE = 1.6;
 const TELJES = OSZTAS + MELLE;
@@ -139,8 +141,9 @@ export class Csurig implements Rules<CsurigState> {
 
   private lombik(): void {
     const { rng } = this.arena, fo = this.hely.filter((h) => h >= 0).length || 4, volt = this.fer / this.fo;
-    let egy = rng.range(FER.min, FER.max);
-    while (this.n && Math.abs(egy - volt) < FER.elter) egy = rng.range(FER.min, FER.max);
+    const F = this.arena.mutans ? GYUSZU : FER;
+    let egy = rng.range(F.min, F.max);
+    while (this.n && Math.abs(egy - volt) < F.elter) egy = rng.range(F.min, F.max);
     this.fo = fo; this.fer = egy * fo; this.benne = 0; this.csal = rng.range(-0.09, 0.07);
     this.menet = this.ures = 0; this.paid = false; this.nyikorog = 0;
     this.gyujt.fill(0); this.most.fill(null); this.bukott.fill(false);

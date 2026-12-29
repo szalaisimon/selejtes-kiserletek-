@@ -3,8 +3,11 @@ export const YAW = 32;
 /** `talpon`: él, `lapos`: rácsapódott a fedél, a menet végéig rákenve marad. */
 export type Where = 'ures' | 'talpon' | 'lapos';
 
+/** Hogyan dől a ház: menetenként más ritmus. A csapás előtt mindig ugyanannyi ideig zuhan. */
+export const RITMUSOK = ['NYIKORGÓS HÁZ', 'KAPKODÓS HÁZ', 'MEGGONDOLJA MAGÁT', 'HÚZZA AZ IDŐT'] as const;
 export interface HazState {
   kind: 'haz';
+  /** A `RITMUSOK` sorszáma. */ ritmus: number; /** Hányadik menet, 0-tól: a ház színe. */ round: number;
   /** `var`: zárt ablakok, visszaszámlálás. `fut`: kinyíltak az ablakok, kattan, aztán zuhan a fedél. `lent`: lecsapott. `fel`: felnyílik, rajta a laposak. */
   phase: 'var' | 'fut' | 'lent' | 'fel';
   /** A szakaszból eltelt mp. */

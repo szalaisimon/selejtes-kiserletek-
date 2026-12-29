@@ -3,7 +3,7 @@ import { award, clamp01, hiba, lassu, smooth } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { IRANY, jegyez, ut, type Emlek, type Fajta } from './bot.ts';
 import { palya, szomszed } from './palya.ts';
-import { hanyas, LADA, ladaHely, LAP, lapX, lapZ, LE_Y, N, OSZLOP, SAV, type CsempeState } from './state.ts';
+import { MUTATOK, latszik, hanyas, LADA, ladaHely, LAP, lapX, lapZ, LE_Y, N, OSZLOP, SAV, type CsempeState } from './state.ts';
 
 /** A három menet: hány mp-ig látszanak a jó csempék, és hány pirula fekszik kint. */
 export const MENETEK = [{ mutat: 3.6, pirula: 2 }, { mutat: 3, pirula: 3 }, { mutat: 2.5, pirula: 4 }] as const;
@@ -76,11 +76,14 @@ export class Csempe implements Rules<CsempeState> {
   /** Ekkor kezd omlani a pálya ebben a menetben. */
   private omlik: number = TIMING.omlik;
   private mentve = false;
+  /** Az első menet mindig egyszerre mutat, a többi két másik módon. */
+  private readonly modok: number[];
 
   constructor(private readonly arena: Arena, private readonly fajta: (slot: number) => Fajta = () => 'atlag') {
     this.bab = arena.actors.map(() => ({
       hol: '-', c: -1, s: 0, t: 0, from: { x: 0, y: 0, z: 0 }, lep: false, fogva: false, kar: -1, ism: 0, sejt: -1, ketes: 0, kert: -1, ki: false, hely: -1, szinez: 0, falt: 0,
     }));
+    this.modok = arena.mutans ? [0, 0, 0] : [0, ...arena.rng.shuffle([1, 2, 3])];
     this.felall();
   }
 
@@ -91,7 +94,7 @@ export class Csempe implements Rules<CsempeState> {
   get count(): number | null { return this.phase === 'megy' && this.t < 0.6 ? 0 : this.phase === 'be' && this.t < this.elo ? 4 : null; }
   private get mento(): boolean { const t = this.t - this.omlik + TIMING.mentoElott; return this.phase === 'megy' && ((t >= 0 && t < TIMING.mento) || (!!this.arena.mutans && this.t >= HUNYOR.minden && this.t < this.omlik && this.t % HUNYOR.minden < HUNYOR.ideig)); }
   /** Ennyi mp-ig látszanak a menet elején. */
-  private get mutat(): number { return MENETEK[this.round].mutat * (this.arena.mutans ? HUNYOR.mutat : 1); }
+  private get mutat(): number { return MENETEK[this.round].mutat * MUTATOK[this.modok[this.round]].szor * (this.arena.mutans ? HUNYOR.mutat : 1); }
   get tension(): number { return this.phase === 'megy' ? Math.min(1, 0.4 + 0.6 * clamp01(this.t > this.omlik ? 1 : (this.t - 3) / 9)) : this.phase === 'mutat' ? 0.25 : 0.1; }
   /** Hányadik oszlopig omlott le a pálya: -1 még a rajt is megvan, 0 csak a rajt csapódott le. */
   private get omlas(): number { return this.phase === 'megy' ? Math.max(-1, Math.floor((this.t - this.omlik) / TIMING.sor)) : this.omlott; }
@@ -119,7 +122,7 @@ export class Csempe implements Rules<CsempeState> {
   bot(slot: number, dt: number): void {
     const b = this.bab[slot], { rng } = this.arena, fajta = this.fajta(slot);
     if (this.phase !== 'megy' || b.hol !== 'r') return;
-    const e = (this.emlek[slot] ??= jegyez(rng, this.jo, this.mutat, fajta, hiba(this.arena, slot)));
+    const e = (this.emlek[slot] ??= jegyez(rng, this.jo, MENETEK[this.round].mutat * (this.arena.mutans ? HUNYOR.mutat : 1), fajta, hiba(this.arena, slot)));
     if (b.fogva) return;
     e.var -= dt;
     if (e.var > 0 || b.lep) return;
@@ -352,14 +355,14 @@ export class Csempe implements Rules<CsempeState> {
   }
 
   state(): CsempeState {
-    const megy = this.phase === 'megy', mutat = this.phase === 'mutat' || this.mento, le = this.omlott, int = megy ? Math.floor((this.t + TIMING.int - this.omlik) / TIMING.sor) : -1;
+    const megy = this.phase === 'megy', mod = this.modok[this.round], mutat = (c: number, s: number) => (this.phase === 'mutat' ? latszik(mod, this.t / this.mutat, c, s) : this.mento), le = this.omlott, int = megy ? Math.floor((this.t + TIMING.int - this.omlik) / TIMING.sor) : -1;
     let tiles = '';
     for (let i = 0; i < N; i++) {
       const c = Math.floor(i / SAV), szin = this.szin[i];
-      tiles += c < le || this.hiany[i] > 0 ? 'x' : this.remeg[i] > 0 || c < int ? '!' : szin >= 0 ? (this.lepes[i] >= BIR ? 'abcdef' : '012345')[szin] : mutat && this.jo[i] ? '#' : '.';
+      tiles += c < le || this.hiany[i] > 0 ? 'x' : this.remeg[i] > 0 || c < int ? '!' : szin >= 0 ? (this.lepes[i] >= BIR ? 'abcdef' : '012345')[szin] : mutat(c, i % SAV) ? (this.jo[i] ? '#' : '_') : '.';
     }
     return {
-      kind: 'csempe', phase: this.phase, t: Math.round(this.t * 100) / 100, round: this.round, tiles, pirula: this.pirula,
+      kind: 'csempe', mod, phase: this.phase, t: Math.round(this.t * 100) / 100, round: this.round, tiles, pirula: this.pirula,
       rajt: Math.round(100 * smooth(megy ? (this.t - this.omlik) / 0.5 : this.phase === 'vege' && le >= 0 ? (TIMING.vege - 0.35 - this.t) / 0.6 : 0)) / 100,
       hol: this.bab.map((b) => b.hol).join(''),
     };

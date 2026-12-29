@@ -1,7 +1,7 @@
 import type { Action } from '../../shared/protocol.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { award, beaten, lineup, smooth, szint } from '../kozos.ts';
-import { LOWEST, SAFE_Z, TOP, type PresState, type Where } from './state.ts';
+import { KEDVEK, LOWEST, SAFE_Z, TOP, type PresState, type Where } from './state.ts';
 
 export const ROUNDS = 4;
 /** `enter`: az első menet előtt már ment egy visszaszámlálás. `again`: a többi előtt visszaballagnak, aztán 3, 2, 1, az utolsó előtt még `double` ideig DUPLA!. */
@@ -38,6 +38,8 @@ export class Pres implements Rules<PresState> {
   /** 0 gyáva, 1 vakmerő. A botok jelleme a játék végéig megmarad. */
   private nerve: number[];
   private plan: number[] = [];
+  /** Menetenként a prés kedve: az első mindig álmos, abból tanulják meg a szabályt. */
+  private readonly kedvek: number[];
 
   constructor(private readonly arena: Arena) {
     this.where = arena.actors.map(() => 'ures');
@@ -48,8 +50,10 @@ export class Pres implements Rules<PresState> {
     this.nerve = arena.actors.map(() => arena.rng.next());
     // A könnyű gép gyáván hamar kiugrik, a nehéz se nem gyáva, se nem vakmerő.
     this.nerve = this.nerve.map((n, i) => szint(arena, i, n * 0.35, n, 0.3 + 0.35 * n));
+    this.kedvek = [0, ...arena.rng.shuffle([1, 2, 3, 4])];
     this.begin();
   }
+  private get kedv(): number { return this.kedvek[Math.min(this.round, ROUNDS - 1)]; }
 
   get done(): boolean { return this.round >= ROUNDS; }
   /** Az utolsó menet duplán számít, így a lemaradó is fordíthat. */
@@ -120,7 +124,7 @@ export class Pres implements Rules<PresState> {
   }
 
   state(): PresState {
-    return { kind: 'pres', phase: this.phase, t: Math.round(this.t * 100) / 100, height: Math.round(this.height * 100) / 100, where: this.where, close: this.close };
+    return { kind: 'pres', kedv: this.kedv, phase: this.phase, t: Math.round(this.t * 100) / 100, height: Math.round(this.height * 100) / 100, where: this.where, close: this.close };
   }
 
   private enter(phase: PresState['phase']): void { this.phase = phase; this.t = 0; }
@@ -135,13 +139,15 @@ export class Pres implements Rules<PresState> {
     this.slamAt = rng.range(soon, late);
     // Ereszkedik, megáll, az első kör után néha hirtelen a fejükre zuhan (ijesztgetés), vagy visszahúzódik egy kicsit.
     this.moves = [];
-    let at = 0.2, from = TOP;
+    const k = arena.mutans ? { ...KEDVEK[0], le: [0.5, 1.4] as [number, number], len: [0.5, 1.1] as [number, number], var: [0.15, 0.7] as [number, number] } : KEDVEK[this.kedv];
+    let at = 0.2, from = TOP, emelt = false;
     while (at < late) {
-      const room = from - LOWEST, sudden = (this.round > 0 || !!arena.mutans) && rng.chance(arena.mutans ? 0.55 : 0.3 + 0.05 * this.round), back = !sudden && from < 5 && rng.chance(0.3);
-      const to = back ? from + rng.range(0.4, 1.1) : from - Math.min(room, sudden ? rng.range(1.2, 2.6) : rng.range(0.5, 1.4)), len = sudden ? 0.12 : rng.range(0.5, 1.1);
+      const room = from - LOWEST, sudden = (this.round > 0 || !!arena.mutans) && rng.chance(arena.mutans ? 0.55 : k.zuhan * (0.8 + 0.2 * this.round)), back: boolean = !sudden && from < 5.6 && !emelt && rng.chance(arena.mutans ? 0.25 : k.vissza);
+      const to = back ? from + rng.range(0.4, arena.mutans ? 1.1 : 0.5 + 0.7 * k.le[1]) : from - Math.min(room, sudden ? rng.range(1.2, 2.6) : rng.range(...k.le)), len = sudden ? 0.12 : rng.range(...k.len);
+      emelt = back;
       this.moves.push({ at, len, from, to, sudden });
       from = to;
-      at += len + rng.range(0.15, 0.7);
+      at += len + rng.range(...k.var);
     }
     // A bot a saját idegei szerint dönt, a csapás idejét nem ismeri.
     this.plan = this.nerve.map((n) => soon * 0.7 + (late - soon) * (n * 0.62 + rng.range(0, 0.38)));

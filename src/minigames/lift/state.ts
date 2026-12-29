@@ -1,5 +1,14 @@
+/** Milyen járat: menetenként más. `meg`: ennyivel több megállás, `megy`, `halk`, `csend`: ennyiszeres idő, `csel`: ennyivel több ál-megállás. */
+export const JARATOK = [
+  { nev: 'NYUGDÍJASJÁRAT', meg: 0, megy: 1.1, halk: 1.1, csend: 1, csel: 0 },
+  { nev: 'DÖCÖGŐS JÁRAT', meg: 1, megy: 0.72, halk: 1, csend: 0.8, csel: 0 },
+  { nev: 'EXPRESSZ', meg: -1, megy: 1.55, halk: 1, csend: 1.1, csel: 0 },
+  { nev: 'SZESZÉLYES JÁRAT', meg: 0, megy: 0.95, halk: 1, csend: 0.9, csel: 1 },
+] as const;
 export interface LiftState {
   kind: 'lift';
+  /** A `JARATOK` sorszáma. */
+  jarat: number;
   /** `be`: beszállnak és felfúvódnak, `megy`: zörög, `csend`: megállt, `szidas`: valakit bámulnak, `ajto`: ding, nyílik az ajtó, `repul`: a legnagyobb has kirepül. */
   phase: 'be' | 'megy' | 'csend' | 'szidas' | 'ajto' | 'repul';
   /** A szakaszból eltelt mp. */

@@ -5,7 +5,8 @@ import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
 import { backdrop, parts, plain, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import type { Load, Shot, View, ViewContext } from '../view.ts';
-import { KAMERA, LAP, lapX, lapZ, LE_Y, N, OSZLOP, SAV, type CsempeState } from './state.ts';
+import { nevtabla } from '../nevtabla.ts';
+import { MUTATOK, KAMERA, LAP, lapX, lapZ, LE_Y, N, OSZLOP, SAV, type CsempeState } from './state.ts';
 
 /** Mutatáskor a jók meleg fehéren kiemelkednek, talpnyommal, a többi elsötétül és lesüllyed. Különben a színük semmit sem árul el: két pasztell sakktáblában, hogy könnyebb legyen megszámolni, melyik merre van. */
 const ALAP = [new Color('#a9cde0'), new Color('#b4dccf')], JO = new Color('#fffdf4'), ROSSZ = new Color('#4a6f83'), FEHER = new Color('#ffffff'), SAJAT = COLORS.map((c) => new Color(c).multiplyScalar(0.86));
@@ -90,6 +91,7 @@ export async function loadCsempe(load: Load): Promise<View<CsempeState>> {
   let kovetkezo = 0;
   const karika = (x: number, z: number, r: number) => { const h = habok[kovetkezo++ % HABOK]; h.m.position.set(x, LE_Y + 0.05, z); h.t = 0; h.r = r; };
 
+  const tabla = await nevtabla(root, MUTATOK.map((m) => m.nev), 1.5, { pitch: KAMERA.pitch, yaw: 0 }); tabla.node.position.set(0, 1.2, -SAV * LAP / 2 - 2.6);
   const allas: Allas[] = Array.from({ length: N }, () => ({ jel: '', szin: ALAP[0].clone(), hova: new Color(), no: 0, y: 0, nyom: 0, ugras: 0, tor: 9, reped: 9, loccs: true }));
   const hely = new Matrix4(), pos = new Vector3(), q = new Quaternion(), meret = new Vector3(), tengely = new Vector3(), cel = new Color(), rejt = new Matrix4().makeScale(0, 0, 0);
   const celban = COLORS.map(() => 0), terhel = new Float32Array(N);
@@ -104,6 +106,7 @@ export async function loadCsempe(load: Load): Promise<View<CsempeState>> {
     },
     update(s: CsempeState, { poses, figures, time, dt, particles }: ViewContext) {
       rajt.rotation.z = -1.75 * s.rajt;
+      tabla.mutat(s.mod, s.phase === 'be' || s.phase === 'mutat', dt, time);
       const mento = s.phase === 'megy' && s.tiles.includes('#'), mutat = s.phase === 'mutat' || mento;
       // Új menet: a teljes pálya hullámban ugrik fel, balról jobbra.
       if (s.round !== menet) { menet = s.round; allas.forEach((a, i) => { a.no = -0.055 * Math.floor(i / SAV) - 0.025 * (i % SAV); a.jel = ''; a.tor = 9; }); }
@@ -118,13 +121,13 @@ export async function loadCsempe(load: Load): Promise<View<CsempeState>> {
           else if (a.jel === 'x') a.no = 0;
           else if (szam >= 0) { a.ugras = 1; particles.burst(x, 0.15, z, 7, COLORS[szam], 4); }
           else if (rep >= 0) { a.ugras = 0.7; a.reped = 0; particles.burst(x, 0.1, z, 6, '#ffffff', 3.4); }
-          if (jel === '!') { if ('abcdef'.indexOf(a.jel) < 0) a.reped = 0; a.hova.copy(a.jel === '.' ? ROSSZ : a.szin); }
+          if (jel === '!') { if ('abcdef'.indexOf(a.jel) < 0) a.reped = 0; a.hova.copy(a.jel === '.' || a.jel === '_' ? ROSSZ : a.szin); }
           a.jel = jel;
         }
         a.no = Math.min(1, a.no + dt / NO); a.tor += dt; a.reped += dt; a.ugras = Math.max(0, a.ugras - dt * 3.4);
         let remeg = 0, egy = 0, dar = 0, talp = 0;
         if (jel === 'x') { if (a.tor < 0.9) dar = 1; } else {
-          const fel = a.no <= 0 ? 0 : 1, szines = szam >= 0 || rep >= 0, jo = jel === '#', be = s.phase === 'mutat' ? smooth((s.t - c * 0.05 - sav * 0.012) / 0.22) : mento ? 1 : 0;
+          const fel = a.no <= 0 ? 0 : 1, szines = szam >= 0 || rep >= 0, jo = jel === '#', lat = jo || jel === '_', be = !lat ? 0 : s.phase === 'mutat' ? s.mod ? 1 : smooth((s.t - c * 0.05 - sav * 0.012) / 0.22) : mento ? 1 : 0;
           cel.copy(szam >= 0 ? SAJAT[szam] : rep >= 0 ? REPEDT[rep] : mutat && be > 0 ? (jo ? JO : ROSSZ) : ALAP[(c + sav) % 2]);
           let y = 0;
           if (mutat && !szines && jel !== '!') { y = jo ? be * (0.42 + 0.05 * Math.sin(time * 7 - c * 0.8)) : -0.22 * be; if (jo) talp = be; }

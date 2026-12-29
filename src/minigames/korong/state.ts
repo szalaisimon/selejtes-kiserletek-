@@ -4,7 +4,9 @@ export interface KorongState { kind: 'korong'; phase: 'indul' | 'megy' | 'vege';
   /** Mennyire van felfújva a kiesettek következő buboréka, 0-1. Aki még talpon van, annak -1. */
   l: number[];
   /** A középen dagadó gejzír, 0-1, a végén kipukkad. -1: most nincs. */
-  g: number; }
+  g: number;
+  /** Hol dagad. Az első menetben mindig középen, utána vándorol. */
+  gx: number; gz: number; }
 /** A kamera elfordulása fokban. A kar ehhez igazodik. */
 export const YAW = 28;
 /** Ennyi mp után kezd szűkülni a korong, és ennyi alatt fogy el. */

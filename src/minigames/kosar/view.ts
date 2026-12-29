@@ -1,4 +1,4 @@
-import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from 'three';
+import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace } from 'three';
 import { clamp01, smooth } from '../kozos.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { backdrop, INK, parts, plain, solid } from '../diszlet.ts';
@@ -76,6 +76,15 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
     return { node, iron, rope, h: 0, bump: 0 };
   });
 
+  // Lufi: nyíllal fölfelé. A súlytányérhoz kötve húzza a kosarát.
+  const lufik = Array.from({ length: MAX_WEIGHTS }, () => {
+    const node = new Group(), test = solid(new SphereGeometry(1.15, 32, 24), '#ff9ecb'), csomo = solid(new ConeGeometry(0.2, 0.3, 14), '#ff9ecb'), zsinor = solid(new CylinderGeometry(0.03, 0.03, 1.7, 6), INK), nyil = new Group();
+    test.scale.y = 1.16; test.position.y = 3; csomo.position.y = 1.6; zsinor.position.y = 0.8;
+    const szar = new Mesh(new BoxGeometry(0.24, 0.62, 0.06), plain('#ffffff')), hegy = new Mesh(new ConeGeometry(0.42, 0.5, 3), plain('#ffffff')); szar.position.y = -0.22; hegy.position.y = 0.3; hegy.scale.z = 0.2; nyil.add(szar, hegy); nyil.position.set(0, 3, 1.2);
+    node.add(test, csomo, zsinor, nyil); node.rotation.y = shot.yaw! * Math.PI / 180; node.visible = false; root.add(node);
+    return node;
+  });
+
   return {
     root, shot, background: '#bfe6d8', shadows: true,
     reset() { for (const w of weights) w.h = w.bump = 0; for (const p of ticks) p.k = 0; for (const b of baskets) b.shown = -1; for (const f of floaters) f.dip = f.speed = 0; },
@@ -113,7 +122,9 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
       // Egy oldalon a később jövő súly a korábbi tetejére kerül.
       weights.forEach((w, i) => {
         const l = loads[i];
-        w.node.visible = !!l && !(phase === 'zuhan' && down[l.side] && y[l.side] < GOO - 3);
+        const lufi = lufik[i]; lufi.visible = !!l?.lufi && !(phase === 'zuhan' && down[l.side] && y[l.side] < GOO - 3);
+        if (l) { lufi.position.set((l.side ? 1 : -1) * (SIDE + TRAY.x), y[l.side] + TRAY.y + l.h, 0); lufi.rotation.z = 0.09 * Math.sin(time * 2.3 + i); }
+        w.node.visible = !!l && !l.lufi && !(phase === 'zuhan' && down[l.side] && y[l.side] < GOO - 3);
         if (!l) { w.h = w.bump = 0; return; }
         const under = loads.reduce((n, o, j) => n + (j < i && o.side === l.side ? 1 : 0), 0), out = l.side ? 1 : -1;
         if (w.h > 0 && !l.h) { w.bump = 1; particles.burst(out * (SIDE + TRAY.x), y[l.side] + TRAY.y + under * TALL, 0.9, 6, FOAM, 5); }

@@ -6,6 +6,7 @@ import { BASE, INSET, KILL_POINTS, KING_POINTS, TIMING, type Csik } from '../../
 import { CROWN, dropKind, dropX, dropZ, FLIGHT, FREE, HALF_X, HALF_Z, MAX_LENGTH, pack, SECONDS } from '../../src/minigames/csik/state.ts';
 import { World } from '../../src/server/world.ts';
 import type { WorldEvent } from '../../src/shared/protocol.ts';
+import { ALAKOK, ARANY } from '../../src/minigames/csik/state.ts';
 
 const DT = 1 / 60;
 /** `humans` ember (0-tól), a többi hely bot, `players` fölött üres. */
@@ -186,4 +187,15 @@ test('ki-be lépő játékosok, össze-vissza bemenet: nincs NaN, és mindig vé
     });
     assert.ok(g.w.done);
   }
+});
+
+test('csík: a cseppeső alakot rajzol aranycseppel, és ez meccsenként más sorrendben jön', () => {
+  for (const a of ALAKOK) assert.ok(a.pont.length >= 12 && a.pont.length <= 16 && a.pont.every(([x, z]) => Math.abs(x) < 2.4 && Math.abs(z) < 1.3), a.nev);
+  const sorok = new Set<string>();
+  for (let seed = 1; seed <= 8; seed++) {
+    const w = new World(seed); w.setMode('csik'); let arany = 0, volt = false;
+    while (!w.done) { const van = (w.extra() as { drops: number[] }).drops.some((n) => n && dropKind(n) === ARANY); if (van && !volt) arany++; volt = van; w.step(1 / 60); }
+    assert.ok(arany >= 1, `${arany}`); sorok.add(String((w.rules as unknown as { alakok: number[] }).alakok));
+  }
+  assert.ok(sorok.size >= 6);
 });

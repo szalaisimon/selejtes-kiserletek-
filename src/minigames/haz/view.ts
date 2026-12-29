@@ -1,10 +1,11 @@
-import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Path, RingGeometry, Shape, ShapeGeometry, SphereGeometry } from 'three';
+import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Path, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type MeshStandardMaterial } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { backdrop, ENAMEL, INK, matte, parts, plain, shadowCatcher } from '../diszlet.ts';
 import { Kedv, Rugo, Zapor } from '../formak.ts';
 import { smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
-import { HINGE, LAPOK, spots, TALL, THICK, W, WALL, WIDTH, YAW, type HazState } from './state.ts';
+import { nevtabla } from '../nevtabla.ts';
+import { RITMUSOK, HINGE, LAPOK, spots, TALL, THICK, W, WALL, WIDTH, YAW, type HazState } from './state.ts';
 
 const WHITE = new Color('#ffffff'), FREE = new Color('#f4fcff'), EDGE = new Color('#8fdcff'), BLACK = new Color(INK);
 const FRAME = 0.3, ARC = 48;
@@ -33,6 +34,10 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
   const part = parts(model, 'fedel', 'haz_ures', ...names), masks = names.map((n) => part[n]), lid = part.fedel;
   lid.traverse((o) => { o.castShadow = false; }); // A közelgő veszélyt az egyenletes sötétedés mutatja, nem egy ferde árnyék.
   lid.rotation.order = 'YXZ'; // Előbb tükröz, aztán dől.
+  // Menetenként más színű a ház, és a tábla bemondja, milyen kedve van.
+  const falak = new Set<MeshStandardMaterial>(), HAZSZIN = ['#ffffff', '#ffd9b8', '#c9f2d6', '#ffd0e0', '#fff0a8'].map((c) => new Color(c)), falszin = new Map<MeshStandardMaterial, Color>();
+  for (const m of [...masks, part.haz_ures]) m.traverse((o) => { const a = (o as Mesh).material as MeshStandardMaterial | undefined; if (a?.name === 'zomanc' || a?.name === 'keramia') { if (!falszin.has(a)) falszin.set(a, a.color.clone()); falak.add(a); } });
+  const tabla = await nevtabla(root, RITMUSOK, 0.85, shot); tabla.node.position.set(0, 9, HINGE);
   root.add(await backdrop('haz', shot), shadowCatcher(26, 15, 0, 0, 1), model);
 
   // Az egész lap elsötétül, csak ott világít, ahová ablak érkezik.
@@ -79,7 +84,7 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
   return {
     root, shot, background: '#f3e6d4', shadows: true,
     reset() { flat.fill(0); szedul.fill(0); loccs.clear(); kedv.reset(); pattan.ide(0); shown = ''; shut = 0; hush = false; spin = 1; for (const l of lights) { l.owner = -1; l.pop = 0; } },
-    update({ phase, t, lap, flip, open, turn, fall, step, owner, where, dash }: HazState, { poses, figures, time, dt, particles }: ViewContext) {
+    update({ phase, t, lap, flip, open, turn, fall, step, owner, where, dash, ritmus, round }: HazState, { poses, figures, time, dt, particles }: ViewContext) {
       // Az álló tengelye körül fordul át, mint egy kártyalap: félúton, élével felénk cseréli ki az ablakait.
       if (phase === 'fut' && open && flip !== side && shown) spin = 0;
       side = flip;
@@ -91,6 +96,8 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
         part.haz_ures.visible = !open;
         shut = 1;
       }
+      for (const a of falak) a.color.copy(falszin.get(a)!).multiply(HAZSZIN[round]);
+      tabla.mutat(ritmus, phase === 'var' || (phase === 'fut' && t < 0.7), dt, time);
       const falling = step === 4, danger = falling ? 1 : step / 4;
 
       // Kattanásonként erősebben remeg, zuhanás közben már nem.

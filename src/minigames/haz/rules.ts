@@ -2,12 +2,22 @@ import type { Action } from '../../shared/protocol.ts';
 import { aimAssist } from '../../game/aim.ts';
 import { award, beaten, clamp01, hiba, lassu, lineup, smooth } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
-import { FAR, HINGE, LAPOK, moves, NEAR, PLACES, ROUNDS, SIDE, spots, TALL, W, within, YAW, type HazState, type Where } from './state.ts';
+import { RITMUSOK, FAR, HINGE, LAPOK, moves, NEAR, PLACES, ROUNDS, SIDE, spots, TALL, W, within, YAW, type HazState, type Where } from './state.ts';
 
 /** `first`: az első menet előtti rövid szünet, `wait`: a többi, benne a 3, 2, 1, RAJT, `double`: ennyivel hosszabb az utolsó előtt, amíg a DUPLA! látszik. `fall`: a zuhanás. */
 export const TIMING = { first: 0.5, wait: 2.2, double: 1, digit: 0.6, fall: 0.85, down: 1.1, lift: 0.7, award: 0.8, slide: 1, shut: 1.5, up: 1.8, finale: 2.4 };
 /** A kattanások köze mp-ben: a harmadik után az utolsó köz múlva zuhan. Kicsit mindig más, hogy ne lehessen fejben számolni. */
-const CLICKS: readonly (readonly [min: number, max: number])[] = [[1.5, 1.9], [0.9, 1.3], [0.7, 1.1], [0.5, 0.9]];
+const CLICKS: readonly (readonly (readonly [min: number, max: number])[])[] = [
+  [[1.5, 1.9], [0.9, 1.3], [0.7, 1.1], [0.5, 0.9]],
+  // Kapkodós: sokáig semmi, aztán gyors egymásutánban.
+  [[2.2, 2.7], [0.35, 0.5], [0.35, 0.5], [0.45, 0.7]],
+  // Meggondolja magát: a harmadik kattanás után felemelkedik, mintha elmaradna.
+  [[1.2, 1.6], [0.7, 1], [0.6, 0.9], [1.7, 2.3]],
+  // Húzza az időt: egyre ritkábban kattan.
+  [[0.8, 1.1], [1, 1.4], [1.2, 1.6], [1.1, 1.7]],
+];
+/** Meggondolja magát: a harmadik kattanás után ennyivel indul fölfelé, és ennyi idő alatt ér fel. */
+const VISSZA = { utan: 0.4, ido: 0.6 };
 /** Ennyi fokot dől kattanásonként. */
 const NOTCH = 9;
 /** Ennyi menetben fordul meg a ház: az első kattanás után készülődik, a másodikra átfordul, és minden ablak máshová kerül. Az első menetben sosem. */
@@ -35,6 +45,8 @@ export class Haz implements Rules<HazState> {
   private t = 0;
   private round = 0;
   private lap = -1;
+  /** Menetenként a ritmus: az első mindig a nyikorgós. */
+  private readonly ritmusok: number[];
   private flip = false;
   private open = false;
   /** Melyik menetekben fordul meg a ház. */
@@ -58,8 +70,10 @@ export class Haz implements Rules<HazState> {
     this.minds = actors.map(() => ({ nerve: rng.next(), care: rng.next(), target: 0, start: 0, next: 0, strike: 0, ox: 0, oz: 0 }));
     // Szédülő ház: minden menetben fordul, már az elsőben is.
     this.turning = arena.mutans ? Array.from({ length: ROUNDS }, (_, i) => i) : rng.shuffle(Array.from({ length: ROUNDS - 1 }, (_, i) => i + 1)).slice(0, TURNS);
+    this.ritmusok = arena.mutans ? Array(ROUNDS).fill(0) as number[] : [0, ...rng.shuffle([0, 1, 2, 3])];
     this.begin();
   }
+  private get ritmus(): number { return this.ritmusok[Math.min(this.round, ROUNDS - 1)] % RITMUSOK.length; }
 
   /** Az utolsó menet duplán számít, így az is fordíthat, aki lemaradt. */
   private get last(): boolean { return this.round === ROUNDS - 1; }
@@ -111,7 +125,7 @@ export class Haz implements Rules<HazState> {
 
   state(): HazState {
     return {
-      kind: 'haz', phase: this.phase, t: r(this.t), lap: this.lap, flip: this.flip, open: this.open, turn: this.turn === 2, fall: r(this.fall), step: this.step_, owner: this.owner, where: this.where,
+      kind: 'haz', ritmus: this.ritmus, round: Math.min(this.round, ROUNDS - 1), phase: this.phase, t: r(this.t), lap: this.lap, flip: this.flip, open: this.open, turn: this.turn === 2, fall: r(this.fall), step: this.step_, owner: this.owner, where: this.where,
       dash: this.bodies.map((b) => Math.round((1 - b.cooldown / DASH.cooldown) * 100) / 100),
     };
   }
@@ -174,6 +188,7 @@ export class Haz implements Rules<HazState> {
     if (this.phase === 'var') return 0;
     let f = 0;
     for (const c of this.clicks.slice(0, 3)) f += NOTCH / 90 * smooth((this.t - c) / 0.14);
+    if (this.ritmus === 2) f *= 1 - 0.85 * smooth((this.t - this.clicks[2] - VISSZA.utan) / VISSZA.ido);
     return f + (1 - f) * clamp01((this.t - this.clicks[3]) / TIMING.fall) ** 2.3;
   }
   private get free(): boolean { return this.phase !== 'lent' && !(this.phase === 'fel' && this.t < TIMING.lift); }
@@ -203,7 +218,9 @@ export class Haz implements Rules<HazState> {
     this.open = true;
     this.owner = LAPOK[this.lap].map(() => -1);
     let at = 0;
-    this.clicks = CLICKS.map(([a, b]) => (at += rng.range(a, b)));
+    this.clicks = CLICKS[this.ritmus].map(([a, b]) => (at += rng.range(a, b)));
+    // Fordulás előtt a kapkodós ház is kivárja, hogy észre lehessen venni a készülődést.
+    if (this.turn) { const kell = Math.max(0, 0.9 + this.clicks[0] - this.clicks[1]); for (const k of [1, 2, 3]) this.clicks[k] += kell; }
     if (this.turn) { const late = Math.max(0, this.clicks[1] + RUN - TIMING.fall - this.clicks[3]); this.clicks[2] += late / 2; this.clicks[3] += late; }
     this.enter('fut');
     arena.emit({ type: 'cue', slot: -1, cue: 'ajto' });

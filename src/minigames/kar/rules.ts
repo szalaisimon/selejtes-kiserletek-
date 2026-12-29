@@ -5,7 +5,7 @@ import { onRing } from '../korong/rules.ts';
 import { hiba } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { Arm, HEIGHT, RING, TOUCH, wrap } from './arm.ts';
-import { RADIUS, SCALE, TABLE_Y, TOP, type KarState } from './state.ts';
+import { PROGRAMOK, RADIUS, SCALE, TABLE_Y, TOP, type KarState } from './state.ts';
 
 /** Az asztalon, a gép két oldalán. Elöl kilógnának a képből, hátul a kezelőpult van. */
 const TABLE: Stands = { dive: 0, floor: TABLE_Y, spots: [-3.4, -0.4, 2.6].flatMap((z) => [{ x: 7.8 * SCALE, z: z * SCALE }, { x: -7.8 * SCALE, z: z * SCALE }]) };
@@ -22,6 +22,9 @@ export class Kar implements Rules<KarState> {
   private readonly slip: number[];
   private readonly jumpAt: number[];
   private readonly pressed: number[];
+  /** Menetenként a keverő programja: az első mindig az alap. */
+  private readonly programok: number[];
+  private menet = -1;
 
   constructor(private readonly arena: Arena) {
     this.arm = new Arm(arena.rng, () => arena.actors.flatMap((a, i) => (arena.playing(i) && this.game.up(i) ? [Math.atan2(a.x, a.z)] : [])), arena.mutans);
@@ -29,6 +32,7 @@ export class Kar implements Rules<KarState> {
     this.game = new Kieses(arena, TABLE, () => this.restart(), RADIUS);
     this.slip = arena.actors.map(() => arena.rng.next());
     this.pressed = arena.actors.map(() => 9);
+    this.programok = [0, ...arena.rng.shuffle([1, 2, 3])];
     this.restart();
   }
 
@@ -86,12 +90,14 @@ export class Kar implements Rules<KarState> {
   }
   state(): KarState {
     const { phase, t } = this.game, { angle, speed, want } = this.arm, r = (n: number) => Math.round(n * 1000) / 1000;
-    return { kind: 'kar', phase, t: r(t), angle: r(angle), speed: phase === 'megy' ? r(speed) : 0, want: r(want), rush: this.arm.rush, votes: [] };
+    return { kind: 'kar', program: this.program, phase, t: r(t), angle: r(angle), speed: phase === 'megy' ? r(speed) : 0, want: r(want), rush: this.arm.rush, votes: [] };
   }
+  private get program(): number { return this.programok[Math.max(0, this.menet) % PROGRAMOK.length]; }
   /** Mindig más mögül indul, így nem ugyanaz ugrik elsőnek. */
   private restart(): void {
     const { arena } = this, slots = arena.actors.map((_, i) => i).filter(arena.playing), p = this.spawn(slots.length ? arena.rng.pick(slots) : 0);
-    this.arm.reset(Math.atan2(p.x, p.z));
+    this.menet++;
+    this.arm.reset(Math.atan2(p.x, p.z), arena.mutans ? 0 : this.program);
     this.jumpAt.fill(LEAD);
   }
 }

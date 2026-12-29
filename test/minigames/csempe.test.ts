@@ -7,6 +7,7 @@ import { BIR, CELPONT, Csempe, MENETEK, PIRULA, SZORZO, TIMING } from '../../src
 import { hanyas, N, OSZLOP, SAV, type CsempeState } from '../../src/minigames/csempe/state.ts';
 import type { Arena } from '../../src/minigames/rules.ts';
 import { World } from '../../src/server/world.ts';
+import { latszik, MUTATOK } from '../../src/minigames/csempe/state.ts';
 
 const DT = 1 / 60;
 function game(seed: number, n = 4, humans = 0, fajta?: (slot: number) => Fajta) {
@@ -214,4 +215,18 @@ describe('csempe: Csempejárat', () => {
     assert.ok(moho.nyert < 0.5, JSON.stringify(moho));
     for (const e of [koveto, vak, moho]) assert.ok(e.holt < 0.12, `${e.holt}`);
   });
+});
+
+test('csempe: a bemutató menetenként más, és mindegyik minden csempét megmutat legalább 0,6 mp-ig', () => {
+  MUTATOK.forEach((m, mod) => MENETEK.forEach(({ mutat }) => {
+    for (let c = 0; c < OSZLOP; c++) for (let s = 0; s < SAV; s++) {
+      let ideig = 0; for (let k = 0; k < 1; k += 0.005) if (latszik(mod, k, c, s)) ideig += 0.005 * mutat * m.szor;
+      assert.ok(ideig > 0.6, `${m.nev} ${c} ${s} ${ideig}`);
+    }
+  }));
+  for (let seed = 1; seed <= 6; seed++) {
+    const w = new World(seed); w.setMode('csempe'); const sor: number[] = [];
+    while (!w.done) { const s = w.extra() as CsempeState; sor[s.round] = s.mod; if (s.phase === 'megy' && s.t < 1) assert.ok(!s.tiles.includes('_')); w.step(1 / 60); }
+    assert.equal(sor[0], 0); assert.equal(new Set(sor).size, 3);
+  }
 });

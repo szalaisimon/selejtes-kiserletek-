@@ -4,7 +4,8 @@ import { backdrop, flatten, parts, shadowCatcher } from '../diszlet.ts';
 import { forgas, Kedv, Rugo, Zapor, zsele } from '../formak.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { smooth } from '../kozos.ts';
-import { LOWEST, SAFE_Z, TOP, type PresState } from './state.ts';
+import { gepszem, nevtabla, type Arckifejezes } from '../nevtabla.ts';
+import { KEDVEK, LOWEST, SAFE_Z, TOP, type PresState } from './state.ts';
 
 /** A préstalp mérete és a tárgylemez teteje: art/labor/pres.py. */
 const WIDTH = 18.4, DEPTH = 5, GLASS = 0.085;
@@ -23,6 +24,8 @@ function szal(): CylinderGeometry {
   return g;
 }
 /** Ilyen magasan szakadnak el a szálak, és hol tapadnak a figurához képest. */
+/** Milyen arcot vág a prés az egyes kedvében. */
+const ARCOK: Arckifejezes[] = [{ nyit: 0.45, szemold: 0, gyors: 0 }, { nyit: 1.2, szemold: 0.3, gyors: 7 }, { nyit: 0.62, szemold: -0.42, gyors: 1.3 }, { nyit: 1.1, szemold: -0.25, gyors: 0 }, { nyit: 1, szemold: 0.15, gyors: 2.4 }];
 const SZAKAD = 4.2, TAPAD = [[-0.8, 0.5], [0.1, -0.3], [0.75, 0.65]] as const;
 
 /** A tárgylemez alatti lámpa ablaka: két végén félkörös sáv, éppen akkora, mint a talp. */
@@ -46,6 +49,9 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
   const szalak = COLORS.map((c) => TAPAD.map(() => { const m = new Mesh(sg, zsele(c)); m.visible = false; return m; })), loccs = new Zapor(80, 'csepp', 0.9), kedv = new Kedv(COLORS.length);
   root.add(back, model, glow, shadowCatcher(24, 11, 0, GLASS, -1.4), ...spots, ...nyomok, ...szalak.flat(), loccs.mesh);
 
+  const szem = gepszem(press, 0.62), tabla = await nevtabla(root, KEDVEK.map((k) => k.nev), 0.95, shot);
+  szem.node.position.set(0, 1.25, DEPTH / 2 + 0.12); tabla.node.position.set(0, 9.4, 3);
+
   const lapos = COLORS.map(() => 0);
   /** Visszapukkanás: túllendül, egy pillanatra hosszúra nyúlik. */
   const pukk = COLORS.map(() => new Rugo(0, 2.4, 0.24)), szedul = COLORS.map(() => 0), nyomas = COLORS.map(() => new Rugo(0, 3, 0.25)), kintVolt = COLORS.map(() => false);
@@ -56,9 +62,13 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
   return {
     root, shot, background: '#f0dcd2', shadows: true,
     reset() { lapos.fill(0); szedul.fill(0); shake = 0; hit = false; volt = false; elozo = 'be'; vissza.ide(0); loccs.clear(); kedv.reset(); for (const q of [...pukk, ...nyomas]) q.ide(0); },
-    update({ phase, t, height, where, close }: PresState, { poses, figures, time, dt, particles }: ViewContext) {
+    update({ phase, t, height, where, close, kedv: melyik }: PresState, { poses, figures, time, dt, particles }: ViewContext) {
       const danger = phase === 'ereszkedik' ? Math.min(1, (TOP - height) / (TOP - LOWEST)) : 0;
       shake += dt * (10 + 40 * danger);
+      // Lefelé les a zsákmányra, csapáskor összeszorítja a szemét. A tábla a beállás alatt és az elején bemondja, milyen kedve van.
+      const alatt = poses.filter((_, i) => where[i] === 'alatt'), kire = alatt.length ? alatt.reduce((s, p) => s + p.x, 0) / alatt.length / 7 : 0;
+      szem.mutat(phase === 'lent' ? { nyit: 0.12, szemold: -0.5, gyors: 0 } : ARCOK[melyik], kire, -0.75, dt, time);
+      tabla.mutat(melyik, phase === 'be' || (phase === 'ereszkedik' && t < 0.9), dt, time);
       loccs.update(dt);
       const valaki = where.includes('lapos');
       if (phase === 'lent' && !hit) vissza.lok(5.5);

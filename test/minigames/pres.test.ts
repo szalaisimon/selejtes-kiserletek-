@@ -5,6 +5,8 @@ import { CLOSE, ROUNDS, TIMING, WINDOW } from '../../src/minigames/pres/rules.ts
 import { SAFE_Z, type PresState } from '../../src/minigames/pres/state.ts';
 import { World } from '../../src/server/world.ts';
 import { MODES } from '../../src/shared/modes.ts';
+import { World as Vilag } from '../../src/server/world.ts';
+import { KEDVEK, type PresState as Pr } from '../../src/minigames/pres/state.ts';
 
 const DT = 1 / 60, LIMIT = MODES.find((m) => m.id === 'pres')!.seconds;
 function game(seed: number, players = 4, humans = 0) {
@@ -48,7 +50,7 @@ describe('prés: szabályok', () => {
     assert.ok(until(g, () => g.state().phase === 'lent') < 0.9);
     until(g, () => g.state().phase === 'fel'); assert.deepEqual(g.scores(), [0, 0, 0, 0, 0, 0]);
   });
-  test('a csapás ideje nem kerül a kijelzőhöz', () => assert.deepEqual(Object.keys(game(1).state()).sort(), ['close', 'height', 'kind', 'phase', 't', 'where']));
+  test('a csapás ideje nem kerül a kijelzőhöz', () => assert.deepEqual(Object.keys(game(1).state()).sort(), ['close', 'height', 'kedv', 'kind', 'phase', 't', 'where']));
   test('az utolsó menet dupla: előtte DUPLA!, 3, 2, 1, RAJT, és kétszeres pont jár', () => {
     const g = game(5, 4, 4), seen: (number | null)[] = [], menet = () => (g.w.rules as unknown as { round: number }).round;
     until(g, () => menet() === ROUNDS - 1); assert.deepEqual(g.scores(), [0, 0, 0, 0, 0, 0], 'aki sosem ugrik, nem kap semmit');
@@ -124,4 +126,14 @@ test('prés: nincs biztos recept: se az azonnal ugró, se a mindig kiváró, se 
     }
     assert.ok(won / N < 0.5, `${nev}: ${won / N}`);
   }
+});
+
+test('prés: az első menet álmos, utána három különböző kedve jön a négyből', () => {
+  const volt = new Set<number>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const w = new Vilag(seed); w.setMode('pres'); const sor: number[] = [];
+    while (!w.done) { const { kedv } = w.extra() as Pr; if (sor.at(-1) !== kedv) sor.push(kedv); w.step(1 / 60); }
+    assert.equal(sor.length, 4); assert.equal(sor[0], 0); assert.equal(new Set(sor).size, 4); sor.forEach((k) => volt.add(k));
+  }
+  assert.equal(volt.size, KEDVEK.length);
 });

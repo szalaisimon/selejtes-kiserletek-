@@ -3,7 +3,7 @@ import type { Action, Effect } from '../../shared/protocol.ts';
 import { award, beaten, clamp01, smooth, hiba } from '../kozos.ts';
 import type { Arena, Rules } from '../rules.ts';
 import { ATLAG, Fej, type Ugyesseg } from './bot.ts';
-import { CSUSZAS, ESIK, HULLAM_Z, LEPES, lepesZ, MAGAS, savX, TELE, UGRAS, type KiomlottState, type Sor } from './state.ts';
+import { CSUSZAS, ESIK, HULLAM_Z, LEPES, lepesZ, MAGAS, savX, minta, SZAKASZ, SZAKASZOK, TELE, UGRAS, type KiomlottState, type Sor } from './state.ts';
 
 export const TIMING = { be: 2.6, vege: 3.2, csend: 0.7, elnyel: 0.8, botlik: 0.5 };
 /** Legkésőbb ekkor vége a futásnak, akárhányan vannak még. */
@@ -53,6 +53,10 @@ export class Kiomlott implements Rules<KiomlottState> {
   private readonly fej: Fej[];
   sorok: Sor[] = [];
   private kovetkezo = 0;
+  /** A szakaszok sorrendje, a mostani, hányadik soránál tart, és fordítva indult-e. */
+  private szakaszok: number[] = [];
+  private szakasz = { mi: 0, k: SZAKASZ, t: false };
+  private kapu: KiomlottState['kapu'] = null;
   /** A kiesettek kért akadályai (1 alacsony, 2 magas), és mikor dobott mindegyikük utoljára. */
   private readonly kert: number[];
   private readonly dobott: number[];
@@ -154,7 +158,7 @@ export class Kiomlott implements Rules<KiomlottState> {
     const r = (n: number) => Math.round(n * 100) / 100;
     return {
       kind: 'kiomlott', phase: this.phase, t: r(this.t), ut: r(this.ut), v: r(this.v), n: this.n, sav: this.sav, lepes: this.lepes,
-      csuszik: this.futo.map((f) => f.csusz > 0), ved: this.futo.map((f) => r(f.ved)), sorok: this.sorok.map((s) => ({ ...s, s: r(s.s), esik: r(s.esik) })),
+      csuszik: this.futo.map((f) => f.csusz > 0), ved: this.futo.map((f) => r(f.ved)), kapu: this.kapu && { s: r(this.kapu.s), mi: this.kapu.mi }, sorok: this.sorok.map((s) => ({ ...s, s: r(s.s), esik: r(s.esik) })),
     };
   }
 
@@ -167,9 +171,19 @@ export class Kiomlott implements Rules<KiomlottState> {
       const s = Math.max(this.kovetkezo, utolso ? utolso.s + koz : elol + 2.4 * v);
       if (s > elol + ELORE * v) { this.kovetkezo = s; return; }
       this.kovetkezo = 0;
-      const id = this.id++, vegyes = id >= (this.arena.mutans ? 2 : 6) && rng.chance(0.2 + 0.45 * this.nehez);
-      // Először egy alacsony, aztán egy magas: így magától kiderül a két gomb.
-      this.sorok.push({ id, s, m: id < 2 ? id * TELE : vegyes ? rng.int(1, 2 ** this.n - 2) : rng.chance(0.5) ? TELE : 0, by: -1, esik: 0 });
+      const id = this.id++, sz = this.szakasz;
+      // Először egy alacsony, aztán egy magas: így magától kiderül a két gomb. A negyedik után jön az első kapu.
+      let m = id < 2 ? id * TELE : rng.chance(0.5) ? TELE : 0;
+      if (id >= (this.arena.mutans ? 2 : 4)) {
+        if (sz.k >= SZAKASZ) {
+          if (!this.szakaszok.length) this.szakaszok = rng.shuffle(SZAKASZOK.map((_, i) => i)).sort((a, b) => Number(a === sz.mi) - Number(b === sz.mi));
+          Object.assign(sz, { mi: this.szakaszok.shift()!, k: 0, t: rng.chance(0.5) });
+          this.kapu = { s: s - 0.42 * RES * v, mi: sz.mi };
+        }
+        m = sz.mi ? minta(sz.mi, sz.k, this.n, sz.t) : this.n > 1 && rng.chance(0.45 + 0.35 * this.nehez) ? rng.int(1, 2 ** this.n - 2) : m;
+        sz.k++;
+      }
+      this.sorok.push({ id, s, m, by: -1, esik: 0 });
     }
   }
   private id = 0;

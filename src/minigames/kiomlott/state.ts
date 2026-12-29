@@ -19,6 +19,17 @@ export interface Sor {
   /** Aki bedobta, vagy -1. */ by: number; /** Ennyi mp múlva ér földet; 0, ha már ott van. */ esik: number;
 }
 export const TELE = 63;
+/** A pálya szakaszai: mindegyik egy kapuval kezdődik, amire ki van írva, milyen minta jön. */
+export const SZAKASZOK = ['ZŰRZAVAR', 'LÉPCSŐ', 'CIKCAKK', 'SAKKTÁBLA', 'TRIPLÁK'] as const;
+/** Ennyi sorból áll egy szakasz. */
+export const SZAKASZ = 6;
+/** A `mi` szakasz `k`-adik sora `n` sávon: a magas sávok bitjei. A ZŰRZAVAR véletlen, azt a szabály sorsolja. `t`: fordítva indul. */
+export function minta(mi: number, k: number, n: number, t: boolean): number {
+  const sok = n > 1, telik = (x: boolean) => (x !== t ? TELE : 0);
+  if (mi === 1 && sok) { const b = (1 << (k % (n - 1) + 1)) - 1; return t ? (2 ** n - 1) & ~b : b; } // Sávonként tolódik a határ.
+  if (mi === 3 && sok) return (2 ** n - 1) & (k % 2 === (t ? 1 : 0) ? 0b010101 : 0b101010);
+  return mi === 4 ? telik(k % 6 < 3) : telik(k % 2 === 0);
+}
 
 export interface KiomlottState {
   kind: 'kiomlott';
@@ -33,4 +44,6 @@ export interface KiomlottState {
   /** Éppen csúszik. */ csuszik: boolean[];
   /** Most mászott vissza a hullámból: ennyi mp-ig még semmi sem árt neki. */ ved: number[];
   sorok: Sor[];
+  /** A legutóbb kirakott kapu: hol áll, és melyik szakasz (`SZAKASZOK`) kezdődik ott. */
+  kapu: { s: number; mi: number } | null;
 }

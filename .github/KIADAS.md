@@ -1,14 +1,11 @@
-## Újdonságok az 1.7.0-ban
+## Újdonságok az 1.8.0-ban
 
-**Szilveszteri kiadás**
+- **Folyamatos sorsolás** - a kártyadob minden gépen simán pörög, akkor is, ha a Windowsban az akkumulátorkímélő kikapcsolja az animációkat.
+- **Egyetlen bemelegítés** - a döntő bemelegítése csak a próbában megy le, egyszer. Élesben azonnal indul a játék.
+- **Savtorony újratervezve** - nagy, álló küzdőtér, ahol van hely pattogni. A letört polcok visszanőnek, két oldalról pedig savágyúk lőnek, előre jelezve.
+- **Nagymosás új csapdája** - a mérges mosólabda. Ha gurul, ugord át, ha pattan, fuss át alatta. Az óriászokni is gyakrabban jön.
 
-- **VIP indít** - az elsőként csatlakozó telefon a VIP, csak nála van INDÍTÁS gomb. Így senki sem marad le, aki még csatlakozna. Ha végleg elmegy, a legrégebben csatlakozott örökli.
-- **Újévi kiegészítők** - 2027-es szemüveg, parti sapka, cilinder és csokornyakkendő. Minden figurának kettő jár, a telefonon választhattok.
-- **Szorosabb döntő** - senki sem indul hatnál több élettel, és kettőnél nagyobb hátránnyal sem.
-- **Mutáns-kötélhúzás** - minden menetben új csapatok.
-- **Gyorsabb este** - a bábuk gyorsabban lépkednek, és a döntő bemelegítése élesben kimarad, ha a próbában már végignéztétek.
-- **Nem vész el a játszma** - futó játszmából csak két gyors Esc lép ki, és ha egy játék elromlana, a tábla akkor is megmarad.
-- **Leárazott új jele** egy árcédula.
+Az 1.7.0 szilveszteri újdonságai is benne vannak: VIP-indítás, újévi kiegészítők, szorosabb döntő, új csapatok a kötélhúzásban.
 
 ## Melyiket töltsd le?
 

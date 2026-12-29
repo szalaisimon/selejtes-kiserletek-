@@ -5,7 +5,7 @@ import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { glow } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
-import { HOP, LEAP, pace, type BekaState } from './rules.ts';
+import { HOP, LEAP, pace, REST, type BekaState } from './rules.ts';
 
 /** A négy tavirózsalevél helye a vízen. A maszkok ezek között cserélnek. */
 const place = (i: number) => (i - 1.5) * 6.3;
@@ -105,7 +105,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
   // Mikor ért utoljára a levélre egy maszk: ettől rogy meg, és ettől fut szét a gyűrű a vízen.
   const landed = masks.map(() => -9);
   let last = { phase: '', t: 0, from: 0, to: 0 };
-  const status = gauge(root, 0, 7.75, -9.6, 7.4, 1.25, 9);
+  const status = gauge(root, 0, 8.32, -9.6, 7.4, 1, 9);
   // Ritka szentjánosbogarak a kép két szélén.
   const flies = [[-9.4, 4.4, -1], [-8.2, 6.6, -4], [9.5, 3.9, -1], [8.3, 7.2, -5], [-10.6, 2.9, -3]].map(([x, y, z], i) => ({ x, y, z, i, light: glow(root, '#fff0a0', 1), core: oval(root, '#fff3b8', 0, 0, 0, 0.07) }));
   for (const f of flies) f.core.castShadow = false;
@@ -146,12 +146,13 @@ export async function loadBeka(): Promise<View<BekaState>> {
                   ? 'ITT VAGYOK!'
                   : 'FIGYELJ!')
       );
-      if (last.phase === 'swap' && (!swap || t < last.t)) landed[last.from] = landed[last.to] = time;
+      const kesz = pace(round) - REST;
+      if (swap && t >= kesz && (last.phase !== 'swap' || last.t < kesz || last.t > t)) landed[from] = landed[to] = time;
       if (jump && t >= 0.92 && (last.phase !== 'jump' || last.t < 0.92)) landed[from] = landed[to] = time;
       if (show && t >= 1.66 && (last.phase !== 'show' || last.t < 1.66)) landed[f] = time;
       last = { phase, t, from, to };
       const victim = ctx.poses.findIndex((p, i) => p.shown && picks[i] !== f);
-      const k = swap ? smooth(t / pace(round)) : 0,
+      const k = swap ? smooth(t / kesz) : 0,
         hop = leap(t, HOP.from, HOP.to - HOP.from);
       const arc = Math.sin(Math.PI * k);
       const watch = show || reveal ? place(f) : jump || swap ? place(from) + (place(to) - place(from)) * (jump ? hop.k : k) : 0;
@@ -170,12 +171,12 @@ export async function loadBeka(): Promise<View<BekaState>> {
         const long = Math.abs(to - from) > 1,
           bend = long ? Math.min(1, arc * 1.7) : arc;
         const since = time - landed[i],
-          squash = s ? 0 : Math.exp(-11 * since) * Math.cos(26 * since);
+          squash = s && k < 1 ? 0 : Math.exp(-11 * since) * Math.cos(26 * since);
         const speed = s * dir * arc;
         const tall = 1 - 0.13 * squash + 0.05 * Math.abs(speed);
         g.position.set(
           place(i) + s * (place(to) - place(from)) * k,
-          lift * 3.1 + (s > 0 ? (long ? 1.05 : 0.7) : s < 0 ? 3.35 : 0) * bend,
+          lift * 2.75 + (s > 0 ? (long ? 1.05 : 0.7) : s < 0 ? 3.35 : 0) * bend,
           PAD_Z + (s > 0 ? (long ? 3.1 : 2.2) : s < 0 ? -1.9 : 0) * bend
         );
         g.rotation.z = -speed * 0.2 - lift * 0.1;
@@ -225,7 +226,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
           // A maszk tetejére kerülnek: ott a fejeken ülő békák sem takarják el őket.
           const x = place(choice) + (pile.indexOf(i) - (pile.length - 1) / 2) * 0.92,
             slide = smooth(t / 0.3),
-            top = 4.35 + 3.1 * (choice === f ? pop(t / 0.22) : 0);
+            top = 4.3 + 2.75 * (choice === f ? pop(t / 0.22) : 0);
           bet.position.set(p.x + (x - p.x) * slide, 0.5 + (top - 0.5) * slide + 1.2 * Math.sin(slide * Math.PI), p.z + (PAD_Z + 0.9 - p.z) * slide);
           bet.scale.setScalar(1.35);
           bet.rotation.x = -0.3;

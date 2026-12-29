@@ -5,6 +5,8 @@ import type { Arena, Rules } from '../rules.ts';
 export const swaps = [4, 6, 8, 10, 12];
 /** Egy csere hossza mp-ben. Az első menet a leglassabb, az utolsó még éppen követhető. */
 export const pace = (r: number) => 0.39 - r * 0.028;
+/** Ennyit pihennek a maszkok minden csere végén, a csere idején belül: ettől válik el szemmel az egyik csere a másiktól. */
+export const REST = 0.05;
 /** Az átszökés: a két maszk megemelkedik, a béka `from`-kor ugrik, `to`-kor ér földet, aztán a maszkok lecsapódnak. */
 export const HOP = { from: 0.34, to: 0.62, end: 1.05 };
 /** A leleplezés: a tévedők békái egymás után pattannak ki, `gap` mp-enként. */

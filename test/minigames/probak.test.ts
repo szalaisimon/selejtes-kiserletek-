@@ -6,7 +6,7 @@ import { ALLO, BAJ, BANAN, CSERES, TURELEM, UTON, csuszos, jelzes, kioszt, lep, 
 import { sikalas } from '../../src/minigames/mosoda/phone.ts';
 import { HOP, LEAP, pace } from '../../src/minigames/beka/rules.ts';
 import { ORIAS, GUMI, EGYEDI, INGA, LEBEG, celja, CSEL, DOB, JEG, VALTOZATOK, CSAPAS, athalad, blocks, band, ertek, korOf, needle, param, sweep } from '../../src/minigames/karate/state.ts';
-import { guess, optimum } from '../../src/minigames/csirke/flight.ts';
+import { guess, kibont as kibontSzel, MADARAK, optimum } from '../../src/minigames/csirke/flight.ts';
 import { flight } from '../../src/minigames/csirke/rules.ts';
 import { csomag, foltok, initial, kibont as kocsi, LAPOK, percent, SAR, vehicles } from '../../src/minigames/mosoda/state.ts';
 import { measure } from '../../src/minigames/vagas/area.ts';
@@ -517,4 +517,18 @@ test('mosoda: hat kocsi, tizenkét foltrend, és a telefon ugyanazt látja, mint
     if (!fok) rendek.add(f.map((x) => x[2]).join());
   }
   assert.ok(rendek.size >= 10, `${rendek.size}`);
+});
+
+test('csirke: négy madárból három repül meccsenként, a legjobb szög a madártól nem függ, a hossz igen, és a telefon ugyanazt számolja', () => {
+  const volt = new Set<number>();
+  for (let seed = 1; seed <= 10; seed++) {
+    const w = new World(seed); w.setMode('csirke'); const sor: number[] = [];
+    while (!w.done) { const s = w.extra(); assert.ok(s?.kind === 'csirke'); assert.deepEqual(kibontSzel(turn(w).param), { madar: s.madar, wind: s.wind }); assert.ok(s.wind && Math.abs(s.wind) <= 15); if (sor.length === s.round) sor.push(s.madar); w.step(1 / 60); }
+    assert.equal(new Set(sor).size, 3); sor.forEach((m) => volt.add(m));
+  }
+  assert.equal(volt.size, MADARAK.length);
+  for (const wind of [-15, -6, 1, 9, 15]) MADARAK.forEach((_, m) => {
+    const legjobb = flight(optimum(wind), wind, m).meters; assert.ok(legjobb <= 101, `${legjobb} m kilóg a mérőszalagról`);
+    for (let a = 10; a <= 80; a++) assert.ok(legjobb >= flight(a, wind, m).meters - 0.02);
+  });
 });

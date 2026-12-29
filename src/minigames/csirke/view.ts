@@ -5,20 +5,24 @@ import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { smooth } from '../kozos.ts';
 import type { Shot, View } from '../view.ts';
 import type { CsirkeState } from './rules.ts';
-import { flight, guess, windText, optimum } from './flight.ts';
+import { flight, guess, MADARAK, windText, optimum } from './flight.ts';
 
 /** A tanya színei. Telített csak a játékos lehet. */
 const FA = '#ecd9bd', FA2 = '#cfb08c', VAJ = '#ffe8b8';
 /** Ahogy a rajtnál áll: a mérőszalag nullája, 10 méter 2,1 egység. */
 const NULLA = -9.5, METER = 0.21;
 
-function chicken(parent: Group, color: string) {
-  const bird = put(parent, new Group());
-  oval(bird, white, 0, 0.79, 0, 0.92, 0.72, 0.68);
+/** A négy madár ugyanaz a váz: más a tolla, a csőre és a farka. */
+function chicken(parent: Group, color: string, madar: number) {
+  const bird = put(parent, new Group()), toll = [white, '#b98260', '#ffe066', '#4d5f78'][madar], pulyka = madar === 1, csibe = madar === 2, pingvin = madar === 3;
+  if (pingvin) { oval(bird, white, 0.2, 0.7, 0, 0.8, 0.6, 0.6); oval(bird, '#ffb45e', 0.42, 0.98, 0, 0.36, 0.18, 0.4); }
+  if (pulyka) for (let j = -3; j <= 3; j++) { oval(bird, j % 2 ? '#e8a05e' : '#8c4f3a', -0.82, 1.3 + 0.5 * Math.cos(j * 0.45), j * 0.34, 0.12, 0.72, 0.24).rotation.x = j * 0.42; oval(bird, '#fff0cf', -0.86, 1.3 + 1.02 * Math.cos(j * 0.45), j * 0.34 + 0.5 * Math.sin(j * 0.42), 0.12, 0.13, 0.15); }
+  oval(bird, toll, 0, 0.79, 0, 0.92, 0.72, 0.68);
   const head = put(bird, new Group(), 0.49, 1.42, 0);
-  oval(head, white, 0, 0, 0, 0.57);
-  oval(head, '#e49c88', 0.36, -0.37, 0, 0.16, 0.24, 0.135);
-  oval(head, '#ffe0a2', 0.49, -0.11, 0, 0.38, 0.16, 0.27);
+  oval(head, toll, 0, 0, 0, 0.57);
+  if (pingvin) for (const d of [-1, 1]) oval(head, white, 0.2, -0.02, d * 0.2, 0.42, 0.4, 0.33);
+  if (!csibe && !pingvin) oval(head, pulyka ? '#e0574a' : '#e49c88', 0.36, pulyka ? -0.5 : -0.37, 0, 0.16, pulyka ? 0.4 : 0.24, 0.135);
+  oval(head, csibe || pingvin ? '#ff9f45' : '#ffe0a2', 0.49, -0.11, 0, 0.38, 0.16, 0.27);
   const wings = [];
   for (const d of [-1, 1]) {
     oval(head, ink, 0.19, 0.12, d * 0.51, 0.133);
@@ -29,8 +33,8 @@ function chicken(parent: Group, color: string) {
     wings.push(wing);
     box(head, ink, 0.2, 0.31, d * 0.42, 0.36, 0.078, 0.12, 0.03).rotation.z = -0.42;
   }
-  for (let j = 0; j < 3; j++) {
-    oval(bird, white, -0.8, 1.06, 0.15 * (j - 1), 0.23, 0.57, 0.17).rotation.z = 0.42 + j * 0.34;
+  if (!pulyka) for (let j = 0; j < 3; j++) {
+    oval(bird, toll, -0.8, 1.06, 0.15 * (j - 1), 0.23, 0.57, 0.17).rotation.z = 0.42 + j * 0.34;
   }
   // Sál és sapka a gazdája színében: repülés közben is látszik, melyik kié.
   const sal = rim(bird, color, 0.36, 1.02, 0, 0.46, 0.15);
@@ -103,7 +107,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
     for (const v of csikok) v.castShadow = false;
     const dots = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.085));
     const trail = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.14));
-    return { g, hammer, flag, distance, mark, line, savk, sav, csikok, dots, trail, angle: 45, tol: 0, ig: 0, puff: splash(g, '#ffe5ac'), ...chicken(g, color) };
+    return { g, hammer, flag, distance, mark, line, savk, sav, csikok, dots, trail, angle: 45, tol: 0, ig: 0, puff: splash(g, '#ffe5ac'), madarak: MADARAK.map((_, m) => chicken(g, color, m)) };
   });
   return {
     root, shot, shadows: true, premium: true, background: '#dcebdc',
@@ -117,7 +121,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
       const short = Math.min(...landed),
         longest = Math.max(...landed);
       // A táblák egyszerre nyílnak, amikor már mindenki földet ért: addig egyik sem lóg más pályájára.
-      const mind = Math.max(0, ...s.distances.map((d, i) => (d >= 0 ? flight(s.angles[i], s.wind).duration : 0)));
+      const mind = Math.max(0, ...s.distances.map((d, i) => (d >= 0 ? flight(s.angles[i], s.wind, s.madar).duration : 0)));
       const revenge = reveal && s.t > 4.5 && short < longest;
       // Lengve áll be, erős szélben vízszintesen lobog.
       szel += (s.wind - szel) * (1 - Math.exp(-dt * 3));
@@ -138,19 +142,20 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
       status(
         reveal && s.t >= 3.37
           ? 'IDEÁLIS SZÖG   ' + optimum(s.wind) + '°'
-          : windText(s.wind) + (s.phase === 'active' ? '   ·   ' + Math.max(0, s.ido - Math.floor(s.t)) + ' mp' : '')
+          : MADARAK[s.madar].nev + '   ·   ' + windText(s.wind) + (s.phase === 'active' ? '   ·   ' + Math.max(0, s.ido - Math.floor(s.t)) + ' mp' : '')
       );
 
       poses.forEach((p, i) => {
         const lane = lanes[i],
-          { g, hammer, flag, distance, bird, head, feet, wings, mark, savk, sav, csikok, dots, line, trail, puff } = lane;
+          { g, hammer, flag, distance, madarak, mark, savk, sav, csikok, dots, line, trail, puff } = lane, { bird, head, feet, wings } = madarak[s.madar];
+        madarak.forEach((m, j) => (m.bird.visible = j === s.madar));
         g.visible = p.shown;
         if (!p.shown) return;
         g.position.z = p.z;
         const d = s.distances[i],
           a = s.angles[i];
         lane.angle += (a - lane.angle) * (1 - Math.exp(-dt * 13));
-        const f = flight(a, s.wind);
+        const f = flight(a, s.wind, s.madar);
         const t = reveal && d >= 0 ? s.t - 0.34 : -1,
           u = Math.max(0, Math.min(f.duration, t));
         const landedAt = t - f.duration,
@@ -168,7 +173,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
         const eject = s.phase === 'active' ? smooth((s.t - 0.048 * i) / 0.54) : reveal ? 1 : 0;
         const launch = reveal && d >= 0 ? pulse(s.t, 0.02, 0.22) : 0;
         const x = -9.5 + Math.max(0, f.x(u)) * 0.21 * (1 - walk);
-        const base = (small ? 0.76 : 0.98) * eject;
+        const base = (small ? 0.76 : 0.98) * eject * MADARAK[s.madar].meret;
         bird.scale.set(base * (1 + 0.25 * squash), base * (1 - 0.39 * squash + 0.13 * bounce - 0.21 * launch), base);
         bird.position.set(
           x - (1 - eject) * 2.1 - peck * 0.49,
@@ -182,7 +187,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
           0
         );
         const pitch = flying
-          ? Math.atan2(30 * Math.sin((a * Math.PI) / 180) - 20 * u, Math.abs(30 * Math.cos((a * Math.PI) / 180) + s.wind * u)) *
+          ? Math.atan2(MADARAK[s.madar].v * Math.sin((a * Math.PI) / 180) - 20 * u, Math.abs(MADARAK[s.madar].v * Math.cos((a * Math.PI) / 180) + s.wind * u)) *
             0.52
           : 0;
         bird.rotation.set(0, -turn * Math.PI, pitch - 0.22 * march - 0.31 * peck + 0.055 * Math.sin(time * 5 + i), 'YXZ');
@@ -219,7 +224,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
                   ? 'Wave'
                   : null;
         // Csak becslés: a sáv széle a szög állítása közben végig vándorol, a közepe nem a valódi hossz.
-        const cel = eject === 1 && !reveal, g2 = guess(a, s.wind, s.t), puha = 1 - Math.exp(-dt * 11);
+        const cel = eject === 1 && !reveal, g2 = guess(a, s.wind, s.t, s.madar), puha = 1 - Math.exp(-dt * 11);
         savk.visible = cel && s.phase === 'active';
         if (savk.visible) {
           lane.tol += (g2.from - lane.tol) * (lane.ig ? puha : 1); lane.ig += (g2.to - lane.ig) * (lane.ig ? puha : 1);
@@ -227,7 +232,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
           sav.position.x = x0 + w / 2; sav.scale.x = Math.max(0.001, w * nyit);
           csikok.forEach((v, j) => { const u = ((j + time * 0.35) % 9) / 9; v.position.x = x0 + w * (0.5 + (u - 0.5) * nyit); v.scale.set(Math.min(1, Math.min(u, 1 - u) * 12) + 0.001, 1, 0.62); });
         } else lane.ig = 0;
-        const preview = flight(lane.angle, s.wind);
+        const preview = flight(lane.angle, s.wind, s.madar);
         dots.forEach((v, j) => {
           const at = 0.12 + j * 0.13;
           v.visible = cel && at < preview.duration * 0.55;

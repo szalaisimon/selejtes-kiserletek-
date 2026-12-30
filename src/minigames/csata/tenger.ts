@@ -131,15 +131,16 @@ export function tenger() {
     return { node, belso, t, vit, zaszlo, lyukak, hordo, hr, szikra, kor, villan: 0 };
   });
   // Ágyúk a gazdájuk színében, meg a zsoldosé csontszínben.
-  const agyuk = [...COLORS, '#e9dfc4'].map((c) => { const node = new Group(), cso = new Group(), t = agyutest(c); root.add(node); test(node, h, t.talp); const cs = test(cso, h, t.cso); node.add(cso); return { node, cso, anyag: cs.anyag, rug: 0 }; });
+  const agyuk = [...COLORS, '#e9dfc4'].map((c) => { const node = new Group(), cso = new Group(), t = agyutest(c); root.add(node); test(node, h, t.talp); const cs = test(cso, h, t.cso); node.add(cso); return { node, cso, anyag: cs.anyag, rug: 0, iv: 0, c: 0 }; });
 
   // Célív: pettyek a gazda színében, a végén célkereszt.
   const PETTY = 20, m4 = new Matrix4(), petty = new InstancedMesh(new SphereGeometry(0.17, 8, 6), jel('#ffffff', 1, { elol: true }), 7 * PETTY), pettyker = new InstancedMesh(new SphereGeometry(0.25, 8, 6), jel(TUS, 1, { elol: true }), 7 * PETTY), szin = new Color();
   petty.frustumCulled = pettyker.frustumCulled = false; petty.renderOrder = 9; pettyker.renderOrder = 8; for (let i = 0; i < 7; i++) for (let k = 0; k < PETTY; k++) petty.setColorAt(i * PETTY + k, szin.set(COLORS[i] ?? '#fff6da')); root.add(pettyker, petty);
-  const celok = [...COLORS, '#fff6da'].map((c) => { const g = new Group(), k = new Mesh(new RingGeometry(0.62, 0.86, 28), jel(c, 1, { elol: true })), s = new Mesh(new RingGeometry(0.54, 0.96, 28), jel(TUS, 1, { elol: true })); s.renderOrder = 8; k.renderOrder = 9; g.add(s, k); root.add(g); return { g, k }; });
+  const celok = [...COLORS, '#fff6da'].map((c) => { const g = new Group(), k = new Mesh(new RingGeometry(0.62, 0.86, 28), jel(c, 1, { elol: true })), s = new Mesh(new RingGeometry(0.54, 0.96, 28), jel(TUS, 1, { elol: true })); s.renderOrder = 8; k.renderOrder = 9; g.add(s, k); g.userData.nyers = true; root.add(g); return { g, k }; });
 
-  const golyok = Array.from({ length: 18 }, () => { const node = new Group(), t = test(node, h, [{ g: golyo, c: '#ffffff', s: 0.36 }], { izzik: 0.5, vonal: 1.3 }), cs = new Mesh(kup(0.33, 2.3, 10).rotateX(Math.PI).translate(0, -1.15, 0), jel('#ffffff', 0.65)); node.add(cs); root.add(node); node.visible = false; return { node, t, cs, id: -1 }; });
+  const golyok = Array.from({ length: 18 }, () => { const node = new Group(), t = test(node, h, [{ g: golyo, c: '#ffffff', s: 0.36 }], { izzik: 0.5, vonal: 1.3 }), cs = new Mesh(kup(0.33, 2.3, 10).rotateX(Math.PI).translate(0, -1.15, 0), jel('#ffffff', 0.65)); node.add(cs); root.add(node); node.visible = false; node.userData.nyers = true; return { node, t, cs, id: -1 }; });
   const orias = test(root, h, [{ g: golyo, c: '#fff2a0', s: 1.1 }, ...Array.from({ length: 7 }, (_, i): Darab => ({ g: kup(0.55, 2.6, 8), c: i % 2 ? '#ef5a3c' : '#ffb13d', p: [-1.1 - 0.3 * (i % 3), Math.sin(i * 0.9) * 0.7, Math.cos(i * 0.9) * 0.7], r: [0, 0, Math.PI / 2] }))], { izzik: 0.8, vonal: 1.6 });
+  orias.node.userData.nyers = true;
   const bumm = new Robbanasok(h, 10); root.add(bumm.root);
   const shot: Shot = { x: 0, y: 5.6, z: 0, width: 33, height: 17.4, pitch: 5, fov: 26 };
   let elozo: (number | null)[] = [null, null], kov = 0;
@@ -170,11 +171,13 @@ export function tenger() {
         const n = szine(k.ki), a = agyuk[n], p = hajohely(k, letszam[k.cs], ora), i = irany(k.cs), sul = k.cs === vesztes ? smooth((s.t - 2) / 2.2) : 0;
         a.node.visible = true; a.rug = Math.max(0, a.rug - dt * 4);
         a.node.position.set(p.x + i * (1.0 - 0.45 * a.rug), p.y + 0.68 - 9 * sul, 0.75); a.node.scale.x = i; a.node.rotation.z = p.dol;
-        const c = k.c ?? 0; a.cso.rotation.z = 0.5 + 0.35 * c; a.cso.scale.setScalar(1 + 0.13 * c + (k.c === null ? 0 : 0.03 * Math.sin(ctx.time * 40) * c)); a.anyag.uniforms.villan.value = k.c === null ? 0 : 0.35 * c * (0.5 + 0.5 * Math.sin(ctx.time * 26));
-        if (k.c === null || s.sz !== 'megy') return;
-        const x1 = celpont(k.cs, k.c, ora + HAJO.ido), cel = hajo(1 - k.cs, ora + HAJO.ido), rajta = Math.abs(x1 - cel.x) < HAJO.fel, x0 = p.x + i * 1.9, y0 = p.y + 1.45, y1 = rajta ? cel.y + 2.9 : 0;
-        for (let q = 1; q < PETTY; q++) { const e = iv(x0, y0, x1, y1, q / PETTY), r = 0.7 + 0.5 * q / PETTY; petty.setMatrixAt(db, m4.makeScale(r, r, r).setPosition(e.x, e.y, 2.4)); pettyker.setMatrixAt(db, m4); petty.setColorAt(db++, szin.set(COLORS[k.ki] ?? '#fff6da')); }
-        const o = celok[n]; o.g.visible = true; o.g.position.set(x1, y1, 2.5); o.g.scale.setScalar(rajta ? 1.25 + 0.12 * Math.sin(ctx.time * 18) : 0.7);
+        // A cső követi a töltést, lövés után pedig visszaereszkedik. Az ív nem villan: kinő, és a lövés után elfogy.
+        const lo = k.c !== null && s.sz === 'megy', c = a.c += ((k.c ?? 0) - a.c) * (1 - Math.exp(-dt * (k.c === null ? 9 : 45))); a.iv = clamp01(a.iv + dt * (lo ? 9 : -9));
+        a.cso.rotation.z = 0.5 + 0.35 * c; a.cso.scale.setScalar(1 + 0.13 * c + (k.c === null ? 0 : 0.03 * Math.sin(ctx.time * 40) * c)); a.anyag.uniforms.villan.value = k.c === null ? 0 : 0.35 * c * (0.5 + 0.5 * Math.sin(ctx.time * 26));
+        if (!a.iv) return;
+        const x1 = celpont(k.cs, k.c ?? c, ora + HAJO.ido), cel = hajo(1 - k.cs, ora + HAJO.ido), rajta = Math.abs(x1 - cel.x) < HAJO.fel, x0 = p.x + i * 1.9, y0 = p.y + 1.45, y1 = rajta ? cel.y + 2.9 : 0;
+        for (let q = 1; q < PETTY; q++) { const e = iv(x0, y0, x1, y1, q / PETTY), r = (0.7 + 0.5 * q / PETTY) * clamp01(a.iv * 2 - q / PETTY); petty.setMatrixAt(db, m4.makeScale(r, r, r).setPosition(e.x, e.y, 2.4)); pettyker.setMatrixAt(db, m4); petty.setColorAt(db++, szin.set(COLORS[k.ki] ?? '#fff6da')); }
+        const o = celok[n]; o.g.visible = true; o.g.position.set(x1, y1, 2.5); o.g.scale.setScalar(Math.max(0.01, a.iv * (rajta ? 1.25 + 0.12 * Math.sin(ctx.time * 18) : 0.7)));
       });
       petty.count = pettyker.count = db; petty.instanceMatrix.needsUpdate = pettyker.instanceMatrix.needsUpdate = true; if (petty.instanceColor) petty.instanceColor.needsUpdate = true;
       // Golyók: aki eltűnt, az becsapódott.

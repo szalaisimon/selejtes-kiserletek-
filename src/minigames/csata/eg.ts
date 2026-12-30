@@ -50,10 +50,10 @@ export function eg() {
   test(root, h, d);
   const zaszlok = [0, 1].map((cs) => { const g = new Group(); g.position.set(-irany(cs) * 12.2, 0, -1.8); root.add(g); test(g, h, [{ g: rud(0.12, 0.14, 7), c: '#c9b48f', p: [0, 3.4, 0] }, { g: golyo, c: '#ffcf6b', p: [0, 7, 0], s: 0.26 }]); const z = lobogo(g, 3.4, 2.4, cs, 0.4); z.mesh.position.set(irany(cs) * 1.75, 5.6, 0); return z; });
 
-  const ijak = [...COLORS, '#fff6da'].map((c) => ij(root, h, c));
+  const ijak = [...COLORS, '#fff6da'].map((c) => ({ ...ij(root, h, c), a: 0, huzva: 0, iv: 0 }));
   const PETTY = 13, m4 = new Matrix4(), szin = new Color(), petty = new InstancedMesh(new SphereGeometry(0.13, 8, 6), jel('#ffffff', 1, { elol: true }), 7 * PETTY), pk = new InstancedMesh(new SphereGeometry(0.2, 8, 6), jel(TUS, 1, { elol: true }), 7 * PETTY);
   petty.frustumCulled = pk.frustumCulled = false; petty.renderOrder = 9; pk.renderOrder = 8; for (let i = 0; i < 7 * PETTY; i++) petty.setColorAt(i, szin); root.add(pk, petty);
-  const nyilak = Array.from({ length: 26 }, () => { const node = new Group(), t = nyilvesszo(node, h, '#ffffff', 1.15), cs = new Mesh(kup(0.13, 2.8, 8).rotateZ(Math.PI / 2).translate(-1.9, 0, 0), jel('#ffffff', 0.6)); node.add(cs); node.visible = false; root.add(node); return { node, t, cs, id: -1 }; });
+  const nyilak = Array.from({ length: 26 }, () => { const node = new Group(), t = nyilvesszo(node, h, '#ffffff', 1.15), cs = new Mesh(kup(0.13, 2.8, 8).rotateZ(Math.PI / 2).translate(-1.9, 0, 0), jel('#ffffff', 0.6)); node.add(cs); node.visible = false; node.userData.nyers = true; root.add(node); return { node, t, cs, id: -1 }; });
   const rajok = [...Array.from({ length: 10 }, () => denever(root, h, 0)), ...Array.from({ length: 6 }, () => denever(root, h, 1)), ...Array.from({ length: 4 }, () => denever(root, h, 2))];
 
   // A Savsárkány: fej, nyakfodor, hét gerincízület tüskékkel, a végén farokbuzogány.
@@ -63,9 +63,9 @@ export function eg() {
   const fd: Darab[] = [{ g: golyo, c: TESTE, s: [1.35, 1.05, 1.05] }, { g: kocka(1.7, 0.72, 1.25, 0.3), c: TESTE, p: [1.45, 0.02, 0] }, { g: golyo, c: TESTE, p: [2.25, 0.28, 0.3], s: 0.3 }, { g: golyo, c: TUS, p: [2.45, 0.34, 0.42], s: 0.11 }];
   for (const o of [-1, 1]) fd.push({ g: kup(0.27, 1.9, 7), c: '#fff1c9', p: [-0.75, 1.25, o * 0.55], r: [0, 0, 0.85] }, { g: golyo, c: '#fdffd8', p: [0.55, 0.62, o * 0.72], s: [0.42, 0.4, 0.3] }, { g: golyo, c: '#e2574c', p: [0.72, 0.62, o * 0.93], s: [0.17, 0.27, 0.13] }, { g: kocka(0.95, 0.2, 0.24, 0.08), c: '#241748', p: [0.5, 1.0, o * 0.78], r: [0, 0, -0.35] });
   for (let i = 0; i < 6; i++) fd.push({ g: alak([[0, 0.42], [1.45, 0.1], [0, -0.42]], 0.12, 0.03), c: TUSKE, p: [-0.75, 0, 0], r: [0, 0, Math.PI - 1.25 + i * 0.5] });
-  for (let i = 0; i < 5; i++) fd.push({ g: kup(0.12, 0.4, 5), c: '#ffffff', p: [0.85 + i * 0.34, -0.42, 0.5], r: [Math.PI, 0, 0] });
+  for (let i = 0; i < 5; i++) fd.push({ g: kup(0.12, 0.4, 5), c: '#ffffff', p: [0.85 + i * 0.34, -0.42, 0.5], r: [Math.PI, 0, 0] }, { g: kup(0.12, 0.4, 5), c: '#ffffff', p: [0.85 + i * 0.34, -0.42, -0.5], r: [Math.PI, 0, 0] });
   const fejt = test(fej, h, fd, { vonal: 1.7 }), all = new Group(); all.position.set(0.35, -0.55, 0); fej.add(all);
-  test(all, h, [{ g: kocka(1.85, 0.42, 1.05, 0.2), c: HAS, p: [0.85, -0.18, 0] }, ...Array.from({ length: 4 }, (_, i): Darab => ({ g: kup(0.11, 0.36, 5), c: '#ffffff', p: [0.65 + i * 0.36, 0.14, 0.42] }))], { vonal: 1.5 });
+  test(all, h, [{ g: kocka(1.85, 0.42, 1.05, 0.2), c: HAS, p: [0.85, -0.18, 0] }, ...Array.from({ length: 8 }, (_, i): Darab => ({ g: kup(0.11, 0.36, 5), c: '#ffffff', p: [0.65 + (i % 4) * 0.36, 0.14, i < 4 ? 0.42 : -0.42] }))], { vonal: 1.5 });
   const tuz = test(all, h, [{ g: golyo, c: '#caff4a', p: [1.1, 0.25, 0], s: [0.55, 0.32, 0.35] }], { izzik: 1, vonal: 0 });
   const izek = Array.from({ length: IZULET - 1 }, (_, i) => { const r = 1.02 - i * 0.075, g = new Group(), utolso = i === IZULET - 2; sark.add(g);
     const t = test(g, h, [{ g: golyo, c: TESTE, s: [1.15 * r, r, r] }, { g: golyo, c: HAS, p: [0, -0.28 * r, 0.12 * r], s: [1.02 * r, 0.8 * r, 0.94 * r] }, { g: alak([[-0.5, 0], [-0.75, 1.0], [0.45, 0]], 0.14, 0.03), c: TUSKE, p: [0, 0.82 * r, 0], s: r }, ...(utolso ? [{ g: alak([[0.2, 0.3], [-1.3, 1.0], [-0.9, 0], [-1.3, -1.0], [0.2, -0.3]], 0.2, 0.05), c: TUSKE, p: [-0.4, 0, 0] } as Darab] : [])], { vonal: 1.5 });
@@ -73,6 +73,10 @@ export function eg() {
     const sz = i === 1 ? [-1, 1].map((o) => { const w = new Group(); w.position.set(0, 0.5, o * 0.7); g.add(w); test(w, h, [{ g: alak([[0.5, 0], [0.9, 2.4], [-0.3, 4.6], [-1.0, 3.2], [-2.1, 3.3], [-2.0, 2.0], [-3.0, 1.6], [-1.6, 0.6], [-0.6, 0]], 0.08, 0.03), c: o > 0 ? '#7b58c8' : '#5a3fa0' }], { vonal: 1.5, ketoldalas: true }); return { w, o }; }) : [];
     return { g, t, sz }; });
   const orias = nyilvesszo(root, h, '#ffffff', 3.4), farok = new Mesh(kup(0.9, 11, 12).rotateZ(Math.PI / 2).translate(-6, 0, 0), jel('#fff2a0', 0.75)); orias.node.parent!.add(farok);
+  // Forduláskor a hossztengelye körül gördül át, mint egy madár, fejtől a farokig hullámban.
+  for (const g of [fej, ...izek.map((i) => i.g)]) { g.rotation.order = 'ZYX'; g.userData.nyers = true; }
+  const gordul = new Float32Array(IZULET), hempereg = (i: number, a: number, dt: number) => { const cel = Math.cos(a) < 0 ? Math.PI : 0, m = Math.PI * dt / 0.28; return gordul[i] = gordul[i] < 0 ? cel : gordul[i] + Math.max(-m, Math.min(m, cel - gordul[i])); };
+  orias.node.userData.nyers = farok.userData.nyers = true;
   const bumm = new Robbanasok(h, 12); root.add(bumm.root);
   const shot: Shot = { x: 0, y: 6.2, z: 0, width: 27.6, height: 16.4, pitch: 2, fov: 26 };
   let elet = 1, fv = 0, robbant = 0, kov = 0, tatva = 0;
@@ -80,19 +84,23 @@ export function eg() {
 
   return {
     root, shot, bumm, background: '#2c2a70',
-    reset() { bumm.clear(); for (const o of [...nyilak, ...rajok]) { o.id = -1; o.node.visible = false; } elet = 1; robbant = 0; },
+    reset() { bumm.clear(); for (const o of [...nyilak, ...rajok]) { o.id = -1; o.node.visible = false; } elet = 1; robbant = 0; gordul.fill(-1); for (const o of ijak) o.a = o.huzva = o.iv = 0; },
     update(s: CsataState, ctx: ViewContext, szine: (ki: number) => number) {
       const dt = ctx.dt; bolt.u.ido.value = s.ora * 0.12; for (const z of zaszlok) z.ido.value = s.ora;
       for (const i of ijak) i.node.visible = false;
       let db = 0;
       for (const k of s.harcosok) {
-        const n = szine(k.ki), o = ijak[n], x = ijhely(k), a = k.c ?? (irany(k.cs) > 0 ? 0.35 : Math.PI - 0.35), huz = k.c === null ? 0 : 1;
-        o.node.visible = true; o.node.position.set(x + Math.cos(a) * 0.95, EG.vall + Math.sin(a) * 0.75 - (huz ? 0 : 0.55), Z); o.node.scale.setScalar(1.15); o.node.rotation.z = a; o.huz(huz * (0.94 + 0.06 * Math.sin(ctx.time * 22))); o.nyil.node.visible = huz > 0;
+        const n = szine(k.ki), o = ijak[n], x = ijhely(k), nyug = irany(k.cs) > 0 ? 0.35 : Math.PI - 0.35, cel = k.c !== null;
+        // Célzáskor az íj azonnal követi az ujjat, elengedés után utánaleng, és úgy ereszkedik vissza.
+        o.a = o.a === 0 ? nyug : o.a + ((k.c ?? nyug) - o.a) * (1 - Math.exp(-dt * (cel ? 40 : 7)));
+        o.huzva += ((cel ? 1 : 0) - o.huzva) * (1 - Math.exp(-dt * (cel ? 22 : 60))); o.iv = clamp01(o.iv + dt * (cel && s.sz === 'megy' ? 9 : -9));
+        const a = o.a, huz = o.huzva;
+        o.node.visible = true; o.node.position.set(x + Math.cos(a) * 0.95, EG.vall + Math.sin(a) * 0.75 - 0.55 * (1 - huz), Z); o.node.scale.setScalar(1.15); o.node.rotation.z = a; o.huz(huz * (0.94 + 0.06 * Math.sin(ctx.time * 22))); o.nyil.node.visible = cel;
         const p = ctx.poses[k.ki];
         if (p) { const c = Math.cos(a), z = Math.sin(a), hx = -0.19 - 0.75 * huz; kezek[0].set(o.node.position.x + c * hx, o.node.position.y + z * hx, Z); kezek[1].set(o.node.position.x + c * 0.42, o.node.position.y + z * 0.42, Z); p.hold = { points: c > 0 ? [new Vector3().copy(kezek[1]), new Vector3().copy(kezek[0])] : [new Vector3().copy(kezek[0]), new Vector3().copy(kezek[1])], lean: 0.12 * huz, away: 0 }; }
-        if (k.c === null || s.sz !== 'megy') continue;
+        if (!o.iv) continue;
         // A pettyek a nyíl valódi útját mutatják.
-        for (let q = 0; q < PETTY; q++) { const t = 0.06 + q * 0.03, px = x + Math.cos(a) * (0.9 + EG.nyil * t), py = EG.vall + Math.sin(a) * (0.9 + EG.nyil * t) - EG.g / 2 * t * t, r = 1.25 - 0.045 * q; petty.setMatrixAt(db, m4.makeScale(r, r, r).setPosition(px, py, 1.2)); pk.setMatrixAt(db, m4); petty.setColorAt(db++, szin.set(COLORS[k.ki] ?? '#fff6da')); }
+        for (let q = 0; q < PETTY; q++) { const t = 0.06 + q * 0.03, px = x + Math.cos(a) * (0.9 + EG.nyil * t), py = EG.vall + Math.sin(a) * (0.9 + EG.nyil * t) - EG.g / 2 * t * t, r = (1.25 - 0.045 * q) * clamp01(o.iv * 2 - q / PETTY); petty.setMatrixAt(db, m4.makeScale(r, r, r).setPosition(px, py, 1.2)); pk.setMatrixAt(db, m4); petty.setColorAt(db++, szin.set(COLORS[k.ki] ?? '#fff6da')); }
       }
       petty.count = pk.count = db; petty.instanceMatrix.needsUpdate = pk.instanceMatrix.needsUpdate = true; if (petty.instanceColor) petty.instanceColor.needsUpdate = true;
       for (const n of nyilak) if (n.id >= 0 && !s.golyok.some((g) => g.id === n.id)) { n.id = -1; n.node.visible = false; }
@@ -119,8 +127,8 @@ export function eg() {
         const halott = vege && s.t > 1.5, u = halott ? s.t - 1.5 : 0, zuh = u * u * 3.2; tatva += ((Math.sin(s.ora * 1.7) > 0.3 || fv > 0 || halott ? 1 : 0.15) - tatva) * Math.min(1, dt * 8);
         if (!vege || s.t < 0.1) robbant = 0;
         const hol = (i: number) => { const p = gerinc(sd.o, i, sd.b), q = gerinc(sd.o + 0.05, i, sd.b); return { ...p, a: Math.atan2(q.y - p.y, q.x - p.x) }; };
-        const f = hol(0), bal = Math.cos(f.a) < 0; fej.position.set(f.x, f.y - zuh, 0.3); fej.rotation.z = f.a + (halott ? u * 1.5 : 0); fej.scale.set(1.12, bal ? -1.12 : 1.12, 1.12); all.rotation.z = -0.62 * tatva; tuz.node.visible = tatva > 0.6; fejt.anyag.uniforms.villan.value = fv;
-        izek.forEach(({ g, t, sz }, i) => { const p = hol(i + 1); g.position.set(p.x, p.y - zuh * (1 - i * 0.05), -0.05 * i); g.rotation.z = p.a; g.scale.y = Math.cos(p.a) < 0 ? -1 : 1; t.anyag.uniforms.villan.value = fv * 0.8; for (const { w, o } of sz) w.rotation.x = o * (0.55 + 0.6 * Math.sin(ctx.time * 6.5)); g.visible = robbant < i + 1; });
+        const f = hol(0); fej.position.set(f.x, f.y - zuh, 0.3); fej.rotation.z = f.a + (halott ? u * 1.5 : 0); fej.rotation.x = hempereg(0, f.a, dt); fej.scale.setScalar(1.12); all.rotation.z = -0.62 * tatva; tuz.node.visible = tatva > 0.6; fejt.anyag.uniforms.villan.value = fv;
+        izek.forEach(({ g, t, sz }, i) => { const p = hol(i + 1); g.position.set(p.x, p.y - zuh * (1 - i * 0.05), -0.05 * i); g.rotation.z = p.a; g.rotation.x = hempereg(i + 1, p.a, dt); t.anyag.uniforms.villan.value = fv * 0.8; for (const { w, o } of sz) w.rotation.x = o * (0.55 + 0.6 * Math.sin(ctx.time * 6.5)); g.visible = robbant < i + 1; });
         fej.visible = robbant < IZULET;
         // Vesztekor a farkától a fejéig végigrobban.
         if (halott) while (robbant < IZULET && u > (robbant + 0.5) * 0.14) { const i = IZULET - 1 - robbant, o = i ? izek[i - 1].g : fej; bumm.add(o.position.x, o.position.y, 1.2, i ? 2.3 : 5.2); ctx.particles.burst(o.position.x, o.position.y, 1, 8, i % 2 ? '#d8f56a' : '#ff9ac4', 9); robbant++; izek.forEach(({ g }, n) => { if (n + 1 >= i) g.visible = false; }); if (!i) fej.visible = false; }

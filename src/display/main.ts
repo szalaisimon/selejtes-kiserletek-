@@ -774,7 +774,8 @@ async function start() {
   }
   message(null);
   kesz = true;
-  stage.onvagas = () => atmenet.csap();
+  // Az éles csatában a felvonások közt a saját függönye takar.
+  stage.onvagas = () => { if (match?.mode !== CSATA.id || match.screen !== 'play') atmenet.csap(); };
   if (query.has('palya')) rehearse(query, (m, time) => { left = time; showMatch(m); tick(); }); else connect();
   previous = performance.now();
   requestAnimationFrame(frame);

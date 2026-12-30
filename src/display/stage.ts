@@ -555,7 +555,7 @@ export class Stage {
   private elozoShot: Shot | null = null;
   private vagas(shot: Shot): void {
     const e = this.elozoShot;
-    if (e && this.mode.id !== 'csata' && Math.hypot(shot.x - e.x, shot.y - e.y, shot.z - e.z) + 40 * Math.abs(Math.log(shot.width / e.width)) + 0.3 * Math.abs(shot.pitch - e.pitch) > 5) { this.onvagas(); this.sima.tiszta(); }
+    if (e && Math.hypot(shot.x - e.x, shot.y - e.y, shot.z - e.z) + 40 * Math.abs(Math.log(shot.width / e.width)) + 0.3 * Math.abs(shot.pitch - e.pitch) > 5) { this.onvagas(); this.sima.tiszta(); }
     this.elozoShot = { ...shot };
   }
 

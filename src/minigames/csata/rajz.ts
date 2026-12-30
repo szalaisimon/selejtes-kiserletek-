@@ -127,7 +127,7 @@ export class Robbanasok {
       const node = new Group(), anyag = manga(h, { izzik: 0.55 }), vonal = tus(0.9);
       const gombok = Array.from({ length: 8 }, (_, i) => { const a = i * 2.4, k = i ? 0.75 : 0, o = new Group(); o.add(new Mesh(g, vonal), new Mesh(g, anyag)); node.add(o); return { o, x: Math.cos(a) * k, y: Math.sin(a) * k * 0.9 + 0.1, z: Math.sin(a * 1.7) * 0.4, r: i ? 0.42 + 0.2 * ((i * 3) % 4) / 4 : 0.8 }; });
       const csillag = new Mesh(tuskuszal, jel('#ffffff')), keret = new Mesh(tuskuszal, jel(TUS)); csillag.position.z = 1.3; keret.position.z = 1.25; csillag.renderOrder = 12; keret.renderOrder = 11; node.add(keret, csillag);
-      node.visible = false; this.root.add(node);
+      node.visible = false; node.userData.nyers = true; this.root.add(node);
       return { node, anyag, gombok, csillag, keret, t: 9, r: 1, zold: false };
     });
   }

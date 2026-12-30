@@ -16,27 +16,48 @@ const PONTOK = [FELVONASOK[1].pont, FELVONASOK[2].pont, FELVONASOK[3].pont, SUGA
 /** A nagy csata feliratai: szembenállás, felvonáscímek, csapatállás, telitalálatok, hős. A 3D-kép fölött ülnek, és csak akkor nyúlnak a laphoz, ha tényleg változik valami. */
 export class CsataFelirat {
   private lap = make('cs-lap'); private hud = make('cs-hud'); private be = make('cs-be');
+  private fuggony = make('cs-fuggony', '<i></i>'); private fuggonyHol = 1; private zaras = 0;
+  private readonly nyugodt = matchMedia('(prefers-reduced-motion:reduce)');
   private kulcs = ''; private hudKulcs = ''; private csikKulcs = ''; private beig = 0;
   /** Az előre betöltött arcképek. */
   private readonly kepek = COLORS.map((_, i) => Object.assign(new Image(), { src: `/portre/${i}.webp` }));
 
-  constructor(private root: HTMLElement, private nev: (slot: number) => string) { root.append(this.hud, this.be, this.lap); }
+  constructor(private root: HTMLElement, private nev: (slot: number) => string) { root.append(this.hud, this.be, this.fuggony, this.lap); this.hud.classList.add('el'); this.fuggony.hidden = true; }
 
   private arc(ki: number): string { return ki < 0 ? ZSOLDOS : `<i class="cs-kep" style="--c:${COLORS[ki]}"><img src="${this.kepek[ki].src}" alt=""></i>`; }
   private mutat(kulcs: string, osztaly: string, html: () => string): void {
     if (kulcs === this.kulcs) return;
-    this.kulcs = kulcs; this.lap.className = `cs-lap ${osztaly}`; this.lap.innerHTML = html();
+    this.kulcs = kulcs;
+    // A régi lap nem tűnik el: a saját mozdulatával kimegy, közben már jön az új.
+    const regi = this.lap;
+    this.lap = make(`cs-lap ${osztaly}`, html());
+    if (!regi.firstChild || this.nyugodt.matches) regi.replaceWith(this.lap);
+    else { regi.classList.add('ki'); regi.after(this.lap); setTimeout(() => regi.remove(), 340); }
+  }
+  /** Díszletcsere két felvonás között: a függöny az előző végén csapódik be, és a következő címe alatt húzódik el. A játék órájára jár. */
+  private takar(s: CsataState): void {
+    const be = s.sz === 'vege' && s.fel < 3 && !s.proba, ki = s.sz === 'cim' && s.fel > 1 && !s.proba, u = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+    /** -1: még balra kint, 0: takar, 1: jobbra elment. */
+    const hol = be ? -1 + u((0.5 - s.left) / 0.42) : ki ? u((s.t - 0.12) / 0.46) : 1, van = Math.abs(hol) < 1;
+    if (hol === this.fuggonyHol) return; this.fuggonyHol = hol;
+    this.fuggony.hidden = !van;
+    if (van) { if (this.nyugodt.matches) this.fuggony.style.opacity = String(1 - Math.abs(hol)); else this.fuggony.style.transform = `translateX(${(hol * 150).toFixed(2)}vw) skewX(-9deg)`; }
   }
 
   /** `tabla`: a labortáblán még csak bejelentjük. `s`: maga a csata. Egyik sem: minden eltűnik. */
   draw(tabla: boolean, s: CsataState | null, now: number): void {
     const van = tabla || !!s;
-    if (this.root.hidden === van) this.root.hidden = !van;
-    if (!van) { if (this.kulcs) { this.kulcs = this.hudKulcs = this.csikKulcs = ''; this.lap.innerHTML = this.hud.innerHTML = this.be.innerHTML = ''; } return; }
-    if (tabla) { this.hud.hidden = true; this.mutat('hir', 'hir', () => '<div class="cs-sugarak"></div><div class="cs-szalag a"><b>FÉLIDŐ!</b></div><div class="cs-szalag b"><b>JÖN A NAGY CSATA</b></div><p>KÉT CSAPAT · HÁROM FELVONÁS · EGY SAVKIRÁLY</p>'); return; }
+    if (!van) {
+      if (this.root.hidden) return;
+      if (!this.zaras) { this.zaras = now + 340; this.mutat('', '', () => ''); this.hud.classList.add('el'); this.be.innerHTML = ''; this.fuggony.hidden = true; this.fuggonyHol = 1; }
+      if (now > this.zaras) { this.root.hidden = true; this.hudKulcs = this.csikKulcs = ''; this.hud.innerHTML = ''; }
+      return;
+    }
+    this.zaras = 0; this.root.hidden = false;
+    if (tabla) { this.hud.classList.add('el'); this.mutat('hir', 'hir', () => '<div class="cs-sugarak"></div><div class="cs-szalag a"><b>FÉLIDŐ!</b></div><div class="cs-szalag b"><b>JÖN A NAGY CSATA</b></div><p>KÉT CSAPAT · HÁROM FELVONÁS · EGY SAVKIRÁLY</p>'); return; }
     if (!s) return;
     if (now > this.beig && this.be.firstChild) this.be.innerHTML = '';
-    this.allas(s);
+    this.allas(s); this.takar(s);
     const f = FELVONASOK[s.fel], gazda = s.pont[0] + s.pont[1];
     /** Ennyit ér most a felvonás, a döntetlenekből maradt pontokkal együtt. */
     const er = PONTOK.slice(0, s.sz === 'sugar' ? 4 : s.fel).reduce((a, b) => a + b, 0) - gazda;
@@ -56,7 +77,7 @@ export class CsataFelirat {
 
   /** Két sáv felül, középen az idő és a pontok. A fekete-fehér a csapaté, a színes jelek a játékosoké. */
   private allas(s: CsataState): void {
-    const kell = !['vs', 'dij', 'cim', 'robban'].includes(s.sz); this.hud.hidden = !kell; if (!kell) return;
+    const kell = !['vs', 'dij', 'cim', 'robban'].includes(s.sz); if (this.hud.classList.contains('el') === kell) this.hud.classList.toggle('el', !kell); if (!kell) return;
     const kulcs = `${s.fel}${s.sz === 'sugar'}${s.pont}${s.harcosok.map((h) => h.ki)}`;
     if (kulcs !== this.hudKulcs) {
       this.hudKulcs = kulcs; this.csikKulcs = '';

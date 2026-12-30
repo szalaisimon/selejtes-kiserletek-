@@ -12,11 +12,11 @@ export class Atmenet {
   /** `rajzol`: kirajzolja a mostani, még régi jelenetet. A váltás előtt kell hívni. */
   elkap(rajzol: () => void): void {
     if (document.hidden) return;
-    const { canvas } = this.g, h = this.kep.getBoundingClientRect(), k = Math.min(1, 1280 / Math.max(1, this.kep.width));
+    const { canvas } = this.g, k = Math.min(1, 1280 / Math.max(1, this.kep.width));
     rajzol();
     canvas.width = Math.max(1, Math.round(this.kep.width * k)); canvas.height = Math.max(1, Math.round(this.kep.height * k));
     this.g.drawImage(this.kep, 0, 0, canvas.width, canvas.height);
-    Object.assign(this.doboz.style, { left: `${h.left}px`, top: `${h.top}px`, width: `${h.width}px`, height: `${h.height}px` });
+    this.helyre();
     this.megy([[0, 0], [118, 0], [106, 100], [0, 100]]);
   }
   /** Vágás ugyanabban a játékban: a régi képet már nem lehet elkapni, ezért festék csapódik elé, és az húzódik el. */
@@ -24,7 +24,7 @@ export class Atmenet {
     if (document.hidden) return;
     const { canvas } = this.g;
     canvas.width = canvas.height = 2; this.g.fillStyle = '#10201f'; this.g.fillRect(0, 0, 2, 2);
-    Object.assign(this.doboz.style, { left: '0', top: '0', width: '100%', height: '100%' });
+    this.helyre();
     this.megy([[0, 0], [118, 0], [106, 100], [0, 100]]);
   }
   /** A próba kis képéből nő ki az éles kör. */
@@ -34,6 +34,11 @@ export class Atmenet {
     this.kep.animate([{ transformOrigin: '0 0', transform: `translate(${elotte.left - m.left}px,${elotte.top - m.top}px) scale(${elotte.width / m.width},${elotte.height / m.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: IDO, easing: GORBE });
   }
 
+  /** Pontosan a kép fölé: a próbában az csak a képernyő egy része. */
+  private helyre(): void {
+    const h = this.kep.getBoundingClientRect();
+    Object.assign(this.doboz.style, { left: `${h.left}px`, top: `${h.top}px`, width: `${h.width}px`, height: `${h.height}px` });
+  }
   private megy(alak: [number, number][]): void {
     for (const a of this.futnak) a.cancel();
     const kepe = this.g.canvas, sav = this.doboz.querySelector('i')!, poli = (tol: number) => `polygon(${alak.map(([x, y]) => `${x ? x - tol : -20}% ${y}%`).join()})`;

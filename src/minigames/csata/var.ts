@@ -76,15 +76,17 @@ export function var3() {
   const karok = [-1, 1].map((o) => { const g = new Group(); g.position.set(o * 2.7, 0.1, 0.7); test1.add(g); test(g, h, [{ g: golyo, c: ZOLD, p: [o * 0.7, 0, 0.3], s: [1.25, 0.55, 0.55] }, { g: golyo, c: ZOLD, p: [o * 1.8, 0.15, 0.5], s: 0.75 }, ...[-1, 0, 1].map((k): Darab => ({ g: golyo, c: ZOLD, p: [o * 2.35, 0.2 + k * 0.4, 0.7], s: [0.42, 0.24, 0.28] }))], { vonal: 1.5 }); return { g, o }; });
 
   const szikek = [...COLORS, '#fff6da'].map((c) => {
-    const node = szike(root, h, c), hold = new Mesh(HOLD, jel(c, 0.9)), hold2 = new Mesh(HOLD, jel('#ffffff', 0.9)); hold2.scale.setScalar(0.9); hold2.position.z = 0.02; hold.add(hold2); hold.renderOrder = 7; hold2.renderOrder = 8; root.add(hold);
+    const node = szike(root, h, c), hold = new Mesh(HOLD, jel(c, 0.9)), hold2 = new Mesh(HOLD, jel('#ffffff', 0.9)); hold2.scale.setScalar(0.9); hold2.position.z = 0.02; hold.add(hold2); hold.renderOrder = 7; hold2.renderOrder = 8; hold.userData.nyers = true; root.add(hold);
     const gy = new Mesh(new RingGeometry(0.9, 1, 48), jel(c, 1, { elol: true })), ga = new Mesh(new RingGeometry(0.86, 1.04, 48), jel(TUS, 1, { elol: true })), alap = new Mesh(new RingGeometry(1.5, 1.62, 48), jel('#ffffff', 0.95, { elol: true })), alap2 = new Mesh(new RingGeometry(1.44, 1.68, 48), jel(TUS, 1, { elol: true }));
     ga.renderOrder = alap2.renderOrder = 9; gy.renderOrder = alap.renderOrder = 10; root.add(alap2, alap, ga, gy);
+    // A záródó kör az időzítés jele: ehhez a közös simítás nem nyúlhat.
+    for (const o of [alap2, alap, ga, gy]) o.userData.nyers = true;
     const aura = new Mesh(new RingGeometry(1.0, 1.35, 30), jel(c, 0.8)); aura.rotation.x = -Math.PI / 2; root.add(aura);
-    return { node, hold, hold2, gy, ga, alap, alap2, aura, c: 9, jo: 0 };
+    return { node, hold, hold2, gy, ga, alap, alap2, aura, c: 9, jo: 0, be: 0 };
   });
   const labdak = Array.from({ length: 14 }, () => {
     const node = new Group(), t = test(node, h, [{ g: golyo, c: '#c8f542', s: 0.72 }, { g: golyo, c: '#f4ffc0', p: [-0.25, 0.28, 0.5], s: [0.24, 0.18, 0.15] }], { izzik: 0.45, vonal: 1.5 }), farok = new Mesh(kup(0.62, 3.4, 12).translate(0, 1.7, 0), jel('#c8f542', 0.55)), arny = new Mesh(new RingGeometry(0, 0.8, 24).rotateX(-Math.PI / 2), jel('#1a0c28', 0.4));
-    node.add(farok); root.add(node, arny); node.visible = arny.visible = false;
+    node.add(farok); root.add(node, arny); node.visible = arny.visible = false; node.userData.nyers = arny.userData.nyers = true;
     return { node, t, farok, arny, id: -1, v: 0, h: 0, e: new Vector3() };
   });
 
@@ -98,6 +100,7 @@ export function var3() {
   const csillam = new Mesh(sik([[0, 1.6], [0.16, 0.16], [1.6, 0], [0.16, -0.16], [0, -1.6], [-0.16, -0.16], [-1.6, 0], [-0.16, 0.16]]), jel('#ffffff')); csillam.position.set(15, 21, -40); csillam.visible = false; root.add(csillam);
   const bumm = new Robbanasok(h, 12); root.add(bumm.root);
 
+  for (const o of [sug, gyr, csillam, ...robb]) o.userData.nyers = true;
   const eredeti = { a: bolt.u.a.value.clone(), b: bolt.u.b.value.clone(), c: bolt.u.c.value.clone(), k: bolt.u.k.value.clone(), f: h.arny.value.clone() }, hajnal = { a: new Color('#ffd9a0'), b: new Color('#ff9fb0'), c: new Color('#6fb2f0'), k: new Color('#fff6d0'), f: new Color('#a88ac0') };
   const shot: Shot = { x: 0, y: 5.6, z: -4, width: 26, height: 21, pitch: 3, fov: 42 };
   let kov = 0, dob = 0, elozoLabda = 0;
@@ -105,7 +108,7 @@ export function var3() {
 
   return {
     root, shot, bumm, background: '#7d2466',
-    reset() { bumm.clear(); for (const l of labdak) { l.id = -1; l.v = 0; l.node.visible = l.arny.visible = false; } bolt.u.dul.value = 0; for (const o of tornyok.flat()) o.le = 0; for (const s of szikek) { s.c = 9; s.jo = 0; } elozoLabda = 0; },
+    reset() { bumm.clear(); for (const l of labdak) { l.id = -1; l.v = 0; l.node.visible = l.arny.visible = false; } bolt.u.dul.value = 0; for (const o of tornyok.flat()) o.le = 0; for (const s of szikek) { s.c = 9; s.jo = s.be = 0; } elozoLabda = 0; },
     update(s: CsataState, ctx: ViewContext, szine: (ki: number) => number) {
       const dt = ctx.dt, itt = s.fel === 3, robban = s.sz === 'robban', dij = s.sz === 'dij', vegso = s.sz === 'sugar', rt = robban ? s.t : dij ? 9 : 0, haj = dij ? 1 : robban ? smooth((s.t - 1.6) / 2.6) : 0;
       bolt.u.dul.value += ((vegso ? 1 : 0) - bolt.u.dul.value) * Math.min(1, dt * 3);
@@ -136,10 +139,10 @@ export function var3() {
       // Harcosok: szike, suhintás, záródó kör.
       for (const z of szikek) { z.node.visible = z.hold.visible = z.gy.visible = z.ga.visible = z.alap.visible = z.alap2.visible = z.aura.visible = false; }
       for (const k of s.harcosok) {
-        const n = szine(k.ki), z = szikek[n], p = varhely(k), i = irany(k.cs), c = k.c ?? 9, u = clamp01(c / 0.17), ut = c < 0.42;
+        const n = szine(k.ki), z = szikek[n], p = varhely(k), i = irany(k.cs), c = k.c ?? 9, u = clamp01(c / 0.17), ut = c < 0.42, vissza = smooth((c - 0.26) / 0.3);
         z.jo = Math.max(0, z.jo - dt * 3);
         z.node.visible = !vegso && !robban;
-        const a = dij ? -0.35 * i : ut ? (0.9 - 2.9 * (1 - (1 - u) ** 2)) * i : 0.62 * i + 0.05 * Math.sin(ctx.time * 3 + n); z.node.position.set(p.x + (ut ? 0.2 : 0.75) * (dij ? -i : i), 1.25, p.z + (dij ? 0.5 : -0.55)); z.node.rotation.set(dij ? 0 : -0.35, 0, -a);
+        const a = dij ? -0.35 * i : ((0.9 - 2.9 * (1 - (1 - u) ** 2)) * (1 - vissza) + (0.62 + 0.05 * Math.sin(ctx.time * 3 + n)) * vissza) * i; z.node.position.set(p.x + (0.2 + 0.55 * vissza) * (dij ? -i : i), 1.25, p.z + (dij ? 0.5 : -0.55)); z.node.rotation.set(dij ? 0 : -0.35, 0, -a);
         if (ut && !vegso && !robban && !dij) { z.hold.visible = true; z.hold.position.set(p.x, 1.4, p.z - 0.9); z.hold.rotation.z = i > 0 ? 0.2 : 0; z.hold.scale.set(i * (0.8 + 0.5 * u + 0.6 * z.jo), 0.8 + 0.5 * u + 0.6 * z.jo, 1); const m = z.hold.material as MeshBasicMaterial, m2 = z.hold2.material as MeshBasicMaterial; m.opacity = 0.95 * (1 - c / 0.42); m2.opacity = m.opacity; }
         const pose = ctx.poses[k.ki];
         if (pose && !robban && !dij) {
@@ -148,9 +151,10 @@ export function var3() {
         }
         if (s.sz !== 'megy') continue;
         const l = s.labdak.filter((x) => !x.v && s.harcosok[x.h].ki === k.ki && s.harcosok[x.h].h === k.h && s.harcosok[x.h].cs === k.cs).sort((x, y) => y.t - x.t)[0];
+        z.be = l ? Math.min(1, z.be + dt * 8) : 0;
         if (!l) continue;
         const hatra = (1 - l.t) * l.T, kozel = Math.abs(hatra) < VAR.pontos, r = 1.6 * (1 + Math.max(-0.18, hatra) * 0.95); z.gy.visible = z.ga.visible = hatra < 1.0; z.alap.visible = z.alap2.visible = true;
-        for (const o of [z.gy, z.ga, z.alap, z.alap2]) o.position.set(p.x, 1.3, p.z + 0.2); z.gy.scale.setScalar(r); z.ga.scale.setScalar(r); const v = kozel ? 1.12 : 1; z.alap.scale.setScalar(v); z.alap2.scale.setScalar(v); (z.alap.material as MeshBasicMaterial).color.set(Math.abs(hatra) < VAR.jo ? '#fff27a' : '#ffffff');
+        for (const o of [z.gy, z.ga, z.alap, z.alap2]) o.position.set(p.x, 1.3, p.z + 0.2); z.gy.scale.setScalar(r); z.ga.scale.setScalar(r); const v = (kozel ? 1.12 : 1) * (0.6 + 0.4 * z.be); (z.gy.material as MeshBasicMaterial).opacity = (z.ga.material as MeshBasicMaterial).opacity = clamp01((1 - hatra) * 7); z.alap.scale.setScalar(v); z.alap2.scale.setScalar(v); (z.alap.material as MeshBasicMaterial).color.set(Math.abs(hatra) < VAR.jo ? '#fff27a' : '#ffffff');
       }
       // Golyók.
       for (const o of labdak) if (o.id >= 0 && !(itt && s.labdak.some((l) => l.id === o.id))) {

@@ -5,6 +5,7 @@ import { DRAW,type BoardState } from '../shared/palya.ts';
 import { breath, bump, clip, close, loudness, marimba, midi, modes, RATE, squeeze, tone, type Clip } from './synth.ts';
 import { PUKI_SOUNDS } from './pukik.ts';
 import { LOOT } from '../minigames/gumikar/state.ts';
+import type { CsataState } from '../minigames/csata/state.ts';
 import { Zene } from './zene.ts';
 import { Alaphang } from './alaphang.ts';
 
@@ -371,8 +372,13 @@ export class Sound {
     if(at!==this.reel&&at>0)this.play(at===16?'ding':'tikk');
     this.reel=at;
   }
-  /** Hadidobok a nagy csata alatt. A játék órájára járnak, a végső sugárnál gyorsabban. `null`: csend. */
-  hadidob(ora: number | null, gyors = false): void {
+  /** A nagy csata zenéje. Ha nem szólhat (hiányzik vagy le van véve), a hadidobok adják az ütemet. */
+  csata(c: CsataState | null): void {
+    const zenel = !!this.zene?.csata(this.ctx?.state === 'running' ? c : null);
+    this.hadidob(c && !zenel && c.sz !== 'robban' && c.sz !== 'dij' ? c.ora : null, c?.sz === 'sugar');
+  }
+  /** A játék órájára járnak, a végső sugárnál gyorsabban. `null`: csend. */
+  private hadidob(ora: number | null, gyors = false): void {
     if (ora === null) { this.utem = -1; return; }
     const n = Math.floor(ora * (gyors ? 6 : 4.4)), e = gyors ? [1, 0.45, 0.7, 0.45][n % 4] : [1, 0, 0, 0.45, 0.8, 0, 0.55, 0.45, 1, 0, 0.45, 0, 0.8, 0.45, 0.55, 0.7][n % 16];
     if (n === this.utem) return;

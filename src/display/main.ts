@@ -184,7 +184,7 @@ function showMatch(next: MatchInfo) {
     const elso = next.result.winners[0] ?? 0, van = kamera.zar(performance.now(), next.finale ? 'A döntő' : modeOf(next.mode).name, match.mutans, elso, !!next.board);
     if (van && !document.hidden) {
       held = next;
-      csatalap.draw(false, null, performance.now()); sound.hadidob(null);
+      csatalap.draw(false, null, performance.now()); sound.csata(null);
       count(''); trutyi.clear(); sound.tape();
       kamera.lejatszik(upper(nameOf(kamera.fo)), nyugodt.matches, () => { const m = held; held = null; if (m) present(m); });
       return;
@@ -351,7 +351,7 @@ function tick() {
   const s = match.screen, mode = modeOf(match.mode), seconds = left === null ? 0 : Math.ceil(left);
   const donto = frameState.extra, csata = donto?.kind === 'csata' && s === 'play' ? donto : null;
   csatalap.draw(s === 'board' && match.board?.phase === 'csata', csata, performance.now());
-  sound.hadidob(csata && !['robban', 'dij'].includes(csata.sz) ? csata.ora : null, csata?.sz === 'sugar');
+  sound.csata(csata);
   if (s === 'practice' && donto?.kind === 'csata') { const f = FELVONASOK[donto.fel]; text($('verb'), donto.sz === 'sugar' ? 'NYOMJÁTOK!' : f.cim); text($('hint'), donto.sz === 'sugar' ? 'A végén mindenki együtt nyomkodja a gombot.' : `${f.teendo[0]}${f.teendo.slice(1).toLocaleLowerCase('hu')} ${f.magyar}`); }
   lesson((s === 'practice' || s === 'play') && donto?.kind === 'donto' ? donto.bemutato : undefined);
   sound.lottery(s==='board'&&match?.board?.phase==='sorsolas'?table.drawLeft(left):null);

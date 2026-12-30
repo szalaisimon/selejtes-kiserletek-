@@ -312,10 +312,10 @@ export function kez(): View<DontoState> {
         fektet(o.g1, q.x, q.z, time, 0.08); fektet(o.g2, q.x, q.z, time, 0.07); fektet(o.kereszt, q.x, q.z, time, 0.09); o.kereszt.rotation.y = zar ? 0 : time * 2.2; o.g2.scale.setScalar(0.25 + 0.75 * clamp01(1 - q.k / JELZES.tu));
       });
       const b = t.bard, van = b !== null && !vege, bz = van ? bardZ(b) : 0, ereszt = van ? smooth((b + JELZES.bard) / 0.7) * (1 - smooth((b - BARD.ido + 0.5) / 0.5)) : 0, arany = k < 3 ? 1 : 0.72;
-      rud.visible = bardJel.visible = van; if (van) { rud.position.set(kozep, BARD.y + 7 * (1 - ereszt), bz); fektet(bardJel, kozep, Math.min(FEL_Z - 0.2, bz), time, 0.07); bardJel.scale.set(jobb - bal, 1, 1); bardJel.material.opacity = (bz < FEL_Z + 0.4 ? 0.5 : 0.28 + 0.2 * Math.sin(time * 14)) * ereszt; }
+      rud.visible = bardJel.visible = van; if (van) { rud.position.set(kozep, BARD.y + 13 * (1 - ereszt), bz); fektet(bardJel, kozep, Math.min(FEL_Z - 0.2, bz), time, 0.07); bardJel.scale.set(jobb - bal, 1, 1); bardJel.material.opacity = (bz < FEL_Z + 0.4 ? 0.5 : 0.28 + 0.2 * Math.sin(time * 14)) * ereszt; }
       bardok.forEach((o, n) => {
         const h = van ? bardHely(n, b, kozep, arany) : null;
-        o.mutat(!!h, h?.fx ?? 0, BARD.y + 7 * (1 - ereszt), bz, h?.szog ?? 0);
+        o.mutat(!!h, h?.fx ?? 0, BARD.y + 13 * (1 - ereszt), bz, h?.szog ?? 0);
         const a = bardArny[n]; a.visible = !!h && h.x > bal && h.x < jobb && bz < FEL_Z;
         if (h && a.visible) { fektet(a, h.x, bz, time, 0.08); a.scale.set(BARD.fel, 1, BARD.z); a.material.opacity = 0.42 * (1 - smooth(h.y / 3)); }
       });
@@ -384,7 +384,7 @@ export function kez(): View<DontoState> {
         p.clip = kedv.valt(i, cl, dt, 0);
         const v = s.ved[i];
         const fonn = f.y > 2.4 && baj !== 'tele';
-        gy.visible = agyon && !le && !fonn; fektet(gy, p.x, p.z, time, 0.09); gy.scale.setScalar((enyem ? 1.35 : 1) * (v ? 1.12 + 0.2 * Math.sin(time * 18) : 1)); gy.material.opacity = f.air ? 0.45 : 1;
+        gy.visible = agyon && !le && !fonn; fektet(gy, p.x, p.z, time, 0.09); gy.scale.setScalar((enyem ? 1.35 : 1) * (v ? 1.12 + 0.2 * Math.sin(time * 18) : 1)); gy.material.opacity += ((f.air ? 0.45 : 1) - gy.material.opacity) * (1 - Math.exp(-18 * dt));
         cimke.mesh.visible = n > 0 && !le; cimke.mutat(n);
         cimke.mesh.position.set(p.x + eltol[i], y + 0.25 + (fonn ? f.y - 0.4 : 0), p.z + (fonn ? 0.7 : 1.25));
       });

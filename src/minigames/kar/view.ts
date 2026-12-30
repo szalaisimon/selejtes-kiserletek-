@@ -53,10 +53,11 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
   // A kar közepén ül egy szempár: a kedvéből látszik a program, és mindig arra néz, amerre forog.
   const szem = gepszem(root, 0.5), tabla = await nevtabla(root, PROGRAMOK.map((p) => p.nev), 1.25, shot);
   szem.node.position.set(0, 2.35, 0); szem.node.rotation.y = shot.yaw! * Math.PI / 180; tabla.node.position.set(0, 8.1, 0);
-  let shown = 0, level = 0, mark = 0, sign = 1, perdul = 0, villan = 0, csik = 0;
+  const tarcsa = new Rugo(0, 3, 0.8);
+  let shown = 0, level = 0, sign = 1, perdul = 0, villan = 0, csik = 0;
   return {
     root, shot, background: '#dfeeea', shadows: true,
-    reset() { kedv.reset(); lent.fill(9); nevet.fill(0); billen.ide(0); perdul = villan = csik = 0; },
+    reset() { kedv.reset(); lent.fill(9); nevet.fill(0); billen.ide(0); tarcsa.ide(0); perdul = villan = csik = 0; },
     handle(e: WorldEvent, { poses, particles }: ViewContext) {
       const p = poses[e.slot];
       // Hajszál: a talpa alatt húzott el a kar.
@@ -85,7 +86,7 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
 
       const pace = Math.abs(perdul), next = phase === 'megy' ? Math.abs(want) : 0, ease = 1 - Math.exp(-9 * dt);
       level += (pace / TOP - level) * ease;
-      mark += (next / TOP - mark) * ease;
+      const mark = Math.max(0, tarcsa.fele(next / TOP, dt));
       szint.scale.x = Math.max(0.004, Math.min(1, level));
       cel.position.x = arrowFrom + width * Math.min(1, mark);
       gomb.rotation.y = (130 - 260 * Math.min(1, mark)) * Math.PI / 180;

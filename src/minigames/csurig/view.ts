@@ -83,19 +83,22 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
     const omlo = sok(CSEPP, kicsi, zsele(color));
     node.add(k, t, cso, jel, iksz, omlo);
     root.add(node);
-    return { node, k, t, cso, jel, iksz, omlo, ont: 9, melle: false, folyo, szint: new Rugo(0, 1.5, 0.28), dol: new Rugo(0, 2.4, 0.42), feny: 0, volt: 0, esik: 0, hely: -1, bukas: 9 };
+    return { node, k, t, cso, jel, iksz, omlo, ont: 9, melle: false, folyo, szint: new Rugo(0, 1.5, 0.28), dol: new Rugo(0, 2.4, 0.42), feny: 0, volt: 0, esik: 1, hely: -1, bukas: 9 };
   });
   kancso.visible = talp.visible = false;
   root.add(back, uveg, model, foly, sapka, loccs.mesh, habcsepp.mesh, dugo, cimke, matrica, ...lampak);
 
   const m4 = new Matrix4(), hol = new Vector3(), irany3 = new Vector3(), nyujt = new Vector3(), forgat = new Quaternion(), FEL = new Vector3(0, 1, 0);
   const gombot = (o: InstancedMesh, i: number, x: number, y: number, z: number, r: number) => { o.setMatrixAt(i, m4.makeScale(r, r, r).setPosition(x, y, z)); };
+  /** Lombikcsere: a régi felfelé távozik, az új leereszkedik, és rugózva leül a melegítőre. `le_` ennyivel van a helye fölött. */
+  const CSERE = { el: 0.42, jon: 0.5, er: 0.95 }, MAGAS = 13, ul = new Rugo(0, 3.4, 0.3);
+  let ittLe = -1, dugva = false, leult = true;
   let szint = 0, dagad = 0, kitor = 9, mult = 0, zarva = 0, leng = 0;
   const HELYEK = HELY as readonly (readonly [number, number, number])[];
 
   return {
     root, shot, background: '#d9efe8', shadows: true,
-    reset() { szint = dagad = zarva = leng = 0; kitor = 9; for (const s of seats) { s.ont = s.bukas = 9; s.szint.ide(0); s.dol.ide(0); s.volt = s.feny = 0; } kedv.reset(); loccs.clear(); habcsepp.clear(); },
+    reset() { ittLe = -1; dugva = false; leult = true; ul.ide(0); szint = dagad = zarva = leng = 0; kitor = 9; for (const s of seats) { s.ont = s.bukas = 9; s.esik = 1; s.szint.ide(0); s.dol.ide(0); s.volt = s.feny = 0; } kedv.reset(); loccs.clear(); habcsepp.clear(); },
     handle(e: WorldEvent) {
       const s = seats[e.slot];
       if (!s) return;
@@ -106,16 +109,21 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
       loccs.update(dt); habcsepp.update(dt);
       mult += dt * (0.5 + 2.2 * s.ideg);
       const kifut = s.phase === 'kifut', tolt = s.most.some((m) => m !== null && m <= OSZTAS), forr = s.phase === 'forr' && tolt;
+      const cserel = s.phase === 'uj' && s.n > 0, el = cserel && s.t < CSERE.el;
+      if (!el) { if (ittLe !== s.le && cserel) { szint = s.hab; dagad = 0; kitor = 9; } ittLe = s.le; }
+      if (cserel && s.t < CSERE.er) leult = false;
+      else if (!leult) { leult = true; ul.lok(-3.2); for (const x of [-2.4, 2.4]) particles.burst(x, 0.9, 2.6, 5, '#ffffff', 3.5); }
+      const fent = (el ? MAGAS * (s.t / CSERE.el) ** 2 : cserel && s.t < CSERE.er ? MAGAS * (1 - clamp01((s.t - CSERE.jon) / (CSERE.er - CSERE.jon))) ** 1.6 : 0) + ul.fele(0, dt);
       // A hab: lassan hullámzik, és ha töltöttek, az átfutás végén megemelkedik. Hogy visszaül-e, csak akkor derül ki.
       dagad += ((forr ? 0.13 + 0.09 * s.hab : kifut ? 0.12 : 0) - dagad) * Math.min(1, dt * (forr ? 5 : 3.5));
-      szint += (s.hab - szint) * Math.min(1, dt * 12);
+      if (!el) szint += (s.hab - szint) * (1 - Math.exp(-13 * dt));
       const hullam = 0.018 * Math.sin(time * 2.1) + 0.02 * s.ideg * Math.sin(time * 5.3 + 1), kesz = Math.min(kifut ? 1.02 : 1, szint + dagad + hullam);
       const top = HAB0 + (HAB1 - HAB0) * kesz, vastag = 0.75 + 1.05 * szint + 1.6 * dagad;
       const raz = (s.phase === 'megy' || forr ? s.ideg : 0) * (forr ? 1.6 : 1);
-      uveg.position.x = Math.sin(time * 47) * 0.028 * raz; uveg.rotation.z = Math.sin(time * 39 + 1) * 0.005 * raz;
+      uveg.position.x = Math.sin(time * 47) * 0.028 * raz; uveg.rotation.z = Math.sin(time * 39 + 1) * 0.005 * raz + (cserel ? 0.05 * Math.sin(s.t * 9) * clamp01(fent / 3) : 0); uveg.position.y = fent;
       leng1.update(uveg.position.x * 6, uveg.position.x * 4, dt, 0.02);
       le.forr = 0.2 + 0.8 * s.ideg; le.izzas = 0;
-      le.allit(uveg.position.x, Math.max(LE + 0.15, top - vastag * 0.8), 0, leng1.x.x, leng1.z.x, 4.2, time);
+      le.allit(uveg.position.x, fent + Math.max(LE + 0.15, top - vastag * 0.8), 0, leng1.x.x, leng1.z.x, 4.2, time);
       for (let i = 0; i < SZEM; i++) {
         // Kétharmada az üveg fala mentén elöl, a többi a tetején.
         const fal = i % 3 !== 0, a = fal ? (zaj(i, 1) - 0.5) * 4.2 : zaj(i, 1) * 6.283, h = fal ? zaj(i, 2) : 0.86 + 0.14 * zaj(i, 2), r = (0.2 + 0.26 * zaj(i, 3)) * (0.8 + 0.35 * h) * (1 + 0.14 * Math.sin(mult * 2.4 + i * 1.7));
@@ -125,14 +133,14 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
       for (let i = 0; i < BUBI; i++) {
         const v = 0.35 + 1.5 * s.ideg, k = (time * v * (0.5 + zaj(i, 5)) * 0.35 + zaj(i, 6)) % 1, fel = top - vastag * 0.8, y = LE + 0.25 + (fel - LE - 0.25) * k, a = (zaj(i, 7) - 0.5) * 2.6, on = i < 7 + (BUBI - 7) * s.ideg;
         const R = sugar(y) * 0.955;
-        gombot(bubi, i, Math.sin(a) * R, y, Math.cos(a) * R, on ? (0.05 + 0.07 * zaj(i, 8)) * Math.min(1, k * 8) : 0);
+        gombot(bubi, i, Math.sin(a) * R, y, Math.cos(a) * R, on ? (0.05 + 0.07 * zaj(i, 8)) * Math.min(1, k * 8, (1 - k) * 8) : 0);
       }
 
       // Kifut: a hab végigfolyik az üveg oldalán, és a kamera felé zúdul.
       if (kifut) { if (kitor > 8 || s.t < kitor - 0.5) { kitor = s.t; habcsepp.burst(0, SZAJ.y + 0.2, 0.6, 34, '#f4fbff', 6.5, 0.34, 0.1, 1.5); } else kitor += dt; } else if (kitor < 9) kitor += dt;
       foly.visible = kifut || (s.phase === 'uj' && s.t < 0.45 && kitor < 5);
       if (foly.visible) {
-        const el = kifut ? 1 : Math.max(0, 1 - s.t * 2.4);
+        const el = kifut ? 1 : Math.max(0, 1 - s.t * 4.5); foly.position.y = kifut ? 0 : fent;
         for (let i = 0; i < FOLY; i++) {
           const a = (zaj(i, 11) - 0.5) * (i % 2 ? 2.9 : 3.6), tapad = i % 2 === 0, t = kitor - zaj(i, 12) * (tapad ? 0.9 : 1.7);
           if (t <= 0) { gombot(foly, i, 0, -9, 0, 0); continue; }
@@ -147,9 +155,10 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
         foly.instanceMatrix.needsUpdate = true;
       }
 
-      nevek.forEach((m, i) => { m.visible = i === s.le; });
-      matrica.scale.setScalar(s.phase === 'uj' ? Math.min(1, s.t * 5) * (1 + 0.3 * Math.exp(-s.t * 4)) : 1); matrica.position.x = uveg.position.x;
-      le.szin.set(LEVEK[s.le].szin);
+      nevek.forEach((m, i) => { m.visible = i === ittLe; });
+      matrica.position.y = 2.15 + fent;
+      matrica.scale.setScalar(s.phase === 'uj' && !cserel ? Math.min(1, s.t * 5) * (1 + 0.3 * Math.exp(-s.t * 4)) : 1); matrica.position.x = uveg.position.x;
+      le.szin.set(LEVEK[ittLe].szin);
       cimke.visible = s.n === LOMBIK - 1;
       cimke.scale.setScalar(s.phase === 'uj' ? Math.min(1, s.t * 5) * (1 + 0.25 * Math.exp(-s.t * 4)) : 1);
 
@@ -162,9 +171,13 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
       zarva = zar ? Math.min(1, zarva + dt / 0.28) : 0;
       // Utolsó esély: ha az előbb senki sem töltött, a dugó már ott leng a lombik fölött.
       leng += ((s.ures > 0 && (s.phase === 'megy' || s.phase === 'forr') ? 1 : 0) - leng) * Math.min(1, dt * 6);
-      dugo.visible = zarva > 0 || leng > 0.03;
+      // A bedugaszolt lombik a dugójával együtt megy el.
+      if (zar) dugva = true; else if (!el) dugva = false;
+      const viszi = dugva && el;
+      dugo.visible = zarva > 0 || leng > 0.03 || viszi;
       dugo.rotation.z = zarva ? 0 : 0.09 * Math.sin(time * 6) * leng;
-      if (!zarva) dugo.position.y = SZAJ.y + 7 - 3 * leng;
+      if (viszi) dugo.position.y = SZAJ.y - 0.35 + fent;
+      else if (!zarva) dugo.position.y = SZAJ.y + 7 - 3 * leng;
       else dugo.position.y = SZAJ.y - 0.35 + (1 - zarva * zarva) * 4 + (zarva >= 1 ? 0.18 * Math.abs(Math.sin(s.t * 14)) * Math.exp(-s.t * 5) : 0);
 
       seats.forEach((o, i) => {
@@ -195,7 +208,7 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
         o.omlo.instanceMatrix.needsUpdate = true;
         if (o.melle && o.esik === 0 && o.ont > 0.75) { o.esik = 1; loccs.burst(cx, 0.3, cz, 12, COLORS[i], 5, 0.24, 0.02); }
         // A habba csobban.
-        if (!o.melle && o.esik === 0 && o.ont > 0.42) { o.esik = 1; loccs.burst(tx, ty, tz, 7, COLORS[i], 3.2, 0.17, SZAJ.y - 1.6, 1.6); }
+        if (!o.melle && o.esik === 0 && o.ont > 0.42) { o.esik = 1; loccs.burst(tx, ty, tz, 7, COLORS[i], 3.2, 0.17, Math.min(SZAJ.y - 0.4, top), 1.6); }
 
         // Hol állította meg.
         const most = s.most[i];
@@ -210,8 +223,8 @@ export async function loadCsurig(load: Load): Promise<View<CsurigState>> {
         // Új adagnál a szint túllendül, a lé pezseg és felfénylik, aztán megnyugszik.
         if (s.gyujt[i] > o.volt) { o.feny = 1; o.folyo.forr = 1; }
         o.volt = s.gyujt[i]; o.feny = Math.max(0, o.feny - dt / 1.1);
-        const x = CSOVEK.x + (h - 2.5) * CSOVEK.koz, tele = Math.min(1, s.gyujt[i] / CSOVEK.tele) * CSOVEK.h, mag = Math.min(CSOVEK.h - 0.05, bukott ? Math.max(0, o.szint.x * Math.exp(-3.4 * dt)) : o.szint.fele(tele, dt));
-        if (bukott) o.szint.ide(mag);
+        const x = CSOVEK.x + (h - 2.5) * CSOVEK.koz, tele = Math.min(1, s.gyujt[i] / CSOVEK.tele) * CSOVEK.h, urul = bukott || !tele, mag = Math.min(CSOVEK.h - 0.05, urul ? Math.max(0, o.szint.x * Math.exp(-(bukott ? 3.4 : 8) * dt)) : o.szint.fele(tele, dt));
+        if (urul) o.szint.ide(mag);
         o.cso.visible = mag > 0.03;
         o.cso.position.set(x, CSOVEK.alja, CSOVEK.z);
         o.folyo.forr = 0.12 + 0.8 * o.feny; o.folyo.izzas = 0.5 * o.feny;

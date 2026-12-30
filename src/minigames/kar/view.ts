@@ -53,10 +53,11 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
   // A kar közepén ül egy szempár: a kedvéből látszik a program, és mindig arra néz, amerre forog.
   const szem = gepszem(root, 0.5), tabla = await nevtabla(root, PROGRAMOK.map((p) => p.nev), 1.25, shot);
   szem.node.position.set(0, 2.35, 0); szem.node.rotation.y = shot.yaw! * Math.PI / 180; tabla.node.position.set(0, 8.1, 0);
-  let shown = 0, level = 0, mark = 0, sign = 1;
+  const tarcsa = new Rugo(0, 3, 0.8);
+  let shown = 0, level = 0, sign = 1, perdul = 0, villan = 0, csik = 0;
   return {
     root, shot, background: '#dfeeea', shadows: true,
-    reset() { kedv.reset(); lent.fill(9); nevet.fill(0); billen.ide(0); },
+    reset() { kedv.reset(); lent.fill(9); nevet.fill(0); billen.ide(0); tarcsa.ide(0); perdul = villan = csik = 0; },
     handle(e: WorldEvent, { poses, particles }: ViewContext) {
       const p = poses[e.slot];
       // Hajszál: a talpa alatt húzott el a kar.
@@ -66,35 +67,45 @@ export async function loadKar(load: Load): Promise<View<KarState>> {
     },
     update({ phase, angle, speed, want, rush, votes, program }: KarState, { poses, figures, dt, time, particles }: ViewContext) {
       // Két állapot között is simán forog. A menet elején a helyére fordul.
-      shown += speed * dt;
       const gap = Math.atan2(Math.sin(angle - shown), Math.cos(angle - shown));
-      shown += gap * Math.min(1, dt * (phase === 'megy' ? 18 : 7));
-      billen.lok(Math.max(-0.6, Math.min(0.6, (Math.abs(speed) - elozo) * 0.35))); elozo = Math.abs(speed);
+      if (phase === 'megy') { perdul = speed; shown += speed * dt + gap * (1 - Math.exp(-18 * dt)); }
+      // A menet végén kifut a lendülete, aztán komótosan a következő rajthelyére fordul.
+      else if (phase === 'vege') {
+        // A talpon maradt előtt megáll, nem szalad át rajta.
+        let hely = 9;
+        for (const p of poses) if (p.shown && p.y > -0.5) { const a = (Math.atan2(p.x, p.z) - shown) * Math.sign(perdul || 1); hely = Math.min(hely, a - Math.floor(a / (2 * Math.PI)) * 2 * Math.PI); }
+        perdul = Math.sign(perdul) * Math.min(Math.abs(perdul) * Math.exp(-3.2 * dt), Math.max(0, hely - 0.3) * 6); shown += perdul * dt;
+      }
+      else { perdul += (Math.max(-3.4, Math.min(3.4, gap * 4.5)) - perdul) * (1 - Math.exp(-9 * dt)); shown += perdul * dt; }
+      billen.lok(Math.max(-0.6, Math.min(0.6, (Math.abs(perdul) - elozo) * 0.35))); elozo = Math.abs(perdul);
       kar.rotation.y = shown;
       kar.rotation.x = Math.max(-0.05, Math.min(0.012, -Math.abs(billen.fele(0, dt)) * 0.6 + 0.004 * Math.sin(time * 9) * Math.min(1, Math.abs(speed))));
       iranytu.rotation.y = shown;
       szem.mutat(rush && phase === 'megy' ? { nyit: 1.3, szemold: -0.5, gyors: 11 } : ARCOK[program] ?? ARCOK[1], Math.sign(want || speed) * 0.7, -0.3, dt, time);
       tabla.mutat(program, phase === 'indul' || (phase === 'megy' && level * TOP < 0.35), dt, time);
 
-      const pace = Math.abs(speed), next = phase === 'megy' ? Math.abs(want) : 0, ease = Math.min(1, dt * 9);
+      const pace = Math.abs(perdul), next = phase === 'megy' ? Math.abs(want) : 0, ease = 1 - Math.exp(-9 * dt);
       level += (pace / TOP - level) * ease;
-      mark += (next / TOP - mark) * ease;
+      const mark = Math.max(0, tarcsa.fele(next / TOP, dt));
       szint.scale.x = Math.max(0.004, Math.min(1, level));
       cel.position.x = arrowFrom + width * Math.min(1, mark);
       gomb.rotation.y = (130 - 260 * Math.min(1, mark)) * Math.PI / 180;
 
       // Váltás előtt puhán lüktet: világosan, ha gyorsul, sötéten, ha lassul.
-      const change = next - pace, flash = phase === 'megy' && Math.abs(change) > 0.12 ? 0.5 - 0.5 * Math.cos(time * (rush ? 13 : 10)) : 0;
+      const change = next - pace, lukt = phase === 'megy' && Math.abs(change) > 0.12 ? 0.5 - 0.5 * Math.cos(time * (rush ? 13 : 10)) : 0;
       const paint = (lamp as Mesh | null)!.material as MeshStandardMaterial;
+      villan += (lukt - villan) * (1 - Math.exp(-28 * dt));
+      const flash = villan;
       tint(paint.color.copy(calm), flash, change > 0);
       paint.emissive.copy(paint.color).multiplyScalar(change > 0 ? flash * 0.9 : 0);
 
       if (rush && phase === 'megy' && Math.random() < dt * 14) particles.burst(0, 1.7, 0, 3, '#ffffff', 7); // Füstöl a csapágy.
 
       // Álltában a csík már arról az oldalról látszik, amerre indulni fog.
-      if (pace > 0.05) sign = Math.sign(speed); else if (want) sign = Math.sign(want);
+      if (pace > 0.05) sign = Math.sign(perdul); else if (want) sign = Math.sign(want);
       streak.scale.x = sign;
-      streak.material.opacity = phase !== 'megy' ? 0 : Math.max(Math.min(0.9, pace * 0.3), want ? 0.25 * flash : 0);
+      csik += ((phase === 'indul' ? 0 : Math.max(Math.min(0.9, pace * 0.3), phase === 'megy' && want ? 0.25 * flash : 0)) - csik) * (1 - Math.exp(-20 * dt));
+      streak.material.opacity = csik;
       // Aki kérte a fordulást, az asztalon ugrálva bíztatja a többieket.
       poses.forEach((p, i) => {
         const parked = p.y <= TABLE_Y + 0.1, f = figures[i];

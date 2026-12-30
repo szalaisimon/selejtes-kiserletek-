@@ -57,11 +57,13 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
   const pukk = COLORS.map(() => new Rugo(0, 2.4, 0.24)), szedul = COLORS.map(() => 0), nyomas = COLORS.map(() => new Rugo(0, 3, 0.25)), kintVolt = COLORS.map(() => false);
   /** A prés visszaugrása a csapás után, és a fej összenyomódása. */
   const vissza = new Rugo(0, 2.8, 0.2);
-  let shake = 0, hit = false, elozo = 'be', volt = false;
+  /** Mennyire húzza össze magát, aki alatta áll. */
+  const guggol = COLORS.map(() => 0);
+  let feny = 0, lelegzik = 1, shake = 0, hit = false, elozo = 'be', volt = false;
 
   return {
     root, shot, background: '#f0dcd2', shadows: true,
-    reset() { lapos.fill(0); szedul.fill(0); shake = 0; hit = false; volt = false; elozo = 'be'; vissza.ide(0); loccs.clear(); kedv.reset(); for (const q of [...pukk, ...nyomas]) q.ide(0); },
+    reset() { lapos.fill(0); guggol.fill(0); feny = 0; lelegzik = 1; szedul.fill(0); shake = 0; hit = false; volt = false; elozo = 'be'; vissza.ide(0); loccs.clear(); kedv.reset(); for (const q of [...pukk, ...nyomas]) q.ide(0); },
     update({ phase, t, height, where, close, kedv: melyik }: PresState, { poses, figures, time, dt, particles }: ViewContext) {
       const danger = phase === 'ereszkedik' ? Math.min(1, (TOP - height) / (TOP - LOWEST)) : 0;
       shake += dt * (10 + 40 * danger);
@@ -74,11 +76,14 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
       if (phase === 'lent' && !hit) vissza.lok(5.5);
       if (phase === 'fel' && elozo === 'lent') vissza.lok(-2.2); // Előbb beleül, aztán szakad föl.
       elozo = phase;
-      const rug = vissza.fele(0, dt), y = Math.max(GLASS, height + (hit || phase === 'fel' ? 0.35 * Math.max(0, rug) : 0));
+      // Fent, nyugalmában lélegzik, a dolga közben nem.
+      lelegzik += ((phase === 'be' || (phase === 'fel' && t > 1) ? 1 : 0) - lelegzik) * (1 - Math.exp(-8 * dt));
+      const rug = vissza.fele(0, dt), y = Math.max(GLASS, height + (hit || phase === 'fel' ? 0.35 * Math.max(0, rug) : 0)) + 0.05 * lelegzik * Math.sin(time * (melyik === 1 ? 4.5 : 1.7));
       press.position.set(danger > 0.55 ? Math.sin(shake) * 0.03 * danger : 0, y, 0);
       press.scale.set(1 + 0.03 * rug, 1 - 0.09 * rug, 1 + 0.03 * rug);
       left.rotation.x = right.rotation.x = -height / THREAD * Math.PI * 2;
-      glow.material.opacity = danger * (0.34 + 0.08 * Math.sin(time * 6));
+      feny += (danger - feny) * (1 - Math.exp(-(danger > feny ? 40 : 9) * dt));
+      glow.material.opacity = feny * (0.34 + 0.08 * Math.sin(time * 6));
       if (phase === 'lent' && !hit) {
         for (const x of [-8, -5, -2, 2, 5, 8]) particles.burst(x, 0.2, DEPTH / 2, 5, '#ffffff', 6);
         // Ami belőlük kifröccsen a talp széle alól.
@@ -111,7 +116,8 @@ export async function loadPres(load: Load): Promise<View<PresState>> {
         else if (pinched) { if (lapos[i] < 0.62) particles.burst(p.x, 0.4, SAFE_Z - 0.6, 7, '#ffffff', 6); lapos[i] = 0.62; volt = true; }
         else if (lapos[i] > 0) { pukk[i].x = lapos[i]; pukk[i].v = -4; lapos[i] = 0; } // Az új kör elején visszapukkan.
         const nyul = lapos[i] ? 0 : pukk[i].fele(0, dt);
-        const duck = w === 'alatt' && phase === 'ereszkedik' ? danger * 0.16 : 0;
+        guggol[i] += ((w === 'alatt' && phase === 'ereszkedik' ? danger * 0.16 : 0) - guggol[i]) * (1 - Math.exp(-22 * dt));
+        const duck = guggol[i] > 0.002 ? guggol[i] : 0;
         p.node.position.y += GLASS;
         p.node.rotation.x = 0;
         if (lapos[i] > 0) {

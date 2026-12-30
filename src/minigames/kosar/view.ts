@@ -1,4 +1,5 @@
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace } from 'three';
+import { Kedv, Rugo } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { backdrop, INK, parts, plain, solid } from '../diszlet.ts';
@@ -61,7 +62,7 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
     box.add(shell, glass);
     box.position.set(1.75, -0.98, 2.75);
     hung.add(box);
-    return { top: named[`kengyel_${name}`], hung, step: named[`lepcso_${name}`], strands, under: false, box, face, shown: -1, pulse: 0 };
+    return { top: named[`kengyel_${name}`], hung, step: named[`lepcso_${name}`], strands, under: false, box, face, shown: -1, pulse: 0, rezeg: new Rugo(0, 2.6, 0.16), gone: 0, y: 0 };
   });
   const floaters: Floater[] = [named.kacsa, named.petri_hajo].map((node) => ({ node, y: node.position.y, turn: node.rotation.y, dip: 0, speed: 0, side: 1 }));
 
@@ -85,9 +86,11 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
     return node;
   });
 
+  const kedv = new Kedv(ticks.length), nyul = ticks.map(() => 1);
+  let kezdett = false;
   return {
     root, shot, background: '#bfe6d8', shadows: true,
-    reset() { for (const w of weights) w.h = w.bump = 0; for (const p of ticks) p.k = 0; for (const b of baskets) b.shown = -1; for (const f of floaters) f.dip = f.speed = 0; },
+    reset() { kedv.reset(); nyul.fill(1); kezdett = false; for (const b of baskets) { b.rezeg.ide(0); b.gone = 0; } for (const w of weights) w.h = w.bump = 0; for (const p of ticks) p.k = 0; for (const b of baskets) b.shown = -1; for (const f of floaters) f.dip = f.speed = 0; },
     update({ phase, t, tilt, y, down, where, suly, kesz, weights: loads }: KosarState, { poses, time, dt, particles }: ViewContext) {
       const lean = Math.asin(Math.max(-1, Math.min(1, tilt * SWING / SIDE)));
 
@@ -95,10 +98,16 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
 
       // Csak a nehezebb kosár szálai pattannak: a harmadik után szakad le.
       const heavy = suly[1] > suly[0] ? 1 : 0, popped = phase === 'recseg' ? POPS.filter((at) => t >= at).length : 0, broken = phase === 'zuhan' || (phase === 'be' && t < 0.9);
+      if (phase !== 'be') kezdett = true;
       const players = where.reduce((n, w) => n + (w === 'ures' ? 0 : 1), 0);
       baskets.forEach((b, s) => {
-        const end = TOP + (s ? -1 : 1) * tilt * SWING, gone = broken ? (down[s] ? 3 : 0) : s === heavy ? popped : 0, stretch = (end - BAR - y[s] - YOKE) / CLIP;
-        b.hung.position.y = y[s];
+        const end = TOP + (s ? -1 : 1) * tilt * SWING, gone = broken ? (down[s] ? 3 : 0) : s === heavy ? popped : 0;
+        // Üresben is ring kicsit; ha pattan egy szál vagy rákoppan egy súly, megrezzen, és ami rajta van, vele mozog.
+        if (gone > b.gone && gone < 3) b.rezeg.lok(-1.7);
+        b.gone = gone;
+        b.y = y[s] + b.rezeg.fele(0, dt) + 0.03 * Math.sin(time * 1.5 + s * Math.PI);
+        const stretch = (end - BAR - b.y - YOKE) / CLIP;
+        b.hung.position.y = b.y;
         b.top.position.y = end;
         b.step.visible = players > 4;
         b.strands.forEach((r, i) => {
@@ -123,15 +132,15 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
       weights.forEach((w, i) => {
         const l = loads[i];
         const lufi = lufik[i]; lufi.visible = !!l?.lufi && !(phase === 'zuhan' && down[l.side] && y[l.side] < GOO - 3);
-        if (l) { lufi.position.set((l.side ? 1 : -1) * (SIDE + TRAY.x), y[l.side] + TRAY.y + l.h, 0); lufi.rotation.z = 0.09 * Math.sin(time * 2.3 + i); }
+        if (l) { lufi.position.set((l.side ? 1 : -1) * (SIDE + TRAY.x), baskets[l.side].y + TRAY.y + l.h, 0); lufi.rotation.z = 0.09 * Math.sin(time * 2.3 + i); }
         w.node.visible = !!l && !l.lufi && !(phase === 'zuhan' && down[l.side] && y[l.side] < GOO - 3);
         if (!l) { w.h = w.bump = 0; return; }
         const under = loads.reduce((n, o, j) => n + (j < i && o.side === l.side ? 1 : 0), 0), out = l.side ? 1 : -1;
-        if (w.h > 0 && !l.h) { w.bump = 1; particles.burst(out * (SIDE + TRAY.x), y[l.side] + TRAY.y + under * TALL, 0.9, 6, FOAM, 5); }
+        if (w.h > 0 && !l.h) { w.bump = 1; baskets[l.side].rezeg.lok(-1.3); particles.burst(out * (SIDE + TRAY.x), y[l.side] + TRAY.y + under * TALL, 0.9, 6, FOAM, 5); }
         w.h = l.h;
         w.bump = Math.max(0, w.bump - dt * 3.5);
         const swing = l.h > 0 ? Math.sin(time * 5 + i) * 0.05 * Math.min(1, l.h) : 0, squash = Math.sin(w.bump * Math.PI * 3) * w.bump * 0.16;
-        w.node.position.set(out * (SIDE + TRAY.x) + (under ? 0.09 * (i % 2 ? 1 : -1) : 0), y[l.side] + TRAY.y + under * TALL + l.h, 0);
+        w.node.position.set(out * (SIDE + TRAY.x) + (under ? 0.09 * (i % 2 ? 1 : -1) : 0), baskets[l.side].y + TRAY.y + under * TALL + l.h, 0);
         w.rope.visible = l.h > 0;
         w.node.rotation.z = swing;
         w.iron.rotation.y = under ? 0.2 * (i % 2 ? 1 : -1) : 0;
@@ -154,8 +163,9 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
         const p = poses[i], w = where[i], mine = w === 'jobb' ? 1 : 0, mark = ticks[i];
         p.floor = null;
         p.node.rotation.z = 0;
+        if (w === 'bal' || w === 'jobb') { p.node.position.y += baskets[mine].y - y[mine]; p.node.rotation.z = 0.025 * Math.sin(time * 1.5 + i * 1.9); }
         p.node.scale.multiplyScalar(BIG);
-        mark.k += ((kesz[i] === '1' ? 1 : 0) - mark.k) * Math.min(1, dt * 12);
+        mark.k += ((kesz[i] === '1' ? 1 : 0) - mark.k) * (1 - Math.exp(-13 * dt));
         mark.g.visible = mark.k > 0.05 && w !== 'ures';
         if (mark.g.visible) {
           mark.g.position.set(p.x, p.y + 3.35 + Math.sin(time * 3 + i) * 0.05, p.z + 0.4);
@@ -168,10 +178,17 @@ export async function loadKosar(load: Load): Promise<View<KosarState>> {
           p.clip = falling ? 'Fall' : phase === 'zuhan' && t <= HOVER ? 'Fear' : 'Sad';
           // Zuhanás előtt egy pillanatra összehúzza magát.
           const k = phase === 'zuhan' ? (falling ? 1.18 : t < HOVER ? 1 - 0.14 * smooth((t - HOVER + 0.18) / 0.18) : 1) : 1;
-          p.node.scale.set(BIG / Math.sqrt(k), BIG * k, BIG / Math.sqrt(k));
-        } else if (w === 'ugrik') p.clip = 'Jump';
+          nyul[i] += (k - nyul[i]) * (1 - Math.exp(-26 * dt));
+          p.node.scale.set(BIG / Math.sqrt(nyul[i]), BIG * nyul[i], BIG / Math.sqrt(nyul[i]));
+          kedv.valt(i, 'Sad', dt);
+          continue;
+        }
+        nyul[i] = 1;
+        if (w === 'ugrik') p.clip = 'Jump';
         else if (phase === 'zuhan' && t > HOVER + 0.3) p.clip = i % 2 ? 'Laugh' : 'Win';
-        else p.clip = phase === 'recseg' && popped && mine === heavy ? 'Fear' : 'Idle'; // Aki a recsegő kosárban ül, már tudja.
+        else p.clip = phase === 'recseg' && popped && mine === heavy ? 'Fear' : phase === 'be' && t > 0.5 && t < 2 && !kezdett ? 'Wave' : 'Idle'; // Aki a recsegő kosárban ül, már tudja.
+        // Unalmában nézelődik, de ez a választásától független.
+        p.clip = kedv.valt(i, p.clip, dt, w === 'ugrik' ? 0 : 6);
       }
     },
     handle(e, { poses, particles }) { if (e.type === 'out') particles.burst(poses[e.slot].x, GOO + 0.2, 2, 9, WATER, 10); },

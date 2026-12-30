@@ -135,6 +135,14 @@ A Gumikar pályája, a SIMOGATÓ, élő jelenet, nincs hozzá Blender-kép: a t�
 
 A Zuhanórepülés, a Röntgen és a Csontdaru csak prémium változatban készült. A Röntgen és a Csontdaru képének forrása az `art/labor/ujak.py`, a Zuhanórepülés ege élő jelenet (`src/minigames/zuhanas/eg.ts`). A modelleket és a háttereket az `art/` mappa Python-szkriptjei készítik Blenderrel (`bpy`). A kimenet a `public/models/` és a `public/premium/` mappába kerül. A játék futtatásához ezek nem kellenek. Új prémium pályához a `src/display/graphics.ts` listájába kell egy sor.
 
+### Folyamatos mozgás
+
+- A `src/display/sima.ts` a játék frissítése és a rajzolás között dolgozik. Ami a `root` alatt látszani kezd, kinő, ami eltűnik, elzsugorodik, amit odébb tettek, elfordítottak vagy egyformán átméreteztek, odacsúszik. A játék a következő képkockában a saját értékeit kapja vissza. Teszt: `test/sima.test.ts`.
+- Nem simít példányosított hálót, színt, átlátszóságot, feliratot, lapulást és egytengelyű nyújtást: ezeket a játék nézete mozgatja. `userData.nyers = true` egy egész ágat kihagy. Ez kell a lövedékekre, robbanásokra és az időzítést jelző gyűrűkre.
+- Listát azonosító szerint párosíts a modellekhez (`parosit` a `donto/kellek.ts`-ben), ne sorszám szerint. Különben egy kieső elem után a modellek gazdát cserélnek, és a simítás ezt mozgásnak látja.
+- A figurák mozdulatait a `stage.ts` `play` és `atuszik` függvénye súlyozza, a kétkezes fogást a `fogas.ts` `fog` függvénye.
+- Két képernyő között az `atmenet.ts` húzza el a régi képet. A csata felvonásai között a `csatafelirat.ts` függönye takar.
+
 ### A tábla (Páciens)
 
 A tábla fénye a textúrákba van sütve, ezért gyenge gépen is gyors. Erre élő fények kerülnek a böngészőben:

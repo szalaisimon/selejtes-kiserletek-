@@ -26,6 +26,7 @@ export class Gumikar implements Rules<GumikarState> {
   private readonly replenish: { kind: Kind; at: number }[] = [];
   private readonly cells: Point[] = [];
   private nextGold: number;
+  private sorszam = 0;
   /** A repülő aranybogarak iránya: a két első sor közti szabad folyosón szállnak át. */
   private readonly flying = new Map<Target, number>();
   private members = '';
@@ -78,7 +79,7 @@ export class Gumikar implements Rules<GumikarState> {
     for (const t of this.targets) if (t.owner < 0 && t.kind !== 'gold') count[sector(t)]++;
     const fewest = Math.min(...free.map(p => count[sector(p)]));
     const { x, z } = this.arena.rng.pick(free.filter(p => count[sector(p)] === fewest));
-    this.targets.push({ x, z, kind, owner: -1 });
+    this.targets.push({ id: this.sorszam++, x, z, kind, owner: -1 });
   }
 
   get done(): boolean { return this.time >= ROUND && this.hands.every(h => !h.length); }
@@ -131,7 +132,7 @@ export class Gumikar implements Rules<GumikarState> {
     this.seat();
     while (this.replenish.length && this.replenish[0].at <= this.time && this.time < ROUND) this.add(this.replenish.shift()!.kind);
     if (this.time >= this.nextGold && this.time < ROUND) {
-      const way = this.arena.rng.chance(0.5) ? 1 : -1, gold: Target = { x: -way * (HX - 0.6), z: LANE, kind: 'gold', owner: -1 };
+      const way = this.arena.rng.chance(0.5) ? 1 : -1, gold: Target = { id: this.sorszam++, x: -way * (HX - 0.6), z: LANE, kind: 'gold', owner: -1 };
       this.targets.push(gold); this.flying.set(gold, way);
       this.nextGold = this.time + (this.arena.mutans ? this.arena.rng.range(4.7, 5.6) : this.arena.rng.range(8, 11));
     }

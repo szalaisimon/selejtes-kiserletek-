@@ -34,14 +34,16 @@ export function taj(root: Object3D) {
   g.setAttribute('color', new Float32BufferAttribute(szin.flatMap((c) => [c.r, c.g, c.b]), 3));
   put(root, new Mesh(g, new MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 0, 0, -52);
   const nap = [[8, -51], [5.4, -50.8]].map(([r, z]) => put(root, new Mesh(new CircleGeometry(r, 48), new MeshBasicMaterial({ toneMapped: false })), -9, -5, z));
-  let most = -1;
-  /** Átfesti az eget. A felhők közös anyagát színezi, ezért nem kerül semmibe. */
-  const fest = (n: number) => {
-    most = n;
-    const e = EGEK[n], cs = e.eg.flatMap((c) => { const { r, g, b } = new Color(c); return [r, g, b, r, g, b]; }), at = g.getAttribute('color') as Float32BufferAttribute;
-    (at.array as Float32Array).set(cs); at.needsUpdate = true;
-    nap.forEach((m, i) => { m.material.color.set(e.nap[i]); m.position.y = [-5, -7.5, 5][n]; });
-    [EG.felho, EG.felho2, EG.messze].forEach((c, i) => { const m = puhak.get(enamel(c)) as MeshStandardMaterial; m.color.set(e.felho[i]); m.emissive.set(e.felho[i]); });
+  const paletta = EGEK.map((e, n) => ({ eg: e.eg.flatMap((c) => { const { r, g, b } = new Color(c); return [r, g, b, r, g, b]; }), nap: e.nap.map((c) => new Color(c)), felho: e.felho.map((c) => new Color(c)), y: [-5, -7.5, 5][n] }));
+  const szinek = g.getAttribute('color') as Float32BufferAttribute, puha = [EG.felho, EG.felho2, EG.messze].map((c) => puhak.get(enamel(c)) as MeshStandardMaterial);
+  let most = -1, marad = 0;
+  /** Átfesti az eget: `k` résszel közelebb a napszakhoz, így a menetváltáskor átúszik. A felhők közös anyagát színezi, ezért nem kerül semmibe. */
+  const fest = (n: number, k: number) => {
+    const e = paletta[n], a = szinek.array as Float32Array;
+    for (let i = 0; i < a.length; i++) a[i] += (e.eg[i] - a[i]) * k;
+    szinek.needsUpdate = true;
+    for (let i = 0; i < nap.length; i++) { nap[i].material.color.lerp(e.nap[i], k); nap[i].position.y += (e.y - nap[i].position.y) * k; }
+    for (let i = 0; i < puha.length; i++) { puha[i].color.lerp(e.felho[i], k); puha[i].emissive.lerp(e.felho[i], k); }
   };
 
   // Messze: nagyon halvány, nagyon lassú. `v`: a zuhanás ekkora részével emelkedik.
@@ -85,8 +87,10 @@ export function taj(root: Object3D) {
     c.position.x = 0; arnyektalan(ossze(c)); darabok.push({ node: c, n });
   }
   const kor = (n: number, k: number) => ((n % k) + k) % k;
-  return (fut: number, time: number, napszak: number) => {
-    if (napszak !== most) fest(napszak);
+  return (fut: number, time: number, napszak: number, dt: number) => {
+    if (most < 0) { most = napszak; fest(napszak, 1); }
+    if (napszak !== most) { most = napszak; marad = 1.6; }
+    if (marad > 0) { marad -= dt; fest(most, marad <= 0 ? 1 : 1 - Math.exp(-4.5 * dt)); }
     for (const l of lebeg) l.node.position.set(l.x + 0.5 * Math.sin(time * 0.15 + l.y), kor(l.y + fut * l.v, l.kor) - l.kor / 2, l.z);
     hajo.rotation.z = 0.03 * Math.sin(time * 0.5); erny.rotation.z = 0.1 * Math.sin(time * 0.8);
     for (const d of darabok) d.node.position.y = kor(d.n * H + fut, 4 * H) - 2 * H;
@@ -124,14 +128,16 @@ export function viharfelho(root: Object3D) {
   });
   const szaj = box(arc, ink, 0, -0.72, 0, 0.8, 0.16, 0.2, 0.08);
   arnyektalan(arc);
+  let harag = 0;
   return {
     node,
     /** `y`: az alja. `x`: ide néz. `duh`: 0 morog, 1 mindjárt lecsap. `ota`: a csapás óta. */
-    mutat(y: number, x: number, duh: number, ota: number, time: number) {
-      const les = Math.exp(-7 * ota) * Math.cos(20 * ota);
+    mutat(y: number, x: number, cel: number, ota: number, time: number, dt: number) {
+      harag += (cel - harag) * (1 - Math.exp(-12 * dt));
+      const duh = harag, les = Math.exp(-7 * ota) * Math.cos(20 * ota);
       node.position.set(0.09 * duh * Math.sin(time * 47), y + 0.05 * Math.sin(time * 1.6), 1.3);
       test.scale.y = 1 + 0.02 * Math.sin(time * 2.1) + 0.1 * les;
-      arc.position.x += (Math.max(-7.5, Math.min(7.5, x * 0.75)) - arc.position.x) * 0.06;
+      arc.position.x += (Math.max(-7.5, Math.min(7.5, x * 0.75)) - arc.position.x) * (1 - Math.exp(-4 * dt));
       arc.position.y = 1.25 - 0.12 * duh - 0.2 * les;
       const dx = Math.max(-0.2, Math.min(0.2, (x - arc.position.x) * 0.06));
       for (const { b, s, o } of szemek) { b.position.set(dx, -0.05 - 0.1 * duh, 0.22); s.position.y = 0.42 - 0.17 * duh; s.rotation.z = o * (0.3 + 0.2 * duh); }

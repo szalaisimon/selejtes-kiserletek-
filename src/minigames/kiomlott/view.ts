@@ -47,12 +47,12 @@ class Hullam {
   }
   /** A taraj magassága és előrenyúlása egy helyen. Akit már csak egy lépés választ el tőle, annak a bokájáig nyúl. */
   magas(x: number, t: number): number { return 1 + 0.16 * Math.sin(x * 0.9 + t * 2.3) + 0.12 * Math.sin(x * 2.1 - t * 3.7); }
-  elol(x: number, t: number, nyelv: readonly number[]): number {
+  elol(x: number, t: number, nyelv: readonly { x: number; ero: number }[]): number {
     let e = 0.32 * Math.sin(x * 1.3 + t * 2.9) + 0.2 * Math.sin(x * 2.7 - t * 4.3);
-    for (const nx of nyelv) e -= (0.75 + 0.3 * Math.sin(t * 7 + nx)) * Math.exp(-((x - nx) ** 2) * 1.6);
+    for (const { x: nx, ero } of nyelv) if (ero > 0.01) e -= ero * (0.75 + 0.3 * Math.sin(t * 7 + nx)) * Math.exp(-((x - nx) ** 2) * 1.6);
     return e;
   }
-  set(z0: number, t: number, nyelv: readonly number[]): void {
+  set(z0: number, t: number, nyelv: readonly { x: number; ero: number }[]): void {
     this.mesh.material.uniforms.ido.value = t;
     const pos = this.mesh.geometry.getAttribute('position') as BufferAttribute;
     for (let i = 0; i <= NX; i++) {
@@ -93,7 +93,7 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
   foltok.halok[0].renderOrder = -9; jel.halok[0].renderOrder = -8;
 
   const { mesh: sav, map: minta } = racs(), hullam = new Hullam(), ideje = [...Object.values(akadaly), ...dobott, ...szel, lombik, foltok, jel, buborek, hab];
-  const bubbles = COLORS.map(() => { const b = shield(); b.material.color.set('#ffffff'); b.material.opacity = 0.55; return b; });
+  const bubbles = COLORS.map(() => { const b = shield(); b.material.color.set('#ffffff'); b.material.opacity = 0.55; b.userData.nyers = true; return b; });
   root.add(...bubbles, back, sav, shadowCatcher(2 * FEL + 1.6, 24, 0, 0.05, -4), hullam.mesh, loccs.mesh, ...ideje.flatMap((i) => i.halok));
 
   // Kapu a szakaszok elején: két oszlop és fölöttük a felirat. Átfutnak alatta, és mielőtt a kamera elé érne, felcsapódik.
@@ -103,18 +103,21 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
   tabla.position.set(0, 5.6, 0); tabla.scale.x = 2 * FEL + 2.4; hatter.position.set(0, 5.6, -0.1); hatter.scale.x = 2 * FEL + 2.7;
   kiirva.forEach((m) => { m.position.set(0, 5.6, 0.18); }); kapu.add(hatter, tabla, ...kiirva); kapu.visible = false; root.add(kapu);
 
-  const szinek = COLORS.map((c) => new Color(c)), halvany = szinek.map((c) => c.clone().lerp(FEHER, 0.22)), dol = COLORS.map(() => 0), botlik = COLORS.map(() => 0), orom = COLORS.map(() => 0), elnyelt = COLORS.map(() => 9), nyelv: number[] = [];
+  const szinek = COLORS.map((c) => new Color(c)), halvany = szinek.map((c) => c.clone().lerp(FEHER, 0.22)), dol = COLORS.map(() => 0), botlik = COLORS.map(() => 0), orom = COLORS.map(() => 0), elnyelt = COLORS.map(() => 9), nyelv = COLORS.map(() => ({ x: 0, ero: 0 })), magas = COLORS.map(() => 0), vedve = COLORS.map(() => 0), /** Mióta ért földet, amit ő dobott. */ lent = COLORS.map(() => 9);
   let ut = 0, lok = 0, konfetti = 0, utolso: KiomlottState | null = null;
 
   /** Egy sor a pályán. A hullámhoz érve megbillen és elmerül. */
-  const sor = (s: Sor, n: number, v: number, time: number) => {
+  const sor = (s: Sor, n: number, v: number, time: number, dt: number) => {
     const z = ut - s.s, sull = clamp01((z - 3.5) / 2.4), k = s.esik / ESIK, nott = smooth((z + 2.8 + 3.3 * v + 1) / 5);
     if (sull >= 1 || nott <= 0) return;
-    const y = (k > 0.3 ? 6.6 + 0.25 * Math.sin(time * 14) : 6.6 * (k / 0.3) ** 2) * (k > 0 ? 1 : 0) - 3 * sull * sull, rx = sull * 0.9;
+    // A bedobott akadály fölülről csapódik be a kép fölé, ott remeg, aztán leesik.
+    const kor = s.by >= 0 && k > 0 ? (1 - k) * ESIK : 9, jon = smooth(kor / 0.14);
+    const y = 3.5 * (1 - jon) + (k > 0.3 ? 6.6 + 0.25 * Math.sin(time * 14) : 6.6 * (k / 0.3) ** 2) * (k > 0 ? 1 : 0) - 3.8 * sull * sull, rx = sull * 0.9;
     if (sull < 0.5) foltok.rak(0, 0.055, z, 2 * FEL + 2.4, 1, 2.1 * nott);
     if (s.by >= 0) {
-      if (k > 0) jel.rak(0, 0.06, z, 2 * FEL, 1, 1.5 * (0.75 + 0.25 * Math.sin(time * 18)), 0, 0, szinek[s.by]);
-      dobott[s.m ? 1 : 0].rak(0, y, z, 1, 1, 1, rx, 0, halvany[s.by]);
+      if (k > 0) jel.rak(0, 0.06, z, 2 * FEL * smooth(kor / 0.08), 1, 1.5 * (0.75 + 0.25 * Math.sin(time * 18)), 0, 0, szinek[s.by]);
+      const o = lent[s.by] = k > 0 ? 0 : lent[s.by] + dt, rug = k > 0 ? 0 : 0.4 * Math.exp(-9 * o) * Math.cos(26 * o), j = 0.3 + 0.7 * jon;
+      dobott[s.m ? 1 : 0].rak(0, y, z, j, j * (1 - rug), j * (1 + 0.5 * rug), rx, 0, halvany[s.by]);
     } else if (s.m === 0) akadaly[s.id * 7 % 5 < 3 ? 'a_ceruza' : 'a_kemcso'].rak(0, y, z, 1, nott, 1, rx, s.id % 2 ? Math.PI : 0);
     else if (s.m === TELE) akadaly[s.id * 7 % 5 < 3 ? 'm_vonalzo' : 'm_polc'].rak(0, y, z, 1, nott, 1, rx);
     else for (let i = 0; i < n; i++) akadaly[s.m >> i & 1 ? 'm_sav' : 'a_sav'].rak(savX(i, n), y, z, 2 * FEL / Math.max(4, n) * 0.95, nott, 1, rx);
@@ -122,7 +125,7 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
 
   return {
     root, shot, background: '#e4e2f0', shadows: true,
-    reset() { loccs.clear(); kedv.reset(); elnyelt.fill(9); ut = lok = konfetti = 0; dol.fill(0); botlik.fill(0); orom.fill(0); utolso = null; },
+    reset() { loccs.clear(); kedv.reset(); elnyelt.fill(9); ut = lok = konfetti = 0; dol.fill(0); botlik.fill(0); orom.fill(0); utolso = null; magas.fill(0); vedve.fill(0); for (const o of nyelv) o.ero = 0; },
     handle(ev: WorldEvent, { poses, particles }: ViewContext) {
       const a = poses[ev.slot];
       if (!a || !utolso) return;
@@ -139,7 +142,7 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
       minta.offset.y = (ut / RACS) % 1;
 
       for (const i of ideje) i.kezd();
-      for (const o of s.sorok) sor(o, s.n, Math.max(12, s.v), time);
+      for (const o of s.sorok) sor(o, s.n, Math.max(12, s.v), time, dt);
       const kz = s.kapu ? ut - s.kapu.s : 99, kn = s.kapu ? smooth((kz + 2.8 + 3.3 * Math.max(12, s.v) + 1) / 5) : 0;
       kapu.visible = kn > 0 && kz < 3.2;
       if (kapu.visible && s.kapu) {
@@ -157,12 +160,12 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
       // A hullám a rajtnál gördül be, és meglódul, amikor elnyel valakit.
       lok = Math.max(0, lok - dt * 1.6);
       const be = s.phase === 'be' ? 1 - smooth((s.t - 0.5) / 1.7) : 0, eleje = HULLAM_Z - 1.0 + 9 * be - 0.9 * Math.sin(lok * Math.PI);
-      nyelv.length = 0;
-      s.lepes.forEach((n, i) => { if (n === 1 && s.phase === 'fut') nyelv.push(poses[i].x); });
+      // A hullám nyelve odakúszik ahhoz, akit már csak egy lépés választ el tőle, és visszahúzódik.
+      nyelv.forEach((o, i) => { if (s.lepes[i] > 0) o.x = poses[i].x; o.ero += ((s.lepes[i] === 1 && s.phase === 'fut' ? 1 : 0) - o.ero) * (1 - Math.exp(-7 * dt)); });
       hullam.set(eleje, time, nyelv);
       lombik.rak(6.4, 0.9 + 0.12 * Math.sin(time * 1.9), eleje + 0.35 + 0.2 * Math.sin(time * 1.3), 0.7, 0.7, 0.7, -0.75 + 0.14 * Math.sin(time * 1.7), 2.5 + 0.2 * Math.sin(time * 0.9));
       for (let i = 0; i < 12; i++) {
-        const t = (time * (0.5 + i * 0.037) + i * 0.71) % 1, r = (0.12 + 0.05 * (i % 3)) * smooth(t * 2.5) * (t > 0.93 ? 1.5 : 1);
+        const t = (time * (0.5 + i * 0.037) + i * 0.71) % 1, r = (0.12 + 0.05 * (i % 3)) * smooth(t * 2.5) * (t > 0.88 ? (1 + 0.6 * smooth((t - 0.88) / 0.08)) * (1 - smooth((t - 0.95) / 0.05)) : 1);
         buborek.rak(((i * 5.7 + Math.floor(time * (0.5 + i * 0.037) + i * 0.71) * 3.1) % 15) - 7.5, 0.95 - 0.09 * (i % 4), eleje + 0.6 + (i % 4) * 0.7, r, r, r);
       }
       for (let i = 0; i < HAB; i++) {
@@ -174,9 +177,14 @@ export async function loadKiomlott(load: Load): Promise<View<KiomlottState>> {
       poses.forEach((a, i) => {
         const n = s.lepes[i], ved = s.ved[i] ?? 0;
         // Aki most mászott vissza, buborékban fut; a végén a buborék pislog.
-        bubbles[i].visible = n > 0 && ved > 0 && s.phase === 'fut' && (ved > 0.7 || Math.sin(time * 26) > 0);
+        vedve[i] += ((n > 0 && ved > 0.06 && s.phase === 'fut' ? 1 : 0) - vedve[i]) * (1 - Math.exp(-16 * dt));
+        bubbles[i].visible = vedve[i] > 0.02; bubbles[i].scale.setScalar(Math.max(0.01, vedve[i]) * (1 + 0.03 * Math.sin(time * 7)));
+        bubbles[i].material.opacity = 0.55 * (ved > 0.7 ? 1 : 0.55 + 0.45 * Math.sin(time * 26));
         bubbles[i].position.set(a.x, a.y + 0.95, a.z);
         if (n < 0) return;
+        // Ha a levegőben botlik meg vagy csúszásra vált, nem ott terem a földön, hanem lezuhan.
+        const foldig = n > 0 && a.y < magas[i] ? Math.max(a.y, magas[i] - 21 * dt) : a.y;
+        a.node.position.y += foldig - a.y; magas[i] = foldig;
         const f = figures[i], csusz = s.csuszik[i] && n > 0;
         elnyelt[i] += dt;
         let cel: Clip;

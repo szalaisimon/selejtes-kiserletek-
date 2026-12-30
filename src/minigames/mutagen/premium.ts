@@ -1,16 +1,17 @@
-import { DataTexture, Group, Mesh, NearestFilter, PlaneGeometry, RedFormat, ShaderMaterial, UnsignedByteType } from 'three';
+import { DataTexture, Group, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, UnsignedByteType } from 'three';
 import { CHARACTERS } from '../../shared/characters.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { backdrop, ENAMEL, INK, shadowCatcher } from '../diszlet.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { hex, lcd, lit } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
-import { bomba } from './bomba.ts';
-import { CELLS, COLS, ROWS, TILE, owner, percent, type MutagenState } from './state.ts';
+import { bomba, festek } from './bomba.ts';
+import { CELLS, COLS, ROWS, TILE, percent, type MutagenState } from './state.ts';
 
 /**
  * A festék élő trutyi: a szabályok 64 x 32 cellájából lekerekített, domború, csillogó foltok lesznek.
  * Minden képpont a környező 36 cella színei közül a legerősebbet kapja, a pontokat továbbra is a cellák adják.
+ * Egy cella: a mostani gazdája, az előző, és hogy hol tart a kettő közt az átfestés, ettől folyik a széle, és nem cellánként ugrik.
  */
 function goo(map: DataTexture) {
   return new ShaderMaterial({
@@ -25,8 +26,8 @@ function goo(map: DataTexture) {
         for (int y = -2; y <= 3; y++) for (int x = -2; x <= 3; x++) {
           vec2 d = vec2(float(x), float(y)) - f; float g = exp(-dot(d, d) * .5);
           ivec2 c = clamp(ivec2(base) + ivec2(x, y), ivec2(0), ivec2(${COLS - 1}, ${ROWS - 1}));
-          int id = int(texelFetch(map, c, 0).r * 255. + .5);
-          w[id] += g; sum += g;
+          vec4 t = texelFetch(map, c, 0);
+          w[int(t.r * 255. + .5)] += g * t.b; w[int(t.g * 255. + .5)] += g * (1. - t.b); sum += g;
         }
         int best = 0, next = 0; float a = -1., b = 0.;
         for (int i = 0; i < 7; i++) { if (w[i] > a) { b = a; next = best; a = w[i]; best = i; } else if (w[i] > b) { b = w[i]; next = i; } }
@@ -49,7 +50,7 @@ function goo(map: DataTexture) {
 
 export async function loadPremium(): Promise<View<MutagenState>> {
   const shot: Shot = { x: 0, y: 0, z: -1.15, width: 35.3, height: 19.86, pitch: 60, fov: 22, tavol: 18.56 / 19.86 };
-  const root = new Group(), cells = new Uint8Array(CELLS), map = new DataTexture(cells, COLS, ROWS, RedFormat, UnsignedByteType);
+  const root = new Group(), cells = new Uint8Array(CELLS * 4), map = new DataTexture(cells, COLS, ROWS, RGBAFormat, UnsignedByteType), festve = festek();
   map.magFilter = map.minFilter = NearestFilter;
   map.unpackAlignment = 1;
   const paint = new Mesh(new PlaneGeometry(COLS * TILE, ROWS * TILE), goo(map));
@@ -64,21 +65,25 @@ export async function loadPremium(): Promise<View<MutagenState>> {
   chart.mesh.renderOrder = 60;
   chart.mesh.material.depthTest = false;
   const splat = COLORS.map(() => 0), ajandek = bomba(root);
-  let prev = '';
+  let folyik = false;
   return {
     root, shot, premium: true, shadows: true, background: '#b4e0d2',
-    reset() { splat.fill(0); prev = ''; chart.clear(); },
+    reset() { splat.fill(0); festve.reset(); cells.fill(0); map.needsUpdate = true; chart.clear(); },
     handle(e, { particles, poses }) {
       if (e.type !== 'safe') return;
       const p = poses[e.slot]; particles.burst(p.x, 0.8, p.z, 26, COLORS[e.slot], 9); particles.burst(p.x, 0.8, p.z, 10, '#ffffff', 7);
     },
     update(s, ctx) {
-      const { nameOf, poses, figures, time, particles } = ctx;
+      const { nameOf, poses, figures, time, dt, particles } = ctx;
       ajandek(s, ctx);
-      if (s.paint !== prev) {
-        for (let k = 0; k < CELLS; k++) cells[k] = owner(s.paint, k);
+      if (festve.lep(s, dt) || folyik) {
+        const { kie } = festve, no = Math.ceil(255 * dt / 0.12);
+        folyik = false;
+        for (let k = 0, n = 0; k < CELLS; k++, n += 4) {
+          if (cells[n] !== kie[k]) { if (cells[n + 2] > 127) cells[n + 1] = cells[n]; cells[n] = kie[k]; cells[n + 2] = 0; }
+          if (cells[n + 2] < 255) { cells[n + 2] = Math.min(255, cells[n + 2] + no); folyik = true; }
+        }
         map.needsUpdate = true;
-        prev = s.paint;
       }
       paint.material.uniforms.time.value = time;
       const last = s.remaining <= 5;

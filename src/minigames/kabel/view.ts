@@ -1,6 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { block, ink, orb, panel, tray } from '../labor.ts';
+import { clamp01 } from '../kozos.ts';
 import type { View } from '../view.ts';
 import type { KabelState } from './state.ts';
 
@@ -28,11 +29,11 @@ export async function loadKabel(): Promise<View<KabelState>> {
   const mark = block(root, 0, 1, 0, 0.72, 0.72, 0.72, '#ffe450', true);
   mark.rotation.z = Math.PI / 4;
   const hands = COLORS.map((): [Vector3, Vector3] => [new Vector3(), new Vector3()]);
-  let sparks = 0, offset = 0, shake = 0, pull = 0;
+  let sparks = 0, offset = 0, shake = 0, pull = 0, fog = 1, esik = 0;
   return {
     root, background: ink, shadows: true,
     shot: { x: 0, y: 0, z: -1, pitch, width: 30.5, height: 14, fov: 23 },
-    reset() { sparks = offset = 0; },
+    reset() { sparks = offset = esik = 0; fog = 1; },
     handle(e, { particles, poses }) {
       if (e.type === 'fell') particles.burst(Math.sign(poses[e.slot].x), -0.6, 0, 9, acid, 6);
     },
@@ -40,20 +41,23 @@ export async function loadKabel(): Promise<View<KabelState>> {
       const win = s.winner;
       const text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? `${s.tul ? 'DUPLÁT ÉR!' : 'HÚZD!'}   ·   ${s.remaining} mp` : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
       sign.label(`${s.heat}/3   ·   ${text}`, !win ? '#efffff' : win < 0 ? blue : pink);
-      bubbles.forEach((b, j) => b.position.set(Math.sin(37 * j) * 1.6, -1.3 + ((time + j / 3) % 1) * 0.57, (j - 7) * 0.64));
+      bubbles.forEach((b, j) => { const life = (time + j / 3) % 1; b.position.set(Math.sin(37 * j) * 1.6, -1.3 + life * 0.57, (j - 7) * 0.64); b.scale.setScalar(0.02 + 0.13 * Math.sin(Math.PI * life)); });
       offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));
       core.position.x = 1.9 * offset;
-      core.visible = mark.visible = win === null && s.swap === null;
-      mark.position.set(2.2 * offset, 1.25, 0.35);
+      // A menet végén leesik a kábel, a következő elején felkapják.
+      const fogjak = win === null && s.swap === null;
+      if (fogjak) { esik = 0; fog += (1 - fog) * (1 - Math.exp(-13 * dt)); } else { esik += dt; fog = Math.min(fog, 1 - clamp01(esik / 0.32) ** 2); }
+      const magas = 0.2 + 0.6 * fog;
+      core.position.y = magas;
+      mark.position.set(2.2 * offset, magas + 0.45, 0.35);
       pull += (s.tension - pull) * (1 - Math.exp(-5 * dt)); shake += dt * (2 + 9 * pull);
       wire.forEach((b, j) => {
-        b.visible = core.visible;
         const wave = j * 0.54 + shake;
         b.position.set((j - 29.5) * 0.34 + core.position.x,
-          0.8 + (0.06 + 0.08 * pull) * Math.sin(wave), 0.1 * Math.cos(wave));
+          magas + fog * (0.06 + 0.08 * pull) * Math.sin(wave), 0.1 * Math.cos(wave));
       });
       sparks -= dt;
-      if (sparks <= 0 && s.tension > 0.38 && win === null) {
+      if (sparks <= 0 && s.tension > 0.38 && fogjak) {
         particles.burst(mark.position.x, 1.4, 0, 3, '#ffe479', 3);
         sparks = 0.17;
       }
@@ -68,7 +72,7 @@ export async function loadKabel(): Promise<View<KabelState>> {
           p.floor = Math.abs(p.x) < 1.9 ? null : 0;
         }
         if (p.y < -1.3) p.node.visible = false;
-        if (win === null && s.swap === null && s.side[i]) {
+        if (fogjak && fog > 0.4 && s.side[i]) {
           const side = s.side[i], tug = Math.sin(time * 11 + i) * pull;
           p.node.position.x += side * tug * 0.07;
           hands[i].forEach((h, n) => h.set(p.x - side * 0.4 + (n ? -0.36 : 0.36), 1.03, 0.3));

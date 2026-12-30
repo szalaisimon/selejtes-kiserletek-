@@ -13,7 +13,7 @@ function setup(kind: Kind) {
   w.setMode('gumikar');
   const r = w.rules as unknown as { time: number; hands: (Arm & { clock: number })[]; targets: Target[] };
   for (const h of r.hands) { h.clock = 0; h.axis = Math.atan2(-h.x, -h.z); }
-  r.targets = [{ kind, x: 0, z: 0, owner: -1 }];
+  r.targets = [{ id: 0, kind, x: 0, z: 0, owner: -1 }];
   const step = (n: number) => { for (let i = 0; i < n; i++) w.step(dt); };
   return { w, r, step };
 }

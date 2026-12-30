@@ -1,8 +1,9 @@
 import { Group } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { block, ink, panel, tray } from '../labor.ts';
+import { smooth } from '../kozos.ts';
 import type { View } from '../view.ts';
-import { PROGRAMOK, type SzkennerState } from './state.ts';
+import { PROGRAMOK, RAJT, rajthoz, type SzkennerState } from './state.ts';
 
 const signals = {
   green: ['FUSS!', '#51ffad'], amber: ['ENGEDD EL!', '#ffbd39'],
@@ -24,7 +25,7 @@ export async function loadSzkenner(): Promise<View<SzkennerState>> {
     eye: block(root, 11.55, 0.65, 0, 0.5, 1.3, 0.86, 'white', true),
     ray: block(root, 0, 1, 0, 1, 0.22, 0.2, '#ff2441', true),
     until: 0,
-  }));
+  })), vissza = rajthoz();
   return {
     root, background: ink, shadows: true,
     shot: { x: 0, y: 0, z: -1.1, pitch, width: 28.5, height: 16.4, fov: 19 },
@@ -35,7 +36,8 @@ export async function loadSzkenner(): Promise<View<SzkennerState>> {
       lanes[e.slot].until = time + 0.38;
       particles.burst(p.x, 1, p.z, 14, '#ff4455', 6);
     },
-    update(s, { poses, time }) {
+    update(s, { poses, time, dt }) {
+      const haza = vissza(s, dt);
       const [word, color] = signals[s.signal];
       sign.label(s.signal === 'finish' && s.heat < 3 ? `JÖN: ${PROGRAMOK[s.program].nev} LÁMPA` : `${s.heat}/3   ·   ${word}`, color);
       for (const light of lamps) {
@@ -53,7 +55,8 @@ export async function loadSzkenner(): Promise<View<SzkennerState>> {
         ray.position.x = (p.x + 11.55) / 2;
         p.node.scale.multiplyScalar(0.74);
         p.floor = s.out[i] ? null : 0;
-        p.clip = s.out[i] ? 'Hit' : s.signal === 'red' ? 'Fear' : s.signal === 'finish' ? 'Win' : null;
+        p.clip = s.out[i] ? 'Hit' : s.signal === 'red' ? 'Fear' : s.signal === 'finish' ? haza > 0.01 ? 'Run' : 'Win' : null;
+        if (haza > 0 && !s.out[i]) { p.node.position.x += (RAJT - p.x) * haza; p.node.rotation.y -= Math.PI * smooth(haza * 8) * smooth((1 - haza) * 8); }
         if (p.y < -1) p.node.visible = false;
       });
     },

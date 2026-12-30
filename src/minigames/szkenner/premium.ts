@@ -3,8 +3,9 @@ import {
   MeshBasicMaterial, PlaneGeometry, ShadowMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
+import { smooth } from '../kozos.ts';
 import type { View } from '../view.ts';
-import { PROGRAMOK, type SzkennerState } from './state.ts';
+import { PROGRAMOK, RAJT, rajthoz, type SzkennerState } from './state.ts';
 
 /** A műszer fotójához illesztett kamera és az optikák képpontjai. */
 const W = 1672, H = 941, pitch = 51.8, height = 22.4, width = height * W / H;
@@ -130,7 +131,8 @@ export async function loadPremium(): Promise<View<SzkennerState>> {
   ground.rotation.x = -Math.PI / 2;
   root.add(ground);
   const lanes = eyes.map(() => -1);
-  const actors = COLORS.map(() => ({ ray: fade(root, true), shadow: fade(root, false), until: 0 }));
+  const actors = COLORS.map(() => ({ ray: fade(root, true), shadow: fade(root, false), until: 0 })), vissza = rajthoz();
+  for (const { ray } of actors) ray.userData.nyers = true; // Lézer: egyből ott van.
   return {
     root, shot, premium: true, shadows: true, background: '#182331',
     reset() { actors.forEach(a => a.until = 0); },
@@ -142,7 +144,8 @@ export async function loadPremium(): Promise<View<SzkennerState>> {
       particles.burst(p.x, 1.1, p.z, 7, '#fff7ab', 5);
       particles.dust(p.x, 0.8, p.z, 6, 3);
     },
-    update(s, { poses, time }) {
+    update(s, { poses, time, dt }) {
+      const haza = vissza(s, dt);
       // A háttér és a figurák perspektívája ablakátméretezéskor is egyezzen.
       const scale = Math.max(1, W / H * innerHeight / innerWidth);
       shot.fov = 2 * Math.atan(Math.tan(24.5 * Math.PI / 360) * scale) * 180 / Math.PI;
@@ -157,16 +160,19 @@ export async function loadPremium(): Promise<View<SzkennerState>> {
         p.floor = null;
         p.node.scale.multiplyScalar(0.86);
         p.node.rotation.y = Math.PI * 0.30;
-        p.clip = s.out[i] ? 'Hit' : s.signal === 'red' ? 'Fear' : s.signal === 'finish' ? 'Win' : null;
+        p.clip = s.out[i] ? 'Hit' : s.signal === 'red' ? 'Fear' : s.signal === 'finish' ? haza > 0.01 ? 'Run' : 'Win' : null;
+        const vx = haza > 0 && !s.out[i] ? (RAJT - p.x) * haza : 0;
+        if (vx) { p.node.position.x += vx; p.node.rotation.y -= Math.PI * 0.6 * smooth(haza * 8) * smooth((1 - haza) * 8); }
         if (p.y < -0.8) p.node.visible = false;
-        shadow.position.set(p.x + 0.48, 0.02, p.z + 0.16);
+        shadow.position.set(p.x + vx + 0.48, 0.02, p.z + 0.16);
         shadow.scale.set(3.2, 1.55, 1);
         shadow.material.opacity = Math.max(0, 1 - p.y);
         if (!ray.visible) return;
         const end = 12.62;
         ray.position.set((end + p.x) / 2, 0.95, p.z);
-        ray.scale.set(end - p.x, 0.95, 1);
-        ray.material.opacity = Math.min(1, (until - time) * 6);
+        const el = 0.42 - (until - time);
+        ray.scale.set(end - p.x, 0.95 + 0.9 * Math.exp(-22 * el), 1);
+        ray.material.opacity = smooth((until - time) / 0.22);
       });
       draw(s, lanes);
     },

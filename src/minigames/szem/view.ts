@@ -96,7 +96,7 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
     jel.position.set(0, 1.35, 0.4); at.add(jel); feny.position.z = -0.7;
     const zzz = [0, 1, 2].map((k) => { const m = new Mesh(new SphereGeometry(0.13 + 0.06 * k, 14, 10), new MeshBasicMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.85, toneMapped: false })); at.add(m); return m; });
     root.add(at, ...trail);
-    return { eye, at, stretch, turn, feny, jel, zzz, trail, color, lid: new Color(), clock: 0, key: '' };
+    return { eye, at, stretch, turn, feny, jel, zzz, trail, color, lid: new Color(), clock: 0, key: '', nyitva: 1, nx: 0, ny: 0 };
   });
   const seats = tint.map((c, i) => {
     const lid = c.clone().multiplyScalar(0.72), belly = Array.from({ length: FULL }, () => small(lid));
@@ -111,7 +111,7 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
     const shade = new Mesh(new CircleGeometry(1, 36), new MeshBasicMaterial({ color: '#10201f', transparent: true, depthWrite: false, toneMapped: false }));
     shade.rotation.x = -Math.PI / 2;
     root.add(beam, shade);
-    return { belly, node, rings, beam, shade, now: 'ures' as Pose, t: 9, bonk: 9, dip: 0 };
+    return { belly, node, rings, beam, shade, now: 'ures' as Pose, t: 9, bonk: 9, dip: 0, arny: 0, fenyes: 0 };
   });
 
   const loccs = new Zapor(60, 'csepp', 0.8), kedv = new Kedv(COLORS.length);
@@ -165,7 +165,11 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
       gy = -0.35 - 0.65 * smooth(k * 1.6);
       open = hop && t < 0.12 ? 0.12 : 1 + 0.5 * smooth((k - 0.45) * 2);
       // Cselre készül: hunyorítva már arra sandít, akihez valójában megy. Aztán pördül egyet.
-      if (e.csel >= 0 && k > 0.12) { gx = Math.sign(spots[e.csel].x - at.x); gy = 0.1; open = 0.62; spin = roll = 0; }
+      if (e.csel >= 0 && k > 0.12) { gx = Math.sign(spots[e.csel].x - at.x); gy = 0.1; open = 0.62;
+        // A megkezdett bukfencet gyorsan befejezi, nem áll meg benne.
+        const m = smooth((k - 0.12) / 0.1);
+        spin += ((hop && e.q <= 0.6 ? Math.PI * 2 : 0) - spin) * m; roll += ((hop && e.q > 0.6 ? -way * Math.PI * 2 : 0) - roll) * m;
+      }
       if (e.from === -2) { roll = -way * Math.PI * 2 * smooth(k / 0.35); if (t < 0.1) open = 0.12; }
     } else if (e.phase === 'nyel') {
       const p = poses[e.to], j = clamp01(t / TIMING.gulp), b = bones[e.to];
@@ -184,7 +188,9 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
     f.stretch.rotation.z = angle;
     f.stretch.scale.set(size * (1 + long), size * (1 - long * 0.62), size);
     f.turn.rotation.set(spin, 0, roll - angle);
-    gaze(f.eye, open, gx, gy);
+    const puha = 1 - Math.exp(-34 * dt);
+    f.nyitva += (open - f.nyitva) * puha; f.nx += (gx - f.nx) * puha; f.ny += (gy - f.ny) * puha;
+    gaze(f.eye, f.nyitva, f.nx, f.ny);
     // A szemhéja annak a színét veszi föl, akihez megy.
     const to = e.to >= 0 && e.phase !== 'el' ? tint[e.to] : steel;
     f.lid.lerp(to, 1 - Math.exp(-30 * dt));
@@ -228,7 +234,10 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
         seat.t += dt; seat.bonk += dt;
         const t = seat.t, k = s.eyes.findIndex((e) => e.to === i && e.phase === 'repul'), mine = k >= 0, near = mine ? clamp01(flyers[k].clock / s.eyes[k].len) : 0;
         const called = mine || s.eyes.some((e) => e.to === i && e.phase === 'cso');
-        seat.node.visible = on; seat.beam.visible = on && called; seat.shade.visible = on && mine;
+        seat.node.visible = on; 
+        // A fénye és a szem árnyéka azonnal ott van, elmúlni viszont elhalkul.
+        seat.fenyes = called ? Math.min(1, seat.fenyes + dt / 0.06) : seat.fenyes * Math.exp(-14 * dt); seat.arny = mine ? 0.1 + 0.42 * near ** 2 : seat.arny * Math.exp(-14 * dt);
+        seat.beam.visible = on && seat.fenyes > 0.02; seat.shade.visible = on && seat.arny > 0.01;
         seat.belly.forEach((e, j) => { e.root.visible = on && j < n; });
         if (!on) continue;
 
@@ -242,11 +251,11 @@ export async function loadSzem(load: Load): Promise<View<SzemState>> {
           paint.emissive.copy(tint[i]).multiplyScalar(called ? 0.55 + 0.6 * pulse : 0);
         }
         seat.beam.position.set(q.x, 1.55, 0);
-        (seat.beam.material as MeshBasicMaterial).opacity = 0.6 + 0.4 * near;
+        (seat.beam.material as MeshBasicMaterial).opacity = (0.6 + 0.4 * near) * seat.fenyes;
         // A szem árnyéka a helyén: ahogy közeledik, összehúzódik és sötétedik.
         seat.shade.position.set(q.x, 0.03, 0);
-        seat.shade.scale.setScalar(1.12 - 0.4 * near);
-        (seat.shade.material as MeshBasicMaterial).opacity = 0.1 + 0.42 * near ** 2;
+        if (mine) seat.shade.scale.setScalar(1.12 - 0.4 * near);
+        (seat.shade.material as MeshBasicMaterial).opacity = seat.arny;
 
         // Mozdulatok. A magasságot a szerver adja, itt a test nyúlása, lapulása, dőlése.
         let clip: Clip = 'Idle', tall = 1, lean = 0, tilt = 0;

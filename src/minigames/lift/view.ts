@@ -2,7 +2,7 @@ import {
   AddEquation, BufferGeometry, CanvasTexture, CircleGeometry, Color, CustomBlending, Float32BufferAttribute, Group, LinearFilter, MathUtils, Mesh, MeshBasicMaterial, Object3D, OneMinusSrcAlphaFactor,
   RepeatWrapping, Shape, ShapeGeometry, Sprite, SpriteMaterial, SrcAlphaFactor, SRGBColorSpace, TextureLoader, Vector3, type MeshStandardMaterial, type Quaternion,
 } from 'three';
-import { Kedv } from '../formak.ts';
+import { Kedv, Rugo } from '../formak.ts';
 import { clamp01, smooth } from '../kozos.ts';
 import { backdrop, disc, ENAMEL, fixedCamera, INK, OVERSCAN, parts, plain, shadowCatcher } from '../diszlet.ts';
 import type { Clip, Load, Pose, Shot, View, ViewContext } from '../view.ts';
@@ -144,7 +144,9 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
   const bellies = Array.from({ length: 6 }, () => new Spring(0.6, 190, 9)), looks = Array(6).fill(0), puffs = Array(6).fill(0), leans = Array(6).fill(0);
   const ears = new Spring(0, 260, 14), needle = new Spring(1, 420, 24);
   const kedv = new Kedv(6);
-  let rigs: Rig[] = [], lost: number[] = [], swing = 0, yaw = Math.PI, point = 0, ride = 0, dim = 0;
+  /** Megálláskor és induláskor a kabin a kötelén rugózik egyet. */
+  const kotel = new Rugo(0, 3.2, 0.3), ugral = Array(6).fill(0), hopp = Array(6).fill(0);
+  let rigs: Rig[] = [], lost: number[] = [], swing = 0, yaw = Math.PI, point = 0, ride = 0, dim = 0, moz = 0, fazis = '';
 
   const restore = () => { for (const r of rigs) r.restore(); };
   // A figurák után, a képkocka legvégén.
@@ -162,7 +164,7 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
 
   return {
     root, shot, background: '#d9efe8', shadows: true,
-    reset() { kedv.reset(); bellies.forEach((b) => { b.x = 0.6; b.v = 0; }); looks.fill(0); puffs.fill(0); leans.fill(0); yaw = Math.PI; point = dim = 0; needle.x = 1; needle.v = 0; ears.x = ears.v = 0; },
+    reset() { kedv.reset(); kotel.ide(0); ugral.fill(0); hopp.fill(0); moz = 0; fazis = ''; bellies.forEach((b) => { b.x = 0.6; b.v = 0; }); looks.fill(0); puffs.fill(0); leans.fill(0); yaw = Math.PI; point = dim = 0; needle.x = 1; needle.v = 0; ears.x = ears.v = 0; },
     update({ phase, t, round, loud, floor, belly, gas, caught, near, laugh, jarat }: LiftState, { poses, time, dt }: ViewContext) {
       if (!rigs.length) rigs = poses.map((p) => new Rig(p.node));
       restore();
@@ -173,16 +175,19 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
 
       // A zaj: minden, ami a kabinban lóg vagy zörög. Csendben egyszerre megáll.
       swing += dt * 8.5 * (0.35 + 0.65 * moving);
-      const shake = moving * 0.05, sx = Math.sin(time * 83) * shake, sy = Math.sin(time * 71 + 1) * shake;
+      if (phase !== fazis) { if (phase === 'csend') kotel.lok(1.1); else if (phase === 'megy') kotel.lok(-0.7); fazis = phase; }
+      // A lengés gyorsan elhal, nem fagy meg; a két menet közt épp csak ringanak a lámpák.
+      moz += (Math.max(moving, quiet ? 0 : 0.1) - moz) * ease(quiet ? 16 : 12, dt);
+      const shake = moving * 0.05, sx = Math.sin(time * 83) * shake, sy = Math.sin(time * 71 + 1) * shake + kotel.fele(0, dt);
       cabin.position.set(sx, sy, 0);
       wall.position.set(rest.x + sx, rest.y + sy, rest.z);
       dim += ((quiet ? 1 : phase === 'megy' ? (1 - loud) * 0.75 : 0) - dim) * ease(18, dt);
       tint.lerpColors(LIT, HUSH, dim);
       wallPaint.color.copy(tint); shaft.material.color.copy(tint);
       for (const { mesh, color, glow } of dimmed) { const m = mesh.material as MeshStandardMaterial; m.color.copy(color).multiply(tint); m.emissiveIntensity = glow * (1 - 0.9 * dim); }
-      lamps.forEach((l, i) => { l.rotation.z = Math.sin(swing + i * 0.5) * 0.45 * moving; });
-      p.pok.rotation.z = Math.sin(swing * 0.8 + 1) * 0.3 * moving;
-      p.pok.scale.y = 1 + Math.sin(swing * 1.7) * 0.12 * moving;
+      lamps.forEach((l, i) => { l.rotation.z = Math.sin(swing + i * 0.5) * 0.45 * moz; });
+      p.pok.rotation.z = Math.sin(swing * 0.8 + 1) * 0.3 * moz;
+      p.pok.scale.y = 1 + Math.sin(swing * 1.7) * 0.12 * moz;
       p.zajmero_tu.rotation.z = needle.to(1 - 2 * loud, dt) + Math.sin(time * 61) * 0.07 * moving;
       // A szekrény csak akkor fut felfelé a fülke mögött, ha a lift is megy.
       ride = (ride + dt * 13 * moving) % STRIP.tall;
@@ -203,15 +208,17 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
       if (doubt && yaw * side < 0) yaw += side * 2 * Math.PI;
       yaw += ((doubt ? side * 1.75 : face) - yaw) * ease(doubt || scold && victim >= 0 ? 14 : phase === 'ajto' ? 9 : 6.5, dt);
       const angry = scold && t > SCOLD.hush && t < SCOLD_LENGTH - SCOLD.back ? 1 : 0;
-      const hop = angry * Math.abs(Math.sin(t * 17)) * 0.16;
+      const hop = angry * Math.abs(Math.sin(t * 17)) * 0.16 * point;
       boss.root.visible = !(flying && k > 0.98);
       boss.root.position.set(0, hop, back ? lerp(-9, BOSS_Z, smooth(t / 0.7)) : BOSS_Z);
-      boss.root.rotation.set(0, yaw * 0.86, 0);
+      // A fej a test után fordul; hátul is folytonos, akármelyik irányból ér oda.
+      const csavar = 0.15 * Math.sin(yaw);
+      boss.root.rotation.set(0, yaw - csavar, 0);
       if (flying && t > DOOR.bump) { const f = clamp01((t - DOOR.bump) / (DOOR.out - DOOR.bump)); boss.root.position.set(f * 0.7, f * 2.2, BOSS_Z - f * 15); boss.root.rotation.set(-f * 7, 0, f * 5); }
-      boss.head.rotation.set(angry * (0.12 + Math.sin(t * 34) * 0.07), yaw * 0.14, round ? 0.05 : 0);
+      boss.head.rotation.set(angry * (0.12 + Math.sin(t * 34) * 0.07), csavar, round ? 0.05 : 0);
       boss.hat.rotation.set(-0.07, 0, round ? 0.32 : 0.17);
       boss.hat.position.y = hatY + hop * 0.5;
-      boss.mouth.scale.y = 0.35 + 0.65 * angry;
+      boss.mouth.scale.y = 0.35 + 0.65 * point;
       boss.eye.scale.setScalar(1 + 0.18 * point);
       boss.lid.rotation.x = -0.35 - 0.35 * point;
       boss.pupil.rotation.set(0.14, Math.sign(vx) * 0.12, 0);
@@ -251,7 +258,9 @@ export async function loadLift(load: Load): Promise<View<LiftState>> {
         puddle.visible = scold && me && spot > 0;
         puddle.position.set(p.x, 0.02, ROW_Z + 0.35); puddle.scale.setScalar(Math.max(0.01, spot));
         if (scold && me) { p.node.rotation.z = Math.sin(time * 40) * 0.035; }
-        if (tease) p.node.position.y += Math.abs(Math.sin(time * 11 + i)) * 0.3; // Aki nevet, ugrál is hozzá.
+        // Aki nevet, ugrál is hozzá: a talajról indul, és az utolsó ugrását is befejezi.
+        if (tease || Math.sin(hopp[i]) > 0.05) { const volt = Math.floor(hopp[i] / Math.PI); hopp[i] += 11 * dt; if (!tease && Math.floor(hopp[i] / Math.PI) > volt) hopp[i] = 0; ugral[i] = Math.abs(Math.sin(hopp[i])) * 0.3; } else { hopp[i] = 0; ugral[i] = 0; }
+        p.node.position.y += ugral[i];
         halo.visible = puddle.visible;
         halo.position.set(p.x, 1.9, BACK + 0.34); halo.scale.setScalar(Math.max(0.01, spot * 1.7));
         // A pecsét nagyból csapódik a helyére, és a jelenet végéig ott marad. Az ajtónál azt mutatja, kit visz el a huzat.

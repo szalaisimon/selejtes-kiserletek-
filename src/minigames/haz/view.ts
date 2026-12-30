@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, Path, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type MeshStandardMaterial } from 'three';
+import { BoxGeometry, type BufferAttribute, Color, Group, Mesh, MeshBasicMaterial, Path, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type MeshStandardMaterial } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { backdrop, ENAMEL, INK, matte, parts, plain, shadowCatcher } from '../diszlet.ts';
 import { Kedv, Rugo, Zapor } from '../formak.ts';
@@ -78,26 +78,50 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
   });
 
   const flat = COLORS.map(() => 0), tint = new Color(), own = COLORS.map((c) => new Color(c));
+  // Az ablakok nem felbukkannak: a lyukak a közepükből nyílnak ki, és oda is csukódnak vissza. A keretük környéki pontokat húzzuk össze.
+  const ablakok = masks.map((m, i) => {
+    const all: { pos: BufferAttribute; hol: Int32Array; tol: Float32Array; ig: Float32Array }[] = [];
+    m.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const pos = o.geometry.getAttribute('position') as BufferAttribute, hol: number[] = [], tol: number[] = [], ig: number[] = [];
+      for (let v = 0; v < pos.count; v++) {
+        const x = pos.getX(v), y = pos.getY(v), s = LAPOK[i].find((q) => Math.abs(x - q.x) < W / 2 + 0.36 && Math.abs(y - q.h) < TALL / 2 + 0.36);
+        if (s) { hol.push(v); tol.push(s.x, s.h); ig.push(x, y); }
+      }
+      if (hol.length) all.push({ pos, hol: Int32Array.from(hol), tol: Float32Array.from(tol), ig: Float32Array.from(ig) });
+    });
+    return all;
+  });
+  /** `k`: 0 csukva, 1 nyitva. */
+  const nyit = (i: number, k: number): void => { for (const { pos, hol, tol, ig } of ablakok[i]) { for (let v = 0; v < hol.length; v++) pos.setXY(hol[v], tol[2 * v] + (ig[2 * v] - tol[2 * v]) * k, tol[2 * v + 1] + (ig[2 * v + 1] - tol[2 * v + 1]) * k); pos.needsUpdate = true; } };
+  /** Gyorsan kinyílik, kicsit túllendül, és beáll. */
+  const kipattan = (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+
   const loccs = new Zapor(70, 'csepp', 1), kedv = new Kedv(COLORS.length), pattan = new Rugo(0, 3.2, 0.16), szedul = COLORS.map(() => 0);
   root.add(loccs.mesh);
-  let shown = '', shut = 0, dark = 0, hush = false, side = false, spin = 1, elozo = 0;
+  let dark = 0, hush = false, side = false, spin = 1, elozo = 0, lapja = -1, tukor = false, nyilt = 0, keszul = 0;
+  const falszin = new Color('#ffffff'); let ujhaz = true;
 
   return {
     root, shot, background: '#f3e6d4', shadows: true,
-    reset() { flat.fill(0); szedul.fill(0); loccs.clear(); kedv.reset(); pattan.ide(0); shown = ''; shut = 0; hush = false; spin = 1; for (const l of lights) { l.owner = -1; l.pop = 0; } },
+    reset() { flat.fill(0); szedul.fill(0); loccs.clear(); kedv.reset(); pattan.ide(0); lapja = -1; nyilt = keszul = 0; ujhaz = true; hush = false; spin = 1; for (const l of lights) { l.owner = -1; l.pop = 0; } },
     update({ phase, t, lap, flip, open, turn, fall, step, owner, where, dash, ritmus, round }: HazState, { poses, figures, time, dt, particles }: ViewContext) {
       // Az álló tengelye körül fordul át, mint egy kártyalap: félúton, élével felénk cseréli ki az ablakait.
-      if (phase === 'fut' && open && flip !== side && shown) spin = 0;
+      if (phase === 'fut' && open && flip !== side && lapja >= 0) spin = 0;
       side = flip;
       spin = Math.min(1, spin + dt / 0.42);
-      const key = open ? `${lap}${flip}` : '';
-      if ((key !== shown && spin > 0.5) || !shut) {
-        shown = key;
-        masks.forEach((m, i) => { m.visible = open && i === lap; m.scale.x = flip ? -1 : 1; });
-        part.haz_ures.visible = !open;
-        shut = 1;
-      }
-      for (const f of falak) (f.mesh.material as MeshStandardMaterial).color.copy(f.alap).multiply(HAZSZIN[round]);
+      if (open && spin > 0.5 && (lapja !== lap || tukor !== flip)) { if (lapja !== lap) nyilt = 0; lapja = lap; tukor = flip; }
+      const elobb = nyilt;
+      nyilt = Math.max(0, Math.min(1, nyilt + (open ? dt / 0.2 : -dt / 0.24)));
+      if (!nyilt) lapja = -1;
+      else if (nyilt !== elobb) nyit(lapja, open ? kipattan(nyilt) : smooth(nyilt));
+      for (let i = 0; i < masks.length; i++) { masks[i].visible = i === lapja; masks[i].scale.x = tukor ? -1 : 1; }
+      part.haz_ures.visible = lapja < 0;
+      // Az új menetre átfestődik.
+      if (ujhaz) falszin.copy(HAZSZIN[round]); else falszin.lerp(HAZSZIN[round], 1 - Math.exp(-7 * dt));
+      ujhaz = false;
+      for (const f of falak) (f.mesh.material as MeshStandardMaterial).color.copy(f.alap).multiply(falszin);
+      keszul = turn ? keszul + dt : 0;
       tabla.mutat(ritmus, phase === 'var' || (phase === 'fut' && t < 0.7), dt, time);
       const falling = step === 4, danger = falling ? 1 : step / 4;
 
@@ -110,8 +134,8 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
       elozo = fall;
       const rug = pattan.fele(0, dt);
       lid.rotation.x = angle - (phase === 'lent' ? Math.abs(rug) * 0.45 : fall < 0.05 ? rug * 0.45 : 0);
-      lid.scale.x = Math.max(0.03, Math.abs(Math.cos(Math.PI * smooth(spin)))) * (turn ? 1 - 0.1 * Math.abs(Math.sin(time * 7)) : 1); // Fordulás előtt nekiveselkedik.
-      dark += ((phase === 'fut' || phase === 'lent' ? 0.5 + 0.38 * danger : 0) - dark) * Math.min(1, dt * 12);
+      lid.scale.x = Math.max(0.03, Math.abs(Math.cos(Math.PI * smooth(spin)))) * (turn ? 1 - 0.1 * Math.abs(Math.sin(keszul * 7)) : 1); // Fordulás előtt nekiveselkedik.
+      dark += ((phase === 'fut' || phase === 'lent' ? 0.5 + 0.38 * danger : 0) - dark) * (1 - Math.exp(-13 * dt));
       paint(dim).opacity = dark;
 
       const all = open && lap >= 0 ? spots(lap, flip) : [], calm = 1 - smooth(fall * 1.2);
@@ -130,7 +154,7 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
         l.frame.scale.setScalar(1 + 0.12 * l.pop);
         paint(l.fill).color.copy(by < 0 ? FREE : tint.copy(own[by]).lerp(WHITE, 0.42 + 0.4 * l.pop));
         paint(l.frame).color.copy(by < 0 ? tint.copy(EDGE).lerp(WHITE, pulse) : own[by]);
-        if (turn) paint(l.frame).color.lerp(BLACK, 0.5 - 0.5 * Math.cos(time * 10)); // Mindjárt elköltözik.
+        if (turn) paint(l.frame).color.lerp(BLACK, 0.5 - 0.5 * Math.cos(keszul * 10)); // Mindjárt elköltözik.
         paint(l.fill).opacity = 0.97;
       });
 
@@ -170,7 +194,7 @@ export async function loadHaz(load: Load): Promise<View<HazState>> {
           p.node.position.set(f.x, h * Math.cos(angle) - off * Math.sin(angle), HINGE + h * Math.sin(angle) + off * Math.cos(angle));
           p.node.rotation.set(angle, 0, 0);
           p.node.scale.set(1.42, 1.12, 0.07);
-          p.node.visible = fall < 0.6;
+          p.node.visible = phase === 'fel' || fall < 0.6;
           continue;
         }
         p.floor = 0;

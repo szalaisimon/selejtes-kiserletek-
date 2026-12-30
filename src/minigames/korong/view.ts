@@ -5,6 +5,7 @@ import { COLORS, type WorldEvent } from '../../shared/protocol.ts';
 import { backdrop, fixedCamera, INK, OVERSCAN, parts, shadowCatcher } from '../diszlet.ts';
 import { buborekanyag, Kedv, Rugo, Zapor } from '../formak.ts';
 import { FULL } from '../kieses.ts';
+import { smooth } from '../kozos.ts';
 import type { Clip, Load, Shot, View, ViewContext } from '../view.ts';
 import { blast, BUBBLE, SHRINK, YAW, type KorongState } from './state.ts';
 
@@ -89,18 +90,20 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
   root.add(cseppek.mesh, viz.mesh);
   for (const [m, y, o] of [[disk, 0.016, 1], [zone, 0.02, 2]] as const) { m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = o; m.visible = false; }
   root.add(gush.node, zone, disk);
-  let grown = -1;
+  // A gejzír váltásai a játékéi: a pukkanás hirtelen, a leülés lassú, a karika rögtön ott van.
+  gush.node.userData.nyers = zone.userData.nyers = disk.userData.nyers = true;
+  let grown = -1, dagad = 0, karika = 0, hatar = 1, lukt = 0;
   const hol = { x: 0, z: 0 };
   root.add(back, model, bed, surface(back, shot), ...rings, ...[...flying, ...blown].map((b) => b.node));
   const duck = { y: kacsa.position.y, turn: kacsa.rotation.y }, drop = csepp.position.y;
   let r0 = FULL;
   return {
     root, shot, background: '#e3edf3', shadows: true,
-    reset() { grown = -1; last = []; cseppek.clear(); viz.clear(); kedv.reset(); vizben.fill(9); nevet.fill(0); for (const h of hoki) h.ide(0); },
+    reset() { grown = -1; dagad = karika = 0; last = []; cseppek.clear(); viz.clear(); kedv.reset(); vizben.fill(9); nevet.fill(0); for (const h of hoki) h.ide(0); },
     handle(e: WorldEvent) { if (e.type === 'hit' && e.by !== undefined) nevet[e.by] = 1.4; },
     update({ phase, r, t, b: shots, l: loads, g, gx, gz }: KorongState, { poses, figures, particles, time, dt }: ViewContext) {
       IDO.value = time; cseppek.update(dt); viz.update(dt);
-      r0 += (r - r0) * Math.min(1, dt * (phase === 'megy' ? 30 : 8));
+      r0 += (r - r0) * (1 - Math.exp(-(phase === 'megy' ? 30 : 7) * dt));
       const k = Math.max(0.01, r0 / FULL), melting = phase === 'megy' && t > SHRINK.after;
       tabletta.scale.set(k, 1, k);
       const word = Math.min(1, r0 / 3.3);
@@ -115,7 +118,7 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
       });
       // Az idő a tál peremén: onnan kezd fogyni, ahol a csík kihegyesedik.
       const clock = phase === 'megy' ? Math.min(24, t) : phase === 'indul' ? 0 : null;
-      if (clock !== null) jelolo.rotation.y += ((135 - 270 * clock / 24) * Math.PI / 180 - jelolo.rotation.y) * Math.min(1, dt * 8);
+      if (clock !== null) jelolo.rotation.y += ((135 - 270 * clock / 24) * Math.PI / 180 - jelolo.rotation.y) * (1 - Math.exp(-8 * dt));
       kacsa.position.y = duck.y + 0.06 * Math.sin(time * 1.7);
       kacsa.rotation.y = duck.turn + 0.25 * Math.sin(time * 0.5);
       const fall = (time % 2.2) / 2.2;
@@ -123,20 +126,29 @@ export async function loadKorong(load: Load): Promise<View<KorongState>> {
       csepp.scale.setScalar(fall < 0.75 ? 0.2 + 0.8 * fall / 0.75 : 1);
 
       const swells = g >= 0, reach = blast(r);
-      gush.node.visible = zone.visible = disk.visible = swells;
       if (swells) {
         // Előbb csak bugyog, aztán egyre gyorsabban nő és remeg. A karika végig ott mutatja a határt, ahol tényleg lök.
-        const wob = (0.03 + 0.07 * g) * Math.sin(time * (10 + 12 * g)), size = reach * (0.16 + 0.62 * g * g);
+        const wob = (0.03 + 0.07 * g) * Math.sin(time * (10 + 12 * g)), size = reach * (0.16 + 0.62 * g * g) * smooth(g / 0.07); dagad = size; hatar = reach;
+        karika = Math.min(1, karika + dt / 0.07);
         gush.node.position.set(gx, size * 0.45, gz); zone.position.x = disk.position.x = gx; zone.position.z = disk.position.z = gz; hol.x = gx; hol.z = gz;
         gush.node.scale.set(size * (1 + wob), size * (1 - wob), size * (1 + wob));
-        zone.scale.setScalar(reach); disk.scale.setScalar(reach * g);
-        zone.material.opacity = 0.5 + 0.4 * g * (0.5 + 0.5 * Math.sin(time * (6 + 6 * g)));
+        disk.scale.setScalar(reach * Math.max(0.01, g));
+        lukt += dt * (6 + 6 * g);
+        zone.material.opacity = 0.5 + 0.4 * g * (0.5 + 0.5 * Math.sin(lukt));
         disk.material.opacity = 0.08 + 0.16 * g;
         if (Math.random() < dt * (6 + 22 * g)) particles.puff(gx, gz, reach * 0.7, '#ffffff', 5);
       } else if (grown > 0.85 && phase === 'megy') {
         for (const [n, power] of [[34, 13], [22, 8], [14, 5]]) particles.burst(hol.x, 1, hol.z, n, '#ffffff', power);
         cseppek.burst(hol.x, 1.2, hol.z, 34, '#a4ddf8', Math.min(7, r * 1.3), 0.26, 0.02, 1.2);
+        dagad = 0;
       }
+      if (!swells) {
+        // Kipukkadt: a karika a szélére fut és elhalványul. Ha a menet ért véget, a buborék visszaül.
+        karika = Math.max(0, karika - dt / 0.22); hatar *= 1 + 0.9 * dt; dagad *= Math.exp(-14 * dt);
+        gush.node.scale.setScalar(Math.max(0.001, dagad)); gush.node.position.y = dagad * 0.45;
+        zone.material.opacity = Math.min(zone.material.opacity, 0.7 * karika); disk.material.opacity = Math.min(disk.material.opacity, 0.24 * karika);
+      }
+      zone.scale.setScalar(hatar); gush.node.visible = dagad > 0.02; zone.visible = disk.visible = karika > 0;
       grown = g;
 
       flying.forEach(({ node, ball }, i) => {

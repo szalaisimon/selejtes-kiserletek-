@@ -1,4 +1,4 @@
-import { Group, type Material, type Mesh } from 'three';
+import { Group, type Material, type Mesh, Vector3 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { box, cap, gauge, ink, oval, put, rim, white, splash, pulse } from '../asztal.ts';
 import { backdrop, shadowCatcher } from '../diszlet.ts';
@@ -44,6 +44,9 @@ function chicken(parent: Group, color: string, madar: number) {
   const feet = [-1, 1].map((s) => oval(bird, '#ffce94', s * 0.22, 0.12, s * 0.16, 0.28, 0.13, 0.17));
   return { bird, head, feet, wings };
 }
+/** Ennyi idő alatt tűnik el az előző menet madara. */
+const TUNIK = 0.2;
+
 export async function loadCsirke(): Promise<View<CsirkeState>> {
   // A kamera párja: art/labor/helyszin_csirke.py.
   const shot: Shot = { x: 0, y: 4.5, z: 0, width: 33, height: 16.5, pitch: 20, fov: 21, tavol: 1 }, root = new Group();
@@ -59,7 +62,7 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
     m.rotation.set(0, 0, Math.PI / 2);
     return g;
   });
-  let szel = 0;
+  let szel = 0, /** Mióta múlt el az eredményhirdetés. */ vege = 9;
 
   // A tehén feje a kerítés fölött: kérődzik, és a leghosszabb repülést nézi.
   const tehen = put(root, new Group(), 8.6, 2.65, -11.2);
@@ -110,16 +113,17 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
     for (const v of csikok) v.castShadow = false;
     const dots = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.085));
     const trail = Array.from({ length: 7 }, () => oval(g, color, 0, 0, 0, 0.14));
-    return { g, hammer, flag, distance, mark, line, savk, sav, csikok, dots, trail, angle: 45, tol: 0, ig: 0, puff: splash(g, '#ffe5ac'), madarak: MADARAK.map((_, m) => chicken(g, color, m)) };
+    return { g, hammer, flag, distance, mark, line, savk, sav, csikok, dots, trail, angle: 45, tol: 0, ig: 0, puff: splash(g, '#ffe5ac'), hol: new Vector3(), nagy: new Vector3(), regi: -1, dol: 0, csap: 0, madarak: MADARAK.map((_, m) => { const c = chicken(g, color, m); c.bird.userData.nyers = true; return c; }) };
   });
   return {
     root, shot, shadows: true, premium: true, background: '#dcebdc',
     reset() {
-      for (const lane of lanes) lane.angle = 45;
+      for (const lane of lanes) { lane.angle = 45; lane.regi = -1; lane.dol = lane.csap = 0; }
     },
     update(s, { poses, time, dt }) {
       const small = poses.filter((p) => p.shown).length >= 5;
       const reveal = s.phase === 'reveal';
+      vege = reveal ? 0 : vege + dt;
       const landed = s.distances.filter((d, i) => d >= 0 && poses[i].shown);
       const short = Math.min(...landed),
         longest = Math.max(...landed);
@@ -141,7 +145,8 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
       tehen.rotation.x += ((repul && s.t < 2.2 ? -0.3 : 0.05) - tehen.rotation.x) * (1 - Math.exp(-dt * 4));
       const rag = repul ? 0 : 1;
       pofa.position.set(0.1 * rag * Math.sin(time * 5), -0.62 - 0.05 * rag * Math.abs(Math.sin(time * 5)), 0.35);
-      for (const v of szemhej) v.scale.y = (time * 0.31) % 1 > 0.96 ? 1.9 : 0.35;
+      const pislog = (time * 0.31) % 1;
+      for (const v of szemhej) v.scale.y = 0.35 + 1.55 * (pislog > 0.93 ? Math.sin(Math.PI * (pislog - 0.93) / 0.07) : 0);
       status(
         reveal && s.t >= 3.37
           ? 'IDEÁLIS SZÖG   ' + optimum(s.wind) + '°'
@@ -193,11 +198,20 @@ export async function loadCsirke(): Promise<View<CsirkeState>> {
           ? Math.atan2(MADARAK[s.madar].v * Math.sin((a * Math.PI) / 180) - 20 * u, Math.abs(MADARAK[s.madar].v * Math.cos((a * Math.PI) / 180) + s.wind * u)) *
             0.52
           : 0;
-        bird.rotation.set(0, -turn * Math.PI, pitch - 0.22 * march - 0.31 * peck + 0.055 * Math.sin(time * 5 + i), 'YXZ');
+        // Elrugaszkodáskor és földet éréskor átbillen, nem átugrik.
+        lane.dol += (pitch - lane.dol) * (1 - Math.exp(-20 * dt)); lane.csap += ((flying || leap ? 1.15 : 0.15 + march * 0.46) - lane.csap) * (1 - Math.exp(-18 * dt));
+        bird.rotation.set(0, -turn * Math.PI, lane.dol - 0.22 * march - 0.31 * peck + 0.055 * Math.sin(time * 5 + i), 'YXZ');
+        // Új menet: az előző madár ott, ahol leért, összehúzza magát, és csak utána ugrik elő a következő az ólból.
+        if (reveal) { lane.regi = s.madar; lane.hol.copy(bird.position); lane.nagy.copy(bird.scale); }
+        else if (lane.regi >= 0 && vege < TUNIK) {
+          const r = madarak[lane.regi].bird, k = vege / TUNIK;
+          bird.visible = false; r.visible = true;
+          r.position.copy(lane.hol); r.position.y += 0.5 * Math.sin(Math.PI * k); r.scale.copy(lane.nagy).multiplyScalar(Math.max(0.001, 1 - k * k));
+        } else lane.regi = -1;
         head.rotation.z = peck * -0.73 + 0.12 * Math.sin(time * 7 + i) + 0.19 * leap;
         head.position.x = 0.49 + 0.13 * Math.sin(time * 20) * march + 0.24 * peck;
         wings.forEach((v, j) => {
-          v.rotation.x = (j ? 1 : -1) * (0.24 + Math.sin(time * 25 + i) * (flying || leap ? 1.15 : 0.15 + march * 0.46));
+          v.rotation.x = (j ? 1 : -1) * (0.24 + Math.sin(time * 25 + i) * lane.csap);
         });
         feet.forEach((foot, j) => {
           const step = (j ? 1 : -1) * march;

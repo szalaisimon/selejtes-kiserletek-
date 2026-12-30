@@ -112,6 +112,7 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
     if (m.name === 'szivhus' || m.name === 'szivpitvar') c.material = zsele(m.color, { atlatszo: 1 });
   });
   const dobbanas = new Rugo(0, 2.6, 0.2), kedv = new Kedv(COLORS.length), razott = COLORS.map(() => 9);
+  const LAMPA_BE = new Color('#ffffff'), LAMPA_KI = new Color('#5c97b5'), LAMPA_SOTET = new Color('#17323d');
   const rekesz = new Rekesz(), kor = fekvo(new Mesh(new RingGeometry(1.0, 1.08, 64), sik('#bfeaff', 0.99)), 0, REKESZ.y + 0.02, 0);
   fekvo(felirat, 0, REKESZ.y + 0.03, 0);
   const lampak = Array.from({ length: UTEM }, (_, k) => { const t = (90 - k * 45) * Math.PI / 180; return fekvo(new Mesh(new CircleGeometry(0.105, 24), sik('#ffffff')), Math.cos(t) * LAMPA.r, LAMPA.y, -Math.sin(t) * LAMPA.r); });
@@ -145,9 +146,10 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
     const villan = fekvo(new Mesh(new PlaneGeometry(MONITOR.w - 0.36, MONITOR.h - 0.36), new MeshBasicMaterial({ color, transparent: true, opacity: 0, toneMapped: false, depthWrite: false })), mx, MONITOR.y + 0.02, mz);
     node.add(agy, mk, cs, villan, g.mesh, vonal, utem);
     root.add(node);
-    return { node, jobb, bal, cs, v, g, utem, vonal, villan, mx, mz, nyom: 9, aram: 9, uto: 9, kesz: false };
+    return { node, jobb, bal, cs, v, g, utem, vonal, villan, mx, mz, nyom: 9, aram: 9, uto: 9, kesz: false, el: 0 };
   });
   const tint = new Color();
+  kor.userData.nyers = true;
   for (const p of [keret, monkeret, lapat, csont]) p.visible = false;
   root.add(back, model, shadowCatcher(26, 16), shadowCatcher(26, 16, 0, AGY.y, 0, 0.12), rekesz.mesh, kor, felirat, ...lampak);
 
@@ -158,7 +160,7 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
 
   return {
     root, shot, background: '#e2def5', shadows: true,
-    reset() { dobbanas.ide(0); kedv.reset(); razott.fill(9); dobb = 9; csukva = elo = 0; hatter.color.set('#ffffff'); for (const s of seats) { s.nyom = s.aram = s.uto = 9; s.g.v.fill(0); s.kesz = false; } },
+    reset() { dobbanas.ide(0); kedv.reset(); razott.fill(9); dobb = 9; csukva = elo = 0; hatter.color.set('#ffffff'); for (const s of seats) { s.nyom = s.aram = s.uto = 9; s.g.v.fill(0); s.kesz = false; s.el = 0; } },
     handle(e: WorldEvent, { poses, particles }: ViewContext) {
       if (e.type === 'cue' && e.cue === 'dobb') { dobb = 0; dobbanas.lok(1.5); return; }
       const s = seats[e.slot];
@@ -178,11 +180,11 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
         at.forEach((e, i) => { c.fillStyle = i < hol ? '#ff8f9c' : '#4c7787'; c.beginPath(); c.arc(w * 0.1 + e * k, h * 0.78, i === hol - 1 ? 11 : 8, 0, 7); c.fill(); });
       });
       const csend = s.phase === 'csend', ertek = s.phase === 'ertek' || s.phase === 'vege', rajz = s.phase === 'vege' ? 9 : s.t;
-      csukva += ((csend ? 1 : 0) - csukva) * Math.min(1, dt * (csend ? 16 : 7));
+      csukva += ((csend ? 1 : 0) - csukva) * (1 - Math.exp(-(csend ? 18 : 7.5) * dt));
       if (!csend && csukva < 0.004) csukva = 0;
 
       // Szív: dupla dobbanás. A rekesz alatt is ver, de azt nem látni.
-      const ver = Math.exp(-dobb * 9) * Math.min(1, dobb * 40), masod = dobb > 0.16 ? Math.exp(-(dobb - 0.16) * 11) * 0.45 : 0, k = ver + masod;
+      const ver = Math.exp(-dobb * 9) * Math.min(1, dobb * 40), masod = dobb > 0.16 ? Math.exp(-(dobb - 0.16) * 11) * Math.min(1, (dobb - 0.16) * 40) * 0.5 : 0, k = ver + masod;
       // Keresztben összehúzódik, hosszában kinyúlik, aztán remegve visszaáll.
       const reng = dobbanas.fele(0, dt);
       sziv.scale.set(1 + 0.2 * k - 0.35 * reng, 1 + 0.2 * k, 1 + 0.2 * k + 0.35 * reng);
@@ -195,11 +197,11 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
       felirat.visible = csukva > 0.8;
       felirat.scale.setScalar((0.85 + 0.15 * clamp01((csukva - 0.8) * 5)) * (1 + 0.22 * lok));
       kor.visible = csend && dobb < 0.45;
-      if (kor.visible) kor.scale.setScalar(1 + dobb * 9);
+      if (kor.visible) { kor.scale.setScalar(1 + dobb * 9); kor.material.opacity = 0.99 * (1 - smooth(dobb / 0.45)); }
       hatter.color.copy(FEHER).lerp(SOTET, csukva * (1 - 0.35 * lok));
       lampak.forEach((l, i) => {
         const on = s.phase === 'hall' && i < s.db, uj = on && i === s.db - 1 ? Math.exp(-dobb * 5) : 0;
-        l.material.color.set(on ? '#ffffff' : csend ? '#17323d' : '#5c97b5');
+        if (on) l.material.color.copy(LAMPA_BE); else l.material.color.lerp(csend ? LAMPA_SOTET : LAMPA_KI, 1 - Math.exp(-12 * dt)); // Felgyulladni az ütemre gyullad, kialudni elhalkul.
         l.scale.setScalar(1 + 0.7 * uj);
       });
 
@@ -240,21 +242,31 @@ export async function loadDefib(load: Load): Promise<View<DefibState>> {
         // Monitor.
         if (ertek && s.ekg?.p[i]?.length) {
           const { u, ny, p: pontok } = s.ekg, veg = u[UTEM - 1], bal = -0.32, hossz = veg + 0.75, szel = MONITOR.w - 0.5, H = MONITOR.h - 0.5, meddig = clamp01(rajz / 1.7), lepes = hossz / (PONT - 1);
-          for (let j = 0; j < PONT; j++) { const at = bal + j / (PONT - 1) * hossz; let y = 0; for (const n of ny[i]) y += (0.28 + 0.24 * pont(n - u[legkozelebb(u, n)])) * csucs((at - n) / lepes); o.g.v[j] = Math.max(-0.35, Math.min(1.1, y)); }
-          o.g.draw(Math.ceil(meddig * PONT));
+          const veg2 = meddig * PONT;
+          // A rajzoló fej előtt még a régi jel látszik, egy kis réssel.
+          for (let j = 0; j < PONT; j++) { if (j > veg2 + 6) break; if (j > veg2) { o.g.v[j] = NaN; continue; } const at = bal + j / (PONT - 1) * hossz; let y = 0; for (const n of ny[i]) y += (0.28 + 0.24 * pont(n - u[legkozelebb(u, n)])) * csucs((at - n) / lepes); o.g.v[j] = Math.max(-0.35, Math.min(1.1, y)); }
+          o.g.draw();
           for (let j = 0; j < UTEM; j++) {
-            const x = mx + ((u[j] - bal) / hossz - 0.5) * szel, on = (u[j] - bal) / hossz < meddig, n = pontok[i][j];
-            o.vonal.setMatrixAt(j, hely.compose(v3.set(x, MONITOR.y + 0.022, mz - 0.08 * H), q, s3.set(on ? 0.05 : 0, H * 0.72, 1)));
-            const r = on ? (n ? 0.045 + 0.035 * n : 0.05) : 0;
+            const x = mx + ((u[j] - bal) / hossz - 0.5) * szel, on = smooth((meddig * 1.05 - (u[j] - bal) / hossz) / 0.05), n = pontok[i][j];
+            o.vonal.setMatrixAt(j, hely.compose(v3.set(x, MONITOR.y + 0.022, mz - 0.08 * H), q, s3.set(0.05 * on, H * 0.72 * on, 1)));
+            const r = on * (n ? 0.045 + 0.035 * n : 0.05);
             o.utem.setMatrixAt(j, hely.compose(v3.set(x, MONITOR.y + 0.04, mz + 0.41 * H), q, s3.set(r, r, r)));
             o.utem.setColorAt(j, tint.set(n ? COLORS[i] : '#4c7787'));
           }
           o.utem.visible = o.vonal.visible = true;
           o.utem.instanceMatrix.needsUpdate = o.vonal.instanceMatrix.needsUpdate = o.utem.instanceColor!.needsUpdate = true;
-          o.kesz = true;
+          o.kesz = true; o.el = 1;
         } else {
-          if (o.kesz) { o.kesz = false; o.g.v.fill(0); }
-          o.utem.visible = o.vonal.visible = false;
+          // A kész rajz kisimul, a jelölések összehúzódnak.
+          if (o.kesz) {
+            const uj = Math.max(0, o.el - dt / 0.24), k = uj / o.el;
+            o.el = uj;
+            for (let j = 0; j < PONT; j++) o.g.v[j] *= k;
+            for (let j = 0; j < UTEM; j++) for (const m of [o.utem, o.vonal]) { m.getMatrixAt(j, hely); m.setMatrixAt(j, hely.scale(s3.set(k, m === o.utem ? k : 1, 1))); }
+            o.utem.instanceMatrix.needsUpdate = o.vonal.instanceMatrix.needsUpdate = true;
+            if (!uj) o.kesz = false;
+          }
+          o.utem.visible = o.vonal.visible = o.kesz;
           // Élőben: a fej körbejár, maga mögött hagyja a jelet, előtte egy kis rés törli a régit.
           for (let j = volt; j !== elo; j = (j + 1) % PONT) o.g.v[j] = tuske(o.uto - 0.05 - (elo - j + PONT) % PONT * SOR / PONT);
           for (let j = 1; j < 9; j++) o.g.v[(elo + j) % PONT] = NaN;

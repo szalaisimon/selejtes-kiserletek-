@@ -6,6 +6,8 @@ const BE = 0.2, KI = 0.13, CSUSZ = 0.24;
 const UGRAS = 0.3, FORDUL = 0.45;
 /** A kép magasságának ekkora része fölött díszlet: az nem pattan elő, azt az átmenet takarja. */
 const NAGY = 0.62;
+/** Ekkora méret alatt az elem gyakorlatilag nem látszik: a körbejáró por, füst, buborék itt kezd új kört, ezt nem kell odacsúsztatni. */
+const ALIG = 0.03;
 
 interface Emlek {
   /** Járt-e itt az előző képkocka. Ami most került elő egy rejtett szülővel együtt, annak nincs múltja. */
@@ -17,6 +19,8 @@ interface Emlek {
   v: Vector3; w: number; n: number;
   /** A maradék eltérés, amely nullára csökken. */
   dp: Vector3; dq: Quaternion; ds: Vector3;
+  /** A méret az utolsó átméretezés előtt: a simított méret ennél és a mostaninál sosem nagyobb. */
+  regi: Vector3;
   hatra: number;
   /** 0-1: mennyire nőtt elő. `ki`: épp elzsugorodik. */
   nott: number; ki: boolean; ujra: boolean;
@@ -30,6 +34,7 @@ const doboz = new Box3(), inv = new Matrix4(), v1 = new Vector3(), v2 = new Vect
 const pattan = (t: number) => { const u = t - 1; return 1 + 2.2 * u * u * u + 1.2 * u * u; };
 /** Méretváltozás logaritmusban, és egyforma-e kettő. */
 const arany = (most: number, elobb: number) => Math.log(Math.max(1e-3, most) / Math.max(1e-3, elobb));
+const tart = (d: number, regi: number, most: number) => Math.min(Math.exp(d), Math.max(1, regi / Math.max(1e-6, most)));
 const egy = (a: number, b: number) => Math.abs(a - b) < 0.1;
 const lep = (t: number) => t * t * (3 - 2 * t);
 
@@ -75,7 +80,7 @@ export class Sima {
     if (o.userData.nyers) return;
     let e = this.emlek.get(o);
     if (!e) {
-      e = { kocka: 0, lat: o.visible, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), r: o.rotation.clone(), v: new Vector3(), w: 0, n: 0, dp: new Vector3(), dq: new Quaternion(), ds: new Vector3(), hatra: 0, nott: 1, ki: false, ujra: false, modosult: false, kozep: null, sugar: -1 };
+      e = { kocka: 0, lat: o.visible, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), r: o.rotation.clone(), v: new Vector3(), w: 0, n: 0, dp: new Vector3(), dq: new Quaternion(), ds: new Vector3(), regi: new Vector3(), hatra: 0, nott: 1, ki: false, ujra: false, modosult: false, kozep: null, sugar: -1 };
       this.emlek.set(o, e);
     }
     const friss = this.elso || e.kocka !== this.kocka - 1, volt = e.lat;
@@ -106,25 +111,27 @@ export class Sima {
   /** Az áthelyezést megkülönbözteti a mozgástól: az ugrás sokkal nagyobb, mint az előző lépés. */
   private ugrik(o: Object3D, e: Emlek, cam: PerspectiveCamera): void {
     const lepes = v3.copy(o.position).sub(e.p), hossz = lepes.length(), elobb = e.v.length();
-    let uj = false;
-    if (hossz > UGRAS && hossz > 3 * elobb + 0.12) {
+    let hely = false;
+    if (hossz > UGRAS && hossz > 3 * elobb + 0.12 && Math.min(o.scale.y, e.s.y) > ALIG * Math.max(1, e.s.y)) {
       const hol = this.kepen(o, cam);
-      if (hol && hossz * hol.meret < 0.75) { e.dp.multiplyScalar(this.maradt(e)).sub(lepes).addScaledVector(e.v, 1); uj = true; }
+      if (hol && hossz * hol.meret < 0.75) hely = true;
       else if (hol && this.lehet(o, e, cam)) e.nott = 0; // A kép másik végén kezdi újra: ott nő elő.
     }
-    e.v.copy(o.position).sub(e.p);
-    const fok = o.quaternion.angleTo(e.q);
-    if (fok > FORDUL && fok > 3 * e.w + 0.2 && !uj) { q1.copy(o.quaternion).invert().multiply(e.q); e.dq.slerp(EGY, 1 - this.maradt(e)).premultiply(q1); uj = true; }
-    else if (uj) e.dq.slerp(EGY, 1 - this.maradt(e)).premultiply(q1.copy(o.quaternion).invert().multiply(e.q));
-    e.w = fok;
+    const fok = o.quaternion.angleTo(e.q), fordul = hely || (fok > FORDUL && fok > 3 * e.w + 0.2);
     // Csak az számít átméretezésnek, ami egyformán nőtt: mindhárom tengelyen, vagy lapos elemnél kettőn. A lapulás, nyúlás, pislogás a játék saját mozdulata.
     const x = arany(o.scale.x, e.s.x), y = arany(o.scale.y, e.s.y), z = arany(o.scale.z, e.s.z), nagyit = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
     const egyforma = (egy(x, y) && (egy(y, z) || egy(z, 0))) || (egy(x, z) && egy(y, 0)) || (egy(y, z) && egy(x, 0));
-    if (egyforma && nagyit > 0.22 && nagyit > 3 * e.n + 0.08 && Math.min(o.scale.x, o.scale.y, o.scale.z) > 1e-3) { e.ds.multiplyScalar(this.maradt(e)).sub(v1.set(x, y, z)); uj = true; }
-    else if (nagyit > 0.22 && !egyforma) e.ds.set(0, 0, 0);
-    else if (uj) e.ds.multiplyScalar(this.maradt(e));
-    e.n = nagyit;
-    if (uj) e.hatra = CSUSZ;
+    const meret = egyforma && nagyit > 0.22 && nagyit > 3 * e.n + 0.08 && Math.min(o.scale.x, o.scale.y, o.scale.z) > 1e-3;
+    if (hely || fordul || meret) {
+      // Az óra közös és újraindul: előbb minden régi eltérésből csak annyi marad, amennyi még hátravolt, különben a rég lecsengett is visszarúgna.
+      const m = this.maradt(e);
+      e.dp.multiplyScalar(m); e.dq.slerp(EGY, 1 - m); e.ds.multiplyScalar(m); e.hatra = CSUSZ;
+      if (hely) e.dp.sub(lepes).add(e.v);
+      if (fordul) e.dq.premultiply(q1.copy(o.quaternion).invert().multiply(e.q));
+      if (meret) { e.ds.sub(v1.set(x, y, z)); e.regi.copy(e.s); }
+    }
+    if (nagyit > 0.22 && !egyforma) e.ds.set(0, 0, 0);
+    e.v.copy(o.position).sub(e.p); e.w = fok; e.n = nagyit;
     e.p.copy(o.position); e.q.copy(o.quaternion); e.r.copy(o.rotation); e.s.copy(o.scale);
   }
   private maradt(e: Emlek): number { return e.hatra > 0 ? lep(e.hatra / CSUSZ) : 0; }
@@ -138,7 +145,7 @@ export class Sima {
     o.position.copy(e.p); o.quaternion.copy(e.q); o.scale.copy(e.s);
     if (m > 0) { o.position.addScaledVector(e.dp, m); o.quaternion.multiply(q1.identity().slerp(e.dq, m)); }
     if (k !== 1 || m > 0) {
-      v2.set(k * Math.exp(e.ds.x * m), k * Math.exp(e.ds.y * m), k * Math.exp(e.ds.z * m));
+      v2.set(k * tart(e.ds.x * m, e.regi.x, e.s.x), k * tart(e.ds.y * m, e.regi.y, e.s.y), k * tart(e.ds.z * m, e.regi.z, e.s.z));
       o.scale.multiply(v2);
       // Ami nem a saját origója körül áll, az is a közepe körül nőjön.
       if (e.kozep) o.position.add(v1.copy(e.kozep).multiply(e.s).multiply(v2.set(1 - v2.x, 1 - v2.y, 1 - v2.z)).applyQuaternion(o.quaternion));

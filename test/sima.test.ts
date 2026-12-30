@@ -27,6 +27,22 @@ describe('közös simítás', () => {
       if (z === 1) assert.ok(sor.every((s) => Math.abs(s[2] - 1) < 1e-9));
     }
   });
+  test('egy rég lecsengett áthelyezés nem rúg vissza, amikor később más ugrik', () => {
+    for (const mas of [(o: Mesh) => { o.scale.setScalar(2); }, (o: Mesh) => { o.rotation.z = 1.5; }]) {
+      const { o, kep } = szinpad();
+      kep(() => { o.position.x = 2; }); for (let i = 0; i < 40; i++) kep();
+      for (let i = 0; i < 20; i++) assert.ok(Math.abs(kep(() => mas(o)).x - 2) < 1e-6);
+    }
+  });
+  test('a körbejáró részecske nem villan fel óriásként, és nem csúszik vissza a kezdőpontjára', () => {
+    const { o, kep } = szinpad();
+    let nagy = 0, tav = 0;
+    for (let i = 0; i < 180; i++) {
+      const u = (i / 40) % 1, m = 0.001 + 0.3 * Math.sin(Math.PI * Math.min(1, u * 1.03)), l = kep(() => { o.scale.setScalar(Math.max(0.001, m)); o.position.x = 3 * u; });
+      nagy = Math.max(nagy, l.s[0]); tav = Math.max(tav, Math.abs(l.x - 3 * u));
+    }
+    assert.ok(nagy < 0.32, `méret: ${nagy}`); assert.ok(tav < 0.01, `hely: ${tav}`);
+  });
   test('ami átkerül, odacsúszik; ami eltűnik, elfogy; ami előjön, kinő; a játék a saját értékeit kapja vissza', () => {
     const { o, kep } = szinpad();
     assert.ok(kep(() => { o.position.x = 2; }).x < 0.5);

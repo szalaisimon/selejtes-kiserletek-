@@ -295,8 +295,8 @@ export async function loadKerek(): Promise<View<KerekState>> {
         sav.scale.set(24.6, 1, szel);
         sav.material = enamel(SAV[sorszam++ % 2]);
         // Menetváltáskor a festékcsík a kapu felől szívódik fel a kigördülő kerék után.
-        const tol = valt && ota < CSERE.be ? -11.7 + (w.veg.x + 11.7) * smooth(ota / 0.5) : -11.7, ig = valt ? (ota < CSERE.be ? w.veg.x : Math.max(-11.7, x)) : x;
-        nyom.scale.x = Math.max(0.001, ig - tol);
+        const szivja = valt && ota < CSERE.be, tol = szivja ? -11.7 + (w.veg.x + 11.7) * smooth(ota / 0.5) : -11.7, ig = szivja ? w.veg.x : valt ? Math.max(-11.7, Math.min(RAJT, x)) : x;
+        nyom.scale.x = Math.max(0.001, ota >= CSERE.be && ota < CSERE.be + 0.05 * i ? 0 : ig - tol);
         nyom.position.x = (ig + tol) / 2;
 
         // A figura a kerék alján fut, bajban a kerékkel együtt forog a kerék közepe körül.

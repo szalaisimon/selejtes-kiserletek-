@@ -16,7 +16,7 @@ interface Emlek {
   /** Az előző képkocka lépése. */
   v: Vector3; w: number; n: number;
   /** A maradék eltérés, amely nullára csökken. */
-  dp: Vector3; dq: Quaternion; ds: number;
+  dp: Vector3; dq: Quaternion; ds: Vector3;
   hatra: number;
   /** 0-1: mennyire nőtt elő. `ki`: épp elzsugorodik. */
   nott: number; ki: boolean; ujra: boolean;
@@ -28,6 +28,9 @@ interface Emlek {
 const doboz = new Box3(), inv = new Matrix4(), v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), q1 = new Quaternion(), EGY = new Quaternion();
 /** Kicsit túllendül, aztán beáll. */
 const pattan = (t: number) => { const u = t - 1; return 1 + 2.2 * u * u * u + 1.2 * u * u; };
+/** Méretváltozás logaritmusban, és egyforma-e kettő. */
+const arany = (most: number, elobb: number) => Math.log(Math.max(1e-3, most) / Math.max(1e-3, elobb));
+const egy = (a: number, b: number) => Math.abs(a - b) < 0.1;
 const lep = (t: number) => t * t * (3 - 2 * t);
 
 /**
@@ -72,7 +75,7 @@ export class Sima {
     if (o.userData.nyers) return;
     let e = this.emlek.get(o);
     if (!e) {
-      e = { kocka: 0, lat: o.visible, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), r: o.rotation.clone(), v: new Vector3(), w: 0, n: 0, dp: new Vector3(), dq: new Quaternion(), ds: 0, hatra: 0, nott: 1, ki: false, ujra: false, modosult: false, kozep: null, sugar: -1 };
+      e = { kocka: 0, lat: o.visible, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), r: o.rotation.clone(), v: new Vector3(), w: 0, n: 0, dp: new Vector3(), dq: new Quaternion(), ds: new Vector3(), hatra: 0, nott: 1, ki: false, ujra: false, modosult: false, kozep: null, sugar: -1 };
       this.emlek.set(o, e);
     }
     const friss = this.elso || e.kocka !== this.kocka - 1, volt = e.lat;
@@ -114,9 +117,13 @@ export class Sima {
     if (fok > FORDUL && fok > 3 * e.w + 0.2 && !uj) { q1.copy(o.quaternion).invert().multiply(e.q); e.dq.slerp(EGY, 1 - this.maradt(e)).premultiply(q1); uj = true; }
     else if (uj) e.dq.slerp(EGY, 1 - this.maradt(e)).premultiply(q1.copy(o.quaternion).invert().multiply(e.q));
     e.w = fok;
-    const nagyit = Math.log(Math.max(1e-3, o.scale.y) / Math.max(1e-3, e.s.y));
-    if (Math.abs(nagyit) > 0.22 && Math.abs(nagyit) > 3 * e.n + 0.08 && o.scale.y > 1e-3) { e.ds = e.ds * this.maradt(e) - nagyit; uj = true; } else if (uj) e.ds *= this.maradt(e);
-    e.n = Math.abs(nagyit);
+    // Csak az számít átméretezésnek, ami egyformán nőtt: mindhárom tengelyen, vagy lapos elemnél kettőn. A lapulás, nyúlás, pislogás a játék saját mozdulata.
+    const x = arany(o.scale.x, e.s.x), y = arany(o.scale.y, e.s.y), z = arany(o.scale.z, e.s.z), nagyit = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+    const egyforma = (egy(x, y) && (egy(y, z) || egy(z, 0))) || (egy(x, z) && egy(y, 0)) || (egy(y, z) && egy(x, 0));
+    if (egyforma && nagyit > 0.22 && nagyit > 3 * e.n + 0.08 && Math.min(o.scale.x, o.scale.y, o.scale.z) > 1e-3) { e.ds.multiplyScalar(this.maradt(e)).sub(v1.set(x, y, z)); uj = true; }
+    else if (nagyit > 0.22 && !egyforma) e.ds.set(0, 0, 0);
+    else if (uj) e.ds.multiplyScalar(this.maradt(e));
+    e.n = nagyit;
     if (uj) e.hatra = CSUSZ;
     e.p.copy(o.position); e.q.copy(o.quaternion); e.r.copy(o.rotation); e.s.copy(o.scale);
   }
@@ -127,13 +134,14 @@ export class Sima {
     if (e.ki) { e.nott = Math.max(0, e.nott - dt / KI); if (e.nott <= 0) { e.ki = false; o.visible = false; return; } o.visible = true; }
     else if (e.nott < 1) e.nott = Math.min(1, e.nott + dt / BE);
     if (e.hatra > 0) e.hatra = Math.max(0, e.hatra - dt);
-    const m = this.maradt(e), k = Math.max(0.001, e.ki ? lep(e.nott) : pattan(e.nott)) * Math.exp(e.ds * m);
+    const m = this.maradt(e), k = Math.max(0.001, e.ki ? lep(e.nott) : pattan(e.nott));
     o.position.copy(e.p); o.quaternion.copy(e.q); o.scale.copy(e.s);
     if (m > 0) { o.position.addScaledVector(e.dp, m); o.quaternion.multiply(q1.identity().slerp(e.dq, m)); }
-    if (k !== 1) {
-      o.scale.multiplyScalar(k);
+    if (k !== 1 || m > 0) {
+      v2.set(k * Math.exp(e.ds.x * m), k * Math.exp(e.ds.y * m), k * Math.exp(e.ds.z * m));
+      o.scale.multiply(v2);
       // Ami nem a saját origója körül áll, az is a közepe körül nőjön.
-      if (e.kozep) o.position.add(v1.copy(e.kozep).multiply(e.s).multiplyScalar(1 - k).applyQuaternion(o.quaternion));
+      if (e.kozep) o.position.add(v1.copy(e.kozep).multiply(e.s).multiply(v2.set(1 - v2.x, 1 - v2.y, 1 - v2.z)).applyQuaternion(o.quaternion));
     }
   }
 

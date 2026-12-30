@@ -17,6 +17,8 @@ const NEUTRAL = '#12c7bd';
 const BIG = 0.52;
 /** Ennyi mp alatt szívódik fel a halott, és utána semmi sem látszik belőle, amíg vissza nem pottyan. */
 const MELT = 1.1;
+/** Ennyi felszedett csepp röpülhet egyszerre a gazdájához: a helyére közben már új pottyanhat. */
+const REPUL = 24;
 
 /** Nyíl az asztalon, +Z felé mutat. */
 function arrow(): ShapeGeometry {
@@ -65,37 +67,39 @@ export async function loadCsik(): Promise<View<CsikState>> {
   const root = new Group(), board = await backdrop('csik', shot), puddle = blob();
 
   // Az összes csepp egyetlen háló: hely, méret és szín szerint sokszorozva.
-  const drops = new InstancedMesh(puddle, zsele('#ffffff', { atlatszo: 0.95 }), MAX_DROPS);
+  const drops = new InstancedMesh(puddle, zsele('#ffffff', { atlatszo: 0.95 }), MAX_DROPS + REPUL);
   drops.instanceMatrix.setUsage(DynamicDrawUsage);
   drops.frustumCulled = false;
   const tints = [...COLORS, NEUTRAL, '#ffc400'].map((c, i) => new Color(c).multiplyScalar(i >= FREE ? 1 : 0.94));
-  for (let i = 0; i < MAX_DROPS; i++) drops.setColorAt(i, tints[FREE]);
-  const blobs = Array.from({ length: MAX_DROPS }, (_, i) => ({ code: 0, x: 0, z: 0, size: new Rugo(0, 2.6, 0.32), to: -1, spin: i * 2.4, ugrik: 1, y: 0 }));
+  for (let i = 0; i < MAX_DROPS + REPUL; i++) drops.setColorAt(i, tints[FREE]);
+  const blobs = Array.from({ length: MAX_DROPS + REPUL }, (_, i) => ({ code: 0, x: 0, z: 0, size: new Rugo(0, 2.6, 0.32), to: -1, spin: i * 2.4, ugrik: 1, y: 0 }));
 
   const trails = COLORS.map((c) => new Ribbon(c)), sign = arrow(), arrows = COLORS.map((c) => new Mesh(sign, plain(c))), bubbles = COLORS.map(() => shield()), top = crown();
   const splats = COLORS.map((c, i) => { const m = new Mesh(puddle, zsele(tints[i])); m.rotation.y = i * 1.3; m.visible = false; return m; });
   const loccs = new Zapor(72, 'csepp', 0.8), kedv = new Kedv(COLORS.length);
   root.add(board, ...trails.flatMap((t) => [t.shade, t.mesh]), drops, loccs.mesh, ...splats, ...arrows, ...bubbles, top);
 
-  let crowned = -1, pop = 0;
-  const guy = COLORS.map(() => ({ mark: 'ures' as Mark, since: 0, yaw: 0, tilt: LEAN, roll: 0, length: 0, bite: 0, nevet: 0, lep: new Rugo(1, 2.6, 0.3) }));
+  let crowned = -1, pop = 0, ropte = 0, kovetkezo = 0;
+  /** A korona az előző fejről röpül át: innen indult, és ennyi van hátra. */
+  const honnan = new Vector3();
+  const guy = COLORS.map(() => ({ mark: 'ures' as Mark, since: 0, yaw: 0, tilt: LEAN, roll: 0, ved: 0, length: 0, bite: 0, nevet: 0, lep: new Rugo(1, 2.6, 0.3) }));
   const turn = new Euler(), matrix = new Matrix4(), place = new Vector3(), quat = new Quaternion(), size = new Vector3(), up = new Vector3(0, 1, 0);
 
   return {
     root, shot, background: '#cdebe0', shadows: false,
     reset() {
-      crowned = -1; pop = 0; loccs.clear(); kedv.reset();
+      crowned = -1; pop = ropte = 0; loccs.clear(); kedv.reset();
       for (const t of trails) t.clear();
       for (const b of blobs) { b.code = 0; b.size.ide(0); b.ugrik = 1; b.to = -1; }
-      for (const g of guy) { g.mark = 'ures'; g.since = 0; g.length = 0; }
+      for (const g of guy) { g.mark = 'ures'; g.since = 0; g.length = 0; g.ved = 0; }
     },
     handle(e) { if (e.type === 'score' && trails[e.slot]) { trails[e.slot].flash = 1; guy[e.slot].nevet = 1.3; } },
     update(s: CsikState, { poses, figures, time, dt, particles }: ViewContext) {
       const { king } = s;
       loccs.update(dt);
+      if (king >= 0 && king !== crowned) { ropte = top.visible ? 1 : 0; honnan.copy(top.position); crowned = king; pop = 1; particles.burst(poses[king].x, 2.5, poses[king].z, 10, '#ffc21a', 6); }
       top.visible = false;
-      if (king >= 0 && king !== crowned) { crowned = king; pop = 1; particles.burst(poses[king].x, 2.5, poses[king].z, 10, '#ffc21a', 6); }
-      pop = Math.max(0, pop - 1.6 * dt);
+      pop = Math.max(0, pop - 1.6 * dt); ropte = Math.max(0, ropte - dt / 0.4);
 
       for (let i = 0; i < poses.length; i++) {
         const p = poses[i], g = guy[i], m = s.marks[i] ?? 'ures', angle = figures[i].angle, dead = m === 'kint';
@@ -110,7 +114,9 @@ export async function loadCsik(): Promise<View<CsikState>> {
         p.node.visible = !gone;
         p.floor = gone || dead ? null : 0;
         arrows[i].visible = !gone && !dead && (s.phase === 'be' || air);
-        bubbles[i].visible = m === 'ved' && Math.sin(time * 16) > -0.55;
+        // Leérkezve nő köré, lüktet, és mielőtt halálossá válna minden, elfogy.
+        g.ved += ((m === 'ved' ? 1 : 0) - g.ved) * (1 - Math.exp(-(m === 'ved' ? 12 : 24) * dt));
+        bubbles[i].visible = g.ved > 0.02 && !gone; bubbles[i].scale.setScalar(Math.max(0.01, g.ved) * (1 + 0.07 * Math.sin(time * 16)));
         splats[i].visible = dead && !gone;
         // A halotté egy pillanat alatt cseppekre esik szét.
         g.length = dead ? g.length * Math.exp(-9 * dt) : s.len[i] ?? 0;
@@ -138,22 +144,27 @@ export async function loadCsik(): Promise<View<CsikState>> {
           // A feje fölött lebeg.
           const high = 2.3 * SIZE;
           top.visible = true;
-          top.scale.setScalar(1.3 + 1.1 * pop * pop);
+          top.scale.setScalar(1.3 + 0.8 * Math.sin(Math.PI * pop) * pop);
           top.position.set(p.node.position.x + sin * lie * high, p.node.position.y + Math.cos(g.tilt) * high + 0.75, p.node.position.z + cos * lie * high);
+          if (ropte > 0) { const u = smooth(ropte); top.position.lerp(honnan, u); top.position.y += 2.2 * Math.sin(Math.PI * u); }
           top.rotation.set(-0.7, 0, 0.12 * Math.sin(time * 3));
         }
       }
 
-      for (let k = 0; k < MAX_DROPS; k++) {
-        const b = blobs[k], code = s.drops[k] ?? 0;
-        if (code !== b.code) {
-          if (b.code && !code) {
-            // Aki felvette, ahhoz csúszik oda.
+      for (let k = 0; k < MAX_DROPS + REPUL; k++) {
+        const b = blobs[k], code = k < MAX_DROPS ? s.drops[k] ?? 0 : 0;
+        if (k < MAX_DROPS && code !== b.code) {
+          if (b.code) {
+            // Aki felvette, ahhoz röpül oda, vagy ha senki sincs a közelben, elszárad.
+            const o = blobs[MAX_DROPS + kovetkezo++ % REPUL], hely = MAX_DROPS + (kovetkezo - 1) % REPUL;
             let near = 2.2;
-            b.to = -1;
-            for (let i = 0; i < poses.length; i++) { const d = Math.hypot(poses[i].x - b.x, poses[i].z - b.z); if (d < near && !figures[i].out) { near = d; b.to = i; } }
-            b.ugrik = b.to >= 0 ? 0 : 1;
-          } else { b.x = dropX(code); b.z = dropZ(code); b.size.ide(0); b.ugrik = 1; b.y = 0; drops.setColorAt(k, tints[dropKind(code)] ?? tints[FREE]); drops.instanceColor!.needsUpdate = true; }
+            o.to = -1;
+            for (let i = 0; i < poses.length; i++) { const d = Math.hypot(poses[i].x - b.x, poses[i].z - b.z); if (d < near && !figures[i].out) { near = d; o.to = i; } }
+            o.code = b.code; o.x = b.x; o.z = b.z; o.y = 0; o.spin = b.spin; o.size.ide(b.size.x); o.ugrik = o.to >= 0 ? 0 : 1;
+            drops.setColorAt(hely, tints[dropKind(b.code)] ?? tints[FREE]); drops.instanceColor!.needsUpdate = true;
+          }
+          b.size.ide(0);
+          if (code) { b.x = dropX(code); b.z = dropZ(code); drops.setColorAt(k, tints[dropKind(code)] ?? tints[FREE]); drops.instanceColor!.needsUpdate = true; }
           b.code = code;
         }
         let x = b.x, z = b.z, nyul = 0;
@@ -167,7 +178,7 @@ export async function loadCsik(): Promise<View<CsikState>> {
           if (b.ugrik >= 1) { b.size.ide(0); trails[b.to].gulp(); guy[b.to].bite = 1; loccs.burst(x, 0.45, z, 3, COLORS[b.to], 2.6, 0.13, 0, 1.6); }
         } else if (b.size.x > 0) b.size.ide(Math.max(0, b.size.x - 7 * dt));
         // Nyugalomban is reng: hol szélesebb, hol magasabb, mint a kocsonya.
-        const reng = 0.07 * Math.sin(time * 5.2 + b.spin * 3) + nyul, arany = dropKind(b.code) === ARANY, r = BIG * (arany ? 1.75 + 0.12 * Math.sin(time * 6) : 1) * Math.max(0, b.size.x), wide = r * (1 - 0.6 * reng);
+        const fogy = b.ugrik < 1 ? 1 - 0.75 * smooth((b.ugrik - 0.6) / 0.4) : 1, reng = 0.07 * Math.sin(time * 5.2 + b.spin * 3) + nyul, arany = dropKind(b.code) === ARANY, r = BIG * (arany ? 1.75 + 0.12 * Math.sin(time * 6) : 1) * Math.max(0, b.size.x) * fogy, wide = r * (1 - 0.6 * reng);
         matrix.compose(place.set(x, 0.012 + b.y, z), quat.setFromAxisAngle(up, b.spin), size.set(wide, r * 0.85 * (1 + reng), wide));
         drops.setMatrixAt(k, matrix);
       }

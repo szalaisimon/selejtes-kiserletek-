@@ -30,6 +30,8 @@ export class Ribbon {
   private gulps = new Float32Array(GULPS).fill(99); private nextGulp = 0;
   /** Éppen halált okozott: 1, aztán lecseng. */
   flash = 0;
+  /** Ennyire világos most: gyorsan, de nem egy képkocka alatt fut fel. */
+  private feny = 0;
 
   constructor(color: string) {
     this.wet = new Color(color).multiplyScalar(0.92);
@@ -51,7 +53,7 @@ export class Ribbon {
     this.mesh.frustumCulled = this.shade.frustumCulled = false;
   }
 
-  clear(): void { this.count = 0; this.gulps.fill(99); this.flash = 0; this.mesh.geometry.setDrawRange(0, 0); }
+  clear(): void { this.count = 0; this.gulps.fill(99); this.flash = this.feny = 0; this.mesh.geometry.setDrawRange(0, 0); }
   gulp(): void { this.gulps[this.nextGulp++ % GULPS] = 0; }
 
   /** A figura ide ért, a csíkja `length` hosszú. */
@@ -73,6 +75,7 @@ export class Ribbon {
     this.ido += dt;
     for (let i = 0; i < GULPS; i++) this.gulps[i] += 15 * dt;
     this.flash = Math.max(0, this.flash - 2.5 * dt);
+    this.feny += (this.flash - this.feny) * (1 - Math.exp(-26 * dt));
     this.build(Math.min(length, this.s - this.ss[(this.at - this.count + 1 + POINTS) % POINTS]));
   }
   private put(x: number, z: number, s: number): void {
@@ -107,7 +110,7 @@ export class Ribbon {
   /** `back`: ennyire van a figurától, `s`: a csíkhoz rögzített hossz, ettől a dudorok egy helyben maradnak. */
   private ring(k: number, x: number, z: number, dx: number, dz: number, back: number, s: number, length: number): void {
     const left = clamp01((length - back) / Math.min(TAPER, length * 0.6 + 0.01)), wet = smooth(left * 1.15);
-    let w = Math.sqrt(1 - (1 - left) ** 2) * (1 + 0.08 * Math.sin(s * 2.7) * Math.sin(s * 0.9) + 0.03 * Math.sin(s * 5.3)) * (1 + 0.25 * this.flash)
+    let w = Math.sqrt(1 - (1 - left) ** 2) * (1 + 0.08 * Math.sin(s * 2.7) * Math.sin(s * 0.9) + 0.03 * Math.sin(s * 5.3)) * (1 + 0.25 * this.feny)
       // Zselésen reng: a hullám a fejétől a vége felé fut végig rajta.
       * (1 + 0.055 * Math.sin(back * 1.9 - this.ido * 9) * Math.min(1, back * 0.5));
     for (let i = 0; i < GULPS; i++) { const g = (back - this.gulps[i]) / 0.55; if (g > -2 && g < 2) w *= 1 + 0.42 * Math.exp(-g * g * 1.5); }
@@ -117,7 +120,7 @@ export class Ribbon {
       this.pos[n] = x + dz * c * HALF * w; this.pos[n + 1] = 0.015 + SIN[j] * h; this.pos[n + 2] = z - dx * c * HALF * w;
       this.normal[n] = nx; this.normal[n + 1] = ny; this.normal[n + 2] = nz;
       // A pereme sötétebb, a háta mentén végig világos csík: attól gömbölyű, akármerre kanyarodik.
-      const k = Math.min(1, 0.55 * this.flash + 0.34 * wet * HAT[j]), e = 0.7 + 0.3 * Math.min(1, SIN[j] * 1.5), r = r0 * e, g = g0 * e, b = b0 * e;
+      const k = Math.min(1, 0.55 * this.feny + 0.34 * wet * HAT[j]), e = 0.7 + 0.3 * Math.min(1, SIN[j] * 1.5), r = r0 * e, g = g0 * e, b = b0 * e;
       this.color[n] = r + (1 - r) * k; this.color[n + 1] = g + (1 - g) * k; this.color[n + 2] = b + (1 - b) * k;
     }
   }

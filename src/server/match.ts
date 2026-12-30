@@ -17,7 +17,7 @@ import { World } from './world.ts';
 
 export const MIN_FIGURES = 4;
 /** Ennyi ideig ünneplik a minijáték győztesét, mielőtt a tábla jön. */
-export const CELEBRATE = 6.4;
+export const CELEBRATE = 5;
 /** Ha `neha` a beállítás: ekkora eséllyel fajzik el egy játék rögtön egy elfajzott után, és minden kihagyott körrel ennyivel nő. */
 export const ESELY = { alap: 0.2, no: 0.25 };
 /** Ennyi hibát él túl egymás után a játszma. Egy rendben befejezett játék nullázza. */
@@ -78,6 +78,8 @@ export class Match {
   options: GameOptions = { ...DEFAULT_OPTIONS };
   /** Az ünneplésből hátralévő mp, és ami utána a táblára kerül. */
   private party = 0;
+  /** Ebben a körben a kijelző már jelzett visszajátszást. */
+  private filmes = false;
   /** Ennek a döntőnek a bemelegítése a próbában már lement egyszer. A próba újraindulását túléli, új döntőnél törlődik. */
   private warmed = false;
   /** Hibák az utolsó rendben befejezett játék óta. */
@@ -393,6 +395,12 @@ export class Match {
 
   /** Rendben ért véget a játék. */
   private end(): void { this.faults = 0; this.finish(); }
+  /** A kijelző visszajátssza a kört: az ünneplés utána kezdődik, ezért ennyivel később jön a tábla. Több kijelzőnél az első számít. */
+  film(mp: number): void {
+    if (this.screen !== 'results' || !this.waiting || this.filmes) return;
+    this.filmes = true;
+    this.party += Math.min(8, Math.max(0, Number(mp) || 0));
+  }
   /** Vége a játéknak: a helyezésért a pályán jár jutalom. A döntő után végeredmény, egyetlen játéknál eredménytábla. */
   private finish(): void {
     const { seats } = this.world, playing = seats.map((s) => !s.out), who = playing.flatMap((p, i) => (p ? [i] : []));
@@ -412,7 +420,7 @@ export class Match {
       this.go('final');
     }
     else {
-      if (this.board) { this.waiting = { place, playing }; this.party = CELEBRATE; }
+      if (this.board) { this.waiting = { place, playing }; this.party = CELEBRATE; this.filmes = false; }
       this.go('results');
     }
   }

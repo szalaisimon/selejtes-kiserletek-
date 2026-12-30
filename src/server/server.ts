@@ -212,6 +212,7 @@ export async function startServer({ port, publicDir, botAfterMs = 3000, releaseA
         const msg = parse<DisplayMsg>(raw.toString());
         if (msg?.t === 'shown' && Number.isInteger(msg.slot)) toPhone(msg.slot, { t: 'shown', seq: msg.seq });
         else if (msg?.t === 'talalat' && Number.isInteger(msg.slot) && (match.idle || match.screen === 'results')) toPhone(msg.slot, { t: 'hit' });
+        else if (msg?.t === 'film') match.film(msg.mp);
         else if (msg?.t === 'next') match.next(NEXT_GUARD);
         else if (msg?.t === 'lobby') match.toLobby();
         else if (msg?.t === 'choosing' && socket.readyState === 1) {

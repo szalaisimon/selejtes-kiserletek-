@@ -29,8 +29,8 @@ minijátékot, különben a gép sorsol a ritkábban játszottak közül.
 Néha egy játék ELFAJUL: egyetlen szabálya megváltozik. A próba előtt a
 kijelző és a telefon is kiírja, mi lett más.
 
-Minden éles kör után a biztonsági kamera lassítva visszajátssza a legcikibb
-pillanatot. A végén fotóalbum lesz belőlük, amit le is menthettek.
+Ha valaki látványosan kiesik, a biztonsági kamera lassítva visszajátssza.
+A végén fotóalbum lesz a képekből, amit le is menthettek.
 
 Az ünneplésnél és a tábla fölött koppints a telefonodra, és trutyit dobsz
 a kijelzőre. A telefonod minden kör után orvosi leletet is ad.

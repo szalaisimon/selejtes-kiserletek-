@@ -122,6 +122,8 @@ export type DisplayMsg =
   | { t: 'shown'; slot: number; seq: number }
   /** Ezt a figurát eltalálta egy rakéta, vagy ő találta el a szerencsemalacot. A telefonja jelez. */
   | { t: 'talalat'; slot: number }
+  /** Elindult a visszajátszás, és ennyi mp-ig tart: az ünneplés ennyivel tovább vár. */
+  | { t: 'film'; mp: number }
   /** Indítás, illetve továbblépés, képernyőtől függően. */
   | { t: 'next' }
   | { t: 'lobby' }

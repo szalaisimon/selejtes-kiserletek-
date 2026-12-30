@@ -88,7 +88,7 @@ A Páciens ébredése után hat pálya közül sorsolunk. Az előző döntő kim
 
 **Mutációk.** Bármelyik minijáték elfajzhat: ilyenkor egyetlen szabálya megváltozik, a kezelése ugyanaz marad. A képernyő tetejéről zöld nyálka csorog, a próbakör pedig egy mondatban elmondja, mi más. A **Beállítások** alatt a **Mutációk** sorban választhatod, hogy sosem, néha (ez az alap) vagy mindig jöjjenek. A **Próba** menü **Mutációval** gombjával bármelyiket külön is kipróbálhatod.
 
-**Biztonsági kamera.** Minden éles kör után lassítva visszajátsszuk a legcikibb pillanatot. A **szóköz** átugorja. A képekből a végeredménynél fotóalbum lesz, az **A** gomb nyitja, és egyetlen képként le is mentheted.
+**Biztonsági kamera.** Ha valaki látványosan kiesik, felrobban vagy lezuhan, a kör után lassítva visszajátsszuk. A többi játéknál rögtön az eredmény jön. A **szóköz** átugorja. A képekből a végeredménynél fotóalbum lesz, az **A** gomb nyitja, és egyetlen képként le is mentheted.
 
 **Trutyi.** Az ünneplésnél és a tábla fölött a telefonodra koppintva trutyit dobhatsz a laptop képernyőjére. Néhány játékban a kieső bosszúból játék közben is dobálhat, ritkábban. Pontot nem ér.
 

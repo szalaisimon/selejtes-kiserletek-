@@ -1,13 +1,16 @@
 import { CHARACTERS } from '../shared/characters.ts';
 import { KEPALAIRAS } from '../shared/lelet.ts';
+import { smooth } from '../minigames/kozos.ts';
 import type { WorldEvent } from '../shared/protocol.ts';
 
 /** A felvétel mérete képpontban, sűrűsége, és hogy az esemény előtt és után mennyi látszik belőle, mp-ben. */
-const W = 640, H = 360, SURU = 20, ELOTTE = 1.15, UTANA = 0.6, HELY = Math.ceil((ELOTTE + UTANA) * SURU) + 1;
-/** Ennyi mp a visszatekerés, utána ennyiszeres sebességgel megy a jelenet. */
-const TEKER = 0.4, LASSU = 0.62;
+const W = 640, H = 360, SURU = 30, ELOTTE = 1.3, UTANA = 1.1, HELY = Math.ceil((ELOTTE + UTANA) * SURU) + 1;
+/** Ennyi mp a visszatekerés, és ennyi ideig áll a végén az utolsó kép, hogy a felirat olvasható legyen. */
+const TEKER = 0.6, ALL = 0.9;
+/** Hányszoros sebességgel megy a jelenet az eseményhez képest `ota` mp-nél: a lényeg körül finoman lelassul, aztán visszagyorsul. */
+const tempo = (ota: number) => 0.8 - 0.42 * smooth((ota + 0.6) / 0.35) * (1 - smooth((ota - 0.4) / 0.3));
 type Mi = keyof typeof KEPALAIRAS;
-/** Melyik esemény mennyire látványos. Azonos súlynál a későbbi nyer, mert az dönt. */
+/** Melyik esemény mennyire látványos. Azonos súlynál a későbbi nyer, mert az dönt. Az ütés csak ott számít, ahol a játék kéri (`indul`): a legtöbbször alig látszik belőle valami. */
 const SULY: Partial<Record<WorldEvent['type'], [Mi, number]>> = { boom: ['boom', 5], out: ['out', 5], fell: ['fell', 4], hit: ['hit', 2] };
 
 type Hely = { x: number; y: number } | null;
@@ -33,14 +36,15 @@ export class Kamera {
   private utolso = 0;
   /** Két felvétel közti idő ms-ban. Gyenge gépen nő, hogy a másolás az idő hatodánál többet ne vigyen el, de egyetlen akadás ne ritkítsa meg hosszan a felvételt. */
   private koz = 1000 / SURU;
-  private lejatszas: { t: number; kockak: Kocka[]; p: Pillanat; alairas: string; nev: string; vege: () => void } | null = null;
+  private lejatszas: { t: number; at: number; all: number; kockak: Kocka[]; p: Pillanat; alairas: string; nev: string; vege: () => void } | null = null;
   private hallotta = false;
+  private utes = false;
   private hanyadik = 0;
 
   constructor(private readonly tv: HTMLElement, private readonly vetito: HTMLCanvasElement) { vetito.width = W; vetito.height = H; }
 
-  /** Új menet: tiszta szalag. */
-  indul(): void { const regi = [...this.kor, ...this.kesz]; this.kor = []; this.kesz = []; this.jo = this.keres = null; this.elenged(regi); }
+  /** Új menet: tiszta szalag. `utes`: ebben a játékban egy ütés is megéri a visszajátszást. */
+  indul(utes = false): void { this.utes = utes; const regi = [...this.kor, ...this.kesz]; this.kor = []; this.kesz = []; this.jo = this.keres = null; this.elenged(regi); }
   /** A vászon csak akkor írható újra, ha sem a körben, sem a megtartott jelenetben nincs már rá szükség. */
   private elenged(k: Kocka[]): void { for (const e of k) if (!this.kor.includes(e) && !this.kesz.includes(e) && !this.tar.includes(e.kep)) this.tar.push(e.kep); }
   /** Akiről a megtartott jelenet szól. */
@@ -48,7 +52,8 @@ export class Kamera {
 
   /** Közvetlenül a kirajzolás után kell hívni, mert a színpad vászna később már üres lehet. */
   felvesz(szinpad: HTMLCanvasElement, now: number, hol: () => Hely[]): void {
-    if (now - this.utolso < this.koz) return;
+    // Pár ms tűrés, különben 60 Hz-en a képfrissítés ingadozása miatt hol minden második, hol minden harmadik kocka kerülne be.
+    if (now - this.utolso < this.koz - 4) return;
     this.utolso = now;
     if (this.kor.length >= HELY) this.elenged([this.kor.shift()!]);
     const kep = this.tar.pop() ?? vaszon(W, H), g = kep.getContext('2d')!, start = performance.now();
@@ -62,8 +67,9 @@ export class Kamera {
   /** Történt valami. */
   esemeny(e: WorldEvent, now: number): void {
     const s = SULY[e.type];
-    if (!s || e.slot < 0) return;
-    const [mi, suly] = s, regi = this.keres ?? this.jo;
+    if (!s || e.slot < 0 || (e.type === 'hit' && !this.utes)) return;
+    // Ütés csak a csempejáratban számít, és ott a figura beszakad: zuhanós aláírás illik hozzá.
+    const suly = s[1], mi: Mi = e.type === 'hit' ? 'fell' : s[0], regi = this.keres ?? this.jo;
     // Ha épp most vettünk fel egy ugyanilyen erős jelenetet, a tömeges kiesésből az első szereplő marad.
     if (regi && (suly < regi.suly || (suly === regi.suly && now - regi.at < 400))) return;
     this.keres = { mi, suly, slot: e.slot, at: now };
@@ -78,7 +84,7 @@ export class Kamera {
     this.jo = p;
   }
 
-  /** Vége a körnek: az emlékkép az albumba kerül. Igaz, ha van elég kocka a visszajátszáshoz. */
+  /** Vége a körnek: az emlékkép az albumba kerül. Igaz, ha van mit visszajátszani. */
   zar(now: number, jatek: string, mutans: boolean, gyoztes: number, albumba: boolean): boolean {
     if (this.keres) this.megtart();
     if (!this.jo && this.kor.length) { this.keres = { mi: 'vege', suly: 0, slot: gyoztes, at: now - 500 }; this.megtart(); }
@@ -86,27 +92,41 @@ export class Kamera {
     if (!jo || !kesz.length) return false;
     const lista = KEPALAIRAS[jo.mi], alairas = lista[this.hanyadik++ % lista.length];
     if (albumba) {
-      const kep = vaszon(W, H), kocka = kesz.reduce((a, b) => (Math.abs(b.at - jo.at - 120) < Math.abs(a.at - jo.at - 120) ? b : a));
+      const kep = vaszon(W, H), kocka = kesz.reduce((a, b) => (Math.abs(b.at - jo.at - 250) < Math.abs(a.at - jo.at - 250) ? b : a));
+      this.oda = null; this.itt = kocka.hol[jo.slot] ?? { x: 0.5, y: 0.5 };
       this.rajzol(kep.getContext('2d')!, kocka, null, 0, jo.slot, kocka.hol[jo.slot] && jo.mi !== 'vege' ? 0.5 : 0, 0);
       this.album.push({ kep, slot: jo.slot, alairas, jatek, mutans });
     }
     this.felirat = alairas;
-    return kesz.length >= 5; // Kevesebb kockából diavetítés lenne, a fotó viszont akkor is megvan.
+    // Esemény nélkül csak álldogálást látnánk, kevés kockából pedig diavetítést. A fotó akkor is megvan.
+    return jo.mi !== 'vege' && kesz.length >= 12;
   }
   private felirat = '';
+  /** Hol látszott utoljára a szereplő, és hová közelít a kép: oda, ahol az esemény történt, így a kép nem rángatózik a repülő figurával. */
   private itt = { x: 0.5, y: 0.5 };
+  private oda: Hely = null;
 
-  /** Lassítva visszajátssza a felvételt. `vege`: a végén, vagy ha átugorják. */
-  lejatszik(nev: string, nyugodt: boolean, vege: () => void): void {
+  /** Hol volt a szereplő az esemény pillanatában, vagy a hozzá legközelebbi kockán, amin látszik. */
+  private helye(kockak: Kocka[], p: Pillanat): Hely {
+    let hely: Hely = null, tav = Infinity;
+    for (const k of kockak) { const d = Math.abs(k.at - p.at), h = k.hol[p.slot]; if (h && d < tav) { tav = d; hely = h; } }
+    return hely;
+  }
+  /** Lassítva visszajátssza a felvételt. `vege`: a végén, vagy ha átugorják. Visszaadja, hány mp lesz. */
+  lejatszik(nev: string, nyugodt: boolean, vege: () => void): number {
     // Kevesebb mozgást kérő gépen a visszatekerés villogása kimarad, a felvétel nem.
-    this.lejatszas = { t: nyugodt ? TEKER : 0, kockak: this.kesz, p: this.jo!, alairas: this.felirat, nev, vege };
+    const eleje = this.kesz[0].at, veg = this.kesz[this.kesz.length - 1].at;
+    this.lejatszas = { t: nyugodt ? TEKER : 0, at: eleje, all: 0, kockak: this.kesz, p: this.jo!, alairas: this.felirat, nev, vege };
     this.hallotta = false;
-    this.itt = { x: 0.5, y: 0.5 };
+    this.itt = this.oda = this.helye(this.kesz, this.jo!) ?? { x: 0.5, y: 0.5 };
     this.tv.hidden = false;
     this.tv.classList.remove('most');
     const [, ki, mit] = this.tv.querySelectorAll('b');
     ki.textContent = nev; mit.textContent = this.felirat;
     this.tv.style.setProperty('--c', CHARACTERS[this.jo!.slot]?.color ?? '#edf2ee');
+    let mp = (nyugodt ? 0 : TEKER) + ALL;
+    for (let at = eleje; at < veg; mp += 0.01) at += 10 * tempo((at - this.jo!.at) / 1000);
+    return mp;
   }
   /** `szol`: igaz, ha a végén szólni kell annak, aki elindította. */
   leall(szol: boolean): void {
@@ -120,7 +140,7 @@ export class Kamera {
     const l = this.lejatszas;
     if (!l) return;
     l.t += dt;
-    const g = this.vetito.getContext('2d')!, { kockak, p } = l, eleje = kockak[0].at, hossz = kockak[kockak.length - 1].at - eleje;
+    const g = this.vetito.getContext('2d')!, { kockak, p } = l, veg = kockak[kockak.length - 1].at;
     if (l.t < TEKER) {
       // Visszatekerés: a képek hátrafelé suhannak, torzult csíkokkal.
       const u = l.t / TEKER;
@@ -128,18 +148,20 @@ export class Kamera {
       for (let i = 0; i < 9; i++) { const y = Math.random() * H, h = 2 + Math.random() * 16; g.drawImage(this.vetito, 0, y, W, h, (Math.random() - 0.5) * 90, y, W, h); g.fillStyle = `rgba(255,255,255,${Math.random() * 0.4})`; g.fillRect(0, y, W, 1 + Math.random() * 3); }
       return;
     }
-    const at = eleje + (l.t - TEKER) * 1000 * LASSU, n = kockak.findIndex((k) => k.at > at), ota = (at - p.at) / 1000;
-    if (n < 0 || at > eleje + hossz) { this.leall(true); return; }
-    const a = kockak[Math.max(0, n - 1)], b = kockak[n], u = b.at > a.at ? (at - a.at) / (b.at - a.at) : 0;
-    const egyedi = p.mi !== 'vege', kozel = egyedi ? Math.min(1, Math.max(0, (ota + 0.75) / 0.8)) : 0;
-    this.rajzol(g, a, b, Math.min(1, Math.max(0, u)), p.slot, kozel * kozel * (3 - 2 * kozel), egyedi ? Math.max(0, ota + 0.1) : 0);
+    if (l.at < veg) l.at = Math.min(veg, l.at + dt * 1000 * tempo((l.at - p.at) / 1000));
+    else if ((l.all += dt) >= ALL) { this.leall(true); return; }
+    const { at } = l, ota = (at - p.at) / 1000, n = Math.max(1, kockak.findIndex((k) => k.at >= at));
+    const a = kockak[n - 1], b = kockak[n], u = b.at > a.at ? (at - a.at) / (b.at - a.at) : 0;
+    const kozel = smooth((ota + 0.8) / 0.8);
+    this.rajzol(g, a, b, Math.min(1, Math.max(0, u)), p.slot, kozel, Math.max(0, ota + 0.1 + l.all));
     if (!this.hallotta && ota > -0.05) { this.hallotta = true; this.tv.classList.add('most'); }
   }
   /** Egy kép, a következőbe átúsztatva. `kozel`: 0-1, mennyire hajol rá a szereplőre. `kor`: ennyi mp óta rajzolódik köré a karika. */
   private rajzol(g: CanvasRenderingContext2D, a: Kocka, b: Kocka | null, u: number, slot: number, kozel: number, kor: number): void {
-    const innen = a.hol[slot] ?? b?.hol[slot] ?? this.itt, oda = b?.hol[slot] ?? innen, p = { x: innen.x + (oda.x - innen.x) * u, y: innen.y + (oda.y - innen.y) * u };
-    this.itt = p; // Ha a figura eltűnik a képről, a karika ott marad, ahol utoljára látszott.
-    const z = 1 + 0.6 * kozel, w = W / z, h = H / z, x = Math.max(0, Math.min(W - w, p.x * W - w / 2)), y = Math.max(0, Math.min(H - h, p.y * H - h / 2));
+    const innen = a.hol[slot] ?? this.itt, oda = b?.hol[slot] ?? innen, ugrik = (h: { x: number; y: number }) => kor > 0 && Math.hypot(h.x - this.itt.x, h.y - this.itt.y) > 0.22;
+    // Ha a figura eltűnik a képről, vagy máshová teszik (visszakerül a rajthoz), a karika ott marad, ahol utoljára látszott.
+    if (!ugrik(innen) && !ugrik(oda)) this.itt = { x: innen.x + (oda.x - innen.x) * u, y: innen.y + (oda.y - innen.y) * u };
+    const p = this.itt, c = this.oda ?? p, z = 1 + 0.6 * kozel, w = W / z, h = H / z, x = Math.max(0, Math.min(W - w, c.x * W - w / 2)), y = Math.max(0, Math.min(H - h, c.y * H - h / 2));
     g.globalAlpha = 1;
     g.drawImage(a.kep, x, y, w, h, 0, 0, W, H);
     if (b) { g.globalAlpha = u; g.drawImage(b.kep, x, y, w, h, 0, 0, W, H); g.globalAlpha = 1; }

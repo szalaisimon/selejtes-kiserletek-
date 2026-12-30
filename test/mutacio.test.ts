@@ -162,7 +162,6 @@ describe('a játszmában', () => {
     assert.equal(m.pick('pres'), false); m.toLobby(); assert.ok(m.pick('csik'));
     m.next(); while (kepernyo(m) !== 'results') m.step(DT, [0]);
     assert.ok(m.phone(0).lelet); assert.equal(m.info().result!.lelet.filter(Boolean).length, 4);
-    assert.ok(CELEBRATE >= 6, 'a visszajátszás és a győztes is elfér benne');
   });
 });
 
@@ -232,6 +231,16 @@ test('egy baleset egynek számít, a lökés nem az, és a hely új gazdája ür
   assert.deepEqual(kartonok[1], ujKarton());
 });
 
+test('a visszajátszás idejével hosszabb az ünneplés, de körönként csak egyszer és legfeljebb nyolc másodperccel', () => {
+  for (const [kert, varhato] of [[5, 5], [500, 8], [-3, 0], [NaN, 0]]) {
+    const m = new Match(3); m.join(0); m.step(DT, [0]); m.start();
+    for (let n = 0; n < 60 * 300 && m.screen !== 'results'; n++) { if (m.screen === 'practice') m.next(); valaszol(m); m.step(DT, [0]); }
+    assert.equal(m.screen, 'results');
+    m.film(kert); m.film(kert);
+    assert.ok(Math.abs(m.left! - CELEBRATE - varhato) < 0.1, `${kert}: ${m.left}`);
+  }
+});
+
 test('a visszajátszásnak akkor is van előzménye, ha kisebb esemény jött a nagy előtt', () => {
   const vaszon = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) as unknown as HTMLCanvasElement;
   const g = globalThis as { document?: unknown }, regi = g.document;
@@ -239,13 +248,34 @@ test('a visszajátszásnak akkor is van előzménye, ha kisebb esemény jött a 
   try {
     for (const elony of [0, 300, 740]) {
       const kamera = new Kamera(vaszon() as unknown as HTMLElement, vaszon()), belso = kamera as unknown as { kesz: { at: number; kep: unknown }[]; kor: { kep: unknown }[]; tar: unknown[] };
-      kamera.indul();
+      kamera.indul(false);
       const e = (type: string) => ({ type, slot: 2 }) as unknown as WorldEvent, out = 5000;
       for (let t = 10; t < 5700; t += 10) { if (t === out - elony) kamera.esemeny(e('hit'), t); if (t === out) kamera.esemeny(e('out'), t); kamera.felvesz(vaszon(), t, () => []); }
       assert.ok(kamera.zar(5700, 'próba', false, 0, false));
       assert.ok(out - belso.kesz[0].at > 900, `${elony} ms: ${out - belso.kesz[0].at} ms előzmény`);
       const szabad = new Set(belso.tar); assert.ok([...belso.kesz, ...belso.kor].every((f) => !szabad.has(f.kep)), 'használt vászon nem írható felül');
-      assert.ok(new Set([...belso.kesz, ...belso.kor].map((f) => f.kep)).size + szabad.size < 130);
+      assert.ok(new Set([...belso.kesz, ...belso.kor].map((f) => f.kep)).size + szabad.size < 160);
     }
+  } finally { g.document = regi; }
+});
+
+test('csak azt játssza vissza, amin látszik valami, és elég lassan', () => {
+  const vaszon = () => ({ width: 0, height: 0, hidden: false, style: { setProperty() {} }, classList: { add() {}, remove() {} }, querySelectorAll: () => [{}, {}, {}], getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) as unknown as HTMLCanvasElement;
+  const g = globalThis as { document?: unknown }, regi = g.document;
+  g.document = { createElement: vaszon };
+  try {
+    const jatek = (tipus: string | null, utes: boolean) => {
+      const k = new Kamera(vaszon() as unknown as HTMLElement, vaszon()); k.indul(utes);
+      for (let t = 10; t < 5000; t += 10) { if (tipus && t === 3500) k.esemeny({ type: tipus, slot: 1 } as unknown as WorldEvent, t); k.felvesz(vaszon(), t, () => []); }
+      return { k, van: k.zar(5000, 'próba', false, 0, true) };
+    };
+    for (const [tipus, utes, var_] of [[null, false, false], ['hit', false, false], ['hit', true, true], ['out', false, true]] as const) {
+      const { k, van } = jatek(tipus, utes);
+      assert.equal(van, var_, `${tipus} ${utes}`); assert.equal(k.album.length, 1, 'fotó mindig készül');
+    }
+    const { k } = jatek('out', false); let vege = false, ido = 0;
+    const becsult = k.lejatszik('X', false, () => { vege = true; });
+    while (!vege && ido < 20) { k.step(1 / 60); ido += 1 / 60; }
+    assert.ok(ido > 4.5 && ido < 7, `${ido} mp`); assert.ok(Math.abs(ido - becsult) < 0.2, `${becsult} helyett ${ido}`);
   } finally { g.document = regi; }
 });

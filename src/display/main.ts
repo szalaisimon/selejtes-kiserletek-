@@ -186,7 +186,7 @@ function showMatch(next: MatchInfo) {
       held = next;
       csatalap.draw(false, null, performance.now()); sound.csata(null);
       count(''); trutyi.clear(); sound.tape();
-      kamera.lejatszik(upper(nameOf(kamera.fo)), nyugodt.matches, () => { const m = held; held = null; if (m) present(m); });
+      send({ t: 'film', mp: kamera.lejatszik(upper(nameOf(kamera.fo)), nyugodt.matches, () => { const m = held; held = null; if (m) present(m); }) });
       return;
     }
   }
@@ -220,7 +220,7 @@ function present(next: MatchInfo) {
   hide(screens.results, !results);
   if (before?.screen !== s || before.round !== next.round || before.mode !== next.mode || before.finalId !== next.finalId) {
     sound.screen(next);
-    if (s === 'play') kamera.indul();
+    if (s === 'play') kamera.indul(next.mode === 'csempe'); // Ott az ütés azt jelenti, hogy beszakad alatta a csempe.
     if (s === 'board' && before?.screen !== 'board' && (before?.screen === 'lobby' || before?.screen === 'final' || !next.board?.round)) kamera.album.length = 0;
     if (s === 'practice' || s === 'countdown' || s === 'play') trutyi.clear();
     mutacio(next, before);

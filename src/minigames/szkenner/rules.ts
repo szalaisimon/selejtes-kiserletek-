@@ -5,6 +5,8 @@ import { PROGRAMOK, type Signal, SzkennerState } from './state.ts';
 
 /** Ennyi mp-ig nem baj, ha a piros kezdetén még le van nyomva a gomb: ennyit késhet az elengedés a wifin. Ezalatt senki sem jut előbbre. */
 export const TURELEM = 0.12;
+/** Két futam közt ennyi mp a visszaszámlálás, és ennyi ideig látszik utána a RAJT!. */
+const VARAKOZAS = 3, RAJTFELIRAT = 0.6;
 
 /** Három rövid futam. Sárgán még lehet futni, pirosban a tartás kiesés, az új nyomás azonnal. */
 export class Szkenner implements Rules<SzkennerState> {
@@ -33,6 +35,10 @@ export class Szkenner implements Rules<SzkennerState> {
     this.green();
   }
   private get program() { return PROGRAMOK[this.programok[this.heat - 1]] ?? PROGRAMOK[0]; }
+
+  get count(): number | null {
+    return this.signal === 'ready' ? Math.max(1, Math.ceil(this.left)) : this.signal === 'green' && this.heat > 1 && this.elapsed < RAJTFELIRAT ? 0 : null;
+  }
 
   spawn(i: number) { return { x: -10, z: this.lanes[i], angle: Math.PI / 2 }; }
 
@@ -73,11 +79,13 @@ export class Szkenner implements Rules<SzkennerState> {
       switch (this.signal) {
         case 'finish':
           if (++this.heat > 3) { this.done = true; return; }
-          this.elapsed = this.hanyadik = 0;
+          this.hanyadik = 0;
           this.out.fill(false);
           a.actors.forEach((_, i) => a.revive(i));
-          this.green();
-          break;
+          this.signal = 'ready';
+          this.left = VARAKOZAS;
+          return;
+        case 'ready': this.elapsed = 0; this.green(); break;
         case 'green':
           this.signal = 'amber';
           // Bolond lámpa: a sárga hossza kiszámíthatatlan, de emberi reakcióidőnél sosem rövidebb.
@@ -93,6 +101,7 @@ export class Szkenner implements Rules<SzkennerState> {
       }
       a.emit({ type: 'cue', slot: -1, cue: this.signal === 'amber' ? 'csipp' : this.signal === 'red' ? 'dobb' : 'ding' });
     }
+    if (this.signal === 'ready') return;
     let racing = 0, finished = false;
     a.actors.forEach((p, i) => {
       if (!a.playing(i)) return;

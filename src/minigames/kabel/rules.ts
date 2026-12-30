@@ -4,7 +4,7 @@ import type { Arena, Rules } from '../rules.ts';
 import type { KabelState } from './state.ts';
 
 const LENGTH = 11;
-/** Ennyi mp alatt állnak át az új csapatokba. Csak akkor van, ha tényleg változik a felosztás. */
+/** Ennyi mp alatt állnak át az új csapatokba. Két játékosnál nincs új felosztás, de a vesztes akkor is ennyi idő alatt mászik ki. */
 export const SWAP = 1.8;
 
 /** Túltöltés: menetenként ennyiszer, legkorábban ekkor, és ennyi ideig ér duplát minden húzás. */
@@ -90,15 +90,14 @@ export class Kabel implements Rules<KabelState> {
     return [team(-1), team(1)].sort().join('|');
   }
   /** Új csapatok: előbb ami még nem volt, így négyen mindhárom párosítás, hárman mindenki egyedülléte sorra kerül. Ketten nincs mit cserélni. */
-  private regroup(): boolean {
+  private regroup(): void {
     const { rng, actors, playing } = this.arena, slots = actors.map((_, i) => i).filter(playing), last = this.key(this.side);
     this.seen.push(last);
     const split = (team: readonly number[], s: number) => actors.map((_, i) => (!playing(i) ? 0 : team.includes(i) ? s : -s));
     const all = halves(slots).map((team) => split(team, rng.chance(0.5) ? 1 : -1)).filter((side) => this.key(side) !== last);
     const fresh = all.filter((side) => !this.seen.includes(this.key(side)));
-    if (!all.length) return false;
+    if (!all.length) return;
     rng.pick(fresh.length ? fresh : all).forEach((s, i) => { this.side[i] = s; });
-    return true;
   }
   /** Átállás közben: aki a saját oldalán marad, odébb fut, a többi átugrik a sav fölött. A vesztesek onnan másznak ki. */
   private cross(dt: number): void {
@@ -115,6 +114,7 @@ export class Kabel implements Rules<KabelState> {
     });
     if (!this.swap) this.start();
   }
+  get count(): number | null { return this.heat > 1 && !this.swap && this.winner === null && this.remaining > LENGTH - 0.6 ? 0 : null; }
   /** Mindenki a helyén, indul a menet. */
   private start(): void {
     const a = this.arena;
@@ -144,7 +144,7 @@ export class Kabel implements Rules<KabelState> {
       this.remaining = LENGTH;
       this.winner = null;
       const from = a.actors.map((p, i) => (!a.playing(i) ? null : this.side[i] === -outcome ? { x: Math.max(-1.2, Math.min(1.2, p.x)), y: -1.2, z: p.z } : { x: p.x, y: 0, z: p.z }));
-      if (!this.regroup()) { this.start(); return; }
+      this.regroup();
       a.actors.forEach((_, i) => a.revive(i)); // A vesztes esése itt véget ér, a helyét innen az átállás írja.
       this.from = from;
       this.swap = SWAP;

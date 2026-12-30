@@ -100,7 +100,7 @@ export async function loadPremium(): Promise<View<KabelState>> {
     root, shot, premium: true, shadows: true, background: '#b4e0d2',
     reset() { sparks = offset = esik = rant = 0; fog = uj = 1; le = -1; for (const s of splash) s.since = 9; },
     update(s, { time, dt, poses, particles }) {
-      const win = s.winner, text = s.swap !== null ? 'ÚJ CSAPATOK' : win === null ? s.tul ? 'DUPLÁT ÉR!' : 'HÚZD!' : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
+      const win = s.winner, text = s.swap !== null ? s.side.filter(Boolean).length > 2 ? 'ÚJ CSAPATOK' : `${s.heat}. MENET` : win === null ? s.tul ? 'DUPLÁT ÉR!' : 'HÚZD!' : win === 0 ? 'DÖNTETLEN' : win < 0 ? 'BAL NYERT' : 'JOBB NYERT';
       offset += (s.offset - offset) * (1 - Math.exp(-18 * dt));
       // Alul az erőmérő: a mutató ugyanott jár, ahol a fényjelző.
       const dial = Math.round(offset * 60);

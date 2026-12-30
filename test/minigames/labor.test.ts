@@ -64,6 +64,30 @@ test('Szkenner: előjelzés, a megálló megússza, a futó és a gyors koppint�
   assert.equal(w.actors[1].y, 0);
 });
 
+test('Szkenner: két futam között mindenki a rajton várja végig a 3-2-1-et, aki közben nyomja, az sem indul el', () => {
+  const w = setup('szkenner'), state = () => read(w, 'szkenner'), szam = () => w.rules!.count ?? null;
+  for (let n = 0; n < 1500 && state().heat === 1; n++) w.step(dt);
+  assert.equal(state().signal, 'ready');
+  w.press(0, 'hold', 1);
+  const latott: (number | null)[] = [], rajt = w.actors[0].x;
+  let ido = 0;
+  for (; ido < 600 && state().signal === 'ready'; ido++) { latott.push(szam()); w.step(dt); assert.ok(!state().out[0]); }
+  assert.deepEqual([...new Set(latott)], [3, 2, 1]);
+  assert.ok(ido / 60 >= 2.9, `${ido / 60} mp`);
+  assert.ok(Math.abs(w.actors[0].x - rajt) < 0.1);
+  assert.equal(state().signal, 'green'); assert.equal(szam(), 0);
+  advance(w, 45); assert.equal(szam(), null); assert.ok(w.actors[0].x > rajt + 1);
+});
+
+test('Kötélhúzás: két játékosnál sem indul figyelmeztetés nélkül a következő menet', () => {
+  const w = new World(5); w.seats.forEach((s, i) => { s.out = i > 1; }); w.setMode('kabel');
+  const state = () => read(w, 'kabel');
+  for (let n = 0; n < 1500 && state().heat === 1; n++) w.step(dt);
+  assert.equal(state().heat, 2); assert.notEqual(state().swap, null);
+  let ido = 0; for (; ido < 300 && state().swap !== null; ido++) w.step(dt);
+  assert.ok(ido / 60 > 1.5); assert.equal(w.rules!.count, 0);
+});
+
 test('Mutagén: minden átfestés után a teljes képből visszaszámolt lefedettség egyezik, a végeredmény rögzül', () => {
   const w = setup('mutagen');
   for (let t = 0; t < 1630; t++) {
@@ -144,7 +168,6 @@ for (const n of [2, 3, 4, 5, 6]) test(`Kötélhúzás ${n} fővel: menetenként 
       if (k === 2) break;
       const s = read(w, 'kabel');
       assert.equal(s.heat, k + 2);
-      if (n === 2) { assert.equal(s.swap, null); continue; }
       assert.ok(s.swap !== null && s.swap < 0.1);
       const at = () => w.actors.slice(0, n).map((a) => a.x);
       let before = at(), high = 0;

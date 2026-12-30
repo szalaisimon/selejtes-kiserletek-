@@ -1,6 +1,7 @@
 import { smooth } from '../kozos.ts';
 
-export type Signal = 'green' | 'amber' | 'red' | 'finish';
+/** `ready`: a második és a harmadik futam előtt mindenki a rajton várja a 3-2-1-et. */
+export type Signal = 'ready' | 'green' | 'amber' | 'red' | 'finish';
 /** A lámpa hangulatai: mennyi ideig zöld, sárga és piros. Az első futam mindig sima, utána kettő jön a többiből. A `valt` felváltva rövid és hosszú zöldet ad. */
 export const PROGRAMOK = [
   { nev: 'SIMA', zold: [1.35, 2.3], sarga: 0.9, piros: [1, 1.85] },

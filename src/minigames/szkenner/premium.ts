@@ -14,7 +14,7 @@ const shot = { x: 0.21, y: 0, z: -0.87, pitch, width, height, fov: 24.5 };
 const eyes = [[1326,324],[1343,388],[1360,456],[1376,526],[1394,599],[1411,678]];
 const signals = {
   green: ['FUSS!', '#51ff97'], amber: ['ENGEDD EL!', '#ffb627'],
-  red: ['ÁLLJ!', '#ff3833'], finish: ['FUTAM VÉGE', '#aeecff'],
+  red: ['ÁLLJ!', '#ff3833'], finish: ['FUTAM VÉGE', '#aeecff'], ready: ['', '#aeecff'],
 };
 
 /** A pálya képe csak fázisváltáskor vagy kieséskor frissül. */
@@ -65,7 +65,7 @@ function instrument(image: HTMLImageElement, root: Group) {
     c.font = '900 57px Tabla, sans-serif';
     c.shadowBlur = 14; c.shadowColor = color; c.fillStyle = color;
     // Két futam közt a kijelző bemondja, milyen lámpa jön.
-    c.fillText(s.signal === 'finish' && s.heat < 3 ? `JÖN: ${PROGRAMOK[s.program].nev}` : `${s.heat}/3  ·  ${label}`, 842, 217, 313);
+    c.fillText(s.signal === 'ready' || (s.signal === 'finish' && s.heat < 3) ? `JÖN: ${PROGRAMOK[s.program].nev}` : `${s.heat}/3  ·  ${label}`, 842, 217, 313);
     c.restore();
     for (let lane = 0; lane < 6; lane++) {
       const [x, y] = eyes[lane], i = lanes[lane];

@@ -105,7 +105,7 @@ export class BoardScene {
   private dips = new Float32Array(FIELD_COUNT); private pushes = new Float32Array(FIELD_COUNT);
   private kinds: { mesh: InstancedMesh; ids: number[] }[] = [];
   private thread: InstancedMesh; private links: [number, number][] = [];
-  private goodies: { node: Object3D; id: number }[] = [];
+  private goodies: { node: Object3D; id: number; meret: Vector3; nott: number }[] = [];
   /** A tábla élő fényei, és minden, ami a test körül mozog. */
   readonly hangulat = new Hangulat();
   private readonly diszlet: Diszlet;
@@ -124,6 +124,9 @@ export class BoardScene {
   onstep: (p: Vector3, slot: number, last: boolean) => void = () => {};
   /** Tüsszentett: honnan és merre. */
   onsneeze: (p: Vector3, dir: Vector3) => void = () => {};
+  private readonly sulyok: Record<string, number> = { alvas: 1 };
+  /** A mezők fénye: a kijelölt út mellett a többi elhalványul. */
+  private readonly fenyek = new Float32Array(FIELD_COUNT).fill(1);
   private wake = 0; private gaze = new Vector3();
   private fresh = true;
   readonly dice = new Dice();
@@ -208,7 +211,7 @@ export class BoardScene {
     for (const id of of.resz) {
       const node = new Object3D(), model = pieces[FIELDS[id].part!].clone();
       model.position.set(0, 0, 0); node.add(model); node.scale.setScalar(0.62);
-      this.goodies.push({ node, id });
+      this.goodies.push({ node, id, meret: node.scale.clone(), nott: 1 });
       this.root.add(node);
     }
     this.trail.frustumCulled = this.arnyek.frustumCulled = false;
@@ -246,12 +249,6 @@ export class BoardScene {
     this.dice.set(b);
     this.board = b;
     this.want = this.frame(b);
-    // A kijelölt út előtérbe kerül, a többi mező visszafogottabb.
-    const path = b.turn === null ? [] : b.paths[b.turn];
-    for (const {mesh, ids} of this.kinds) {
-      ids.forEach((id, n) => mesh.setColorAt(n, shade.setScalar(path.length > 1 && !path.includes(id) ? 0.38 : 1)));
-      mesh.instanceColor!.needsUpdate = true;
-    }
     this.wantCenter = b.phase === 'agy'||b.phase==='kijarat'||b.finalDraw ? { x: 0.6, y: 0.6 } : b.phase === 'szabaly' ? { x: 0.58, y: 0.62 } : (b.phase === 'lepes'||b.phase==='tusszentes') ? { x: 0.52, y: 0.51 } : { x: 0.55, y: 0.46 };
     if (this.fresh) { Object.assign(this.shot, { yaw: 0 }, this.want); Object.assign(this.center, this.wantCenter); this.fresh = false; }
   }
@@ -266,11 +263,17 @@ export class BoardScene {
     this.want = this.frame(b);
   }
   private animate(name: string): void {
-    if (name === this.playing && (name === 'alvas'||name==='ebredes'&&this.board?.phase==='agy')) return;
-    const from = this.actions[this.playing], to = this.actions[name];
-    to.reset().setEffectiveWeight(1).play();
-    if (from !== to) from.crossFadeTo(to, 0.25, false);
+    if (name === this.playing && name !== 'tusszentes') return;
+    const to = this.actions[name];
+    // Ami még kifelé tart és most újra kell, az a mostani súlyáról jön vissza, így félbeszakítva sem ugrik.
+    to.reset().play().setEffectiveWeight(this.sulyok[name] ?? 0);
     this.playing = name;
+  }
+  /** A mozdulatok súlya a cél felé tart, az összegük mindig 1. */
+  private atuszik(dt: number): void {
+    const k = 1 - Math.exp(-dt * 11); let ossz = 0;
+    for (const id in this.actions) { const w = this.sulyok[id] ?? 0, uj = w + ((id === this.playing ? 1 : 0) - w) * k; ossz += this.sulyok[id] = uj < 0.005 && id !== this.playing ? 0 : uj; }
+    for (const id in this.actions) { const a = this.actions[id]; if (this.sulyok[id]) a.setEffectiveWeight(this.sulyok[id] / ossz); else if (a.isRunning() || a.getEffectiveWeight()) a.stop().setEffectiveWeight(0); }
   }
 
   /** Mit mutasson a kamera: közeli kép csak ott, ahol épp történik valami. */
@@ -311,6 +314,7 @@ export class BoardScene {
     else if (this.playing === 'terdreflex' && !this.actions.terdreflex.isRunning()) this.animate('alvas');
     // A Three.js az állandó csatornákat nem írja újra. A múlt képkocka ráadása így nem adódhat hozzá ismét.
     for (const b of this.base) { b.bone.quaternion.copy(b.turn); b.bone.scale.copy(b.scale); }
+    this.atuszik(this.settled ? dt : 9);
     this.mixer.update(dt);
     for (const b of this.base) { b.turn.copy(b.bone.quaternion); b.scale.copy(b.bone.scale); }
     this.csiny(b);
@@ -415,6 +419,17 @@ export class BoardScene {
     for (const l of [this.pins, this.tapad]) for (const p of l) { skin(p, m1); p.pos.copy(p.rest).applyMatrix4(m1); p.up.copy(p.normal).transformDirection(m1); }
   }
   private dress(b: BoardState, dt: number, time: number): void {
+    // A kijelölt út előtérbe kerül, a többi mező visszafogottabb.
+    const ut = b.turn === null ? null : b.paths[b.turn], k = this.settled ? 1 - Math.exp(-dt * 9) : 1;
+    for (const { mesh, ids } of this.kinds) {
+      let valt = false;
+      ids.forEach((id, n) => {
+        const cel = ut && ut.length > 1 && !ut.includes(id) ? 0.38 : 1, f = this.fenyek[id];
+        if (f === cel && mesh.instanceColor) return;
+        this.fenyek[id] = Math.abs(cel - f) < 0.004 ? cel : f + (cel - f) * k; mesh.setColorAt(n, shade.setScalar(this.fenyek[id])); valt = true;
+      });
+      if (valt) mesh.instanceColor!.needsUpdate = true;
+    }
     // Csillapított rugó, kis lépésekben, hogy akadozó képnél se szálljon el.
     for (let i = 0; i < FIELD_COUNT; i++) if (this.dips[i] || this.pushes[i]) {
       for (let n = 0; n < 4; n++) { this.pushes[i] += (-420 * this.dips[i] - 11 * this.pushes[i]) * dt / 4; this.dips[i] += this.pushes[i] * dt / 4; }
@@ -436,9 +451,12 @@ export class BoardScene {
       this.bar(this.thread, n * 2, ends[0].copy(a.pos).lerp(mid, cut * 2), mid); this.bar(this.thread, n * 2 + 1, mid, ends[1].copy(c.pos).lerp(mid, cut * 2));
     });
     this.thread.instanceMatrix.needsUpdate = true;
-    for (const { node, id } of this.goodies) {
+    for (const g of this.goodies) {
+      const { node, id } = g;
       const p = this.pins[id], busy = SLOTS.some((i) => b.playing[i] && b.at[i] === id);
-      node.visible = id>=b.plan.start && !busy && (b.turn === null || b.paths[b.turn].length === 0 || b.paths[b.turn].includes(id));
+      const latszik = id>=b.plan.start && !busy && (b.turn === null || b.paths[b.turn].length === 0 || b.paths[b.turn].includes(id));
+      g.nott = this.settled ? Math.max(0, Math.min(1, g.nott + dt * (latszik ? 5 : -7))) : latszik ? 1 : 0;
+      node.visible = g.nott > 0; node.scale.copy(g.meret).multiplyScalar(Math.max(0.001, g.nott * g.nott * (3 - 2 * g.nott)));
       node.position.copy(p.pos); node.position.y += 1.4 + 0.08 * Math.sin(time * 2 + id);
       node.rotation.set(-0.45, 0.35 * Math.sin(time * 0.9 + id), 0);
     }

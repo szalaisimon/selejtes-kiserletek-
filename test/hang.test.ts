@@ -4,6 +4,7 @@ import { EVENT_SOUNDS, FX_SOUNDS, pair, PAIRS, sample, Sound, SOUNDS, Voices } f
 import { loudness, RATE } from '../src/display/synth.ts';
 import { ALAPHANGOK, alaphang, type Hely } from '../src/display/alaphang.ts';
 import { World } from '../src/server/world.ts';
+import { CSATA_RETEGEK, csataKeveres } from '../src/display/csatazene.ts';
 import { TRACKS } from '../src/display/zene.ts';
 import { HANGOK } from '../src/shared/etelek.ts';
 import { EFFECTS, PUKIK, type PukiHang } from '../src/shared/protocol.ts';
@@ -40,6 +41,20 @@ const peak = (d: Float32Array) => d.reduce((m, x) => Math.max(m, Math.abs(x)), 0
 test('mindkét helyi zenefájl bekerült a játékba', async () => {
   const { stat } = await import('node:fs/promises');
   for (const id of TRACKS) assert.ok((await stat('public/zene/' + id + '.mp3')).size > 100000);
+});
+
+describe('a nagy csata zenéje', () => {
+  test('minden rétege megvan', async () => {
+    const { stat } = await import('node:fs/promises');
+    for (const id of CSATA_RETEGEK) assert.ok((await stat(`public/zene/csata-${id}.mp3`)).size > 60000, id);
+  });
+  test('felvonásonként erősödik, a robbanás alatt csend, utána diadal', () => {
+    const k = (fel: 1 | 2 | 3, sz: 'megy' | 'sugar' | 'robban' | 'dij', t = 5, left = 20) => csataKeveres({ fel, sz, t, left }), szol = (r: Record<string, number>) => Object.keys(r).filter((id) => r[id] > 0).join();
+    assert.equal(szol(k(1, 'megy')), 'mely'); assert.equal(szol(k(2, 'megy')), 'mely,kurt'); assert.equal(szol(k(3, 'megy')), 'mely,kurt,kar');
+    assert.equal(szol(k(1, 'megy', 28, 4)), 'mely,kurt', 'a hajrában beúszik a következő');
+    assert.equal(szol(k(3, 'sugar')), 'sugar'); assert.ok(k(3, 'sugar', 10, 1).sugar > k(3, 'sugar', 1, 10).sugar);
+    assert.equal(szol(k(3, 'robban', 1)), ''); assert.equal(szol(k(3, 'robban', 3)), 'diadal'); assert.equal(szol(k(3, 'dij')), 'diadal');
+  });
 });
 
 describe('hangok', () => {
@@ -171,6 +186,20 @@ describe('lejátszás', () => {
     assert.equal(sound.volume, 0); assert.deepEqual(music(), [0, 0]);
     sound.count('3'); assert.equal(cues(), 1);
     assert.equal(loops().length, 2);
+  });
+  test('csatában a rétegek együtt indulnak, a többi zene hallgat, utána visszatér; levett zenénél a hadidob szól', async () => {
+    const { sound, ctx, music, loops, cues } = await fake(), c = (fel: number, sz: string, t = 5) => ({ fel, sz, t, left: 20, ora: ctx.currentTime }) as never;
+    await new Promise((r) => setTimeout(r, 5));
+    sound.tension(0); sound.screen({ screen: 'play', mode: 'csata' } as never);
+    sound.csata(c(1, 'megy'));
+    assert.deepEqual(music(), [0, 0]); assert.equal(loops().length, 2 + 3); assert.equal(cues(), 0, 'a zene mellett nincs hadidob');
+    sound.csata(c(3, 'megy')); assert.equal(loops().length, 2 + 3);
+    sound.csata(c(3, 'sugar')); assert.equal(loops().length, 2 + 1);
+    sound.csata(c(3, 'robban', 1)); assert.equal(loops().length, 2); assert.deepEqual(music(), [0, 0]);
+    sound.csata(c(3, 'robban', 3)); assert.equal(cues(), 1, 'a diadal egyszer szól'); sound.csata(c(3, 'dij')); assert.equal(cues(), 1);
+    sound.csata(null); sound.screen({ screen: 'results', mode: 'csata' } as never); assert.ok(music()[0] > 0);
+    sound.cycleMusic(); sound.cycleMusic(); assert.equal(sound.volume, 0);
+    const elott = cues(); for (let i = 0; i < 40; i++) { ctx.currentTime += 0.1; sound.csata(c(1, 'megy')); } assert.ok(cues() > elott + 4);
   });
   test('kattintás előtt és némítva csend van, utána szól; a `cue` felülírja a szokásos hangot', async () => {
     const { sound, ctx, loops, cues } = await fake('suspended');

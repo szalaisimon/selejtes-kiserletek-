@@ -79,7 +79,8 @@ export async function loadCsik(): Promise<View<CsikState>> {
   const loccs = new Zapor(72, 'csepp', 0.8), kedv = new Kedv(COLORS.length);
   root.add(board, ...trails.flatMap((t) => [t.shade, t.mesh]), drops, loccs.mesh, ...splats, ...arrows, ...bubbles, top);
 
-  let crowned = -1, pop = 0, ropte = 0, kovetkezo = 0;
+  let crowned = -1, pop = 0, ropte = 0, dontetlen = 0, korona = 0, kovetkezo = 0;
+  top.userData.nyers = true; top.visible = false;
   /** A korona az előző fejről röpül át: innen indult, és ennyi van hátra. */
   const honnan = new Vector3();
   const guy = COLORS.map(() => ({ mark: 'ures' as Mark, since: 0, yaw: 0, tilt: LEAN, roll: 0, ved: 0, length: 0, bite: 0, nevet: 0, lep: new Rugo(1, 2.6, 0.3) }));
@@ -88,7 +89,7 @@ export async function loadCsik(): Promise<View<CsikState>> {
   return {
     root, shot, background: '#cdebe0', shadows: false,
     reset() {
-      crowned = -1; pop = ropte = 0; loccs.clear(); kedv.reset();
+      crowned = -1; pop = ropte = dontetlen = korona = 0; top.visible = false; loccs.clear(); kedv.reset();
       for (const t of trails) t.clear();
       for (const b of blobs) { b.code = 0; b.size.ide(0); b.ugrik = 1; b.to = -1; }
       for (const g of guy) { g.mark = 'ures'; g.since = 0; g.length = 0; g.ved = 0; }
@@ -98,7 +99,11 @@ export async function loadCsik(): Promise<View<CsikState>> {
       const { king } = s;
       loccs.update(dt);
       if (king >= 0 && king !== crowned) { ropte = top.visible ? 1 : 0; honnan.copy(top.position); crowned = king; pop = 1; particles.burst(poses[king].x, 2.5, poses[king].z, 10, '#ffc21a', 6); }
-      top.visible = false;
+      // Egy pillanatnyi holtverseny alatt marad a fején, különben minden cseppnél eltűnne és újra kinőne.
+      dontetlen = king >= 0 ? 0 : dontetlen + dt;
+      const viseli = crowned >= 0 && dontetlen < 0.4 && s.marks[crowned] !== 'kint' && s.marks[crowned] !== 'ures';
+      korona += ((viseli ? 1 : 0) - korona) * (1 - Math.exp(-(viseli ? 14 : 20) * dt));
+      top.visible = korona > 0.02;
       pop = Math.max(0, pop - 1.6 * dt); ropte = Math.max(0, ropte - dt / 0.4);
 
       for (let i = 0; i < poses.length; i++) {
@@ -140,16 +145,15 @@ export async function loadCsik(): Promise<View<CsikState>> {
         if (arrows[i].visible) { arrows[i].position.set(p.x + Math.sin(angle) * 1.5, 0.03, p.z + Math.cos(angle) * 1.5); arrows[i].rotation.y = angle; }
         bubbles[i].position.set(p.x, p.y + 0.8, p.z);
         if (dead) { const k = smooth(g.since / 0.35) * (1 - melt) * 1.5; splats[i].position.set(p.x, 0.012, p.z); splats[i].scale.set(k, 0.3 * k + 0.001, k); }
-        if (i === king && !dead) {
+        if (i === crowned && !dead && top.visible) {
           // A feje fölött lebeg.
           const high = 2.3 * SIZE;
-          top.visible = true;
-          top.scale.setScalar(1.3 + 0.8 * Math.sin(Math.PI * pop) * pop);
           top.position.set(p.node.position.x + sin * lie * high, p.node.position.y + Math.cos(g.tilt) * high + 0.75, p.node.position.z + cos * lie * high);
           if (ropte > 0) { const u = smooth(ropte); top.position.lerp(honnan, u); top.position.y += 2.2 * Math.sin(Math.PI * u); }
           top.rotation.set(-0.7, 0, 0.12 * Math.sin(time * 3));
         }
       }
+      top.scale.setScalar(Math.max(0.01, korona) * (1.3 + 0.8 * Math.sin(Math.PI * pop) * pop));
 
       for (let k = 0; k < MAX_DROPS + REPUL; k++) {
         const b = blobs[k], code = k < MAX_DROPS ? s.drops[k] ?? 0 : 0;

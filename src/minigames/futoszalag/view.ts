@@ -17,8 +17,8 @@ const VASTAG = [0.28, 0.25, 0.17, 0.26, 0.22, 0.24, 0.24, 0.95, 0.34, 0.3, 0.27,
 const TALCA = 1.68, TALCA_Y = 0.68;
 /** Egy elkapott tárgy ennyi mp alatt ér a tálcára. */
 const REPUL = 0.34, FOG = 0.08;
-/** Ennyi idő alatt tűnnek el, illetve nőnek vissza a helyek, amikor a két menet között átülnek. */
-const ATUL = 0.3, BIR = 4;
+/** Két menet között ennyi idő alatt gurulnak át a székek az új helyükre, a másik irányba menők ennyivel kijjebb. A szendvics a bírálat végén (`BIR`) fogy el. */
+const ATUL = 1, SAV = 1.7, BIR = 4;
 const NYIL = 2.4;
 
 /** Kétféle részből álló tárgy: az egyik a játékos színét kapja, a másik a sajátjában marad. */
@@ -107,8 +107,9 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
   const m4 = new Matrix4(), v = new Vector3(), w = new Vector3(), meret = new Vector3(), jobb = new Vector3(1, 0, 0).applyQuaternion(lapQ), fel = new Vector3(0, 0, -1).applyQuaternion(lapQ), elo = new Vector3(0, 1, 0).applyQuaternion(lapQ), kepFel = YAW * Math.PI / 180;
   const lapok = [0, 1, 2, 3, 4, 5, 6].map((n) => receptHelyek(n));
   interface Hely { recept: number[]; menet: number; volt: number; repul: number; honnan: Vector3; fogta: boolean; orom: number;
-    /** Mióta ül itt, mióta van fedele a szendvicsnek, mennyire szürke, és melyik hozzávaló mióta van kipipálva. */ ul: number; teto: number; szurke: number; pipa: number[] }
-  const hely: Hely[] = COLORS.map(() => ({ recept: [], menet: 0, volt: 0, repul: 9, honnan: new Vector3(), fogta: false, orom: 0, ul: 9, teto: -1, szurke: 0, pipa: [] }));
+    /** A helye a szalag mentén, és ahonnan indult. */ s: number; s0: number; /** A táblája tőle kifelé és oldalra. */ lapKi: number; lapOld: number;
+    /** Mióta tart ez a menet, mióta van fedele a szendvicsnek, mennyire szürke, és melyik hozzávaló mióta van kipipálva. */ ul: number; teto: number; szurke: number; pipa: number[] }
+  const hely: Hely[] = COLORS.map(() => ({ recept: [], menet: 0, volt: 0, repul: 9, honnan: new Vector3(), fogta: false, orom: 0, s: 0, s0: 0, lapKi: 0, lapOld: 0, ul: 9, teto: -1, szurke: 0, pipa: [] }));
   const elozoTargy: number[] = [], tunt: number[] = [];
   const kezHol = new Vector3(), vitt = COLORS.map(() => new Vector3());
   /** A szendvics rugózása: ráhuppan az új réteg, és az egész összenyomódik. */
@@ -135,7 +136,7 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
 
   return {
     root, shot, background: '#eaf0f4', shadows: true,
-    reset() { loccs.clear(); kedv.reset(); for (const n of nyom) n.ide(0); ut = konfetti = 0; utolso = null; bedobta = false; for (const h of hely) Object.assign(h, { recept: [], menet: 0, volt: 0, repul: 9, fogta: false, orom: 0, ul: 9, teto: -1, szurke: 0, pipa: [] }); elozoTargy.length = 0; },
+    reset() { loccs.clear(); kedv.reset(); for (const n of nyom) n.ide(0); ut = konfetti = 0; utolso = null; bedobta = false; for (const h of hely) Object.assign(h, { recept: [], menet: 0, volt: 0, repul: 9, fogta: false, orom: 0, s: 0, s0: 0, lapKi: 0, lapOld: 0, ul: 9, teto: -1, szurke: 0, pipa: [] }); elozoTargy.length = 0; },
     handle(ev: WorldEvent, { poses, particles }: ViewContext) {
       const s = utolso, h = hely[ev.slot];
       if (!s || !h || s.all[ev.slot] < 0) return;
@@ -182,12 +183,16 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
 
       poses.forEach((a, i) => {
         if (s.all[i] < 0) { a.node.visible = false; a.floor = null; return; } // Menet közben jött: a következőben ül le.
-        const h = hely[i], p = pont(allomas(s.all[i], s.n)), r = s.reteg[i], hiba = r.length - (RETEG - s.kell[i].length), tilt = s.var[i] > 0, sz = szin[i];
+        const h = hely[i], s1 = allomas(s.all[i], s.n), r = s.reteg[i], hiba = r.length - (RETEG - s.kell[i].length), tilt = s.var[i] > 0, sz = szin[i];
         h.orom = Math.max(0, h.orom - dt); h.repul += dt; h.ul += dt;
-        if (h.menet && h.menet !== s.menet) { h.ul = 0; h.teto = -1; h.pipa.length = 0; }
-        // A két menet között átülnek: minden hely összemegy a bírálat végén, és sorban kinő az új helyén.
-        const itt = s.phase === 'bir' && s.menet === 1 ? 1 - smooth((s.t - BIR + ATUL) / (ATUL - 0.05)) : h.ul > 1.2 ? 1 : smooth((h.ul - 0.09 - 0.05 * s.all[i]) / ATUL) * (1 + 0.16 * pulse(h.ul - 0.09 - 0.05 * s.all[i], 0.12, 0.3));
-        a.node.visible = itt > 0.02; a.node.scale.multiplyScalar(Math.max(0.001, itt));
+        if (h.menet && h.menet !== s.menet) { h.ul = 0; h.s0 = h.s; h.teto = -1; h.pipa.length = 0; }
+        // A két menet között mindenki átgurul az új helyére, a rövidebb úton. A tányérja és a receptje előbb kiürül, és csak ott telik meg újra.
+        const u = smooth(h.ul / ATUL), tav = u < 1 ? ((s1 - h.s0 + HOSSZ * 1.5) % HOSSZ) - HOSSZ / 2 : 0;
+        h.s = s1 - tav * (1 - u);
+        const p = pont(h.s), sav = tav < 0 ? SAV * Math.sin(Math.PI * u) : 0;
+        p.x += p.nx * sav; p.z += p.nz * sav;
+        if (u < 1) { a.node.position.x = p.x + p.nx * ULES; a.node.position.z = p.z + p.nz * ULES; a.node.rotation.y = Math.atan2(-p.nx, -p.nz); }
+        const ota = h.ul - ATUL + 0.1, itt = s.phase === 'bir' && s.menet === 1 ? 1 - smooth((s.t - BIR + 0.3) / 0.25) : ota > 1 ? 1 : smooth(ota / 0.25) * (1 + 0.16 * pulse(ota, 0.1, 0.3));
         if (h.menet !== s.menet || h.recept.length !== RETEG || s.kell[i].some((k) => !h.recept.includes(k))) { if (s.kell[i].length === RETEG || h.recept.length !== RETEG) { h.recept = [...s.kell[i]]; for (let k = 0; h.recept.length < RETEG; k++) if (!h.recept.includes(k)) h.recept.push(k); } h.menet = s.menet; h.volt = r.length; }
         if (r.length > h.volt) {
           h.repul = 0; h.fogta = true; h.honnan.set(p.x, SZALAG_Y + 0.03, p.z);
@@ -196,10 +201,10 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
         }
         h.volt = r.length;
 
-        szek.rak(p.x + p.nx * ULES, 0, p.z + p.nz * ULES, itt, 0, sz);
-        foltok.rak(p.x + p.nx * ULES, 0.04, p.z + p.nz * ULES, 3 * itt, 1, 3 * itt);
+        szek.rak(p.x + p.nx * ULES, 0, p.z + p.nz * ULES, 1, 0, sz);
+        foltok.rak(p.x + p.nx * ULES, 0.04, p.z + p.nz * ULES, 3, 1, 3);
         const tx = p.x + p.nx * TALCA, tz = p.z + p.nz * TALCA;
-        talca.rak(tx, TALCA_Y, tz, itt, 0, sz);
+        talca.rak(tx, TALCA_Y, tz, 1, 0, sz);
 
         // A szendvics: minél több a hiba, annál jobban dülöngél. A legfelső réteg még úton lehet.
         const d = vitt[i], ossz = tetoY(r) - TALCA_Y, bill = (0.02 + 0.06 * hiba) * Math.sin(time * (2.2 + 0.3 * hiba) + i), lat = !((i === s.jo && (s.phase === 'vege' || (s.phase === 'bir' && s.t > 1.95))) || (i === s.rossz && (s.phase === 'vege' || (s.phase === 'bir' && s.t > 3.66))));
@@ -226,7 +231,7 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
             }
           }
         }
-        foltok.rak(tx, TALCA_Y + 0.02, tz, 2.6 * itt, 1, 2.6 * itt);
+        foltok.rak(tx, TALCA_Y + 0.02, tz, 2.6, 1, 2.6);
 
         // A fogó: nyugalomban a szalag széle fölött, lecsap, és ha fogott, a tálcáig viszi.
         const c = s.csap[i], fogott = h.fogta && h.repul < 0.6;
@@ -236,7 +241,7 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
         const ki = 1.5 * (1 - le) * (1 - vissza) + TALCA * vissza, oldal = 1.6 * (1 - le) * (1 - vissza), fy = SZALAG_Y + 0.12 + (1 - le) * 0.35 + vissza * Math.max(0.9, ossz - 0.3);
         const fx = p.x + p.nx * ki + p.nz * oldal, fz = p.z + p.nz * ki - p.nx * oldal, gx = p.x + p.nx * (ULES - 0.2) + p.nz * 0.75 - fx, gz = p.z + p.nz * (ULES - 0.2) - p.nx * 0.75 - fz;
         h.szurke += ((tilt ? 1 : 0) - h.szurke) * (1 - Math.exp(-28 * dt)); most.copy(sz).lerp(tompa, h.szurke);
-        fogo.rak(fx, fy, fz, 0.74 * itt, Math.atan2(-gx, -gz), most);
+        fogo.rak(fx, fy, fz, 0.74, Math.atan2(-gx, -gz), most);
 
         // Aki kész, a szájába dobja, amit a többiek elől elvett.
         if (s.falat[i] >= 0 && c < 0.6) {
@@ -245,12 +250,16 @@ export async function loadFutoszalag(load: Load): Promise<View<FutoszalagState>>
         }
 
         // A recept: ami még kell, az rajta van; ami megvan, ott pipa. Amíg nem nyúlhat, szürke.
-        const { x: cx, y: cy, z: cz } = v.set(lapok[s.n][s.all[i]].x, LAP_Y, lapok[s.n][s.all[i]].z);
-        recept.tedd(m4.compose(v, lapQ, meret.setScalar(Math.max(0.001, itt))), most);
-        foltok.rak(cx, 0.04, cz, 4.2 * itt, 1, 3.4 * itt);
+        // A táblája a gazdájához képest áll: átüléskor kifelé és oldalra mérve úszik át az új helyére.
+        const l = lapok[s.n][s.all[i]], q1 = pont(s1), ki1 = (l.x - q1.x) * q1.nx + (l.z - q1.z) * q1.nz, old1 = (l.z - q1.z) * q1.nx - (l.x - q1.x) * q1.nz;
+        if (u >= 1) { h.lapKi = ki1; h.lapOld = old1; }
+        const lk = h.lapKi + (ki1 - h.lapKi) * u, lo = h.lapOld + (old1 - h.lapOld) * u;
+        const { x: cx, y: cy, z: cz } = v.set(p.x + p.nx * lk - p.nz * lo, LAP_Y, p.z + p.nz * lk + p.nx * lo);
+        recept.tedd(m4.compose(v, lapQ, meret.setScalar(1)), most);
+        foltok.rak(cx, 0.04, cz, 4.2, 1, 3.4);
         h.recept.forEach((mi, k) => {
           const [ux, uy] = HELY[k], kell = s.kell[i].includes(mi);
-          v.set(cx, cy, cz).addScaledVector(jobb, ux * itt).addScaledVector(fel, uy * itt).addScaledVector(elo, 0.05);
+          v.set(cx, cy, cz).addScaledVector(jobb, ux).addScaledVector(fel, uy).addScaledVector(elo, 0.05);
           // Ami megvan, az a papíron összemegy, és a helyére pattan a pipa.
           const kesz = h.pipa[k] = kell ? 0 : (h.pipa[k] ?? 0) + dt;
           if (kesz < 0.08) targy[mi].tedd(m4.compose(v, lapQ, meret.setScalar(Math.max(0.001, itt * 0.56 * (1 - kesz / 0.08)))));

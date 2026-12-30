@@ -1,9 +1,10 @@
 import type { MatchInfo } from '../shared/protocol.ts';
+import { CsataZene, type CsataHelyzet } from './csatazene.ts';
 
 export const TRACKS = ['labor', 'akcio'] as const;
 type Track = (typeof TRACKS)[number];
 
-/** Két helyi felvétel. Egyik sem kezdődik elölről minden rajtnál. */
+/** Két helyi felvétel, egyik sem kezdődik elölről minden rajtnál. A nagy csatának saját zenéje van (`csatazene.ts`). */
 export class Zene {
   private level = 0;
   private calm = false;
@@ -13,7 +14,10 @@ export class Zene {
   private lift = false;
   private readonly tracks = new Map<Track, { gain: GainNode; target: number }>();
 
-  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode) {}
+  private readonly harc: CsataZene;
+  private helyzet: CsataHelyzet | null = null;
+
+  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode) { this.harc = new CsataZene(ctx, out); }
 
   /** Ha valamelyik felvétel hiányzik, a másik és az összes játékjelzés továbbra is működik. */
   async load(): Promise<void> {
@@ -36,14 +40,25 @@ export class Zene {
         this.mix();
       } catch { /* Zene nélkül is játszható. */ }
     }));
+    // A csatáig bőven van idő: a betöltésre nem kell várni.
+    void this.harc.load();
   }
 
   screen({ screen, mode }: MatchInfo): void {
     const game = screen === 'practice' || screen === 'countdown' || screen === 'play';
     this.lift = game && mode === 'lift';
     this.calm = screen === 'practice' || (game && mode === 'gumikar');
-    this.active = game && mode === 'defib' ? null : !game || this.calm ? 'labor' : 'akcio';
+    this.active = game && mode === 'defib' ? null : !game || this.calm || (mode === 'csata' && screen === 'countdown') ? 'labor' : 'akcio';
     this.mix();
+  }
+
+  /** A nagy csata állása minden képkockában, `null`: nincs csata. Igaz, ha a zenéje szól, tehát a hadidob nem kell. */
+  csata(h: CsataHelyzet | null): boolean {
+    const elobb = !!this.helyzet;
+    this.helyzet = this.harc.kesz ? h : null;
+    this.harc.szolj(this.quiet ? null : this.helyzet, this.volume / 100);
+    if (elobb !== !!this.helyzet) this.mix();
+    return !!this.helyzet && this.volume > 0;
   }
 
   /** A zenét külön halkítjuk, az időzítéshez szükséges hangok maradnak. */
@@ -60,7 +75,7 @@ export class Zene {
     const level = Math.round(this.level * 10) / 10;
     for (const [id, track] of this.tracks) {
       const bed = this.calm ? .29 : id === 'labor' ? .34 : .35 + .045 * level;
-      const target = this.quiet || id !== this.active ? 0 : this.volume / 100 * bed;
+      const target = this.quiet || this.helyzet || id !== this.active ? 0 : this.volume / 100 * bed;
       if (target === track.target) continue;
       track.target = target;
       const fade = !this.volume || !this.active || this.quiet ? (this.lift ? .012 : .035) : target === 0 ? .25 : .52;

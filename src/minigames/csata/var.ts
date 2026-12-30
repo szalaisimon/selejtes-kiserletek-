@@ -103,7 +103,7 @@ export function var3() {
   for (const o of [sug, gyr, csillam, ...robb]) o.userData.nyers = true;
   const eredeti = { a: bolt.u.a.value.clone(), b: bolt.u.b.value.clone(), c: bolt.u.c.value.clone(), k: bolt.u.k.value.clone(), f: h.arny.value.clone() }, hajnal = { a: new Color('#ffd9a0'), b: new Color('#ff9fb0'), c: new Color('#6fb2f0'), k: new Color('#fff6d0'), f: new Color('#a88ac0') };
   const shot: Shot = { x: 0, y: 5.6, z: -4, width: 26, height: 21, pitch: 3, fov: 42 };
-  let kov = 0, dob = 0, elozoLabda = 0;
+  let sugarIdo = 0, kov = 0, dob = 0, elozoLabda = 0;
   const A = new Vector3(), B = new Vector3(), C = new Vector3(), F = new Vector3(), T = new Vector3(), K = new Vector3();
 
   return {
@@ -129,9 +129,9 @@ export function var3() {
       const uj = Math.max(0, ...s.labdak.map((l) => l.id)); if (uj > elozoLabda) { dob = 1; elozoLabda = uj; }
       // A végső sugárnál lejjebb hajol, hogy a sugarak találkozása a felső sáv alatt látsszon.
       const hajol = vegso ? 2.6 * smooth(s.t / 1.3) : robban ? 2.6 : 0;
-      const no = vegso ? 1.25 + 0.05 * Math.sin(ctx.time * 20) : 1, kel = smooth((s.t - 0.2) / 1.4);
+      const no = vegso || robban ? 1 + 0.25 * (robban ? 1 : smooth(s.t / 0.5)) + 0.05 * Math.sin(ctx.time * 20) : 1, kel = smooth((s.t - 0.2) / 1.4);
       kir.visible = !dij && rt < 2.7;
-      if (robban && rt > 0.45) { const u = clamp01((rt - 0.45) / 2.1); kir.position.set(15 * u, KIRALY.y - hajol * (1 - u) + 14 * u - 5 * u * u, KIRALY.z - 27 * u); kir.rotation.z = -u * 16; kir.scale.setScalar(Math.max(0.02, 1.2 * (1 - u) ** 1.2)); }
+      if (robban && rt > 0.45) { const u = clamp01((rt - 0.45) / 2.1); kir.position.set(15 * u, KIRALY.y - hajol * (1 - u) + 14 * u - 5 * u * u, KIRALY.z - 27 * u); kir.rotation.z = -u * 16; kir.scale.setScalar(Math.max(0.02, 1.25 * (1 - u) ** 1.2)); }
       else { kir.position.copy(KIRALY); kir.position.y -= hajol; if (s.sz === 'cim') kir.position.y += -7 * (1 - kel); kir.position.x += vegso ? 0.12 * Math.sin(ctx.time * 37) * s.sugar : 0; kir.rotation.z = 0.04 * Math.sin(ctx.time * 2.1); kir.scale.setScalar(no); }
       const lel = Math.sin(ctx.time * 3.1); test1.scale.set(1 + 0.025 * lel + 0.1 * dob, 1 - 0.03 * lel - 0.09 * dob, 1); korona.position.y = 2.35 + 0.35 * dob + 0.05 * lel; korona.rotation.z = 0.05 * Math.sin(ctx.time * 2.7); szaj.scale.set(1, vegso ? 1.7 : 0.45 + 1.2 * dob + 0.1 * lel, 1); kt.anyag.uniforms.villan.value = Math.max(kvill, robban && rt < 0.5 ? 0.8 : 0);
       for (const { g, o } of karok) g.rotation.z = o * (vegso ? 0.2 : 0.35 + 0.15 * lel + 1.2 * dob);
@@ -171,7 +171,7 @@ export function var3() {
         B.subVectors(A, o.node.position); if (B.lengthSq() > 1e-5 && B.lengthSq() < 9) o.farok.quaternion.setFromUnitVectors(FEL, B.normalize());
       }
       // A végső sugár: mindenki szála összefonódik, a végén a két erő találkozik.
-      const er = smooth((s.t - 0.5) / 0.8); sug.visible = vegso && s.t > 0.4 || robban && rt < 0.5;
+      const er = robban ? 1 - smooth((rt - 0.32) / 0.18) : smooth((s.t - 0.4) / 0.8); sug.visible = vegso && s.t > 0.4 || robban && rt < 0.5;
       if (sug.visible) {
         const te = robban ? 1 : s.sugar; K.copy(KIRALY); K.y -= 0.6 + hajol; K.z += 2.2; F.lerpVectors(GYUJT, K, robban ? 0.6 + 0.4 * clamp01(rt / 0.3) : 0.12 + 0.8 * te);
         fo.allit(GYUJT, F, (0.95 + 0.1 * Math.sin(ctx.time * 31)) * er); ellen.o.visible = !robban; ellen.allit(K, F, (0.9 + 0.1 * Math.sin(ctx.time * 27)) * er);
@@ -193,8 +193,8 @@ export function var3() {
       csillam.visible = robban && rt > 2.45 && rt < 3.3; if (csillam.visible) { const u = (rt - 2.45) / 0.85; csillam.scale.setScalar(1.6 * Math.sin(Math.PI * u)); csillam.rotation.z = u * 1.5; }
       bumm.update(dt);
       // Kamera.
-      const be = s.sz === 'cim' ? smooth(s.t / (s.t + s.left) * 1.15 - 0.1) : 1, d = dij ? smooth(s.t / 1.1) : 0, sz = vegso ? smooth(s.t / 1.5) : 0;
-      shot.x = 0; shot.y = 5.6 + 5.6 * (1 - be) - 2.6 * d - 1.5 * sz; shot.z = -4 - 8 * (1 - be) + 8 * d; shot.width = 26 - 9 * (1 - be) - (s.harcosok.length > 4 ? 3 : 7.5) * d; shot.height = 21 - 11 * (1 - be) - 10.6 * d + 2.6 * sz; shot.pitch = 3 - 12 * (1 - be) + 2 * d; shot.yaw = -10 * (1 - be) + sz * 7 * Math.sin(s.t * 0.35);
+      const be = s.sz === 'cim' ? smooth(s.t / (s.t + s.left) * 1.15 - 0.1) : 1, d = dij ? smooth(s.t / 1.1) : 0, sz = vegso ? smooth(s.t / 1.5) : robban ? 1 - smooth((s.t - 0.4) / 2.2) : 0; if (vegso) sugarIdo = s.t;
+      shot.x = 0; shot.y = 5.6 + 5.6 * (1 - be) - 2.6 * d - 1.5 * sz; shot.z = -4 - 8 * (1 - be) + 8 * d; shot.width = 26 - 9 * (1 - be) - (s.harcosok.length > 4 ? 3 : 7.5) * d; shot.height = 21 - 11 * (1 - be) - 10.6 * d + 2.6 * sz; shot.pitch = 3 - 12 * (1 - be) + 2 * d; shot.yaw = -10 * (1 - be) + sz * 7 * Math.sin(sugarIdo * 0.35);
     },
   };
 }

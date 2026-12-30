@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Shape, SphereGeometry } from 'three';
+import { CapsuleGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Shape, SphereGeometry, Vector3 } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
 import { blue, box, cap, enamel, gauge, ink, mint, oval, put, rim, white, pulse } from '../asztal.ts';
 import { backdrop, block, shadowCatcher } from '../diszlet.ts';
@@ -13,6 +13,8 @@ import { CSAPAS, ertek, GUMI, INGA, KOROK, LEBEG, ORIAS } from './state.ts';
 const PADLO = 4, BAK_Z = 2.1, BAK_Y = 0.74, TOMB = 0.86;
 const FA = '#e3c7ae', FA2 = '#cfae97', KEKUL = new Color('#7fa6dd');
 const { ut: UT, all: ALL, fagy: FAGY } = CSAPAS;
+/** Menetváltás a visszaszámlálás elejétől: a megmaradt tömb lebillen a bakról, a kéz visszahúzódik, az új tömbök lezuhannak. */
+const CSERE = { le: 0.32, jon: 0.4, koz: 0.13, esik: 0.27, huz: 0.3, elo: 0.86 };
 /** Csillapított rezgés az ütés után: a csúcsa az elején van, túllendül, aztán elhal. */
 const cseng = (t: number, gyors: number, hal: number) => (t <= 0 ? 0 : Math.exp(-hal * t) * Math.sin(gyors * t));
 
@@ -126,7 +128,8 @@ function tomb(root: Group, j: number, anyag: Anyagok) {
   vonal(0.24, 0.19, 0.66, 0.27, 0.04);
   vonal(-0.14, 0.02, -0.6, -0.1, 0.04);
   vonal(0.17, -0.19, 0.52, -0.3, 0.035);
-  return { g, kincs, ep, felek, der, butyok, reped };
+  /** Hol ért véget az előző menet: egyben maradt-e, és hol hever a kincse. */
+  return { g, kincs, ep, felek, der, butyok, reped, ult: { egesz: true, reped: 0, kincs: false, hol: new Vector3(), dol: 0, nagy: 1 } };
 }
 
 export async function loadKarate(): Promise<View<KarateState>> {
@@ -186,19 +189,23 @@ export async function loadKarate(): Promise<View<KarateState>> {
     const parna = put(root, new Group());
     box(parna, '#dfe5f3', 0, 0.12, 0, 1.75, 0.26, 1.35, 0.13);
     box(parna, color, 0, 0.12, 0.62, 1.2, 0.09, 0.14, 0.04);
-    return { g, parna, screen: gauge(g, 0, 0.44, 1.2, 1.9, 0.72, 7), tombok: [tomb(g, 0, anyag), tomb(g, 1, anyag)], kez: kez(g, color), volt: -1 };
+    return { g, parna, screen: gauge(g, 0, 0.44, 1.2, 1.9, 0.72, 7), tombok: [tomb(g, 0, anyag), tomb(g, 1, anyag)], kez: kez(g, color), volt: -1, kek: 0 };
   });
 
+  let elozoKor = 0;
   return {
     root, shot, shadows: true, premium: true, background: '#e6eef6',
     reset() {
       szilank.clear();
-      for (const h of helyek) h.volt = -1;
+      for (const h of helyek) { h.volt = -1; h.kek = 0; for (const o of h.tombok) o.ult.egesz = o.ult.kincs = false; }
     },
     update(s, { poses, time, dt }) {
+      if (s.phase !== 'count') elozoKor = s.kor;
       const reveal = s.phase === 'reveal', szamol = s.phase === 'count', t = reveal ? s.t : -1, kor = s.kor;
       const orias = kor === ORIAS, gumi = kor === GUMI;
       const egyedi = KOROK[kor], ota = t - UT;
+      // Mióta tart a menetváltás. `pakol`: még az előző menet romjai mennek le a színről.
+      const cs = szamol ? s.t + (kor ? 3.8 : 3) : 9, pakol = cs < CSERE.le, hatrabb = szamol ? smooth(cs / CSERE.huz) * (1 - smooth((cs - CSERE.elo) / 0.36)) : 0;
       const tort = s.hits.some((n, i) => n > 0 && poses[i].shown);
       title(
         reveal && kor
@@ -212,7 +219,7 @@ export async function loadKarate(): Promise<View<KarateState>> {
       );
 
       // A gong a leleplezés végén szól, és a következő menet elején cseng le.
-      const kong = reveal && (s.round === 9 || poses.every((p, i) => !p.shown || s.misses[i] >= 3)) ? t - 1.45 : szamol ? s.t + (kor ? 3.8 : 3) : -1;
+      const kong = reveal && (s.round === 9 || poses.every((p, i) => !p.shown || s.misses[i] >= 3)) ? t - 1.45 : szamol ? cs : -1;
       const lendul = pulse(kong, -0.3, 0.6);
       gong.rotation.x = 0.34 * cseng(kong, 13, 1.7);
       vero.rotation.set(-0.35 * lendul, 0, 0.22 + 0.62 * lendul);
@@ -245,20 +252,37 @@ export async function loadKarate(): Promise<View<KarateState>> {
         const sx = orias ? 1.2 : 1, sy = orias ? 1.42 : 1, magas = TOMB * sy;
         const csapodas = (ido: number) => cseng(ido, 26, 9);
         const melyseg = (j: number) => (j ? UT : UT + ALL + 0.03);
-        tombok.forEach(({ g: test, kincs, ep, felek, der, butyok, reped }, j) => {
+        tombok.forEach(({ g: test, kincs, ep, felek, der, butyok, reped, ult }, j) => {
           const felso = j === 1, ert = melyseg(j), torik = n >= 2 - j ? ert + (felso ? ALL : 0.03) : 99, tor = t - torik;
-          const erkezik = szamol ? smooth((s.t + (kor ? 3.35 : 2.75) - j * 0.14) / 0.26) : 1, puffan = szamol ? s.t + (kor ? 3.09 : 2.49) - j * 0.14 : 9;
+          if (pakol) {
+            // Ami egyben maradt, előrebillen és lezuhan a bakról. A kiszabadult kacsa még szökken egyet, aztán elfogy.
+            const u = clamp01((cs - 0.03 * (1 - j)) / 0.28), m = elozoKor === ORIAS ? TOMB * 1.42 : TOMB, v = elozoKor === ORIAS ? 1.2 : 1, rugalmas = elozoKor === GUMI;
+            for (const m of felek) m.visible = false;
+            test.visible = ult.egesz && u < 1;
+            test.position.set(0, BAK_Y + m * (0.5 + j) + 1.6 * u - 6.4 * u * u, 2.6 * u);
+            test.rotation.set(2.1 * u * u, 0, 0.16 * u * (i % 2 ? 1 : -1));
+            test.scale.set(v, m / TOMB, v);
+            ep.material = anyag[elozoKor];
+            der.visible = !rugalmas; butyok.visible = rugalmas;
+            reped.visible = ult.reped > 0; reped.scale.setScalar(ult.reped || 1);
+            kincs.visible = !rugalmas && (ult.egesz ? test.visible : ult.kincs && u < 1);
+            if (ult.egesz) { kincs.position.copy(test.position); kincs.rotation.copy(test.rotation); kincs.scale.setScalar(1); }
+            else { kincs.position.copy(ult.hol); kincs.position.y += 1.5 * u * (2 - u); kincs.rotation.set(0, 0, ult.dol - 5 * u); kincs.scale.setScalar(Math.max(0.001, ult.nagy * (1 - u * u))); }
+            return;
+          }
+          const zuhan = clamp01((cs - CSERE.jon - j * CSERE.koz) / CSERE.esik), erkezik = zuhan * zuhan, puffan = szamol ? cs - CSERE.jon - j * CSERE.koz - CSERE.esik : 9;
           const alap = BAK_Y + magas * (0.5 + j);
           const egesz = tor < 0;
-          test.visible = egesz && !(szamol && erkezik <= 0);
+          test.visible = egesz && zuhan > 0;
           // Ütéskor a tömb összenyomódik, a gumi mélyen behorpad és rezeg.
           const nyom = felso || !gumi ? (gumi ? 0.42 * pulse(t, UT - 0.01, 0.24) - 0.24 * csapodas(t - UT - 0.23) : 0.12 * pulse(t, ert - 0.01, 0.16)) : 0.1 * pulse(t, UT, 0.24);
           const lapul = nyom + (gumi ? 0.3 : 0.1) * csapodas(puffan);
-          test.position.set(0, BAK_Y + (alap - BAK_Y) * (1 - (felso ? nyom * 0.5 : 0)) - (magas * lapul) / 2 + (1 - erkezik) * 6.5, 0);
+          test.position.set(0, BAK_Y + (alap - BAK_Y) * (1 - (felso ? nyom * 0.5 : 0)) - (magas * lapul) / 2 + (1 - erkezik) * 9.5, 0);
           test.scale.set(sx * (1 + 0.35 * lapul), sy * (1 - lapul), sx * (1 + 0.35 * lapul));
+          test.rotation.x = 0;
           test.rotation.z = hibazott && felso && !gumi ? 0.09 * cseng(ota, 30, 8) : 0;
           // A lebegő jég a bak fölött úszik, az ingás oldalra ring, amíg le nem csap a kéz.
-          const el = reveal ? 1 - smooth(t / 0.3) : erkezik;
+          const el = reveal ? 1 - smooth(t / 0.3) : smooth((puffan - 0.25) / 0.5);
           if (kor === LEBEG) test.position.y += el * (0.26 + 0.14 * Math.sin(time * 2.6 + i)) * (1 + 0.4 * j);
           if (kor === INGA) { test.position.x = el * 0.3 * Math.sin(time * 3.4) * (j ? 1 : 0.4); test.rotation.z += el * -0.1 * Math.sin(time * 3.4) * (j ? 1 : 0.4); }
           ep.material = anyag[kor];
@@ -294,6 +318,7 @@ export async function loadKarate(): Promise<View<KarateState>> {
             kincs.rotation.set(0.25, 0, 0.3 * Math.sin(tor * 24));
             kincs.scale.setScalar((1 + 0.12 * Math.sin(tor * 40)) * (1 - smooth((tor - 1) / 0.3)));
           }
+          ult.egesz = egesz; ult.reped = reped.visible ? reped.scale.x : 0; ult.kincs = kincs.visible; ult.hol.copy(kincs.position); ult.dol = kincs.rotation.z; ult.nagy = kincs.scale.x;
         });
 
         // Szilánkok pontosan a repedések pillanatában.
@@ -311,7 +336,8 @@ export async function loadKarate(): Promise<View<KarateState>> {
         const varo = teteje + 1.42 - 3.2 * (nagyit - 1) + 0.09 * Math.sin(time * 2.3 + i * 1.1), magasba = varo + 1.15, erint = teteje + 0.52;
         const remeg = kesz && t < CSAPAS.suhan ? 0.075 * smooth((t - 0.1) / 0.3) * Math.sin(t * 95 + i) : 0;
         let y = varo + (magasba - varo) * fel_, x = 0.1, dol = 0.1 + 0.05 * Math.sin(time * 1.7 + i), z = 0.1, hatra = 0;
-        y += remeg * 0.6;
+        // Nekikészül: megereszkedik egy kicsit, aztán lendül föl.
+        y += remeg * 0.6 - (kesz ? 0.26 * pulse(t, 0, 0.16) : 0);
         dol += -0.42 * fel_ + remeg;
         hatra = -0.5 * fel_;
         y += (erint - y) * lecsap;
@@ -357,8 +383,11 @@ export async function loadKarate(): Promise<View<KarateState>> {
           kek = 1;
         }
         const k1 = Math.max(hibazott && !gumi ? 0.78 * kek : 0, 0.13 * Math.min(2, hiba));
-        k.bor.color.copy(k.alap).lerp(KEKUL, fagy > 0 ? 0.7 : k1);
-        k.g.position.set(x + 0.18, y, z);
+        h.kek += ((fagy > 0 ? 0.7 : k1) - h.kek) * (1 - Math.exp(-13 * dt));
+        k.bor.color.copy(k.alap).lerp(KEKUL, h.kek);
+        // Menetváltáskor a karja mentén visszahúzódik, hogy ne az új tömbök útjában legyen.
+        y += (varo + 0.35 - y) * (fagy > 0 ? hatrabb : 0);
+        k.g.position.set(x + 0.18 + 1.5 * hatrabb, y + 0.3 * hatrabb, z - 2.3 * hatrabb);
         const nagy = 0.98 * (orias ? 1.06 : 1);
         k.g.scale.set((nagy * (1 + 0.1 * dagad)) / Math.sqrt(nyul), nagy * nyul * (1 + 0.38 * dagad), nagy * (1 + 0.5 * dagad));
         k.g.rotation.set(hatra * 0.4, 0.86 - 0.042 * p.x + 0.24 * fel_ * (1 - lecsap), dol, 'YXZ');

@@ -9,7 +9,7 @@ import { Kedv, Zapor, zsele } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
-import { bevonat, csontvaz, fekvo, jel, nyil, oszlop, parosit, reng, savto, SZIN, tasak, nevtabla } from '../kellek.ts';
+import { bevonat, csontvaz, fekvo, jel, nezore, nyil, oszlop, parosit, reng, savto, SZIN, tasak, nevtabla } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { hatter } from './hatter.ts';
 import {
@@ -157,7 +157,7 @@ export function fagyaszto(): View<DontoState> {
 
   let szakasz = 0, remeg = 0, valaki = 0;
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches, most = { t: null as FagyasztoState | null };
-  const porgas = COLORS.map(() => 0), dermVolt = COLORS.map(() => 0), allt = COLORS.map(() => -9);
+  const nezok = nezore(), porgas = COLORS.map(() => 0), dermVolt = COLORS.map(() => 0), allt = COLORS.map(() => -9);
   const csobban = (x: number, z: number, db: number, ero: number) => { loccs.burst(x, SAV_Y + 0.2, z, db, SZIN.sav, ero * 0.6, 0.24, SAV_Y, 1.5); loccs.burst(x, SAV_Y + 0.2, z, db >> 1, SZIN.hab, ero * 0.45, 0.16, SAV_Y, 1.9); };
   const torik = (x: number, y: number, z: number, db: number, ero: number) => { szilank.burst(x, y, z, db, '#c5ebfb', ero, 0.34); szilank.burst(x, y, z, db >> 1, '#ffffff', ero * 0.8, 0.2); };
 
@@ -299,8 +299,9 @@ export function fagyaszto(): View<DontoState> {
         ho.mutat(poses, i, 0); derM.mutat(poses, i, 0);
         p.clip = null; p.floor = null; p.node.rotation.x = p.node.rotation.z = 0;
         if (!f || f.out || n < 0) return;
-        const baj = t.baj[i], ota = t.ota[i];
-        if (baj === 'csont' && ota < CSONT && !vege && f.y < -0.6) {
+        const baj = t.baj[i], ota = t.ota[i], nezo = n === 0 && p.z < ERKELY.z + 0.5;
+        if (n === 0 && !nezo) nezok.kiesik(i);
+        if (baj === 'csont' && ((n === 0 && !nezo) || (ota < CSONT && !vege)) && f.y < -0.6) {
           // Kibukkan a savból, integet, aztán gluggy. Ha jégkockában esett be, abban.
           p.node.visible = false; cs.node.visible = true;
           const fel = smooth(ota / 0.22) * (1 - smooth((ota - 0.75) / 0.25)), y = SAV_Y - 1.9 + 1.95 * fel + 0.12 * Math.sin(ota * 18);
@@ -308,7 +309,13 @@ export function fagyaszto(): View<DontoState> {
           if (f.y < -1.5) { ko.node.visible = true; ko.gomb.visible = false; ko.node.position.set(p.x, y - 0.15, p.z); ko.node.rotation.set(0, 0.3, cs.node.rotation.z); ko.node.scale.setScalar(0.84); ko.test.scale.set(1.05, 1.12, 0.9); for (const r of ko.rep) r.visible = false; }
           return;
         }
-        if (n === 0) { p.floor = ERKELY.y; p.clip = kedv.valt(i, nevet ? 'Laugh' : ota < 3 ? 'Sad' : 'Idle', dt, 6); return; }
+        if (n === 0 && !nezo) {
+          // A jégen ütötte ki a golyó: havasan szédeleg, aztán elfogy.
+          p.node.visible = ota < 0.82; p.clip = kedv.valt(i, ota < 0.3 ? 'Hit' : 'Dizzy', dt, 0);
+          if (baj === 'ho') ho.mutat(poses, i, 1, ota, f.y - 0.25);
+          return;
+        }
+        if (n === 0) { p.floor = ERKELY.y; const esik = nezok.erkezik(i, p.node, dt); p.clip = kedv.valt(i, esik ? 'Fall' : nevet ? 'Laugh' : ota < 3 ? 'Sad' : 'Idle', dt, esik ? 0 : 6); return; }
         const sebes = Math.hypot(f.vx, f.vz), jeg = t.jeg[i], lent = f.y > -0.25 && lapN(p.x, p.z) >= 0;
         elol += p.x; db++;
         p.floor = lent ? 0 : null;
@@ -369,7 +376,7 @@ export function fagyaszto(): View<DontoState> {
         gy.m.position.set(p.x, 0.045, p.z); gy.also.position.set(p.x, 0.04, p.z);
         gy.m.scale.setScalar(v ? 1.12 + 0.2 * Math.sin(time * 18) : 1); gy.also.scale.copy(gy.m.scale);
         gy.m.geometry.setDrawRange(0, Math.round(SZEL * clamp01(tolt)) * 6);
-        gy.m.material.opacity = f.air ? 0.5 : 1; gy.also.material.opacity = tolt < 1 || jeg === -2 ? 0.8 : 0;
+        gy.m.material.opacity += ((f.air ? 0.5 : 1) - gy.m.material.opacity) * (1 - Math.exp(-14 * dt)); gy.also.material.opacity = tolt < 1 || jeg === -2 ? 0.8 : 0;
         // Aki most tört ki, azt egy ideig nem lehet újra lefagyasztani: széles, meleg gyűrű védi.
         gy.also.material.color.set(jeg === -2 ? '#ffc58f' : '#ffffff'); if (jeg === -2) gy.also.scale.multiplyScalar(1.28);
       });

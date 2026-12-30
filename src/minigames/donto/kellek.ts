@@ -28,6 +28,20 @@ export function fekvo(geometry: BufferGeometry, material: MeshBasicMaterial): Me
 }
 /** Lecsengő kilengés: 0-ról indul, túllendül, elhal. */
 export const reng = (t: number, gyors = 20, hal = 7) => (t < 0 ? 0 : Math.exp(-hal * t) * Math.sin(gyors * t));
+/** A kiesett a nézőhelyére fentről huppan le, összelapul és kiegyenesedik. A `kiesik` minden képkockában jelez, amíg még nincs ott. */
+export function nezore() {
+  const kor = COLORS.map(() => 9), ESIK = 0.34;
+  return {
+    kiesik(i: number) { kor[i] = 0; },
+    /** Igaz, amíg még esik. */
+    erkezik(i: number, node: Object3D, dt: number): boolean {
+      const t = (kor[i] = Math.min(9, kor[i] + dt)), r = reng(t - ESIK, 19, 7);
+      if (t < ESIK) node.position.y += 2.4 * (1 - (t / ESIK) ** 2);
+      else if (t < 1.4) { node.scale.y *= 1 - 0.34 * r; node.scale.x *= 1 + 0.17 * r; node.scale.z *= 1 + 0.17 * r; }
+      return t < ESIK;
+    },
+  };
+}
 /** Álló henger, mint az `asztal.ts` `cap`, de függőleges tengellyel. */
 export function oszlop(parent: Object3D, color: string, x: number, y: number, z: number, r: number, h: number) { const m = cap(parent, color, x, y, z, r, h); m.rotation.x = 0; return m; }
 const nyilG = new ShapeGeometry(new Shape([[-0.55, 0.85], [0.15, 0], [-0.55, -0.85], [-0.1, -0.85], [0.6, 0], [-0.1, 0.85]].map(([x, y]) => ({ x, y }) as never)));

@@ -7,7 +7,7 @@ import { Kedv, Zapor, zsele } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
-import { csontvaz, fekvo, jel, oszlop, parosit, reng, rugo as ujRugo, savto, SZIN, tasak as ujTasak } from '../kellek.ts';
+import { csontvaz, fekvo, jel, nezore, oszlop, parosit, reng, rugo as ujRugo, savto, SZIN, tasak as ujTasak } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { felirat, letort, ossze, T, taj, torzs } from './diszlet.ts';
 import { AGYU, ALAPMERET, CSAP, CSONT, FEL, FELHO, kibont, RUGO, SULY, SZEL, TALP, tavol, TETO, type Loves, type Polc } from './state.ts';
@@ -150,6 +150,7 @@ export function torony(): View<DontoState> {
     const node = put(root, new Group()), g = new PlaneGeometry(1, 1).translate(0, 0.5, 0), pos = g.getAttribute('position');
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.5) pos.setX(i, pos.getX(i) * 0.15);
     const savok = [[-0.42, 0.8], [0, 1], [0.42, 0.72]].map(([x, h], n) => { const m = put(node, new Mesh(g, jel(n === 1 ? '#fffaf0' : c, 0.6)), x, 0, 0); m.scale.set(n === 1 ? 0.5 : 0.3, h, 1); return m; });
+    node.userData.nyers = true; // Pattanáskor átfordul a csík: ez nem forgás, a közös simítás ne lengesse át.
     return { node, savok, ero: 0, fel: -1 };
   });
   // Becsapódás: fekvő, táguló gyűrű.
@@ -181,6 +182,7 @@ export function torony(): View<DontoState> {
   const nyul = COLORS.map(() => 1), dol = COLORS.map(() => 0), pat = COLORS.map(() => 9), volt = COLORS.map(() => 0), all = COLORS.map(() => 0);
 
   const csobban = (x: number, db: number, ero: number, z = 1.2) => { loccs.burst(x, savY + 0.2, z, db, SZIN.sav, ero * 0.55, 0.24, savY, 1.5); loccs.burst(x, savY + 0.2, z, db >> 1, SZIN.hab, ero * 0.4, 0.16, savY, 1.9); };
+  const nezok = nezore();
   function reset() {
     szakasz = 0; remeg = 0; dolt = 9; utolso = []; elozoIdo = -1;
     for (const l of [polcok, rugok, sulyok]) for (const o of l) o.id = -1;
@@ -270,7 +272,8 @@ export function torony(): View<DontoState> {
         p.clip = null; p.floor = null;
         if (!f || f.out || n < 0) return;
         const baj = t.baj[i], bajota = t.ota[i], node = p.node;
-        if (mod === 4 && !vege) {
+        if (mod === 4 && (n === 0 || !vege)) {
+          if (n === 0) nezok.kiesik(i);
           node.visible = false; cs.node.visible = true;
           const u = smooth(bajota / 0.12) * (1 - smooth((bajota - CSONT + 0.1) / 0.1));
           cs.node.position.set(p.x, savY - 2.4 + 2.4 * u, z); cs.node.scale.setScalar(1.15 * meret); cs.integet(bajota);
@@ -278,7 +281,7 @@ export function torony(): View<DontoState> {
           return;
         }
         node.visible = true;
-        if (n === 0) { p.floor = FELHO.y; node.position.z = 0.4; node.rotation.set(0, p.x > 0 ? -0.5 : 0.5, 0); p.clip = kedv.valt(i, esett ? 'Laugh' : bajota < 3 ? 'Sad' : 'Idle', dt, 6); return; }
+        if (n === 0) { p.floor = FELHO.y; node.position.z = 0.4; node.rotation.set(0, p.x > 0 ? -0.5 : 0.5, 0); const esik = nezok.erkezik(i, node, dt); p.clip = kedv.valt(i, esik ? 'Fall' : esett ? 'Laugh' : bajota < 3 ? 'Sad' : 'Idle', dt, esik ? 0 : 6); return; }
 
         const itt = mod === 1 ? sor.find((q) => q.k >= 0 && Math.abs(q.y - f.y) < 0.12 && tavol(q, p.x) < SZEL + 0.15) : undefined, alatt = itt && polcok.find((o) => o.id === itt.id);
         // Most ért le: a polc beereszkedik alatta, és porzik.
@@ -323,7 +326,7 @@ export function torony(): View<DontoState> {
         const gyors = csap ? 1 : clamp01((Math.abs(v) - 14.5) / 4);
         cv.ero += (gyors - cv.ero) * (1 - Math.exp(-(gyors > cv.ero ? 40 : 9) * dt));
         if (cv.ero > 0.04) {
-          if (Math.abs(v) > 3) cv.fel = v > 0 ? -1 : 1;
+          if (Math.abs(v) > 3 && cv.fel !== (v > 0 ? -1 : 1)) { cv.fel = -cv.fel; cv.ero *= 0.25; }
           cv.node.visible = true; cv.node.position.set(p.x, p.y + (cv.fel > 0 ? 1.5 : 0.3) * meret, z - 0.35); cv.node.scale.set(1.25 * meret, cv.fel * (csap ? 3.4 : 2.5) * cv.ero, 1);
           for (const m of cv.savok) (m.material as MeshBasicMaterial).opacity = 0.62 * cv.ero;
         }

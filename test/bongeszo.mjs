@@ -113,7 +113,7 @@ try {
   await letters('váró');
   /** Játékot csak a Próba menü indít. */
   const start = async (i) => {
-    if (await laptop.locator('#lobby').isHidden()) await laptop.keyboard.press('Escape');
+    if (await laptop.evaluate(() => document.body.dataset.phase !== 'lobby')) await laptop.keyboard.press('Escape');
     await laptop.waitForSelector('#pick', { state: 'visible' });
     await laptop.click('#pick');
     await laptop.locator('#list button').nth(i).click();

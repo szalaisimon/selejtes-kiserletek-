@@ -2,11 +2,14 @@ import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMat
 import { COLORS } from '../../shared/protocol.ts';
 import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { glow, lcd } from '../premium.ts';
+import { clamp01, smooth } from '../kozos.ts';
 import type { Clip, Shot, View } from '../view.ts';
 import { ertek, HOSSZ, KOROK, OSSZEALL, PASZTA, TARGYAK, ZAJ, type RontgenState, type TargyId } from './state.ts';
 
 /** A képernyő mérete és a helye, és mekkora egy tárgy képe rajta. Ugyanez az art/labor/ujak.py `rontgen` jelenetében. */
 const W = 13.4, H = 8, KEP = { y: 7.6, z: -5.18 }, NAGY = 4.7;
+/** Két kép között a képernyő csíkká csukódik, aztán újra kinyílik. A csukódás alatt még az előző kép látszik, mp. */
+const CSUK = 0.16, NYIT = 0.32;
 const JO = '#7dffa0', ROSSZ = '#ff7a68', KEK = '#8feaff', INK = '#10201f';
 
 /**
@@ -16,12 +19,12 @@ const JO = '#7dffa0', ROSSZ = '#ff7a68', KEK = '#8feaff', INK = '#10201f';
  */
 const xray = () => new ShaderMaterial({
   uniforms: {
-    test: { value: null }, borda: { value: null }, a: { value: null }, b: { value: null }, t: { value: 0 }, ora: { value: 0 }, ket: { value: 0 }, kesz: { value: 0 }, be: { value: 1 },
+    test: { value: null }, borda: { value: null }, a: { value: null }, b: { value: null }, t: { value: 0 }, ora: { value: 0 }, ket: { value: 0 }, kesz: { value: 0 }, be: { value: 1 }, res: { value: 1 },
     ha: { value: new Vector4() }, hb: { value: new Vector4() }, ja: { value: new Vector3() }, jb: { value: new Vector3() }, meret: { value: new Vector2(W, H) },
   },
   vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `
-    uniform sampler2D test, borda, a, b; uniform float t, ora, ket, kesz, be; uniform vec4 ha, hb; uniform vec3 ja, jb; uniform vec2 meret; varying vec2 u;
+    uniform sampler2D test, borda, a, b; uniform float t, ora, ket, kesz, be, res; uniform vec4 ha, hb; uniform vec3 ja, jb; uniform vec2 meret; varying vec2 u;
     float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
     // hely: a tárgy közepe a képernyőn, az elforgatás szinusza és koszinusza.
@@ -61,9 +64,11 @@ const xray = () => new ShaderMaterial({
       f += csik * .16 + exp(-pow((p.y - y) / .05, 2.)) * jar * .75;
       f *= .94 + .06 * sin(u.y * 640.);
       f *= smoothstep(0., .06, u.x) * smoothstep(0., .06, u.y) * smoothstep(0., .06, 1. - u.x) * smoothstep(0., .06, 1. - u.y) * be;
+      // A résen kívül sötét, a szélén fénycsík fut.
+      float tav = abs(u.y - .5) - res * .5; f = f * (1. - smoothstep(-.012, 0., tav - .02 * step(.999, res))) + step(res, .998) * exp(-pow(tav / .012, 2.)) * smoothstep(0., .3, u.x * (1. - u.x) * 2.);
       vec3 c = mix(vec3(.004, .022, .045), vec3(.05, .36, .6), smoothstep(0., .5, f)); c = mix(c, vec3(.75, .97, 1.), smoothstep(.42, 1.15, f));
       // A megfejtésnél a tárgy zölden izzik fel.
-      float k = ka + kb; c = mix(c, vec3(.12, .75, .32) * (.25 + 1.5 * k) + vec3(.7) * smoothstep(.6, 1., k), kesz * smoothstep(.03, .2, k));
+      float k = ka + kb; c = mix(c, vec3(.12, .75, .32) * (.25 + 1.5 * k) + vec3(.7) * smoothstep(.6, 1., k), kesz * smoothstep(.03, .2, k) * (1. - smoothstep(-.012, 0., tav)));
       gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }`,
@@ -99,24 +104,28 @@ export async function loadRontgen(): Promise<View<RontgenState>> {
   const allas = lcd(root, 12.6, 0.95, 0, KEP.y + H / 2 - 0.62, KEP.z + 0.03, 0);
   const jelek = COLORS.map(() => { const j = cedula(); j.sprite.visible = false; root.add(j.sprite); return j; });
   const siker = COLORS.map((c) => { const h = glow(root, c, 4.5); h.visible = false; return h; });
-  let kesz = 0, kor = -1, t = 0, pukk = COLORS.map(() => 0);
+  let kesz = 0, kor = -1, t = 0, pukk = COLORS.map(() => 0), regi: RontgenState | null = null;
+  const fordul = COLORS.map(() => 0), felirat = COLORS.map(() => '');
   const hely = (id: TargyId, fok: number, x: number, y: number, h: Vector4, j: Vector3) => { const r = fok * Math.PI / 180, [a, b, c] = TARGYAK[id].jel; h.set(x, y, Math.sin(r), Math.cos(r)); j.set(a, b, c); };
   return {
     root, shot, premium: true, shadows: true, background: '#dcefe9',
-    reset() { kor = -1; kesz = 0; t = 0; pukk = COLORS.map(() => 0); },
+    reset() { kor = -1; regi = null; kesz = 0; t = 0; pukk = COLORS.map(() => 0); },
     handle(e) { if (e.type === 'cue' && e.slot >= 0) pukk[e.slot] = 1; },
     update(s, { poses, time, dt, particles }) {
       const mutat = s.phase === 'valasz', kerdes = s.phase === 'kerdes', ketto = s.targyak.length > 1;
-      if (s.kor !== kor) {
+      // Az új kör elején még az előző kép és az előző válaszok látszanak, amíg a képernyő becsukódik.
+      const keszul = s.phase === 'keszul', csuk = keszul && regi && s.t < CSUK ? regi : null, nyilas = !keszul ? 1 : csuk ? 1 - smooth(s.t / CSUK) : smooth((s.t - (regi ? CSUK : 0)) / NYIT);
+      if (mutat) regi = s;
+      if (s.kor !== kor && !csuk) {
         kor = s.kor; t = 0; kesz = 0;
         u.a.value = kep[s.targyak[0]]; hely(s.targyak[0], s.fok[0], ketto ? -1.35 : 0, -0.5, u.ha.value, u.ja.value);
         if (ketto) { u.b.value = kep[s.targyak[1]]; hely(s.targyak[1], s.fok[1], 1.35, -0.5, u.hb.value, u.jb.value); }
         u.ket.value = ketto ? 1 : 0;
       }
       // A kép két állapot között is folyamatosan tisztul.
-      if (kerdes) { t += dt; t += (s.t - t) * Math.min(1, dt * 10); } else if (s.phase === 'keszul') t = 0;
-      kesz += ((mutat ? 1 : 0) - kesz) * (1 - Math.exp(-6 * dt));
-      u.t.value = t; u.ora.value = time; u.kesz.value = kesz; u.be.value = s.phase === 'keszul' ? 0.35 + 0.25 * Math.sin(time * 30) * Math.max(0, 1 - s.t) : 1;
+      if (kerdes) { t += dt; t += (s.t - t) * Math.min(1, dt * 10); } else if (keszul && !csuk) t = 0;
+      if (!csuk) kesz += ((mutat ? 1 : 0) - kesz) * (1 - Math.exp(-6 * dt));
+      u.t.value = t; u.ora.value = time; u.kesz.value = kesz; u.be.value = keszul && !csuk ? 0.45 + 0.4 * smooth(s.t) + 0.05 * Math.sin(time * 9) * clamp01(1 - s.t) : 1; u.res.value = nyilas;
 
       const maradt = Math.max(0, Math.ceil(HOSSZ - s.t)), pont = ertek(s.t) * s.targyak.length;
       allas.draw([s.kor, s.phase, maradt, pont].join(), (c, w, h) => {
@@ -126,17 +135,21 @@ export async function loadRontgen(): Promise<View<RontgenState>> {
         else if (mutat) ir('EZT NYELTE LE!', w / 2, JO, 'center');
         else ir(ketto ? 'KETTŐT NYELT LE, DUPLA PONTÉRT!' : 'MIT NYELT LE?', w / 2, '#f2fdff', 'center');
       });
-      s.valaszok.forEach((id, n) => {
-        const jo = mutat && s.targyak.includes(id), rossz = mutat && !jo, mind = s.tippek.flatMap((x, i) => (x.includes(n) ? [i] : []));
-        lapok[n].draw([id, s.phase, mind.join('')].join(), (c, w, h) => {
+      s.valaszok.forEach((_, n) => {
+        // A táblák egymás után fordulnak át: a régi felirat összecsukódik, az új kinyílik.
+        const ota = keszul ? s.t - 0.05 * n : 9, elozo = keszul && regi && ota < 0.13 ? regi : null, forras = elozo ?? s, id = forras.valaszok[n], valasz = mutat || !!elozo;
+        const jo = valasz && forras.targyak.includes(id), rossz = valasz && !jo, mind = forras.tippek.flatMap((x, i) => (x.includes(n) ? [i] : []));
+        const b = clamp01((ota - (regi ? 0.13 : 0)) / 0.22), pop = mutat && jo ? 0.09 * Math.sin(Math.PI * clamp01(s.t / 0.3)) : 0;
+        lapok[n].mesh.scale.set(1 + pop, Math.max(0.001, elozo ? 1 - smooth(ota / 0.13) : smooth(b) + 0.12 * Math.sin(Math.PI * b) * b) + pop, 1);
+        lapok[n].draw([id, forras.phase, mind.join('')].join(), (c, w, h) => {
           if (jo) { c.fillStyle = '#1f7a45'; c.beginPath(); c.roundRect(8, 8, w - 16, h - 16, 22); c.fill(); }
           c.globalAlpha = rossz ? 0.35 : 1;
           c.fillStyle = jo ? '#ffffff' : KEK; c.textAlign = 'center'; c.textBaseline = 'middle';
           let px = h * 0.46; c.font = `900 ${px}px Tabla, sans-serif`; const sz = c.measureText(TARGYAK[id].nev).width; if (sz > w * 0.88) { px *= w * 0.88 / sz; c.font = `900 ${px}px Tabla, sans-serif`; }
-          c.fillText(TARGYAK[id].nev, w / 2, mutat && mind.length ? h * 0.38 : h * 0.52);
+          c.fillText(TARGYAK[id].nev, w / 2, valasz && mind.length ? h * 0.38 : h * 0.52);
           c.globalAlpha = 1;
           // Kik tippelték: színes pöttyök.
-          if (mutat) mind.forEach((i, k) => { c.fillStyle = COLORS[i]; c.beginPath(); c.arc(w / 2 + (k - (mind.length - 1) / 2) * 50, h * 0.76, 19, 0, 7); c.fill(); });
+          if (valasz) mind.forEach((i, k) => { c.fillStyle = COLORS[i]; c.beginPath(); c.arc(w / 2 + (k - (mind.length - 1) / 2) * 50, h * 0.76, 19, 0, 7); c.fill(); });
         });
       });
 
@@ -152,11 +165,13 @@ export async function loadRontgen(): Promise<View<RontgenState>> {
         j.sprite.position.set(p.x, 3.5 + (mutat && jo ? 0.15 * Math.abs(Math.sin(time * 6)) : 0), 0.4);
         const k = 1 + 0.35 * pukk[i]; j.sprite.scale.set(2.9 * k, 0.97 * k, 1);
         if (mutat) { if (jo) j.draw(`+${s.kapott[i]}`, JO, INK); else j.draw(db ? 'NEM!' : 'LEMARADT', ROSSZ, INK); } else if (db) j.draw(db < s.targyak.length ? 'MÉG EGY!' : 'TIPPELT', COLORS[i], INK);
+        // Ha a cédulán más szöveg jelenik meg, egyet pattan.
+        const szoveg = mutat ? (jo ? '+' : '-') : String(db); if (felirat[i] !== szoveg) { felirat[i] = szoveg; if (mutat) pukk[i] = 0.8; }
         const clip: Clip = mutat ? (jo ? 'Win' : i % 2 ? 'Sad' : 'Laugh') : db >= s.targyak.length ? (i % 2 ? 'Wave' : 'Idle') : kerdes && s.t > OSSZEALL ? 'Fear' : 'Idle';
         p.clip = mutat && !jo ? 'Sad' : clip;
         if (mutat && jo && s.t < 0.3 && Math.random() < dt * 40) particles.burst(p.x, 2.6, 0.4, 5, COLORS[i], 5);
         // Gondolkodás közben hátra, a képernyőre sandítanak.
-        if (kerdes && !db) p.node.rotation.y = Math.sin(time * 0.9 + i * 1.7) > 0.2 ? 2.5 * (i % 2 ? 1 : -1) : 0; else if (!kerdes) p.node.rotation.y = 0;
+        fordul[i] += ((kerdes && !db && Math.sin(time * 0.9 + i * 1.7) > 0.2 ? 2.5 * (i % 2 ? 1 : -1) : 0) - fordul[i]) * (1 - Math.exp(-9 * dt)); p.node.rotation.y = fordul[i];
       });
     },
   };

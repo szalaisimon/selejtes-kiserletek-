@@ -31,8 +31,28 @@ export class Fogas {
     for (const k of this.kept) { k.bone.quaternion.copy(k.turn); k.bone.position.copy(k.at); }
   }
 
+  /** Mennyire fog most (0-1), és hol fogott utoljára, a saját irányaiban. */
+  private ero = 0;
+  private readonly utobb = { points: [new Vector3(), new Vector3()] as [Vector3, Vector3], lean: 0, away: 0 };
+  private readonly most: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+
+  /** Képkockánként egyszer: a fogás felvétele és az elengedés is átúszik. `null`: nem fog semmit. */
+  fog(h: { points: readonly [Vector3, Vector3]; lean: number; away: number } | null, dt: number): void {
+    this.ero = h ? Math.min(1, this.ero + dt / 0.16) : Math.max(0, this.ero - dt / 0.16);
+    if (!this.ero) return;
+    this.root.updateWorldMatrix(true, false);
+    const u = this.utobb;
+    if (h) { h.points.forEach((p, i) => { u.points[i].copy(p); this.root.worldToLocal(u.points[i]); }); u.lean = h.lean; u.away = h.away; }
+    this.most.forEach((p, i) => { p.copy(u.points[i]); this.root.localToWorld(p); });
+    this.hold(this.most, u.lean, u.away);
+    if (this.ero === 1) return;
+    const m = this.ero * this.ero * (3 - 2 * this.ero);
+    for (const k of this.kept) { k.bone.quaternion.slerpQuaternions(k.turn, k.bone.quaternion.clone(), m); k.bone.position.lerpVectors(k.at, k.bone.position.clone(), m); }
+    this.root.updateWorldMatrix(false, true);
+  }
+
   /** `points`: a bal és a jobb kéz helye a világban. `lean`: ennyi radiánnal dől hátra `away` felé. */
-  hold(points: readonly [Vector3, Vector3], lean: number, away: number): void {
+  private hold(points: readonly [Vector3, Vector3], lean: number, away: number): void {
     for (const k of this.kept) { k.turn.copy(k.bone.quaternion); k.at.copy(k.bone.position); }
     this.held = true;
     this.root.updateWorldMatrix(true, true);

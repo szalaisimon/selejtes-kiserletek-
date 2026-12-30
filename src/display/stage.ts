@@ -24,6 +24,7 @@ import { Elet, perem } from './elet.ts';
 import { oltoztet } from './kiegeszitok.ts';
 import type { Viselt } from '../shared/kiegeszitok.ts';
 import { Fogas } from './fogas.ts';
+import { Sima } from './sima.ts';
 
 const CLIPS: Clip[] = ['Idle', 'Run', 'Dash', 'Hit', 'Fall', 'Win', 'Jump', 'Carry', 'Fear', 'Sad', 'Laugh', 'Wave', 'Dizzy', 'Bored'];
 const ONE_SHOT: Clip[] = ['Dash', 'Hit', 'Jump', 'Wave', 'Bored'];
@@ -38,7 +39,10 @@ export interface Frame {
 interface Actor {
   root: Group; ring: Mesh; blob: Mesh; shield: Mesh;
   mixer: AnimationMixer;
-  actions: Record<Clip, AnimationAction>;
+  /** Mozdulatonként két példány: így ugyanaz a mozdulat is át tud úszni önmagába, ha újraindul. */
+  actions: Record<Clip, [AnimationAction, AnimationAction]>;
+  /** Mennyire látszik most az egyes mozdulat, és melyik felé tart, milyen gyorsan. */
+  suly: Map<AnimationAction, number>; most: AnimationAction; atmenet: number;
   current: Clip;
   /** Eddig tart az egyszeri animáció (Dash, Hit, Win). */
   busyUntil: number;
@@ -134,6 +138,9 @@ export class Stage {
   private ctx: ViewContext & { poses: Pose[] };
   private particles = new Particles();
   private blasts = new Blasts();
+  private sima = new Sima();
+  /** A figurák és a hozzájuk tartozó karikák, foltok, pajzsok. */
+  private testek: Object3D[] = [];
   private stars = Array.from({ length: 6 }, () => star());
   private items: { node: Object3D; blob: Mesh }[] = [];
   private arm: Object3D | null = null;
@@ -269,19 +276,20 @@ export class Stage {
       const actions = Object.fromEntries(CLIPS.map((name) => {
         const clip = gltf.animations.find((c) => c.name === name);
         if (!clip) throw new Error(`alany-${i}.glb: hiányzik a(z) ${name} animáció`);
-        const action = mixer.clipAction(clip);
-        if (ONE_SHOT.includes(name)) { action.setLoop(LoopOnce, 1); action.clampWhenFinished = true; }
-        return [name, action];
-      })) as Record<Clip, AnimationAction>;
-      actions.Idle.play();
+        const pair = [clip, clip.clone()].map((c) => mixer.clipAction(c));
+        if (ONE_SHOT.includes(name)) for (const action of pair) { action.setLoop(LoopOnce, 1); action.clampWhenFinished = true; }
+        return [name, pair];
+      })) as Actor['actions'];
+      actions.Idle[0].play();
       mixer.update(i * 0.37); // Ne egyszerre lélegezzenek.
       const ring = flat(new RingGeometry(0.92, 1.1, 32), COLORS[i], 0.95, 0.055);
       const blob = flat(new CircleGeometry(0.9, 24), '#000000', 0.38, 0.045);
       const bubble = shield();
       this.scene.add(root, ring, blob, bubble);
-      return { root, ring, blob, shield: bubble, mixer, actions, current: 'Idle' as Clip, busyUntil: 0, squash: 0, ox: 0, oz: 0, lastX: 0, lastZ: 0, lastVx: 0, lastVz: 0, drop: 9, air: false, dust: 0, fun: 6 + i * 3, life: new Elet(root, gltf.scene), grip: new Fogas(root, gltf.scene), dress };
+      return { root, ring, blob, shield: bubble, mixer, actions, suly: new Map([[actions.Idle[0], 1]]), most: actions.Idle[0], atmenet: 0.05, current: 'Idle' as Clip, busyUntil: 0, squash: 0, ox: 0, oz: 0, lastX: 0, lastZ: 0, lastVx: 0, lastVz: 0, drop: 9, air: false, dust: 0, fun: 6 + i * 3, life: new Elet(root, gltf.scene), grip: new Fogas(root, gltf.scene), dress };
     });
     this.actors.forEach((a, i) => { this.ctx.poses[i].node = a.root; });
+    this.testek = this.actors.flatMap((a) => [a.root, a.ring, a.blob, a.shield]);
     const pairs = new Map<MeshStandardMaterial, Stage['lit'][number]>();
     this.scene.traverse((o) => {
       if (!(o instanceof Mesh) || !(o.material instanceof MeshStandardMaterial)) return;
@@ -402,6 +410,7 @@ export class Stage {
     for (const a of this.actors) (a.blob.material as MeshBasicMaterial).opacity = this.own ? 0.2 : 0.38;
     for (const p of this.ctx.poses) { p.clip = null; p.ring = !this.own; p.floor = 0; }
     for (const a of this.actors) a.root.rotation.set(0, a.root.rotation.y, 0, 'XYZ');
+    this.sima.tiszta(); this.elozoShot = null;
     if (mode.rules) this.games[mode.rules]?.reset?.();
     this.show(this.view);
   }
@@ -416,6 +425,7 @@ export class Stage {
       view.present.forEach((on, i) => { if (on && !before[i] && this.actors[i]) { this.actors[i].drop = 1; this.particles.burst(shelfSpot(i).x, shelfSpot(i).y + JAR.top, JAR.z, 16, '#d9f7ff', 5); } });
     }
     if (view.kind === 'board' && this.view.kind !== 'board') this.board.open();
+    if (view.kind !== this.view.kind) this.sima.tiszta();
     if (view.kind !== this.view.kind) for (const a of this.actors) { a.busyUntil = 0; a.squash = 0; a.root.rotation.x = a.root.rotation.z = 0; }
     this.view = view;
     this.wear(this.premium ? 0 : this.level);
@@ -538,6 +548,17 @@ export class Stage {
   }
   private nextStar = 0;
 
+  /** Újrarajzolja a mostani képet: a váltás előtt így lehet lefényképezni. */
+  ujra(): void { try { this.renderer.render(this.scene, this.camera); } catch (e) { this.tell(e); } }
+  /** Ugyanabban a játékban máshová vágott a kamera. */
+  onvagas = () => {};
+  private elozoShot: Shot | null = null;
+  private vagas(shot: Shot): void {
+    const e = this.elozoShot;
+    if (e && this.mode.id !== 'csata' && Math.hypot(shot.x - e.x, shot.y - e.y, shot.z - e.z) + 40 * Math.abs(Math.log(shot.width / e.width)) + 0.3 * Math.abs(shot.pitch - e.pitch) > 5) { this.onvagas(); this.sima.tiszta(); }
+    this.elozoShot = { ...shot };
+  }
+
   /** Egy képkocka. Az `ahead` rövid előrebecslés, így nem kell puffereléssel késleltetni. `fresh`: most jött új állapot. */
   render(frame: Frame, ahead: number, fresh: boolean, dt: number): void {
     this.time += dt;
@@ -657,6 +678,7 @@ export class Stage {
   }
 
   private game({ figures, items, sweeper, elements, ice, extra }: Frame, ahead: number, fresh: boolean, dt: number): void {
+    this.sima.vissza();
     const size = playerScale(this.mode.id, figures.filter(f => !f.out).length);
     const arena = this.mode.arena && this.arenas[this.mode.arena], shadows = this.quality.shadows && this.renderer.shadowMap.enabled && (this.own ? !!this.own.shadows : this.mode.arena !== 'huto');
     if (ice && this.ice) for (const t of this.ice.update(ice, this.time, dt)) this.particles.burst(t.x, 0, t.z, 8, '#cfeaff', 5);
@@ -686,8 +708,8 @@ export class Stage {
       if (a.air && !s.air && p.floor !== null && !falling) { a.squash = Math.max(a.squash, 0.2); if (!s.out) this.particles.dust(a.lastX, p.floor, a.lastZ, 5, 2.4); }
       a.air = s.air;
       if (!s.air && speed > 4 && p.floor !== null && !falling && this.time > a.dust) { a.dust = this.time + 0.16; this.particles.dust(a.lastX - s.vx * 0.07, p.floor, a.lastZ - s.vz * 0.07, 1, 0.7); }
-      a.actions.Run.timeScale = this.mode.id === 'kerek' ? 1.52 : Math.min(1.8, Math.max(0.6, speed / 6));
-      a.actions.Carry.timeScale = Math.min(1.8, speed / 5);
+      for (const r of a.actions.Run) r.timeScale = this.mode.id === 'kerek' ? 1.52 : Math.min(1.8, Math.max(0.6, speed / 6));
+      for (const r of a.actions.Carry) r.timeScale = Math.min(1.8, speed / 5);
       this.pose(a, dt);
       a.ring.scale.setScalar(size); a.blob.scale.setScalar(size); a.shield.scale.setScalar(size);
       a.ring.position.set(a.lastX, (p.floor ?? 0) + 0.055, a.lastZ);
@@ -727,8 +749,9 @@ export class Stage {
       if (!g) return;
       g.update(displayTime(extra, ahead), this.ctx);
       if (size !== 1) for (const a of this.actors) a.root.scale.multiplyScalar(size);
-      this.ctx.poses.forEach((p, i) => { if (p.hold && p.node.visible) this.actors[i]?.grip.hold(p.hold.points, p.hold.lean, p.hold.away); });
-      if (g.shot && this.view.kind === 'game') this.frameShot(g.shot, this.view.sign);
+      if (g.shot && this.view.kind === 'game') { this.vagas(g.shot); this.frameShot(g.shot, this.view.sign); }
+      this.sima.simit([g.root, ...this.testek], this.camera, dt);
+      this.ctx.poses.forEach((p, i) => { this.actors[i]?.grip.fog(p.node.visible ? p.hold : null, dt); });
     }
   }
 
@@ -745,6 +768,7 @@ export class Stage {
     a.root.scale.set(1 + a.squash * 0.45, 1 - a.squash * 0.7, 1 + a.squash * 0.45);
     a.grip.before();
     a.life.before();
+    this.atuszik(a, dt);
     a.mixer.update(dt);
     a.life.after(dt);
   }
@@ -797,10 +821,22 @@ export class Stage {
 
   private play(a: Actor, clip: Clip, restart = false): void {
     if (a.current === clip && !restart) return;
-    const from = a.actions[a.current], to = a.actions[clip];
-    to.reset().setEffectiveWeight(1).play();
-    if (from !== to) from.crossFadeTo(to, clip === 'Dash' || clip === 'Hit' ? 0.04 : 0.12, false);
+    const [x, y] = a.actions[clip], to = a.most === x || (a.suly.get(x) ?? 0) > (a.suly.get(y) ?? 0) ? y : x;
+    to.reset().play();
+    a.suly.set(to, 0);
+    a.most = to;
+    a.atmenet = clip === 'Hit' || clip === 'Dash' ? 0.028 : clip === 'Jump' || clip === 'Fall' ? 0.045 : 0.07;
     a.current = clip;
+  }
+  /** Átúszás: minden mozdulat onnan halkul el, ahol épp tart, így félbeszakítva sem ugrik a test. */
+  private atuszik(a: Actor, dt: number): void {
+    const k = 1 - Math.exp(-dt / a.atmenet);
+    let mind = 0;
+    for (const [action, w] of a.suly) {
+      const uj = action === a.most ? w + (1 - w) * k : w * (1 - k);
+      if (action !== a.most && uj < 0.01) { action.stop(); a.suly.delete(action); } else { a.suly.set(action, uj); mind += uj; }
+    }
+    for (const [action, w] of a.suly) action.setEffectiveWeight(w / mind);
   }
 }
 

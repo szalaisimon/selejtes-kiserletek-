@@ -17,6 +17,7 @@ import { pictogram } from './pictograms.ts';
 import { Sound } from './sound.ts';
 import { Stage, type Frame } from './stage.ts';
 import { Tuzijatek } from './tuzijatek.ts';
+import { Atmenet } from './atmenet.ts';
 import { Kamera } from './kamera.ts';
 import { Trutyi } from './trutyi.ts';
 import { MUTACIOK } from '../shared/mutaciok.ts';
@@ -191,11 +192,20 @@ function showMatch(next: MatchInfo) {
   }
   present(next);
 }
+const canvas3d = $('view') as HTMLCanvasElement;
+const atmenet = new Atmenet($('valtas'), canvas3d, () => nyugodt.matches);
+/** Betöltött-e már a színpad. */
+let kesz = false;
+/** Ami között átmenet kell. A próba és az éles kör ugyanaz a jelenet: ott a kép nő meg. */
+const jelenet = (m: MatchInfo) => (m.screen === 'practice' || m.screen === 'countdown' || m.screen === 'play' ? `jatek-${m.mode}-${m.finalId ?? ''}` : m.screen === 'results' || m.screen === 'final' ? 'eredmeny' : m.screen);
 function present(next: MatchInfo) {
-  const before = match, mode = modeOf(next.mode);
+  const before = match, mode = modeOf(next.mode), innen = canvas3d.getBoundingClientRect();
+  // Új jelenet: a régi utolsó képe még egy pillanatig elöl marad, és elhúzódik.
+  if (before && kesz && jelenet(before) !== jelenet(next) && !(before.screen === 'board' && (stage.aperture || table.covering))) atmenet.elkap(() => stage.ujra());
   match = next;
   document.body.dataset.phase = next.screen;
   document.body.dataset.mode = next.mode;
+  if (before?.screen === 'practice' && next.screen === 'countdown') atmenet.no(innen);
   const s = next.screen, fresh = s === 'countdown' && before?.screen !== s;
   if (before?.mode !== next.mode || fresh) stage.setMode(mode);
   stage.dress(next.kieg);
@@ -763,6 +773,8 @@ async function start() {
     return;
   }
   message(null);
+  kesz = true;
+  stage.onvagas = () => atmenet.csap();
   if (query.has('palya')) rehearse(query, (m, time) => { left = time; showMatch(m); tick(); }); else connect();
   previous = performance.now();
   requestAnimationFrame(frame);

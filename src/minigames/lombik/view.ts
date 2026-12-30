@@ -156,7 +156,9 @@ export async function loadLombik(load: Load): Promise<View<LombikState>> {
         k.anyag.opacity = k.most;
         // Az első képkockákon átlátszóan is kirajzolódik, hogy a robbanáskor ne akadjon meg.
         for (const o of k.halo) o.visible = p.shown && (k.most > 0.01 || s.phase === 'be');
-        bubbles[i].visible = p.shown && n >= 0 && ved > 0 && (ved > 0.5 || Math.sin(time * 26) > 0);
+        bubbles[i].visible = p.shown && n >= 0 && ved > 0;
+        // Mielőtt lejár, egyre erősebben remeg.
+        bubbles[i].scale.setScalar(1 + (ved < 0.6 ? 0.22 * (0.6 - ved) * Math.sin(time * 34) : 0));
         bubbles[i].position.set(p.x, p.y + 1.05, p.z);
         p.ring = n >= 0;
         if (n < 0) continue;

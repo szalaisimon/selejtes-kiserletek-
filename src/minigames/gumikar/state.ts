@@ -13,7 +13,8 @@ export const LOOT = {
   bomb:  { radius: 1.06, points: -4, speed: 15, color: '#1f2f3d' },
 };
 export type Kind = keyof typeof LOOT;
-export interface Target { kind: Kind; x: number; z: number; owner: number; }
+/** `id`: végig ugyanaz a lény, a kijelző ebből tudja, ki jött, ki ment el, és kié a jelvény. */
+export interface Target { id: number; kind: Kind; x: number; z: number; owner: number; }
 export interface Arm { x: number; z: number; axis: number; angle: number; length: number; back: boolean; }
 export interface GumikarState {
   kind: 'gumikar'; arms: Arm[]; targets: Target[]; remaining: number;

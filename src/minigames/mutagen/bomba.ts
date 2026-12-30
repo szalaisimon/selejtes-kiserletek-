@@ -1,8 +1,10 @@
 import { ConeGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, type Object3D } from 'three';
 import { COLORS } from '../../shared/protocol.ts';
+import { pulse } from '../asztal.ts';
+import { clamp01 } from '../kozos.ts';
 import { glow } from '../premium.ts';
 import type { ViewContext } from '../view.ts';
-import type { MutagenState } from './state.ts';
+import { CELLS, COLS, ROWS, TILE, owner, type MutagenState } from './state.ts';
 
 /** A pályára pottyanó ajándék: óriásecset (vastagabb csík) vagy festékbomba (egyszeri nagy folt). Mindkét grafikai nézet ezt mutatja. */
 export function bomba(root: Object3D) {
@@ -23,14 +25,43 @@ export function bomba(root: Object3D) {
     const b = s.bomba;
     g.visible = !!b;
     if (b) {
-      // Fentről pottyan, a végén villogva fogy el.
-      const be = Math.min(1, b.t / 0.35);
-      g.position.set(b.x, 5 * (1 - be) ** 2 + 0.12 * Math.sin(time * 5), b.z);
+      // Gyorsulva pottyan, földet éréskor belapul, a végén lüktetve jelzi, hogy mindjárt eltűnik. A karikája végig a földön mutatja a helyét.
+      const be = clamp01(b.t / 0.35), lap = pulse(b.t, 0.35, 0.22), y = 5 * (1 - be * be) + 0.12 * Math.sin(time * 5) * be;
+      g.position.set(b.x, y, b.z); kor.position.y = 0.08 - y;
       ecset.visible = b.fajta === 0; golyo.visible = b.fajta === 1;
       ecset.rotation.y = golyo.rotation.y = time * 2.4;
       kor.scale.setScalar(1 + 0.12 * Math.sin(time * 7));
-      ecset.scale.setScalar(b.left < 1.2 && Math.sin(time * 26) < -0.2 ? 0.85 : 1.1); golyo.scale.copy(ecset.scale);
+      const k = 1.1 - 0.13 * clamp01((1.2 - b.left) / 0.3) * (1 + Math.sin(time * 22));
+      ecset.scale.set(k * (1 + 0.3 * lap), k * (1 - 0.35 * lap), k * (1 + 0.3 * lap)); golyo.scale.copy(ecset.scale);
     }
     poses.forEach((p, i) => { if (s.nagy[i]) p.node.scale.multiplyScalar(1.4); });
+  };
+}
+
+/** Ekkora sugárban, ilyen gyorsan terül szét a festékbomba, cellában és cella/mp-ben. */
+const FOLT = 9.6, TERUL = 42;
+/** Melyik cella kié a képen. A festékbomba foltja középről terül szét, nem egyetlen képkockán ugrik elő. */
+export function festek() {
+  const kie = new Uint8Array(CELLS);
+  let prev = '', sugar = FOLT, cx = 0, cz = 0, volt: MutagenState['bomba'] = null;
+  return {
+    kie,
+    reset() { prev = ''; sugar = FOLT; volt = null; kie.fill(0); },
+    /** Igaz, ha változott valami. */
+    lep(s: MutagenState, dt: number): boolean {
+      if (volt && !s.bomba && volt.fajta === 1 && volt.left > 0.05) { sugar = 0; cx = volt.x / TILE + COLS / 2 - 0.5; cz = volt.z / TILE + ROWS / 2 - 0.5; }
+      volt = s.bomba;
+      const terul = sugar < FOLT;
+      if (!terul && s.paint === prev) return false;
+      prev = s.paint;
+      if (terul) sugar += TERUL * dt;
+      for (let k = 0; k < CELLS; k++) {
+        const id = owner(s.paint, k);
+        if (id === kie[k]) continue;
+        if (terul && sugar < FOLT) { const d = Math.hypot(k % COLS - cx, Math.floor(k / COLS) - cz); if (d > sugar && d < FOLT) continue; }
+        kie[k] = id;
+      }
+      return true;
+    },
   };
 }

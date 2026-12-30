@@ -3,7 +3,7 @@ import { COLORS } from '../../shared/protocol.ts';
 import { backdrop, shadowCatcher } from '../diszlet.ts';
 import { bubble, glow } from '../premium.ts';
 import type { Shot, View } from '../view.ts';
-import { ARANY, elemek } from './elemek.ts';
+import { ARANY, elemek, elono } from './elemek.ts';
 import { FALX, FALZ, type KapszulaState } from './state.ts';
 
 const R = 0.8;
@@ -39,15 +39,16 @@ export async function loadPremium(): Promise<View<KapszulaState>> {
     mark.rotation.x = Math.PI / 2;
     mark.position.y = 0.07;
     sample.castShadow = true;
-    goal.add(sample, mark);
+    goal.add(sample, mark); goal.userData.nyers = true; // Az új a helyén nő elő, nem odacsúszik.
     root.add(g, shell, roll, goal);
-    return { g, shell, roll, goal, halo, sample, mark, all: [g, shell, roll, goal], x: 0, z: 0, since: 9 };
+    return { g, shell, roll, goal, halo, sample, mark, all: [g, shell, roll, goal], x: 0, z: 0, since: 9, sor: 1 };
   });
   const extra = elemek(root);
   return {
     root, shot, premium: true, shadows: true, background: '#d6d0e6',
     reset() { for (const d of dishes) d.since = 9; },
     handle(e, { particles, poses }) {
+      if (e.type === 'throw') extra.dobas(e.slot);
       if (e.type !== 'score') return;
       const p = poses[e.slot];
       particles.burst(p.x, 0.9, p.z, 12, ARANY, 5);
@@ -73,13 +74,13 @@ export async function loadPremium(): Promise<View<KapszulaState>> {
         d.roll.rotateOnWorldAxis(X, figures[i].vz * dt / R);
         d.roll.rotateOnWorldAxis(Z, -figures[i].vx * dt / R);
         // Az új minta rugózva bukkan elő.
-        const pop = d.since < 0.35 ? 1.25 * Math.sin(Math.min(1, d.since / 0.35) * 2.1) : 1;
         d.goal.position.set(t.x, 0, t.z);
-        d.goal.scale.setScalar(Math.max(0.01, pop));
+        d.goal.scale.setScalar(Math.max(0.01, elono(d.since)));
         d.halo.position.y = d.sample.position.y = 0.62 + Math.sin(time * 5) * 0.12;
+        d.sor += (s.sor[i] - d.sor) * (1 - Math.exp(-10 * dt));
         // Minél többet ér most a sorozat, annál jobban izzik a következő arany.
-        d.mark.scale.setScalar((0.86 + 0.16 * s.sor[i]) * (1 + Math.sin(time * 6) * 0.08));
-        d.halo.scale.setScalar(1.5 + 0.8 * s.sor[i]);
+        d.mark.scale.setScalar((0.86 + 0.16 * d.sor) * (1 + Math.sin(time * 6) * 0.08));
+        d.halo.scale.setScalar(1.5 + 0.8 * d.sor);
         p.clip = s.kaba[i] ? 'Dizzy' : Math.hypot(figures[i].vx, figures[i].vz) > 1.2 ? 'Run' : 'Idle';
         p.floor = null;
         p.node.position.y = 0.16;

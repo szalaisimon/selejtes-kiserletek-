@@ -4,8 +4,8 @@ import { COLORS } from '../../shared/protocol.ts';
 import { smooth } from '../kozos.ts';
 import { ink, panel, tray } from '../labor.ts';
 import type { View } from '../view.ts';
-import { bomba } from './bomba.ts';
-import { CELLS, COLS, ROWS, TILE, owner, percent, type MutagenState } from './state.ts';
+import { bomba, festek } from './bomba.ts';
+import { CELLS, COLS, ROWS, TILE, percent, type MutagenState } from './state.ts';
 
 export async function loadMutagen(): Promise<View<MutagenState>> {
   const root = new Group(), pitch = 69;
@@ -24,29 +24,29 @@ export async function loadMutagen(): Promise<View<MutagenState>> {
   root.add(floor);
   const timer = panel(root, 4, 1.35, pitch, -7, 0.3);
   const chart = panel(root, 15, 9.5, pitch, 0.6, 3.9);
-  const splat = COLORS.map(() => 0), ajandek = bomba(root);
-  let prev = '', last = -1;
+  const splat = COLORS.map(() => 0), ajandek = bomba(root), festve = festek(), rajzolt = new Uint8Array(CELLS).fill(255);
+  let last = -1;
   return {
     root, background: ink, shadows: false,
     shot: { x: 0, y: 0, z: -0.85, pitch, width: 26.5, height: 15, fov: 18 },
-    reset() { last = -1; splat.fill(0); },
+    reset() { last = -1; splat.fill(0); festve.reset(); },
     handle(e, { particles, poses }) {
       if (e.type !== 'safe') return;
       const p = poses[e.slot]; particles.burst(p.x, 0.8, p.z, 26, COLORS[e.slot], 9); particles.burst(p.x, 0.8, p.z, 10, '#ffffff', 7);
     },
     update(s, nez) {
-      const { nameOf, poses, figures, time, particles } = nez;
+      const { nameOf, poses, figures, time, dt, particles } = nez;
       ajandek(s, nez);
-      if (s.paint !== prev) {
+      if (festve.lep(s, dt)) {
         for (let k = 0; k < CELLS; k++) {
-          const id = owner(s.paint, k);
-          if (prev && id === owner(prev, k)) continue;
+          const id = festve.kie[k];
+          if (id === rajzolt[k]) continue;
+          rajzolt[k] = id;
           const x = k % COLS, z = Math.floor(k / COLS);
           c.fillStyle = id ? COLORS[id - 1] : ((x >> 2) + (z >> 2)) % 2 ? '#496781' : '#425e76';
           c.fillRect(x, z, 1, 1);
         }
         map.needsUpdate = true;
-        prev = s.paint;
       }
       timer.label(`${s.remaining} mp`);
       poses.forEach((p, i) => {

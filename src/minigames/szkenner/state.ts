@@ -1,3 +1,5 @@
+import { smooth } from '../kozos.ts';
+
 export type Signal = 'green' | 'amber' | 'red' | 'finish';
 /** A lámpa hangulatai: mennyi ideig zöld, sárga és piros. Az első futam mindig sima, utána kettő jön a többiből. A `valt` felváltva rövid és hosszú zöldet ad. */
 export const PROGRAMOK = [
@@ -13,4 +15,13 @@ export interface SzkennerState {
   /** A mostani futam lámpája, `finish` közben már a következőé. */
   program: number;
   out: boolean[];
+}
+
+/** Két futam közt a kijelzőn visszafutnak a rajthoz, így nem ott teremnek. A `finish` 1,8 mp: ennyi ünneplés után indulnak, és ennyi ideig futnak. */
+const UNNEP = 0.7, VISSZA = 1;
+/** Itt áll a rajt. */
+export const RAJT = -10;
+export function rajthoz() {
+  let ota = 0;
+  return (s: SzkennerState, dt: number): number => { ota = s.signal === 'finish' && s.heat < 3 ? ota + dt : 0; return smooth((ota - UNNEP) / VISSZA); };
 }

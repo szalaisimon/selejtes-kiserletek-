@@ -11,7 +11,9 @@ import { foltok as rend, initial, kibont, percent, vehicles, wave } from './stat
 import { HAB, MAG, PISZOK, SAR, TRUTYI, VIZ, cseppG, darab, habG, lep, rugo, sarG, sugar, trutyiG } from './viz.ts';
 
 /** Ennyi hab, lehulló kosz és csillanás él egyszerre egy autón. */
-const HABOK = 5, HULLIK = 6, CSILLOG = 3;
+const HABOK = 7, HULLIK = 6, CSILLOG = 3;
+/** Kocsicsere a visszaszámlálás elejétől, mp: a kész autó kigurul jobbra, aztán balról fékezve beáll a következő. */
+const CSERE = { ki: 0.72, be: 0.76, gurul: 1.0, tav: 27, kerek: 0.45 };
 /** Hol ül a galamb, amikor nem dolgozik. Csak egy galamb van: aki a táblán ül, az pottyant 8 mp-nél is. */
 const GALAMB = { x: 1.9, y: 4.86, z: -7.45 }, INDUL = 6900, VISSZA = 9900;
 /** Folt helye az autón. A telefonon ugyanez a rajz van. */
@@ -71,7 +73,7 @@ function allas(root: Group, color: string) {
   return {
     g, viz, tocsa, szam, savk, tele, habos, ...a, foltok, habok, hullik, csillogok, fenycsik, glints, korona, pamacs, habsapka, splat, hose,
     jet: sugar(g), oblit: sugar(g), burst: splash(g, '#9fdff4', 12), pruszk: splash(g, '#b58c72', 10), pukk: splash(g, '#fffbd9', 10),
-    targetX: 50, targetY: 80, last: -1, until: -1, ero: 0, mutat: 0, round: -1, hullam: 0, tisztaAt: -9, hk: 0, uk: 0, ck: 0,
+    targetX: 50, targetY: 80, last: -1, until: -1, ero: 0, mutat: 0, fenyes: 0, fut: 0, round: -1, hullam: 0, tisztaAt: -9, hk: 0, uk: 0, ck: 0,
     q: rugo(), dol: rugo(), le: rugo(), fel: 0.5, ide: 0, turul: -9,
   };
 }
@@ -103,51 +105,57 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
   for (const d of [-1, 1]) oval(test, '#ffa384', -0.1, -0.62, 0.26 * d, 0.25, 0.1, 0.11);
   const wings = [-1, 1].map((s) => { const w = put(test, new Group(), -0.14, 0.13, s * 0.4); oval(w, '#c9dae5', 0, 0, s * 0.42, 0.59, 0.16, 0.8); return w; });
 
-  let kosz = 0;
+  let kosz = 0, vegWash: MosodaState['wash'] | null = null;
   return {
     root, shot, shadows: true, premium: true, background: '#e9eef3',
     reset() {
       for (const a of allasok) a.round = -1;
+      vegWash = null;
     },
     update(s, { poses, time, dt }) {
-      const reveal = s.phase === 'reveal', megy = s.phase === 'active';
-      const ms = reveal ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)), start = initial(s.kosz), { kocsi } = kibont(s.kosz);
-      if (s.kosz !== kosz) { kosz = s.kosz; stains = rend(kosz); }
-      const results = s.wash.map((v, i) => (poses[i].shown ? percent(v.slice(3), s.kosz) : 101));
+      const reveal = s.phase === 'reveal', megy = s.phase === 'active', valt = s.phase === 'count';
+      if (reveal) vegWash = s.wash; else if (!valt) vegWash = null;
+      // Mióta tart a kocsicsere. Amíg az előző autó ki nem gördült, az ő kosza és festése látszik.
+      const csere = valt && vegWash ? s.t + (s.round === 2 ? 3.8 : 3) : 9, kilep = csere < CSERE.be, koszE = kilep ? kosz : s.kosz, allapot = kilep ? vegWash! : s.wash;
+      const ms = reveal || kilep ? 12000 : Math.min(12000, Math.max(0, 1000 * s.t)), start = initial(koszE), { kocsi } = kibont(koszE);
+      if (koszE !== kosz) { kosz = koszE; stains = rend(kosz); }
+      const results = allapot.map((v, i) => (poses[i].shown ? percent(v.slice(3), koszE) : 101));
       const worst = Math.min(...results), allClean = worst === 100;
-      title(reveal ? (allClean ? 'PATYOLAT!' : 'ÖBLÍTÉS') : wave(ms) || `${s.round + 1}/3 · ${vehicles[kocsi]} · ${Math.ceil((12000 - ms) / 1000)} mp`);
+      title(reveal ? (allClean ? 'PATYOLAT!' : 'ÖBLÍTÉS') : (megy && wave(ms)) || `${s.round + 1}/3 · ${vehicles[kibont(s.kosz).kocsi]} · ${Math.ceil((12000 - (valt ? 0 : ms)) / 1000)} mp`);
       const dolgozik = megy && ms < 11900;
       kefek.forEach((k, j) => { k.rotation.y += (j ? -1 : 1) * dt * (dolgozik ? 1.7 : 0.5); });
 
       // --- A galamb: a táblán ül és forgatja a fejét, a dobás előtt felugrik, végigrepül a kocsik fölött, aztán visszaszáll.
       const repul = megy && ms > INDUL && ms < VISSZA, fesz = megy ? pulse(ms, INDUL - 420, 420) : 0;
+      // Induláskor és érkezéskor is átmenet van az ülő és a repülő tartás közt.
+      const ulve = -0.6 + 0.35 * Math.sin(time * 0.35), lebeg = repul ? smooth((ms - INDUL) / 260) * (1 - smooth((ms - VISSZA + 200) / 200)) : 0;
       if (repul) {
-        const u = (ms - INDUL) / (VISSZA - INDUL), be = smooth((ms - INDUL) / 420), ki = smooth((ms - 9250) / (VISSZA - 9250));
+        const be = smooth((ms - INDUL) / 420), ki = smooth((ms - 9250) / (VISSZA - 9250));
         const kx = (ms - 8000) * 0.0125, ky = 5.6 + 0.16 * Math.sin(time * 16), kz = 0.6;
         pigeon.position.set((GALAMB.x * (1 - be) + kx * be) * (1 - ki) + GALAMB.x * ki, (GALAMB.y * (1 - be) + ky * be) * (1 - ki) + (GALAMB.y + 1.5 * (1 - ki)) * ki, (GALAMB.z * (1 - be) + kz * be) * (1 - ki) + GALAMB.z * ki);
-        pigeon.rotation.y = u < 0.14 ? Math.PI * (1 - u / 0.14) : ki > 0 ? Math.PI * Math.min(1, ki * 2) : 0;
-        test.rotation.z = 0.15 - 0.4 * pulse(ms, 7500, 430);
+        pigeon.rotation.y = ulve * (1 - be) + ki * (Math.PI * 2 + ulve);
+        test.rotation.z = 0.06 + 0.09 * lebeg - 0.4 * pulse(ms, 7500, 430);
         test.scale.setScalar(1);
       } else {
         pigeon.position.set(GALAMB.x, GALAMB.y - 0.1 * fesz, GALAMB.z);
-        pigeon.rotation.y = -0.6 + 0.35 * Math.sin(time * 0.35);
+        pigeon.rotation.y = ulve;
         test.rotation.z = 0.06 + 0.1 * pulse((time * 0.5) % 3, 0, 0.3);
         test.scale.set(1 + 0.12 * fesz, 1 - 0.2 * fesz + 0.02 * Math.sin(time * 2.4), 1 + 0.12 * fesz);
       }
-      pigeon.scale.setScalar(repul ? 0.95 : 0.62);
+      pigeon.scale.setScalar(0.62 + 0.33 * lebeg);
       fej.rotation.y = repul ? 0 : 0.5 * Math.sign(Math.sin(time * 0.9)) * smooth(Math.abs(Math.sin(time * 0.9)) * 4);
       fej.position.x = 0.59 + (repul ? 0 : 0.09 * pulse((time * 1.3) % 2, 0, 0.35));
-      wings.forEach((w, j) => { w.rotation.x = (j ? 1 : -1) * (repul ? Math.sin(time * 22) * 0.95 : 0.25 - 0.9 * fesz); w.scale.z = repul ? 1 : 0.32 + 0.4 * fesz; });
+      wings.forEach((w, j) => { w.rotation.x = (j ? 1 : -1) * (lebeg * Math.sin(time * 22) * 0.95 + (1 - lebeg) * (0.25 - 0.9 * fesz)); w.scale.z = lebeg + (1 - lebeg) * (0.32 + 0.4 * fesz); });
 
       const count = poses.filter((p) => p.shown).length;
       poses.forEach((p, i) => {
         const w = allasok[i], { g, car, kasztni, szemek, szaj, kerekek, foltok, habok, hullik, csillogok, korona, pamacs, habsapka, splat, hose, glints, fenycsik } = w;
-        const v = s.wash[i], dirt = v.slice(3), clean = percent(dirt, s.kosz), k = clean / 100;
+        const v = allapot[i], dirt = v.slice(3), clean = percent(dirt, koszE), k = clean / 100;
         g.visible = p.shown;
         if (!p.shown) return;
-        const uj = w.round !== s.round;
+        const melyik = kilep ? s.round - 1 : s.round, uj = w.round !== melyik;
         if (uj) {
-          Object.assign(w, { round: s.round, targetX: 50, targetY: 80, last: -1, until: -1, ero: 0, mutat: k, hullam: 0, tisztaAt: -9, turul: -9 });
+          Object.assign(w, { round: melyik, targetX: 50, targetY: 80, last: -1, until: -1, ero: 0, fenyes: k, hullam: 0, tisztaAt: -9, turul: -9 });
           for (const f of foltok) { f.left = -1; f.changed = -5; }
           for (const l of [habok, hullik, csillogok]) for (const h of l) h.at = -9;
         }
@@ -196,18 +204,25 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
         });
         if (volt) { w.q.v += 1.5; w.dol.v += (w.targetX > 50 ? -1 : 1) * 0.55; }
         if (clean === 100 && w.tisztaAt < 0) { w.tisztaAt = time; w.q.v += 5; }
-        const buszke = clean === 100, szegyen = reveal && clean < 100 && clean === worst, orul = time - w.tisztaAt;
+        const buszke = clean === 100, szegyen = (reveal || kilep) && clean < 100 && clean === worst, orul = time - w.tisztaAt;
+
+        // --- Kocsicsere: előbb hátrahuppan, aztán kilő, az orra fölemelkedik. A következő fékezve áll be, és rábólint.
+        const e = clamp01(csere / CSERE.ki), b = clamp01((csere - CSERE.be) / CSERE.gurul);
+        const ut = kilep ? CSERE.tav * e * e * e - 0.42 * pulse(e, 0, 0.4) : (-CSERE.tav * (1 - b) ** 3) / S;
+        const billen = kilep ? 0.1 * pulse(e, 0.1, 1.2) : -0.13 * pulse(b, 0.25, 0.6);
+        car.position.x = 0.44 + ut;
 
         // --- A kasztni rugókon ül, a kerekek a földön maradnak.
         const elvezi = w.ero * (kifuj || sziv ? 0 : 1);
         const q = lep(w.q, (szegyen ? -0.13 : 0) + 0.09 * sziv - 0.2 * kifuj + (buszke ? 0.05 : 0), 150, 7.5, dt);
-        const dol = lep(w.dol, (szegyen ? -0.085 : buszke ? 0.075 : 0) + 0.1 * sziv - 0.13 * kifuj, 110, 7, dt);
-        kasztni.position.set(0.05 * elvezi * Math.sin(time * 13), 0.42 * q + (buszke ? 0.2 * Math.abs(Math.sin(orul * 7)) * (orul < 1.4 ? 1 : 0.25) : 0), 0);
+        const dol = lep(w.dol, (szegyen ? -0.085 : buszke ? 0.075 : 0) + 0.1 * sziv - 0.13 * kifuj + billen, 110, 7, dt);
+        kasztni.position.set(0.05 * elvezi * Math.sin(time * 13), 0.42 * q + (buszke ? 0.2 * Math.abs(Math.sin(orul * 7)) * (0.25 + 0.75 * (1 - smooth((orul - 1) / 0.6))) : 0) + (b > 0 && b < 0.8 ? 0.03 * Math.abs(Math.sin(csere * 26)) : 0), 0);
         kasztni.scale.set(1 - 0.12 * q, 1 + 0.3 * q, 1 - 0.12 * q);
         kasztni.rotation.set(0.05 * elvezi * Math.sin(time * 9), 0, dol + 0.022 * elvezi * Math.sin(time * 13));
         car.rotation.y = szegyen ? -0.12 : 0;
-        kerekek.forEach((c, j) => { c.scale.set(1 + 0.12 * Math.max(0, -q), 1 - 0.1 * Math.max(0, -q), 1); c.rotation.z = buszke ? -orul * 3 * (orul < 1.4 ? 1 : 0) : 0.05 * elvezi * Math.sin(time * 13 + j); });
-        w.fest(kocsi, w.mutat);
+        kerekek.forEach((c, j) => { c.scale.set(1 + 0.12 * Math.max(0, -q), 1 - 0.1 * Math.max(0, -q), 1); c.rotation.z = -ut / CSERE.kerek + (buszke ? -4.2 * smooth(orul / 1.6) : 0.05 * elvezi * Math.sin(time * 13 + j)); });
+        w.fenyes += (k - w.fenyes) * (1 - Math.exp(-dt * 9));
+        w.fest(kocsi, w.fenyes);
         w.lampak.forEach((l, j) => (l.emissiveIntensity = buszke ? 0.9 * +(Math.sin(time * 11 + j * Math.PI) > 0) : 0.12));
 
         // --- Arc: a sugarat követi, mosás közben hunyorog, tüsszentés előtt felhúzza a szemhéját, a végén büszke vagy szégyelli magát.
@@ -273,7 +288,8 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
           c.o.scale.setScalar(m);
         });
         // Minél tisztább, annál erősebb a végigfutó fény. Teljesen tisztán gyorsabban ismétlődik.
-        const fut = ((time * (buszke ? 0.75 : 0.36) + i * 0.17) % 1) * 1.7;
+        w.fut += dt * (buszke ? 0.75 : 0.36);
+        const fut = ((w.fut + i * 0.17) % 1) * 1.7;
         fenycsik.forEach((m, j) => {
           const x = -2.3 + 4.4 * fut + j * 0.36;
           m.visible = k > 0.5 && x > -2.2 && x < 1.75;
@@ -297,7 +313,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
         w.habos.position.x = -0.94 + hossz;
         w.habos.rotation.z = -hossz * 2;
         w.habos.scale.setScalar(0.3 + 0.16 * pulse(time - (foltok.reduce((m, f) => Math.max(m, f.changed), -5)), 0, 0.25));
-        w.szam(reveal && buszke ? (v[0] / 1000).toFixed(3) + ' mp' : clean + '%', buszke ? mint : white);
+        w.szam((reveal || kilep) && buszke ? (v[0] / 1000).toFixed(3) + ' mp' : clean + '%', buszke ? mint : white);
         w.savk.scale.setScalar(1 + 0.06 * pulse(orul, 0, 0.4));
         w.tocsa.forEach((t, j) => { const n = 0.75 + 0.35 * k + 0.05 * Math.sin(time * 4 + j * 2); t.scale.x = [0.8, 1.05, 0.6][j] * n; t.scale.z = [0.4, 0.52, 0.3][j] * n; });
 
@@ -316,7 +332,7 @@ export async function loadMosoda(): Promise<View<MosodaState>> {
         p.clip = rinse ? (s.t < 0.31 ? 'Fear' : s.t < 0.67 ? 'Hit' : 'Dizzy')
           : reveal && !allClean && clean < 100 ? 'Laugh'
           : ms >= 8000 && ms < 8800 && megy ? 'Fear'
-          : clean === 100 ? 'Win' : reveal ? 'Sad' : null;
+          : clean === 100 ? 'Win' : kilep ? 'Wave' : reveal ? 'Sad' : null;
       });
     },
   };

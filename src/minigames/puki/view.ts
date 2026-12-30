@@ -15,6 +15,8 @@ const HELYE: Record<Sztar, { x: number; z: number }> = { konor: { x: -6.75, z: -
 /** A névtábláké is: a székek közepe. */
 const SZEK: Record<Sztar, number> = { konor: -7.6, kolen: 7.5 };
 const TANYER = { z: -1.55, koz: 1.98 };
+/** Tálaláskor előbb az előző menet tányérjai repülnek a falánk sztár szájába, ennyi mp után jönnek az újak. */
+const LESZED = 0.24;
 const hely = (k: number, db: number) => (k - (db - 1) / 2) * TANYER.koz;
 const nyugi = (): Jatek => ({ hang: null, t: 0, eszik: 0, nez: 0, fel: 0, kuncog: 0, modor: 0, hajol: 0, orul: 0, pir: 0 });
 
@@ -78,6 +80,8 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
   const szamHely = root.children.slice(-5);
   const mintak = Object.fromEntries(ETELEK.map((e) => { const g = etel(root, kellek, e); g.scale.setScalar(1.7); return [e, g]; })) as Record<Etel, Group>;
   const felho = felhok(root, kellek), talcak = COLORS.map((c) => talca(root, c, kep)), pottyok = COLORS.map(() => splash(root, '#d5e4ff', 9));
+  /** Az előző menet vége: ami még az asztalon és a tálcákon áll. */
+  const veg = { db: 0, sor: [] as Etel[], tipp: [] as Etel[][], bead: [] as number[] }, fordul = COLORS.map(() => 0);
 
   return {
     ...lab,
@@ -87,6 +91,9 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
       // A mai étlap: melyik ételnek milyen a hangja és a felhője. A végén mind az öt együtt látszik.
       const fogas = (e: Etel): Fogas => s.menu.find((f) => f.etel === e) ?? s.menu[0], lista = phase === 'etlap' && n === FOGAS;
       felho.kezd(time);
+      const { db: regiDb, sor: regiSor } = veg, leszed = phase === 'talalas' && t < LESZED && regiDb > 0;
+      if (felfed) Object.assign(veg, { db, sor: s.sor, tipp: s.tipp, bead: s.bead });
+      else if (phase !== 'talalas') veg.db = 0;
 
       // --- Kiírás ---
       kiiras(
@@ -157,7 +164,7 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
 
       // --- Tányérok ---
       tanyerok.forEach(({ g, fedo, mutat }, i) => {
-        const on = !bemutat && !vege && i < db, x = lista ? (i - 2) * 2.2 : hely(i, db);
+        const on = !bemutat && !vege && i < (leszed ? regiDb : db), x = lista ? (i - 2) * 2.2 : hely(i, db);
         g.visible = on || lista; szamHely[i].visible = on;
         if (lista) {
           // Az egész étlap egymás mellett: étel a tálon, fölötte a mai felhője.
@@ -171,7 +178,18 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
         }
         g.rotation.x = 0;
         if (!on) return;
-        const jon = phase === 'talalas' ? smooth((t - 0.05 * i) / 0.4) : 1, nyilik = felfed ? smooth((t - 0.35 - i * IDO.fedo) / 0.3) : 0, most = phase === 'puki' && i === n;
+        szamHely[i].position.x += ((leszed ? hely(i, regiDb) : x) - szamHely[i].position.x) * (1 - Math.exp(-16 * dt));
+        if (leszed) {
+          // Kicsit megemelkedik, aztán a sztár beszippantja tányérostul.
+          const e = smooth((t - 0.012 * i) / (LESZED - 0.05)), innen = hely(i, regiDb), eszi = round === 4 ? SZTAROK[innen > 0 ? 1 : 0] : ki, h = HELYE[eszi];
+          g.position.set(innen + (h.x * 0.86 - innen) * e * e, TALP + 2.6 * e * e + 0.9 * Math.sin(Math.PI * e), TANYER.z + (h.z + 1.2 - TANYER.z) * e * e);
+          g.scale.setScalar(Math.max(0.001, 1 - 0.95 * e * e * e)); g.rotation.x = -0.6 * e;
+          fedo.visible = false;
+          mutat(regiSor[i] ?? null, 1);
+          szamok[i].g(String(i + 1), white);
+          return;
+        }
+        const jon = phase === 'talalas' ? smooth((t - (regiDb ? LESZED : 0) - 0.04 * i) / 0.38) : 1, nyilik = felfed ? smooth((t - 0.35 - i * IDO.fedo) / 0.3) : 0, most = phase === 'puki' && i === n;
         g.position.set(x, TALP + 1.6 * Math.sin(Math.PI * jon) * (1 - jon), TANYER.z - 5 * (1 - jon));
         g.scale.setScalar(0.4 + 0.6 * jon);
         fedo.visible = nyilik < 0.98;
@@ -180,7 +198,6 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
         fedo.scale.setScalar(1 - 0.7 * smooth((nyilik - 0.6) / 0.4));
         const elo = t - 0.35 - i * IDO.fedo;
         mutat(i < s.sor.length ? s.sor[i] : null, 1 + 0.28 * Math.exp(-Math.max(0, elo - 0.1) * 8) * Math.sin(Math.max(0, elo - 0.1) * 26));
-        szamHely[i].position.x = x;
         szamok[i].g(String(i + 1), most || (felfed && i < s.sor.length) ? mint : white);
         // Felfedéskor a felhő is visszajön a tányérja fölé, hogy összekösse a hangot az étellel.
         if (i < s.sor.length) { const kor = t - 0.35 - i * IDO.fedo; felho.kell(fogas(s.sor[i]).felho, x, 3.05 + 0.08 * Math.sin(time * 3 + i), TANYER.z - 0.4, 0.44 * smooth(kor / 0.25) * (1 + 0.25 * pulse(kor, 0, 0.4)) * (1 - smooth((itelet - 0.05) / 0.3)), time + i); }
@@ -191,14 +208,18 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
       poses.forEach((p, i) => {
         const tal = talcak[i], tipp = s.tipp[i] ?? [], jo = felfed && s.sor.length === db && db === tipp.length && tipp.every((e, k) => e === s.sor[k]);
         tal.g.visible = p.shown && !bemutat && !vege;
-        tal.g.position.set(p.x, 0.36, 6.05);
-        if (tal.g.visible) tal.rajzol(db, s.bead[i] ?? 0, tipp, s.sor);
+        // Új menetben a tálca átfordul, és üresen érkezik vissza.
+        const atfordul = phase === 'talalas' && regiDb ? smooth(t / 0.42) : 0;
+        tal.g.position.set(p.x, 0.36 + 0.5 * Math.sin(Math.PI * atfordul), 6.05);
+        tal.g.rotation.x = -0.62 - Math.PI * 2 * atfordul;
+        if (tal.g.visible) { if (atfordul > 0 && atfordul < 0.5) tal.rajzol(regiDb, veg.bead[i] ?? 0, veg.tipp[i] ?? [], regiSor); else tal.rajzol(db, s.bead[i] ?? 0, tipp, s.sor); }
         p.node.scale.multiplyScalar(0.88);
         p.clip = null;
         pottyok[i](-1, 0, 0, 0);
         if (!p.shown) return;
         const figyel = szol ? sztar[ki].g.position.x : phase === 'talalas' ? HELYE[ki].x : 0;
-        if (szol || phase === 'talalas') p.node.rotation.y = 0.5 * Math.tanh((figyel - p.x) / 6);
+        fordul[i] += ((szol || phase === 'talalas' ? 0.5 * Math.tanh((figyel - p.x) / 6) : 0) - fordul[i]) * (1 - Math.exp(-11 * dt));
+        p.node.rotation.y = fordul[i];
         if (szol) p.clip = (i + n) % 3 === 0 && mult > 0.3 ? 'Laugh' : null;
         if (vege) { p.clip = 'Win'; return; }
         if (itelet < 0) return;
@@ -220,7 +241,7 @@ export async function loadPuki(load: Load): Promise<View<PukiState>> {
           felho.kell(utolso, x0 + (p.x - x0) * ut + (talal > 0 ? 0.35 * Math.sin(time * 5 + i) : 0), 2.4 - 0.55 * ut + 1.6 * Math.sin(Math.PI * ut), TANYER.z + (p.z - 1 - TANYER.z) * ut, (0.35 + 0.35 * ut + 0.16 * csapodik) * smooth(v / 0.12) * elfogy, time + i);
           pottyok[i](talal, p.x, 2, p.z, 0.9);
           p.node.scale.y *= 1 - 0.3 * pulse(talal, 0, 0.22);
-          p.node.rotation.set(0, 0.3 * Math.sin(time * 6 + i) * smooth(talal / 0.2), 0.2 * Math.sin(time * 4.4 + i) * smooth(talal / 0.2));
+          p.node.rotation.set(0, 0.3 * Math.sin(time * 6 + i) * smooth(talal / 0.2) * elfogy, 0.2 * Math.sin(time * 4.4 + i) * smooth(talal / 0.2) * elfogy);
           p.clip = talal > 0 ? 'Dizzy' : 'Fear';
         }
       });

@@ -9,7 +9,12 @@ import { CROAK, DISZEK, HOP, hossz, KEVERES, LEAP, REST, type BekaState } from '
 
 /** A négy tavirózsalevél helye a vízen. A maszkok ezek között cserélnek. */
 const place = (i: number) => (i - 1.5) * 6.3;
+/** Ide csobbannak a fejekről visszaugró békák, a stég és a levelek közé. */
+const TO_Z = -3.4;
 const PAD_Z = -7.6, PAD_Y = -0.1, SIZE = 1.3;
+
+/** A menetváltás órája a visszaszámlálás elejétől: a béka lebukik, a maszk lecsapódik, aztán új dísz pottyan a fejekre. */
+const CSUK = { le: 0.14, csap: 0.3, disz: 0.62, gap: 0.09, esik: 0.26 };
 
 /** Egy békaugrás: leguggol, megnyúlva repül, reccsenve érkezik, túllendül, megnyugszik. */
 function leap(t: number, start: number, fly: number) {
@@ -126,6 +131,8 @@ export async function loadBeka(): Promise<View<BekaState>> {
   root.add(await backdrop('beka', shot), shadowCatcher(23, 8, 0, 0, 5.9));
   const pads = Array.from({ length: 4 }, (_, i) => leaf(root, i));
   const masks = pads.map(() => mask(root));
+  // Minden maszk egyforma, csere után a modellek visszaállnak a saját levelükre: ezt a közös simítás nem húzhatja el.
+  for (const m of masks) m.g.userData.nyers = true;
   // Mikor ért utoljára a levélre egy maszk: ettől rogy meg, és ettől fut szét a gyűrű a vízen.
   const landed = masks.map(() => -9);
   let last = { phase: '', t: 0, from: 0, to: 0 };
@@ -142,10 +149,15 @@ export async function loadBeka(): Promise<View<BekaState>> {
   });
   const star = frog(root),
     guests = COLORS.map(() => ({ ...frog(root), drops: splash(root, '#b8e595', 9) }));
+  // A vendégbékák és a zsetonok útja elejétől végéig itt dől el.
+  for (const o of [...guests.map((v) => v.g), ...bets]) o.userData.nyers = true;
+  // Az előző menet vége: a visszaszámlálás alatt innen pakol össze a színpad.
+  const veg = { f: -1, disz: 0, picks: [] as number[] }, yaw = COLORS.map(() => 0);
   return {
     root, shot, shadows: true, premium: true, background: '#7f9fcd',
     reset() {
       landed.fill(-9);
+      veg.f = -1;
     },
     update({ phase, round, t, from, to, hova, fajta, disz, frog: f, picks }, ctx) {
       const jump = phase === 'jump',
@@ -153,7 +165,10 @@ export async function loadBeka(): Promise<View<BekaState>> {
         show = phase === 'show',
         swap = phase === 'swap',
         pick = phase === 'pick',
-        time = ctx.time;
+        time = ctx.time,
+        zar = phase === 'count' && veg.f >= 0,
+        csapda = zar ? veg.f : f;
+      if (reveal) { veg.f = f; veg.picks = picks; veg.disz = disz; } else if (!zar) veg.f = -1;
       status(
         round +
           1 +
@@ -176,6 +191,7 @@ export async function loadBeka(): Promise<View<BekaState>> {
       if (swap && t >= kesz && (last.phase !== 'swap' || last.t < kesz || last.t > t)) hova.forEach((h, i) => { if (h !== i) landed[i] = time; });
       if (jump && t >= 0.92 && (last.phase !== 'jump' || last.t < 0.92)) landed[from] = landed[to] = time;
       if (show && t >= 1.66 && (last.phase !== 'show' || last.t < 1.66)) landed[f] = time;
+      if (zar && t >= CSUK.csap && (last.phase !== 'count' || last.t < CSUK.csap)) landed[csapda] = time;
       last = { phase, t, from, to };
       const victim = ctx.poses.findIndex((p, i) => p.shown && picks[i] !== f);
       const k = swap ? smooth(t / kesz) : 0,
@@ -186,12 +202,27 @@ export async function loadBeka(): Promise<View<BekaState>> {
       masks.forEach(({ g, diszek }, i) => {
         // Aki a `from` irányába indul, az elöl megy, a szembejövő hátul.
         const ide = hova[i], merre = Math.sign(ide - i), s = swap && merre ? (merre === dir ? 1 : -1) : 0;
-        diszek.forEach((d, j) => (d.visible = j === disz));
+        // Díszcsere: a régi kalap felpattan és elfogy, az új rápottyan, a maszk belerogy.
+        const cs = zar ? t - CSUK.disz - i * CSUK.gap : 9, ej = clamp01((cs - 0.12) / CSUK.esik), ul = cs - 0.12 - CSUK.esik;
+        diszek.forEach((d, j) => {
+          const regi = zar && j === veg.disz && cs < 0.2, uj = j === disz && (!zar || cs > 0.12);
+          d.visible = regi || uj;
+          if (regi) {
+            const k = clamp01(cs / 0.2);
+            d.position.y = 3.1 + 1.5 * k * (2 - k); d.rotation.y = 5 * k; d.scale.setScalar(Math.max(0.001, 1 - k * k));
+          } else if (uj) {
+            const h = ul > 0 ? Math.exp(-9 * ul) * Math.cos(30 * ul) : 0;
+            d.position.y = 3.1 + 4 * (1 - ej * ej); d.rotation.y = 4 * (1 - ej);
+            d.scale.set(1 + 0.16 * h, (1 - 0.3 * h) * Math.min(1, 0.3 + 2 * ej), 1 + 0.16 * h);
+          }
+        });
         const lift =
           show && i === f
             ? pop(t / 0.22) * (1 - smooth((t - 1.5) / 0.16))
             : reveal && i === f
               ? pop(t / 0.22)
+              : zar && i === csapda
+                ? 1 - smooth((t - CSUK.le) / (CSUK.csap - CSUK.le))
               : jump && (i === from || i === to)
                 ? pop(t / 0.2) * (1 - smooth((t - 0.8) / 0.12))
                 : 0;
@@ -199,36 +230,37 @@ export async function loadBeka(): Promise<View<BekaState>> {
         const long = Math.abs(ide - i) > 1,
           bend = long ? Math.min(1, arc * 1.7) : arc;
         const since = time - landed[i],
-          squash = s && k < 1 ? 0 : Math.exp(-11 * since) * Math.cos(26 * since);
+          squash = (s && k < 1 ? 0 : Math.exp(-11 * since) * Math.cos(26 * since)) + (ul > 0 && ul < 1 ? 0.6 * Math.exp(-12 * ul) * Math.cos(28 * ul) : 0),
+          ringat = 0.025 * Math.sin(time * 1.3 + i * 1.7);
         const speed = s ? merre * arc : 0;
         const tall = 1 - 0.13 * squash + 0.05 * Math.abs(speed);
         g.position.set(
           place(i) + (s ? (place(ide) - place(i)) * k : 0),
-          lift * 2.75 + (s > 0 ? (long ? 1.05 : 0.7) : s < 0 ? 3.35 : 0) * bend,
+          ringat + lift * 2.75 + (s > 0 ? (long ? 1.05 : 0.7) : s < 0 ? 3.35 : 0) * bend,
           PAD_Z + (s > 0 ? (long ? 3.1 : 2.2) : s < 0 ? -1.9 : 0) * bend
         );
         g.rotation.z = -speed * 0.2 - lift * 0.1;
         g.rotation.y = speed * 0.4;
         g.scale.set(SIZE / Math.sqrt(tall), SIZE * tall, SIZE / Math.sqrt(tall));
         const { g: pad, ring, digit } = pads[i];
-        pad.position.y = PAD_Y - 0.12 * squash + 0.025 * Math.sin(time * 1.3 + i * 1.7);
+        pad.position.y = PAD_Y - 0.12 * squash + ringat;
         const wave = clamp01(since / 0.7);
         ring.visible = wave < 1;
         ring.scale.setScalar(2.4 + 1.5 * wave);
         ring.material.opacity = 0.75 * (1 - wave);
-        digit(String(i + 1), reveal && i === f ? mint : white);
+        digit(String(i + 1), (reveal || (zar && t < CSUK.csap)) && i === csapda ? mint : white);
       });
       // A csillag maga: mutatkozik, lebukik, átszökik.
-      const duck = show ? smooth((t - 1.32) / 0.2) : 0,
+      const duck = show ? smooth((t - 1.32) / 0.2) : zar ? smooth(t / 0.2) : 0,
         born = show ? pop(t / 0.25) : 1,
         proud = reveal ? pulse(t, CROAK.reveal, 0.42) + pulse(t, 1.35, 0.4) : show ? pulse(t, CROAK.show, 0.4) : 0;
-      star.g.visible = show || jump || reveal;
+      star.g.visible = show || jump || reveal || (zar && t < CSUK.csap + 0.05);
       const tall = jump ? hop.tall : (1 - 0.45 * duck) * (0.75 + 0.25 * born) * (1 + 0.05 * Math.sin(time * 7));
       star.g.scale.set(1.5 / Math.sqrt(tall), 1.5 * tall, 1.5 / Math.sqrt(tall));
       star.g.rotation.z = jump ? -dir * 0.75 * hop.lean * (hop.k > 0 ? 1 : 0) : 0.04 * Math.sin(time * 7);
       star.look(time, jump ? dir : Math.sin(time * 5), show ? pulse(t, 0.9, 0.36) : 0, proud);
       star.g.position.set(
-        jump ? place(from) + (place(to) - place(from)) * hop.k : place(f),
+        jump ? place(from) + (place(to) - place(from)) * hop.k : place(csapda),
         PAD_Y + 0.16 + (jump ? (2.5 + 0.25 * Math.abs(to - from)) * hop.y : 0),
         PAD_Z + 0.4 + (jump ? 3.3 * hop.y : 0)
       );
@@ -242,21 +274,26 @@ export async function loadBeka(): Promise<View<BekaState>> {
       }
       let turn = 0;
       ctx.poses.forEach((p, i) => {
-        const wrong = reveal && p.shown && picks[i] !== f,
-          start = LEAP.from + (wrong ? turn++ : 0) * LEAP.gap,
-          jumpIn = leap(t, start, LEAP.fly),
+        const tippek = zar ? veg.picks : picks,
+          rossz = (reveal || zar) && p.shown && tippek[i] !== csapda,
+          wrong = rossz && reveal,
+          sorszam = rossz ? turn++ : 0,
+          start = LEAP.from + sorszam * LEAP.gap,
+          jumpIn = leap(zar ? 9 : t, start, LEAP.fly),
           impact = t - start - LEAP.fly;
         const bet = bets[i],
-          choice = picks[i];
-        bet.visible = p.shown && reveal && choice >= 0;
+          choice = tippek[i],
+          // Összepakoláskor a zseton visszaszáll a gazdájához.
+          haza = zar ? smooth((t - 0.04 * i) / 0.36) : 0;
+        bet.visible = p.shown && (reveal || zar) && choice >= 0 && haza < 1;
         if (bet.visible) {
-          const pile = picks.flatMap((c, j) => (c === choice && ctx.poses[j].shown ? [j] : []));
+          const pile = tippek.flatMap((c, j) => (c === choice && ctx.poses[j].shown ? [j] : []));
           // A maszk tetejére kerülnek: ott a fejeken ülő békák sem takarják el őket.
           const x = place(choice) + (pile.indexOf(i) - (pile.length - 1) / 2) * 0.92,
-            slide = smooth(t / 0.3),
-            top = 4.3 + 2.75 * (choice === f ? pop(t / 0.22) : 0);
+            slide = zar ? 1 - haza : smooth(t / 0.3),
+            top = 4.3 + 2.75 * (choice === csapda ? (zar ? 1 : pop(t / 0.22)) : 0);
           bet.position.set(p.x + (x - p.x) * slide, 0.5 + (top - 0.5) * slide + 1.2 * Math.sin(slide * Math.PI), p.z + (PAD_Z + 0.9 - p.z) * slide);
-          bet.scale.setScalar(1.35);
+          bet.scale.setScalar(1.35 * (zar ? 1 - smooth((haza - 0.7) / 0.3) : smooth(t / 0.12)) + 0.001);
           bet.rotation.x = -0.3;
         }
         const hit = wrong ? jumpIn.land : 0,
@@ -266,24 +303,37 @@ export async function loadBeka(): Promise<View<BekaState>> {
         p.node.scale.y *= 1 - 0.4 * hit;
         p.node.scale.x *= 1 + 0.2 * hit;
         p.node.scale.z *= 1 + 0.2 * hit;
-        p.node.rotation.y = reveal
+        const fordul = reveal
           ? !wrong && victim >= 0
-            ? Math.sign(ctx.poses[victim].x - p.x) * 0.68 * smooth(t / 0.5)
+            ? Math.sign(ctx.poses[victim].x - p.x) * 0.68
             : 0
           : 0.36 * Math.tanh((watch - p.x) / 5);
+        yaw[i] += (fordul - yaw[i]) * (1 - Math.exp(-13 * ctx.dt));
+        p.node.rotation.y = yaw[i];
         p.node.rotation.z = 0;
         p.clip = reveal ? (wrong ? (impact > 0.25 ? 'Dizzy' : 'Fear') : victim < 0 ? 'Win' : 'Laugh') : null;
         const { g, look, drops } = guests[i],
           head = 1.86 * (1 - 0.4 * hit),
           a = jumpIn.k;
         look(time + i * 0.3, -Math.sign(p.x), pulse(impact, 1.05, 0.3), croak);
-        drops(wrong ? impact : -1, p.x, 1.9, p.z + 0.3, 1);
-        g.visible = wrong && t > start - 0.1;
+        // A menet végén a fejekről visszaugranak a tóba.
+        const vissza = leap(t, 0.1 + sorszam * 0.06, 0.4), merul = zar ? t - 0.5 - sorszam * 0.06 : -1;
+        drops(wrong ? impact : rossz && merul > 0 ? merul : -1, p.x, wrong ? 1.9 : -0.1, wrong ? p.z + 0.3 : TO_Z, 1);
+        g.visible = (wrong && t > start - 0.1) || (rossz && zar && merul < 0.12);
+        if (zar) {
+          if (!g.visible) return;
+          const q = vissza.k, m = 0.74 * (1 - smooth(merul / 0.12)) + 0.001;
+          g.position.set(p.x, 1.86 * (1 - q) - 0.3 * q + 2.6 * vissza.y, p.z + (TO_Z - p.z) * q);
+          g.rotation.set(-0.6 * vissza.lean * (q > 0 ? 1 : 0), Math.PI * smooth(q / 0.5), 0);
+          g.scale.set(m * vissza.wide, m * vissza.tall, m * vissza.wide);
+          return;
+        }
         const side = Math.sign(p.x - place(f)) || 1,
-          size = 0.74 * (0.5 + 0.5 * smooth((t - start + 0.1) / 0.16));
+          size = 0.74 * smooth((t - start + 0.1) / 0.16) + 0.001;
         g.position.set(place(f) + (p.x - place(f)) * a, PAD_Y + 0.1 + (head - PAD_Y - 0.1) * a + 3.1 * jumpIn.y, PAD_Z + 0.9 + (p.z - PAD_Z - 0.9) * a);
         g.rotation.z = -side * 0.8 * jumpIn.lean * (a > 0 ? 1 : 0) + (impact > 0 ? 0.05 * Math.sin(time * 5 + i) : 0);
         g.rotation.x = a > 0 && a < 1 ? 0.5 * jumpIn.lean : 0;
+        g.rotation.y = 0;
         const fat = 1 + 0.08 * croak;
         g.scale.set(size * jumpIn.wide * fat, size * jumpIn.tall * fat, size * jumpIn.wide * fat);
       });

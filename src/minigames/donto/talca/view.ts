@@ -8,7 +8,7 @@ import { forgas, Kedv, Zapor, zsele } from '../../formak.ts';
 import { clamp01, smooth } from '../../kozos.ts';
 import type { Clip, Shot, View, ViewContext } from '../../view.ts';
 import { eletCimkek } from '../cimke.ts';
-import { bevonat, bomba, csontvaz, fekvo, jel, lapul, oszlop, parosit, ragacs, rugo, SZIN, tasak, nevtabla } from '../kellek.ts';
+import { bevonat, bomba, csontvaz, fekvo, jel, lapul, nezore, oszlop, parosit, ragacs, rugo, SZIN, tasak, nevtabla } from '../kellek.ts';
 import type { DontoState } from '../state.ts';
 import { egyesit, halo, MED, mosogato, zomanc } from './hatter.ts';
 import { kocsonya } from './sav.ts';
@@ -162,7 +162,7 @@ export function talca(): View<DontoState> {
 
   let szakasz = 0, remeg = 0, pan = 0, csop = false, lapok: Lap[] = [], savY = -3.3;
   const csend = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const hossz = COLORS.map(() => 0);
+  const hossz = COLORS.map(() => 0), nezok = nezore();
   /** A tálcára fekteti: a felszín magasságára, a lejtésével együtt. */
   const fektet = (o: Object3D, x: number, z: number, fel = 0.03) => {
     const n = melyik(lapok, x, z, 0.3), l = lapok[n];
@@ -174,7 +174,7 @@ export function talca(): View<DontoState> {
   function reset() {
     szakasz = 0; remeg = 0; lapok = [];
     for (const f of felek) { f.s = 0; f.kozep = 0; f.esik = 0; f.ott = true; }
-    for (const l of [golyok, bombak, ragacsok]) for (const o of l) o.id = -1;
+    for (const l of [golyok, bombak, ragacsok, rugok]) for (const o of l) o.id = -1;
     for (const g of golyok) g.nyilt = 0;
     for (const b of bombak) b.volt = false;
     hossz.fill(0); kedv.reset(); loccs.clear(); szilank.clear();
@@ -301,8 +301,8 @@ export function talca(): View<DontoState> {
       });
 
       // -------------------------------------------------- rugók, rágó, tasak
-      rugok.forEach((o, n) => {
-        const f = t.rugok[n], van = !!f && melyik(lapok, f.x, f.z, 0.3) >= 0;
+      parosit(rugok, t.rugok).forEach((f, n) => {
+        const o = rugok[n], van = !!f && melyik(lapok, f.x, f.z, 0.3) >= 0;
         o.mutat(van, 0, 0, 0, f?.k); o.gyuru.visible = van;
         if (!van) return;
         fektet(o.node, f.x, f.z, 0); fektet(o.gyuru, f.x, f.z, 0.065);
@@ -337,16 +337,25 @@ export function talca(): View<DontoState> {
         korom.mutat(poses, i, 0);
         p.clip = null; p.floor = null;
         if (!f || f.out || n < 0) return;
-        const baj = t.baj[i], ota = t.ota[i], savban = baj === 'csont' && ota < CSONT && s.phase !== 'vege';
+        const baj = t.baj[i], ota = t.ota[i], nezo = n === 0 && p.z < ERKELY.z + 0.5, savban = baj === 'csont' && (n === 0 ? !nezo : ota < CSONT && s.phase !== 'vege');
+        if (n === 0 && !nezo) nezok.kiesik(i);
         if (savban) {
-          // Kibukkan a savból, kétszer integet, aztán gluggy.
+          // Kibukkan a savból, kétszer integet, aztán gluggy. Aki kiesett, a végén is így búcsúzik.
           p.node.visible = false; cs.node.visible = true;
           const fel = smooth(ota / 0.22) * (1 - smooth((ota - 0.85) / 0.3)), x = Math.max(-12.6, Math.min(12.6, p.x));
           cs.node.position.set(x, savY - 2.5 + 2.35 * fel + 0.12 * Math.sin(ota * 18), p.z); cs.node.scale.setScalar(1.25);
           cs.integet(ota);
           return;
         }
-        if (n === 0) { p.floor = ERKELY.y; p.clip = kedv.valt(i, esett ? 'Laugh' : ota < 3 ? 'Sad' : 'Idle', dt, 6); return; }
+        if (n === 0 && !nezo) {
+          // A tálcán ütötték ki: ott szédeleg, aztán elfogy.
+          const y = felszin(lapok, p.x);
+          p.node.position.y += y; p.floor = y; p.node.visible = ota < 0.82; p.clip = kedv.valt(i, ota < 0.3 ? 'Hit' : 'Dizzy', dt, 0);
+          if (baj === 'lapos') { const l = lapul(ota, LAPOS); p.node.scale.y *= l.y; p.node.scale.x *= l.x; p.node.scale.z *= l.x; }
+          if (baj === 'korom') korom.mutat(poses, i, 1, ota, y + f.y);
+          return;
+        }
+        if (n === 0) { p.floor = ERKELY.y; const esik = nezok.erkezik(i, p.node, dt); p.clip = kedv.valt(i, esik ? 'Fall' : esett ? 'Laugh' : ota < 3 ? 'Sad' : 'Idle', dt, esik ? 0 : 6); return; }
         const le = f.y < -0.5, y = felszin(lapok, p.x), l = lapok[melyik(lapok, p.x, p.z, 0.2)], sebes = Math.hypot(f.vx, f.vz);
         p.node.position.y += y;
         p.floor = l && !le ? y : null;
@@ -372,7 +381,7 @@ export function talca(): View<DontoState> {
         // Védett: a gyűrűje lüktet.
         const v = s.ved[i];
         gy.visible = !le && !!l; fektet(gy, p.x, p.z, 0.075); gy.scale.setScalar(v ? 1.12 + 0.22 * Math.sin(time * 18) : 1);
-        gy.material.opacity = f.air ? 0.45 : 1;
+        gy.material.opacity += ((f.air ? 0.45 : 1) - gy.material.opacity) * (1 - Math.exp(-14 * dt));
         cimke.mesh.visible = !le; cimke.mutat(n);
         cimke.mesh.position.set(p.x + eltol[i], y + 0.25, p.z + 1.35);
       });
